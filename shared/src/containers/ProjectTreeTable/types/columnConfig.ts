@@ -9,6 +9,7 @@ export type DisplayConfig = Record<string, boolean>
 
 export type ColumnConfig = {
   display?: DisplayConfig
+  template?: string
 }
 
 export type ColumnsConfig = Record<string, ColumnConfig>
@@ -42,13 +43,4 @@ export const getColumnConfig = (
 ): ColumnConfig | undefined => {
   if (!columnsConfig) return undefined
   return columnsConfig[columnId]
-}
-
-export const getColumnDisplayConfig = (
-  columnsConfig: ColumnsConfig | undefined,
-  columnId: string,
-): DisplayConfig | undefined => {
-  if (!columnsConfig) return undefined
-  const config = columnsConfig[columnId]
-  return config?.display
 }

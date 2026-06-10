@@ -2,7 +2,7 @@ import { Button, theme } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import clsx from 'clsx'
 import { isEntityRestricted } from '../utils/restrictedEntity'
-import { getDisplayValue, type DisplayConfig, getColumnDisplayConfig } from '../types/columnConfig'
+import { getDisplayValue, type DisplayConfig } from '../types/columnConfig'
 import { EntityIcon } from '@shared/components/EntityIcon'
 
 const Expander = styled(Button)`

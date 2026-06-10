@@ -24,7 +24,7 @@ import { Icon } from '@ynput/ayon-react-components'
 import { getEntityTypeIcon } from '@shared/util'
 import { NameWidgetData } from '@shared/components/RenameForm'
 import { isEntityRestricted, READ_ONLY } from './utils/restrictedEntity'
-import { getColumnDisplayConfig } from './types/columnConfig'
+import { getColumnConfig } from './types/columnConfig'
 import { upperFirst } from 'lodash'
 
 export const isEntityExpandable = (entityType: string) => ['folder', 'product'].includes(entityType)
@@ -286,6 +286,8 @@ const buildTreeTableColumns = ({
                 isEmpty={row.original.group.count === 0}
                 toggleExpanded={row.getToggleExpandedHandler()}
               />
+            ) : getColumnConfig(meta?.columnsConfig, 'name')?.template ? (
+              <div></div>
             ) : (
               <EntityNameWidget
                 id={row.id}
@@ -303,7 +305,7 @@ const buildTreeTableColumns = ({
                 toggleExpandAll={() => meta?.toggleExpandAll?.([row.id])}
                 toggleExpanded={row.getToggleExpandedHandler()}
                 rowHeight={rowHeight}
-                columnDisplayConfig={getColumnDisplayConfig(meta?.columnsConfig, 'name')}
+                columnDisplayConfig={getColumnConfig(meta?.columnsConfig, 'name')?.display}
               />
             )}
             {isEditing(cellId) && (
