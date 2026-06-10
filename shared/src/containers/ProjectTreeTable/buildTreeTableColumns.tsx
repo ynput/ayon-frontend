@@ -7,8 +7,9 @@ import {
   EntityNameWidget,
   GroupHeaderWidget,
   ThumbnailWidget,
+  TemplateWidget,
 } from './widgets'
-import { getCellId, getCellValue, parseCellId } from './utils/cellUtils'
+import { getCellId, getCellValue } from './utils/cellUtils'
 import { LinkColumnHeader, TableCellContent } from './ProjectTreeTable.styled'
 import clsx from 'clsx'
 import { SelectionCell } from './components/SelectionCell'
@@ -259,6 +260,8 @@ const buildTreeTableColumns = ({
           !!row.originalSubRows &&
           (isEntityExpandable(row.original.entityType) || !!row.original.group)
 
+        const template = getColumnConfig(meta?.columnsConfig, 'name')?.template
+
         return (
           <TableCellContent
             id={cellId}
@@ -286,8 +289,8 @@ const buildTreeTableColumns = ({
                 isEmpty={row.original.group.count === 0}
                 toggleExpanded={row.getToggleExpandedHandler()}
               />
-            ) : getColumnConfig(meta?.columnsConfig, 'name')?.template ? (
-              <div></div>
+            ) : template ? (
+              <TemplateWidget row={row.original} template={template} />
             ) : (
               <EntityNameWidget
                 id={row.id}

@@ -5,6 +5,7 @@ import { useVPViewsContext } from '../../context/VPViewsContext'
 import VPTableSortingSetting from './VPTableSortingSetting'
 import { FeaturedVersionOrder, FEATURED_VERSION_TYPES } from '@shared/components'
 import { useProjectTableContext } from '@shared/containers'
+import NameTemplateSetting from '@shared/components/ProjectTableSettings/NameTemplateSetting'
 
 export interface VPTableSettingsProps {}
 
@@ -18,6 +19,8 @@ export const VPTableSettings: FC<VPTableSettingsProps> = ({}) => {
     onUpdateSorting,
     featuredVersionOrder,
     onUpdateFeaturedVersionOrder,
+    nameTemplate,
+    onUpdateNameTemplate,
   } = useVPViewsContext()
 
   const { attribFieldsScoped } = useProjectTableContext()
@@ -86,6 +89,12 @@ export const VPTableSettings: FC<VPTableSettingsProps> = ({}) => {
         />
       ),
     },
+    {
+      id: 'name-template',
+      title: 'Name template',
+      icon: 'title',
+      component: <NameTemplateSetting value={nameTemplate} onChange={onUpdateNameTemplate} />,
+    },
   ]
 
   return (
@@ -98,6 +107,7 @@ export const VPTableSettings: FC<VPTableSettingsProps> = ({}) => {
         'columns',
         'group-by',
         'featured-version-order',
+        'name-template',
         'sort-by',
         'row-height',
         'grid-size',

@@ -18,7 +18,7 @@ interface VPTableProps {
 
 const VPTable: FC<VPTableProps> = ({ readOnly = [], contextMenuItems }) => {
   const { fetchNextPage, isLoading } = useVersionsDataContext()
-  const { showProducts } = useVPViewsContext()
+  const { showProducts, nameTemplate } = useVPViewsContext()
   const {
     uploadVersionItem,
     deleteVersionItem,
@@ -43,6 +43,7 @@ const VPTable: FC<VPTableProps> = ({ readOnly = [], contextMenuItems }) => {
       columnsConfig={{
         name: {
           display: { path_compact: false, path_full: true },
+          template: nameTemplate || undefined,
         },
       }}
       extraColumns={[

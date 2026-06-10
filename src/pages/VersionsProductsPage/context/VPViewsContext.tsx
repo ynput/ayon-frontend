@@ -64,6 +64,9 @@ export type VPViewsContextValue = {
   sortDesc: boolean
   onUpdateSortDesc: (sortDesc: boolean) => void
   onUpdateSorting: (sortBy: string | undefined, sortDesc: boolean) => void
+
+  nameTemplate: string | undefined
+  onUpdateNameTemplate: (nameTemplate: string | undefined) => void
 }
 
 const VPViewsContext = createContext<VPViewsContextValue | null>(null)
@@ -100,6 +103,7 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   const [localShowEmptyGroups, setLocalShowEmptyGroups] = useState<boolean | null>(null)
   const [localSortBy, setLocalSortBy] = useState<string | undefined | null>(null)
   const [localSortDesc, setLocalSortDesc] = useState<boolean | null>(null)
+  const [localNameTemplate, setLocalNameTemplate] = useState<string | undefined | null>(null)
 
   // Get view update helper
   const { updateViewSettings } = useViewUpdateHelper()
@@ -147,6 +151,10 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     () => versionsSettings?.sortDesc ?? false,
     [versionsSettings?.sortDesc],
   )
+  const serverNameTemplate = useMemo(
+    () => (versionsSettings as any)?.nameTemplate ?? '',
+    [(versionsSettings as any)?.nameTemplate],
+  )
 
   const serverColumns = useMemo(
     () => convertColumnConfigToTanstackStates(versionsSettings),
@@ -162,6 +170,7 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     setLocalGridHeightImmediate(null)
     setLocalFeaturedVersionOrder(null)
     setLocalShowEmptyGroups(null)
+    setLocalNameTemplate(null)
   }, [
     versionsSettings?.filter,
     versionsSettings?.slicerType,
@@ -169,6 +178,7 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     versionsSettings?.rowHeight,
     versionsSettings?.featuredVersionOrder,
     versionsSettings?.showEmptyGroups,
+    (versionsSettings as any)?.nameTemplate,
   ])
 
   // Use local state if available, otherwise use server state
@@ -218,6 +228,10 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   const sortDesc = useMemo(
     () => (localSortDesc !== null ? localSortDesc : serverSortDesc),
     [localSortDesc, serverSortDesc],
+  )
+  const nameTemplate = useMemo(
+    () => (localNameTemplate !== null ? localNameTemplate : serverNameTemplate),
+    [localNameTemplate, serverNameTemplate],
   )
   const columns = useMemo(() => localColumns || serverColumns, [localColumns, serverColumns])
 
@@ -459,6 +473,19 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     [updateViewSettings],
   )
 
+  // Name template update handler
+  const onUpdateNameTemplate = useCallback(
+    async (newNameTemplate: string | undefined) => {
+      await updateViewSettings(
+        { nameTemplate: newNameTemplate },
+        setLocalNameTemplate,
+        newNameTemplate,
+        { errorMessage: 'Failed to update name template' },
+      )
+    },
+    [updateViewSettings],
+  )
+
   return (
     <VPViewsContext.Provider
       value={{
@@ -490,6 +517,8 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
         sortDesc,
         onUpdateSortDesc,
         onUpdateSorting,
+        nameTemplate,
+        onUpdateNameTemplate,
       }}
     >
       {children}
