@@ -2,10 +2,12 @@ import { useListsAttributesContext } from '@pages/ProjectListsPage/context/Lists
 import { FC } from 'react'
 import { toast } from 'react-toastify'
 import { ProjectTableSettings } from '@shared/components'
+import NameTemplateSetting from '@shared/components/ProjectTableSettings/NameTemplateSetting'
 import { SettingHighlightedId } from '@shared/context'
 import { confirmDelete } from '@shared/util'
 import { useListsModuleContext } from '@pages/ProjectListsPage/context/ListsModulesContext'
 import { useListsContext } from '@pages/ProjectListsPage/context'
+import { useListItemsDataContext } from '@pages/ProjectListsPage/context/ListItemsDataContext'
 
 export interface ListsTableSettingsProps {
   onGoTo: (name: string) => void
@@ -22,6 +24,23 @@ export const ListsTableSettings: FC<ListsTableSettingsProps> = ({
   const { listAttributes, entityAttribFields, updateAttributes, isUpdating, isLoadingNewList } =
     useListsAttributesContext()
   const { ListsAttributesSettings, requiredVersion } = useListsModuleContext()
+
+  // Use nameTemplate and onUpdateNameTemplate from ListItemsDataContext
+  let nameTemplateData = {
+    nameTemplate: undefined as string | undefined,
+    onUpdateNameTemplate: (_val: string | undefined) => {},
+  }
+  try {
+    const listItemsData = useListItemsDataContext()
+    nameTemplateData = {
+      nameTemplate: listItemsData.nameTemplate,
+      onUpdateNameTemplate: listItemsData.onUpdateNameTemplate,
+    }
+  } catch (e) {
+    // might not be within provider
+  }
+
+  const { nameTemplate, onUpdateNameTemplate } = nameTemplateData
 
   const onSuccess = (message: string) => {
     toast.success(message)
@@ -57,6 +76,12 @@ export const ListsTableSettings: FC<ListsTableSettingsProps> = ({
               requiredVersion={requiredVersion.settings}
             />
           ),
+        },
+        {
+          id: 'name-template',
+          title: 'Name template',
+          icon: 'title',
+          component: <NameTemplateSetting value={nameTemplate} onChange={onUpdateNameTemplate} />,
         },
       ]}
       scope={selectedList?.entityType}

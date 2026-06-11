@@ -28,7 +28,8 @@ const ListItemsTable: FC<ListItemsTableProps> = ({
 }) => {
   const { projectName } = useProjectContext()
   const { selectedLists, selectedList } = useListsContext()
-  const { isError, error, fetchNextPage, resetFilters, setLinksVisible } = useListItemsDataContext()
+  const { isError, error, fetchNextPage, resetFilters, setLinksVisible, nameTemplate } =
+    useListItemsDataContext()
   const scope = `lists-${projectName}`
 
   const [hiddenColumns, readOnly] = useMemo(
@@ -68,6 +69,12 @@ const ListItemsTable: FC<ListItemsTableProps> = ({
         readOnly={readOnly}
         excludedColumns={hiddenColumns}
         extraColumns={extraColumns}
+        columnsConfig={{
+          name: {
+            display: { path_compact: false, path_full: true },
+            template: nameTemplate || undefined,
+          },
+        }}
         isLoading={isLoading}
         sortableRows={!viewOnly}
         enableSorting={!isReview}

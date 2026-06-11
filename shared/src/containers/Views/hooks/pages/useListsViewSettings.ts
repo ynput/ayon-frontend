@@ -29,6 +29,10 @@ export type ListsViewSettings = {
   // Column management
   columns: ColumnsConfig
   onUpdateColumns: (columns: ColumnsConfig, allColumnIds?: string[]) => void
+
+  // Name template
+  nameTemplate?: string
+  onUpdateNameTemplate: (nameTemplate: string | undefined) => void
 }
 
 export const useListsViewSettings = (): ListsViewSettings => {
@@ -38,6 +42,7 @@ export const useListsViewSettings = (): ListsViewSettings => {
   // Local state for immediate updates
   const [localFilters, setLocalFilters] = useState<QueryFilter | null>(null)
   const [localColumns, setLocalColumns] = useState<ColumnsConfig | null>(null)
+  const [localNameTemplate, setLocalNameTemplate] = useState<string | undefined | null>(null)
 
   // Get view update helper
   const { updateViewSettings } = useViewUpdateHelper()
@@ -45,6 +50,7 @@ export const useListsViewSettings = (): ListsViewSettings => {
   // Get server settings
   const overviewSettings = viewSettings as OverviewSettings
   const serverFilters = (overviewSettings?.filter as any) ?? {}
+  const serverNameTemplate = (overviewSettings as any)?.nameTemplate ?? ''
   const serverColumns = useMemo(
     () => convertColumnConfigToTanstackStates(overviewSettings),
     [JSON.stringify(viewSettings)],
@@ -64,9 +70,15 @@ export const useListsViewSettings = (): ListsViewSettings => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify((viewSettings as OverviewSettings)?.columns)])
 
+  useEffect(() => {
+    setLocalNameTemplate(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(viewSettings as any)?.nameTemplate])
+
   // Use local state if available, otherwise use server state
   const filters = localFilters !== null ? localFilters : serverFilters
   const columns = localColumns || serverColumns
+  const nameTemplate = localNameTemplate !== null ? localNameTemplate : serverNameTemplate
 
   // Filter update handler
   const onUpdateFilters = useCallback(
@@ -89,10 +101,25 @@ export const useListsViewSettings = (): ListsViewSettings => {
     [updateViewSettings],
   )
 
+  // Name template update handler
+  const onUpdateNameTemplate = useCallback(
+    async (newNameTemplate: string | undefined) => {
+      await updateViewSettings(
+        { nameTemplate: newNameTemplate },
+        setLocalNameTemplate,
+        newNameTemplate,
+        { errorMessage: 'Failed to update name template' },
+      )
+    },
+    [updateViewSettings],
+  )
+
   return {
     filters,
     onUpdateFilters,
     columns,
     onUpdateColumns,
+    nameTemplate,
+    onUpdateNameTemplate,
   }
 }

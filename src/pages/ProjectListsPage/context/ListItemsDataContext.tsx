@@ -53,6 +53,9 @@ export interface ListItemsDataContextValue {
   // columns config
   columns: ListsViewSettings['columns']
   onUpdateColumns: ListsViewSettings['onUpdateColumns']
+  // name template config
+  nameTemplate: ListsViewSettings['nameTemplate']
+  onUpdateNameTemplate: ListsViewSettings['onUpdateNameTemplate']
   // context menu items
   // actions
   contextMenuItems: ContextMenuItemConstructors
@@ -117,6 +120,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     onUpdateFilters: setListItemsFilters,
     columns,
     onUpdateColumns,
+    nameTemplate,
+    onUpdateNameTemplate,
   } = useListsViewSettings()
 
   const hasLinkColumn = useMemo(
@@ -264,6 +269,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         // columns config
         columns,
         onUpdateColumns,
+        nameTemplate,
+        onUpdateNameTemplate,
         // actions
         contextMenuItems,
         // delete (remove) from list
