@@ -269,6 +269,8 @@ export const useGridKeyboardNavigation = ({
           break
 
         case ' ':
+          // Ctrl+Space is reserved for "open in review"
+          if (e.ctrlKey || e.metaKey) break
           e.preventDefault()
 
           const entityId = gridData[currentIndex].id

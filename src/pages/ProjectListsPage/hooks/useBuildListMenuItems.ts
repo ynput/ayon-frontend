@@ -5,11 +5,17 @@ import { EntityList } from '@shared/api'
 import { toast } from 'react-toastify'
 
 const MIN_REVIEW_ACTIONS_VERSION = '0.5.0'
+const OPEN_REVIEW_SESSION_ACTION_ID_BASE = 'review-create-session-from'
+// Ctrl on every platform: Cmd+Space is taken by Spotlight on macOS
+export const OPEN_IN_REVIEW_SHORTCUT_LABEL = 'Ctrl+Space'
+export const isOpenInReviewShortcut = (e: KeyboardEvent) =>
+  e.key === ' ' && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
 
 export type ListSubMenuItem = {
   id: string
   label: string
   icon?: string
+  shortcut?: string
   command?: () => void
   items?: ListSubMenuItem[]
   disabled?: boolean
@@ -68,6 +74,60 @@ export const useBuildListMenuItems = ({
     [openAddToListDialog],
   )
 
+  // Opens the entities in the review tool as a temporary (unnamed) session
+  const openReviewSession = useCallback(
+    async (entityType: ListEntityType, entities: ListEntityInput[]) => {
+      if (!reviewAddonVersion) return toast.error('Review addon not available')
+
+      if ((entityType === 'folder' || entityType === 'task') && !hasReviewActionsVersion) {
+        toast.error(
+          `Please upgrade Review addon to at least ${MIN_REVIEW_ACTIONS_VERSION} to use this feature with folders and tasks`,
+        )
+        return
+      }
+
+      const loadingToast = toast.loading('Opening review session...')
+      try {
+        const result = await executeAction({
+          identifier: `${OPEN_REVIEW_SESSION_ACTION_ID_BASE}-${entityType}s`,
+          actionContext: {
+            projectName,
+            entityType,
+            entityIds: entities.map((v) => v.entityId),
+          },
+          addonName: 'review',
+          addonVersion: reviewAddonVersion,
+        }).unwrap()
+        const payload = result.payload as { uri?: string; new_tab?: boolean } | undefined
+        if (result.success && result?.type === 'redirect' && payload?.uri) {
+          toast.update(loadingToast, {
+            render: 'Review session created, redirecting...',
+            type: 'success',
+            isLoading: false,
+            autoClose: 3000,
+          })
+          window.open(payload.uri, '_blank')
+        } else {
+          toast.update(loadingToast, {
+            render: 'Unexpected response from review addon',
+            type: 'error',
+            isLoading: false,
+            autoClose: 5000,
+          })
+        }
+      } catch (error) {
+        console.error('Error creating review session', error)
+        toast.update(loadingToast, {
+          render: 'Error creating review session',
+          type: 'error',
+          isLoading: false,
+          autoClose: 5000,
+        })
+      }
+    },
+    [executeAction, projectName, reviewAddonVersion, hasReviewActionsVersion],
+  )
+
   const buildReviewContextMenu = useCallback(
     (
       entityType: ListEntityType,
@@ -78,68 +138,24 @@ export const useBuildListMenuItems = ({
       const hasAnyNonReviewable =
         entityType === 'version' ? entities.some((v) => v.hasReviewables === false) : false
 
-      const OPEN_REVIEW_SESSION_ACTION_ID_BASE = 'review-create-session-from'
-      const openReviewSession = async () => {
-        if (!reviewAddonVersion) return toast.error('Review addon not available')
-
-        if ((entityType === 'folder' || entityType === 'task') && !hasReviewActionsVersion) {
-          toast.error(
-            `Please upgrade Review addon to at least ${MIN_REVIEW_ACTIONS_VERSION} to use this feature with folders and tasks`,
-          )
-          return
-        }
-
-        const loadingToast = toast.loading('Opening review session...')
-        try {
-          const result = await executeAction({
-            identifier: `${OPEN_REVIEW_SESSION_ACTION_ID_BASE}-${entityType}s`,
-            actionContext: {
-              projectName,
-              entityType,
-              entityIds: entities.map((v) => v.entityId),
-            },
-            addonName: 'review',
-            addonVersion: reviewAddonVersion,
-          }).unwrap()
-          const payload = result.payload as { uri?: string; new_tab?: boolean } | undefined
-          if (result.success && result?.type === 'redirect' && payload?.uri) {
-            toast.update(loadingToast, {
-              render: 'Review session created, redirecting...',
-              type: 'success',
-              isLoading: false,
-              autoClose: 3000,
-            })
-            window.open(payload.uri, '_blank')
-          } else {
-            toast.update(loadingToast, {
-              render: 'Unexpected response from review addon',
-              type: 'error',
-              isLoading: false,
-              autoClose: 5000,
-            })
-          }
-        } catch (error) {
-          console.error('Error creating review session', error)
-          toast.update(loadingToast, {
-            render: 'Error creating review session',
-            type: 'error',
-            isLoading: false,
-            autoClose: 5000,
-          })
-        }
-      }
-
       const menu: any[] = [buildAddToListItem(entityType, entities, label, filter)]
 
       if (hasReviewAddon) {
-        // Build review menu items and add a disabled note if any selected version lacks reviewables
+        const disabledLabel =
+          entityType === 'version' ? ' (all versions need reviewable)' : ' (need reviewable)'
+        const getLabel = (base: string) => (hasAnyNonReviewable ? base + disabledLabel : base)
+
+        // opening a temporary session is the common case, so it sits at the top level
+        menu.push({
+          id: 'open-session',
+          label: getLabel('Open in review'),
+          icon: 'subscriptions',
+          shortcut: OPEN_IN_REVIEW_SHORTCUT_LABEL,
+          command: () => openReviewSession(entityType, entities),
+          disabled: hasAnyNonReviewable,
+        })
+
         const reviewItems: ListSubMenuItem[] = [
-          {
-            id: 'open-session',
-            label: 'Open in review',
-            icon: 'subscriptions',
-            command: () => openReviewSession(),
-          },
           {
             id: 'create-session',
             label: 'Create new session',
@@ -162,10 +178,6 @@ export const useBuildListMenuItems = ({
           },
         ]
 
-        const disabledLabel =
-          entityType === 'version' ? ' (all versions need reviewable)' : ' (need reviewable)'
-        const getLabel = (base: string) => (hasAnyNonReviewable ? base + disabledLabel : base)
-
         menu.push({
           id: 'review',
           label: getLabel('Review'),
@@ -182,9 +194,7 @@ export const useBuildListMenuItems = ({
       openAddToListDialog,
       hasReviewAddon,
       hasReviewActionsVersion,
-      executeAction,
-      projectName,
-      reviewAddonVersion,
+      openReviewSession,
       openCreateNewList,
     ],
   )
@@ -234,5 +244,6 @@ export const useBuildListMenuItems = ({
   return {
     buildReviewContextMenu,
     menuItems,
+    openReviewSession,
   }
 }

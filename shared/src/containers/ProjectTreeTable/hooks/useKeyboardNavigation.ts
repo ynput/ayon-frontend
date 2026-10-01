@@ -214,6 +214,8 @@ export default function useKeyboardNavigation() {
           break
         }
         case ' ': {
+          // Ctrl+Space is reserved for "open in review"
+          if (e.ctrlKey || e.metaKey) return
           e.preventDefault()
           // attempt to open the player
           openPlayer(rowId)

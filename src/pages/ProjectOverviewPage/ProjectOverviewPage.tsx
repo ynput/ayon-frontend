@@ -39,6 +39,7 @@ import useGoToEntity from '../../hooks/useGoToEntity'
 import ImportDialogButton from '@containers/ImportDialog/ImportDialogButton'
 import { getBundleModeFromUser } from '@shared/util'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
+import OpenSelectionInReviewButton from '@pages/ProjectListsPage/components/OpenSelectionInReviewButton'
 import type { OnAddToList } from '@shared/containers/Slicer'
 import type { SimpleTableRow } from '@shared/containers/SimpleTable'
 import { MoveEntityDialog } from '@shared/containers/MoveEntityDialog'
@@ -248,6 +249,7 @@ const ProjectOverviewPage: FC = () => {
             <Toolbar>
               <ProjectNewEntityHost showButton />
               <OverviewActions />
+              <OpenSelectionInReviewButton />
               <SearchFilterWrapper
                 queryFilters={displayFilters}
                 onChange={handleFiltersChange}

@@ -71,6 +71,8 @@ export interface EntityListsContextType {
     label?: string,
     filter?: (item: ListSubMenuItem) => boolean,
   ) => any[]
+  // Open the entities in the review tool as a temporary (unnamed) session
+  openReviewSession: (entityType: ListEntityType, entities: ListEntityInput[]) => Promise<unknown>
 }
 
 const EntityListsContext = createContext<EntityListsContextType | undefined>(undefined)
@@ -366,7 +368,7 @@ export const EntityListsProvider = ({ children, projectName }: EntityListsProvid
     ],
   )
 
-  const { buildReviewContextMenu, menuItems } = useBuildListMenuItems({
+  const { buildReviewContextMenu, menuItems, openReviewSession } = useBuildListMenuItems({
     projectName,
     hasReviewAddon,
     hasReviewActionsVersion,
@@ -388,6 +390,7 @@ export const EntityListsProvider = ({ children, projectName }: EntityListsProvid
       createNewList,
       newListErrorMessage,
       buildReviewContextMenu,
+      openReviewSession,
     }),
     [
       hasReviewAddon,
@@ -400,6 +403,7 @@ export const EntityListsProvider = ({ children, projectName }: EntityListsProvid
       createNewList,
       newListErrorMessage,
       buildReviewContextMenu,
+      openReviewSession,
     ],
   )
 

@@ -6,6 +6,7 @@ import { useVersionsDataContext } from '@pages/VersionsProductsPage/context/VPDa
 import { useVPViewsContext } from '@pages/VersionsProductsPage/context/VPViewsContext'
 import { useGetGroupedFields, useColumnSettingsContext } from '@shared/containers/ProjectTreeTable'
 import styled from 'styled-components'
+import OpenSelectionInReviewButton from '@pages/ProjectListsPage/components/OpenSelectionInReviewButton'
 
 const GroupByDropdown = styled(SortingDropdown)<{
   $disableSortOrder?: boolean
@@ -123,6 +124,7 @@ const VPToolbar: FC = () => {
   )
   return (
     <Toolbar>
+      <OpenSelectionInReviewButton />
       <VPSearchFilter />
       <SyncButton
         topics={['entity.version.created', 'entity.product.created']}
