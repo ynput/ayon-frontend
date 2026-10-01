@@ -3,6 +3,7 @@ import { ListEntityType } from '../components/NewListDialog/NewListDialog'
 import { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable/hooks/useCellContextMenu'
 import { EntityList } from '@shared/api'
 import { toast } from 'react-toastify'
+import { getRequestErrorString } from '@shared/util'
 
 const MIN_REVIEW_ACTIONS_VERSION = '0.5.0'
 const OPEN_REVIEW_SESSION_ACTION_ID_BASE = 'review-create-session-from'
@@ -109,16 +110,16 @@ export const useBuildListMenuItems = ({
           window.open(payload.uri, '_blank')
         } else {
           toast.update(loadingToast, {
-            render: 'Unexpected response from review addon',
+            // e.g. "No reviewables found in the selection"
+            render: result?.message || 'Unexpected response from review addon',
             type: 'error',
             isLoading: false,
             autoClose: 5000,
           })
         }
       } catch (error) {
-        console.error('Error creating review session', error)
         toast.update(loadingToast, {
-          render: 'Error creating review session',
+          render: `Error creating review session: ${getRequestErrorString(error)}`,
           type: 'error',
           isLoading: false,
           autoClose: 5000,
