@@ -2,6 +2,14 @@ export { default as MarkdownEditor } from './MarkdownEditor'
 export type { MarkdownEditorProps, MarkdownEditorVariant } from './MarkdownEditor'
 export * from './types'
 export { MentionNode, $createMentionNode, $isMentionNode } from './nodes/MentionNode'
+export { ActionNode, $createActionNode, $isActionNode } from './nodes/ActionNode'
+export {
+  getMarkdownActions,
+  getMarkdownAction,
+  parseActionLink,
+  encodeActionValue,
+} from './markdown/actions'
+export { INSERT_ACTION_COMMAND, OPEN_ACTION_PICKER_COMMAND } from './plugins/ActionsPlugin'
 export { MARKDOWN_TRANSFORMERS, MENTION } from './markdown/transformers'
 export { $getMarkdown, $setMarkdown, normalizeLegacyMarkdown } from './markdown/convert'
 export { markdownToPlainText } from './markdown/plainText'

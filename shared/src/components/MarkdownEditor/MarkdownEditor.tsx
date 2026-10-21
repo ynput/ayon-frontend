@@ -21,6 +21,7 @@ import { editorTheme } from './theme'
 import { MentionNode } from './nodes/MentionNode'
 import { YouTubeNode } from './nodes/YouTubeNode'
 import { MediaNode } from './nodes/MediaNode'
+import { ActionNode } from './nodes/ActionNode'
 import { MARKDOWN_TRANSFORMERS } from './markdown/transformers'
 import { $setMarkdown } from './markdown/convert'
 import MentionsPlugin from './plugins/MentionsPlugin'
@@ -43,7 +44,9 @@ import ActivityLinkPlugin from './plugins/ActivityLinkPlugin'
 import MediaPlugin, { type UploadMedia } from './plugins/MediaPlugin'
 import ClipboardPlugin from './plugins/ClipboardPlugin'
 import MarkdownValuePlugin from './plugins/MarkdownValuePlugin'
+import ActionsPlugin from './plugins/ActionsPlugin'
 import type {
+  EditorAction,
   EditorCommand,
   MarkdownEditorHandle,
   MentionEventHandlers,
@@ -78,6 +81,7 @@ const EDITOR_NODES = [
   CodeNode,
   CodeHighlightNode,
   MentionNode,
+  ActionNode,
   YouTubeNode,
   MediaNode,
 ]
@@ -142,6 +146,8 @@ export interface MarkdownEditorProps extends MentionEventHandlers {
   slashCommands?: boolean
   // extra `/` commands, shown first (memoize them, a new array rebuilds the menu)
   commands?: EditorCommand[]
+  // actions run when the text is submitted, e.g. change the status (memoize them)
+  editorActions?: EditorAction[]
   toolbar?: boolean | ToolbarLayout
   // formatting toolbar over the selected text
   floatingToolbar?: boolean | ToolbarLayout
@@ -187,6 +193,7 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(
       emoji = true,
       slashCommands = true,
       commands,
+      editorActions,
       onMentionClick,
       onMentionHover,
       toolbar = VARIANTS[variant].toolbar,
@@ -304,6 +311,15 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(
             onFiles={onFiles}
             canInsertMedia={!!onUploadMedia}
             customCommands={commands}
+            actions={editorActions}
+          />
+        )}
+        {editorActions && (
+          <ActionsPlugin
+            actions={editorActions}
+            menuParent={mentionMenuParent}
+            placement={mentionPlacement}
+            readOnly={readOnly}
           />
         )}
         {emoji && !readOnly && (

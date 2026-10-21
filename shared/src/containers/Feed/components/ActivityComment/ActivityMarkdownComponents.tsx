@@ -2,7 +2,13 @@ import React from 'react'
 import { isArray } from 'lodash'
 import ActivityCheckbox from '../ActivityCheckbox/ActivityCheckbox'
 import ActivityReference from '../ActivityReference/ActivityReference'
-import { ACTIVITY_LINK_LABEL, parseActivityLink } from '@shared/components/MarkdownEditor'
+import ActivityAction from '../ActivityAction/ActivityAction'
+import {
+  ACTIVITY_LINK_LABEL,
+  parseActionLink,
+  parseActivityLink,
+} from '@shared/components/MarkdownEditor'
+import type { Status } from '../../../ProjectTreeTable/types/project'
 
 export const allowedRefTypes = [
   'user',
@@ -64,6 +70,8 @@ interface ATagOptions {
   categorySecondary?: string
   // a link to a comment was clicked, defaults to opening the link
   onActivityLinkClick?: (link: { activityId: string; projectName: string; url: string }) => void
+  // the icons and colours of status actions
+  statuses?: Status[]
 }
 
 const getText = (children: React.ReactNode): string =>
@@ -84,8 +92,19 @@ export const aTag = (
     categoryPrimary,
     categorySecondary,
     onActivityLinkClick,
+    statuses,
   }: ATagOptions,
 ): React.ReactNode => {
+  // an action of the comment, e.g. the status it set
+  const action = parseActionLink(href)
+  if (action) {
+    return (
+      <ActivityAction type={action.type} value={action.value} statuses={statuses}>
+        {getText(children).trim() || undefined}
+      </ActivityAction>
+    )
+  }
+
   // a link to a comment is a chip like mentions
   const activityLink = parseActivityLink(href)
   if (activityLink) {

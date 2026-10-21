@@ -15,12 +15,14 @@ import {
   type LexicalNode,
 } from 'lexical'
 import { $isMentionNode } from '../nodes/MentionNode'
+import { $isActionNode } from '../nodes/ActionNode'
 import { MARKDOWN_TRANSFORMERS } from '../markdown/transformers'
 import { $markdownToNodes } from '../markdown/convert'
-import { MENTION_REF_TYPES } from '../types'
+import { ACTION_REF_TYPES, MENTION_REF_TYPES } from '../types'
 
+// mentions and actions
 const MENTION_MARKDOWN_REGEX = new RegExp(
-  `\\[[^\\]\\n]+\\]\\(@?(${MENTION_REF_TYPES.join('|')}):[^)\\s]+\\)`,
+  `\\[[^\\]\\n]+\\]\\(@?(${[...MENTION_REF_TYPES, ...ACTION_REF_TYPES].join('|')}):[^)\\s]+\\)`,
 )
 
 interface ClipboardPluginProps {
@@ -44,7 +46,9 @@ const ClipboardPlugin = ({ onFiles }: ClipboardPluginProps) => {
       if (!(event instanceof ClipboardEvent)) return false
       const selection = $getSelection()
       if (!$isRangeSelection(selection) || selection.isCollapsed()) return false
-      if (!selection.getNodes().some($isMentionNode)) return false
+      if (!selection.getNodes().some((node) => $isMentionNode(node) || $isActionNode(node))) {
+        return false
+      }
 
       const data = $getClipboardDataFromSelection(selection)
       data['text/plain'] = $convertSelectionToMarkdownString(MARKDOWN_TRANSFORMERS, selection)

@@ -313,6 +313,7 @@ const ActivityComment = ({
               initCategory={categoryData?.name}
               data={activity.activityData}
               isEditing
+              entityId={entityId}
               onClose={handleEditCancel}
               onSubmit={handleSave}
               isOpen={true}
@@ -358,6 +359,7 @@ const ActivityComment = ({
                         categoryPrimary: categoryData?.color,
                         categorySecondary: blendedCategoryColor.secondary,
                         onActivityLinkClick: handleActivityLinkClick,
+                        statuses,
                       }),
                     // checkbox inputs
                     // @ts-ignore

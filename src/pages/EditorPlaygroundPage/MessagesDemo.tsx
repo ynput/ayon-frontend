@@ -3,7 +3,7 @@ import { Button } from '@ynput/ayon-react-components'
 import { MarkdownEditor, type MarkdownEditorHandle } from '@shared/components/MarkdownEditor'
 import UserImage from '@shared/components/UserImage'
 import CommentMarkdown from './CommentMarkdown'
-import { mockUploadMedia, useMockMentions } from './useMockMentions'
+import { MOCK_ACTIONS, mockUploadMedia, useMockMentions } from './useMockMentions'
 import { SEED_MESSAGES } from './samples'
 import * as Styled from './EditorPlaygroundPage.styled'
 
@@ -76,6 +76,7 @@ const MessagesDemo = () => {
             onSubmit={send}
             mentions={mentions}
             onUploadMedia={mockUploadMedia}
+            editorActions={MOCK_ACTIONS}
             placeholder="Message #sh160-compositing"
             actions={
               <>

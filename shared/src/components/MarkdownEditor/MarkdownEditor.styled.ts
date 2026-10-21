@@ -482,6 +482,30 @@ export const Content = styled.div`
   .md-activity-link {
     text-decoration: none;
   }
+
+  /* actions (ActionsPlugin), e.g. a status change: the icon and colour of the option */
+  .md-action {
+    --md-action-color: var(--md-sys-color-primary);
+    display: inline;
+    padding: 1px 6px 1px 4px;
+    border-radius: var(--border-radius-m);
+    background-color: color-mix(in srgb, var(--md-action-color) 20%, transparent);
+    color: var(--md-action-color);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: default;
+
+    &[data-icon]::before {
+      content: attr(data-icon);
+      font-family: 'Material Symbols Outlined';
+      font-weight: normal;
+      font-size: 16px;
+      line-height: 1;
+      vertical-align: -3px;
+      margin-right: 2px;
+      font-variation-settings: 'FILL' 1, 'wght' 300, 'GRAD' 300, 'opsz' 20;
+    }
+  }
 `
 
 export const MentionMenu = styled.div`

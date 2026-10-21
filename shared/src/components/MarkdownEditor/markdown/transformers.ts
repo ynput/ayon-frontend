@@ -24,6 +24,8 @@ import { getEmoji } from '../emoji/emojiData'
 import { $createMentionNode, $isMentionNode, MentionNode } from '../nodes/MentionNode'
 import { $createYouTubeNode, $isYouTubeNode, YouTubeNode } from '../nodes/YouTubeNode'
 import { $createMediaNode, $isMediaNode, MediaNode } from '../nodes/MediaNode'
+import { $createActionNode, $isActionNode, ActionNode } from '../nodes/ActionNode'
+import { ACTION_SOURCE, decodeActionValue, encodeActionValue } from './actions'
 import { parseYouTubeUrl } from '../youtube/parseYouTubeUrl'
 import { MENTION_REF_TYPES } from '../types'
 
@@ -61,6 +63,26 @@ export const MENTION: TextMatchTransformer = {
     const mentionNode = $createMentionNode(type, decodeMentionId(id), label.replace(/^@+/, ''))
     textNode.replace(mentionNode)
     return mentionNode
+  },
+  trigger: ')',
+  type: 'text-match',
+}
+
+// `[label](type:value)` <-> ActionNode, e.g. `[Approved](status:Approved)`
+export const ACTION: TextMatchTransformer = {
+  dependencies: [ActionNode],
+  export: (node) => {
+    if (!$isActionNode(node)) return null
+    const label = sanitizeMentionLabel(node.getTextContent())
+    return `[${label}](${node.getActionType()}:${encodeActionValue(node.getActionValue())})`
+  },
+  importRegExp: new RegExp(ACTION_SOURCE),
+  regExp: new RegExp(ACTION_SOURCE + '$'),
+  replace: (textNode, match) => {
+    const [, label, type, value] = match
+    const actionNode = $createActionNode(type, decodeActionValue(value), label)
+    textNode.replace(actionNode)
+    return actionNode
   },
   trigger: ')',
   type: 'text-match',
@@ -133,7 +155,8 @@ export const MEDIA: ElementTransformer = {
   type: 'element',
 }
 
-// Order matters: check lists before bullet lists, mentions before links, inline code first.
+// Order matters: check lists before bullet lists, mentions and actions before links, inline code
+// first.
 export const MARKDOWN_TRANSFORMERS: Transformer[] = [
   YOUTUBE,
   MEDIA,
@@ -152,6 +175,7 @@ export const MARKDOWN_TRANSFORMERS: Transformer[] = [
   ITALIC_UNDERSCORE,
   STRIKETHROUGH,
   MENTION,
+  ACTION,
   HARD_LINE_BREAK,
   EMOJI_SHORTCODE,
   LINK,

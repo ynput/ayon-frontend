@@ -30,6 +30,7 @@ import { handleFileDrop, parseImages, uploadFile } from './helpers'
 
 // Hooks
 import useAnnotationsSync from './hooks/useAnnotationsSync'
+import { useCommentActions } from './hooks/useCommentActions'
 import { useBlendedCategoryColor } from './hooks/useBlendedCategoryColor'
 import useReferenceTooltip from '../../hooks/useReferenceTooltip'
 
@@ -66,6 +67,8 @@ interface CommentInputProps {
   duplicate?: CommentDuplicate | null
   onDuplicateHandled?: () => void
   isEditing?: boolean
+  // the entity of an edited comment, its actions (e.g. a status) only apply to it
+  entityId?: string
   disabled?: boolean
   isLoading?: boolean
   isOpen: boolean
@@ -99,6 +102,7 @@ const CommentInput: FC<CommentInputProps> = ({
   duplicate,
   onDuplicateHandled,
   isEditing,
+  entityId,
   disabled,
   isLoading,
   isOpen,
@@ -238,6 +242,18 @@ const CommentInput: FC<CommentInputProps> = ({
           },
     [isGuest, mentionSuggestionsData, productTypes, projectInfo?.taskTypes, entityType],
   )
+
+  // ACTIONS: e.g. `/approved` sets the status when the comment is posted
+  const actionEntities = useMemo(
+    () => (entityId ? entities.filter((entity) => entity.id === entityId) : entities),
+    [entities, entityId],
+  )
+  const { editorActions, runActions } = useCommentActions({
+    entities: actionEntities,
+    entityType,
+    projectName,
+    disabled: isGuest,
+  })
 
   const handleMentionClick = ({ type, id }: { type: string; id: string }) => {
     if (type === 'user' || type === 'team') return
@@ -546,6 +562,8 @@ const CommentInput: FC<CommentInputProps> = ({
         try {
           await onSubmit(markdown, uploadedFiles, newData)
           setUploadedAnnotations([])
+          // after the comment, so the status change shows up after it in the feed
+          await runActions(markdown, isEditing ? initValue : null)
           // the link now belongs to the submitted comment
           if (frameLink) commentFrameLink?.unlink()
         } catch (error) {
@@ -732,6 +750,7 @@ const CommentInput: FC<CommentInputProps> = ({
                 onFiles={uploadFiles}
                 onUploadMedia={uploadMedia}
                 commands={frameLinkCommands}
+                editorActions={editorActions}
                 toolbar={!isEditing}
                 floatingToolbar={isEditing}
                 toolbarStart={categorySelect}

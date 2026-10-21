@@ -13,6 +13,7 @@ import {
 import { renderMediaParagraph, renderYouTubeParagraph } from '@shared/components/MarkdownEditor'
 import { Body as CommentBody } from '@shared/containers/Feed/components/ActivityComment/ActivityComment.styled'
 import * as Styled from './EditorPlaygroundPage.styled'
+import { MOCK_STATUSES } from './useMockMentions'
 
 interface CommentMarkdownProps {
   markdown: string
@@ -44,6 +45,7 @@ const CommentMarkdown = ({
               activityId: 'playground',
               onReferenceClick: (ref) => onReferenceClick?.(ref),
               onReferenceTooltip: () => {},
+              statuses: MOCK_STATUSES,
             }),
           // @ts-ignore
           input: (props) => inputTag(props, { activity: {} }),

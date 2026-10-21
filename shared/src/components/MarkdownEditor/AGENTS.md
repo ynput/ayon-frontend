@@ -8,7 +8,7 @@ Read this guide before changing anything in this folder, or anything that render
 
 | Consumer | File | Notes |
 | --- | --- | --- |
-| Comment input (activity feed) | `shared/src/containers/Feed/components/CommentInput/CommentInput.tsx` | A new comment has the toolbar and opens menus at the top. Editing a comment uses the floating toolbar and opens menus inline. Uses mentions, media, attachments and the frame-link `/` commands. |
+| Comment input (activity feed) | `shared/src/containers/Feed/components/CommentInput/CommentInput.tsx` | A new comment has the toolbar and opens menus at the top. Editing a comment uses the floating toolbar and opens menus inline. Uses mentions, media, attachments, the frame-link `/` commands and the status action (`hooks/useCommentActions.ts`). |
 | Entity description (details panel) | `shared/src/components/DetailsPanelDetails/DescriptionSection.tsx` | `readOnly` when viewing. Remounted with `key` when editing starts or stops. Mentions come from `hooks/useDescriptionMentions.ts`. Uses `DESCRIPTION_TOOLBAR` (with headings). |
 | Text table cells | `shared/src/containers/ProjectTreeTable/widgets/TextContentWidget.tsx` | `submitOnEnter`. Stops Enter and Escape from bubbling to the table, but the editor handles them first. Mentions come from the `mentionEntity` prop. |
 | Markdown attribute cells | `shared/src/containers/ProjectTreeTable/widgets/MarkdownWidget.tsx` | Dialog editor. |
@@ -24,6 +24,7 @@ Stored markdown is read by the feed renderer, the table cells, the backend (chec
 | --- | --- | --- |
 | Mention | `[label](type:id)`. Only spaces in the id are encoded (`%20`), e.g. `[Sons of thunder](team:Sons%20of%20thunder)`. Legacy `[label](@type:id)` is also read. | `MENTION` in `markdown/transformers.ts`, `nodes/MentionNode.ts` |
 | Mention types | `user team task version folder representation workfile product` | `MENTION_REF_TYPES` in `types.ts` |
+| Action (run on submit) | `[label](type:value)`, like a mention, e.g. `[Approved](status:Approved)`. Spaces and brackets in the value are encoded (`%20`, `%28`, `%29`). Types: `status`. | `ACTION` in `markdown/transformers.ts`, `nodes/ActionNode.ts`, `ACTION_REF_TYPES` and `markdown/actions.ts` |
 | Image or video block | A standalone image line, with the mime type as its title: `![clip.mp4](/api/projects/p/files/id "video/mp4")`. An image inside a line of text stays text. Media still uploading is not written. | `MEDIA`, `nodes/MediaNode.tsx` |
 | YouTube embed | The url on its own line, imported only. A pasted or typed url becomes an embed through `YouTubePlugin`. | `YOUTUBE`, `nodes/YouTubeNode.tsx` |
 | Check list | `* [ ]` / `* [x]`, rewritten from `-` because the backend and the checklist counters look for `* [`. | `blockText` in `markdown/convert.ts` |
@@ -83,7 +84,8 @@ Every place that reads the markdown needs to know about it:
 | `KeyboardPlugin` | Mod+Enter submits. With `submitOnEnter`, Enter submits except in lists and code. Shift+Enter makes a new paragraph line. Escape calls `onEscape`. |
 | `MentionsPlugin` | `@` users and teams, `@@` versions, `@@@` tasks, from a `MentionSource`. `INSERT_MENTION_TRIGGER_COMMAND` is used by the mention buttons. |
 | `MentionEventsPlugin` | `onMentionClick` and `onMentionHover`, delegated from the root. |
-| `SlashCommandPlugin` | The `/` menu: headings, lists, blocks, insert (video, media, attachment), mentions, and custom `commands` (shown first). |
+| `SlashCommandPlugin` | The `/` menu: headings, lists, blocks, insert (video, media, attachment), mentions, and custom `commands` (shown first), then the `editorActions` commands. Once something is typed, the options of actions are matched too (`/approved`). |
+| `ActionsPlugin` | Actions from `editorActions`: the picker opened by `/{type} ` (e.g. `/status appr`), `INSERT_ACTION_COMMAND`, and the icon and colour of each action chip. |
 | `EmojiPlugin` | The `:` picker. Usage is stored in frontend preferences (`emoji/useEmojiUsage.ts`). |
 | `SuggestionMenu` | The shared menu UI for mentions, emoji and `/`. `placement` `inline` (at the caret, flipping above when there's no room below) or `top` (across the editor). |
 | `ToolbarPlugin` | Fixed or floating toolbar. Formatting helpers are in `formatting.ts`. |
@@ -139,6 +141,18 @@ Hosts that listen for keys themselves (table cells, dialogs) must let the editor
 ### `/` commands from the host
 
 Pass `commands: EditorCommand[]` (`types.ts`: `id`, `label`, `icon`, `keywords`, `hint` and `run`). **Memoize them**, because a new array rebuilds the menu. Example: frame linking in `CommentInput` (`frameLinkCommands`), which uses `useDetailsPanelContext().commentFrameLink`. The frame link is stored as activity data (`startFrame`/`endFrame`), never as comment text.
+
+### Actions (`editorActions`)
+
+An action is a side effect of submitting the text, written into the text like a mention so the reader sees it. The only one so far is the status: `/` > Change status (or `/approved`) adds `[Approved](status:Approved)`, and posting the comment sets the status of the feed's entities.
+
+- The editor only stores and shows actions. **Running them is the host's job**: `CommentInput` calls `runActions` from `useCommentActions` after `onSubmit` succeeds, so the status change lands after the comment in the feed. Editing a comment only runs an action whose value changed, and only for the comment's own entity (`entityId`).
+- **One action of each type per text.** Adding one removes the others of its type (`$insertAction`). Pasted or legacy text can still hold several, so readers use `getMarkdownAction`, where the last one wins. Actions inside code are ignored.
+- Pass `editorActions: EditorAction[]` (`types.ts`), **memoized**: a new array rebuilds the `/` menu and restyles every chip. `useScopedStatuses` returns a new array every render, which is why `useCommentActions` memoizes on the status content.
+- The picker is opened by typing `/{type} ` (the "Change status" command types it), so it is a typeahead like mentions and needs no extra state. Its regex is built from the action types.
+- The chip is a token `TextNode` like `MentionNode`, not a decorator. The icon is a `::before` with the Material Symbols font (`data-icon`), and the colour is `--md-action-color`, both set by `ActionsPlugin` from the action options, so a chip loaded before the statuses gets them when they arrive. In an editor without `editorActions` the chip is plain.
+- In the feed, `aTag` renders actions with `ActivityAction` (status icon and colour from the feed's `statuses`). Keep it looking like `.md-action`.
+- To add a type: add it to `ACTION_REF_TYPES`, build its `EditorAction` and run it in `useCommentActions`, and render it in `ActivityAction`.
 
 ### Link labels (`links/getLinkLabel.ts`)
 

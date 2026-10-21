@@ -12,11 +12,16 @@ import {
   type TextNode,
 } from 'lexical'
 import { Icon, type IconType } from '@ynput/ayon-react-components'
-import type { EditorCommand, MentionPlacement, MentionTrigger } from '../types'
+import type { EditorAction, EditorCommand, MentionPlacement, MentionTrigger } from '../types'
 import { toggleBlockFormat } from './formatting'
 import { INSERT_MENTION_TRIGGER_COMMAND } from './MentionsPlugin'
 import { OPEN_VIDEO_PROMPT_COMMAND } from './LinkEditorPlugin'
 import { OPEN_MEDIA_PICKER_COMMAND } from './MediaPlugin'
+import {
+  INSERT_ACTION_COMMAND,
+  OPEN_ACTION_PICKER_COMMAND,
+  filterActionOptions,
+} from './ActionsPlugin'
 import { $isSelectionInCode } from './selectionHelpers'
 import SuggestionMenu from './SuggestionMenu'
 
@@ -27,8 +32,10 @@ interface SlashCommand {
   id: string
   label: string
   icon: IconType
+  // colour of the icon
+  color?: string
   // options of a group are shown together, separated by a divider
-  group: 'custom' | 'headings' | 'lists' | 'blocks' | 'insert' | 'mentions'
+  group: 'custom' | 'actions' | 'headings' | 'lists' | 'blocks' | 'insert' | 'mentions'
   // extra words to find it by
   keywords: string[]
   // the markdown or key shortcut, shown on the right
@@ -55,7 +62,11 @@ interface SlashCommandPluginProps {
   canInsertMedia?: boolean
   // commands of the editor's user, shown first
   customCommands?: EditorCommand[]
+  // actions of the editor's user (ActionsPlugin), after the custom commands
+  actions?: EditorAction[]
 }
+
+const NO_ACTIONS: EditorAction[] = []
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const MOD = isMac ? '⌘' : 'Ctrl+'
@@ -63,7 +74,8 @@ const MOD = isMac ? '⌘' : 'Ctrl+'
 /**
  * Type `/` to insert a block (headings, lists, code, quote...), a video, an attachment or a
  * mention, or run a command of the editor's user (`customCommands`). Typing after the `/` filters
- * the commands.
+ * the commands. Actions (`actions`) have a command that opens their picker, and once something is
+ * typed their options are matched too, so `/approved` sets the status straight away.
  */
 const SlashCommandPlugin = ({
   placement = 'inline',
@@ -72,6 +84,7 @@ const SlashCommandPlugin = ({
   onFiles,
   canInsertMedia,
   customCommands = [],
+  actions = NO_ACTIONS,
 }: SlashCommandPluginProps) => {
   const [editor] = useLexicalComposerContext()
   const [query, setQuery] = useState<string | null>(null)
@@ -85,6 +98,14 @@ const SlashCommandPlugin = ({
         group: 'custom' as const,
         keywords,
         run: () => run(),
+      })),
+      ...actions.map<SlashCommand>(({ type, label, icon, keywords = [] }) => ({
+        id: `action-${type}`,
+        label,
+        icon: icon as IconType,
+        group: 'actions',
+        keywords: [type, ...keywords],
+        run: (e) => e.dispatchCommand(OPEN_ACTION_PICKER_COMMAND, type),
       })),
       {
         id: 'h1',
@@ -220,25 +241,43 @@ const SlashCommandPlugin = ({
       )
 
     return list
-  }, [mentionTriggers.join(), !!onFiles, canInsertMedia, customCommands])
+  }, [mentionTriggers.join(), !!onFiles, canInsertMedia, customCommands, actions])
 
   const options = useMemo(() => {
     if (query === null) return []
     const search = query.toLowerCase()
-    return (
-      commands
-        // words of the label or keywords that start with the search (`ch` is checklist, not attachment)
-        .filter(
-          (command) =>
-            !search ||
-            command.label.toLowerCase().startsWith(search) ||
-            [...command.label.toLowerCase().split(/\s+/), ...command.keywords].some((word) =>
-              word.startsWith(search),
-            ),
+    const matching = commands
+      // words of the label or keywords that start with the search (`ch` is checklist, not attachment)
+      .filter(
+        (command) =>
+          !search ||
+          command.label.toLowerCase().startsWith(search) ||
+          [...command.label.toLowerCase().split(/\s+/), ...command.keywords].some((word) =>
+            word.startsWith(search),
+          ),
+      )
+    // the options of actions, once something is typed (`/approved`), before their commands
+    const actionOptions: SlashCommand[] = !search
+      ? []
+      : actions.flatMap((action) =>
+          filterActionOptions(action.options, search).map((option) => ({
+            id: `action-${action.type}-${option.value}`,
+            label: option.label,
+            icon: (option.icon || action.icon) as IconType,
+            color: option.color,
+            group: 'actions' as const,
+            keywords: [],
+            hint: action.type,
+            run: (e: LexicalEditor) =>
+              e.dispatchCommand(INSERT_ACTION_COMMAND, { type: action.type, value: option.value }),
+          })),
         )
-        .map((command) => new SlashCommandOption(command))
-    )
-  }, [commands, query])
+    const firstAction = matching.findIndex((c) => c.group === 'actions')
+    const insertAt =
+      firstAction !== -1 ? firstAction : matching.filter((c) => c.group === 'custom').length
+    matching.splice(insertAt, 0, ...actionOptions)
+    return matching.map((command) => new SlashCommandOption(command))
+  }, [commands, query, actions])
 
   const triggerFn = useCallback((text: string): MenuTextMatch | null => {
     // a `/` in code is code
@@ -299,7 +338,11 @@ const SlashCommandPlugin = ({
               getGroup={(option) => option.command.group}
               renderOption={({ command }) => (
                 <>
-                  <Icon icon={command.icon} className="image" />
+                  <Icon
+                    icon={command.icon}
+                    className="image"
+                    style={command.color ? { color: command.color } : undefined}
+                  />
                   <span className="label">{command.label}</span>
                   {command.hint && <span className="suffix hint">{command.hint}</span>}
                 </>

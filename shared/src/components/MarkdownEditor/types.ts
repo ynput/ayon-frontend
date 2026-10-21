@@ -141,6 +141,44 @@ export interface EditorCommand {
   run: () => void
 }
 
+// Actions run when a comment is submitted, stored in markdown like mentions as
+// `[label](type:value)`, e.g. `[Approved](status:Approved)`
+export const ACTION_REF_TYPES = ['status'] as const
+export type ActionRefType = (typeof ACTION_REF_TYPES)[number]
+
+export interface EditorActionOption {
+  // written to markdown, e.g. the status name
+  value: string
+  label: string
+  icon?: string
+  color?: string
+  // shown on the right of the option, e.g. "Current"
+  suffix?: string
+}
+
+// An action that can be added to the text, e.g. change the status when the comment is posted.
+// There is one action of each type per text: adding another replaces it.
+export interface EditorAction {
+  type: ActionRefType
+  // the `/` command that opens the picker, e.g. "Change status"
+  label: string
+  icon: string
+  // extra words to find the command by
+  keywords?: string[]
+  // shown in the picker header
+  title?: string
+  // plural used in the "No ... found" message, e.g. statuses
+  noun?: string
+  options: EditorActionOption[]
+}
+
+// An action found in markdown (see `getMarkdownActions`)
+export interface MarkdownAction {
+  type: ActionRefType
+  value: string
+  label: string
+}
+
 export interface MarkdownEditorHandle {
   // the lexical editor, e.g. to dispatch commands
   getEditor: () => LexicalEditor
