@@ -9,6 +9,7 @@ import {
 import { getPlatformShortcutKey, KeyMode, buildFolderHierarchy } from '@shared/util'
 import { parseProjectFolderRowId } from '@containers/ProjectsList/buildProjectsTableData.ts'
 import { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
+import { buildShowArchivedMenuItem } from '@shared/components'
 
 export type Hidden = {
   search?: boolean
@@ -389,12 +390,10 @@ const useProjectsListMenuItems = ({
           hidden: userLevel < 500 || isSelectedRowFolder,
         },
         {
-          id: 'show-archived',
-          label: 'Show archived',
-          icon: 'inventory_2',
-          [command ? 'command' : 'onClick']: onShowArchivedToggle,
-          selected: showArchived,
-          active: showArchived,
+          ...buildShowArchivedMenuItem({
+            showArchived,
+            onToggle: () => onShowArchivedToggle?.(),
+          }),
           hidden: command || userLevel < 500, // hide on context menu
         },
         {

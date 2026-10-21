@@ -2,7 +2,7 @@ import { BorderedSection, InputSwitch, InputText } from '@ynput/ayon-react-compo
 import React, { useMemo } from 'react'
 import { SplitterPanel } from 'primereact/splitter'
 import { format, isValid } from 'date-fns'
-import BundlesAddonList from './BundlesAddonList'
+import BundleAddonsTable from './BundleAddonsTable'
 import * as BundleStyled from './Bundles.styled'
 import * as Styled from './BundleForm.styled'
 import InstallerSelector from './InstallerSelector'
@@ -203,11 +203,11 @@ const BundleForm: React.FC<BundleFormProps> = ({
       <SplitterPanel size={65} style={{ minWidth: 400 }}>
         <Styled.AddonsPanel>
           <Styled.AddonsHeader>
-            {isNew ? addonTools : <Styled.AddonsTitle>{formData.name}</Styled.AddonsTitle>}
+            {isNew ? addonTools : <Styled.AddonsTitle>Bundle addons</Styled.AddonsTitle>}
             <AddonSearchInput />
           </Styled.AddonsHeader>
           <Styled.AddonsList>
-            <BundlesAddonList
+            <BundleAddonsTable
               readOnly={!isNew}
               {...{ formData, setFormData }}
               setSelected={setSelectedAddons}

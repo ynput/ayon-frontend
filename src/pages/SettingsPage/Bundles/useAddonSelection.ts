@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 type AddonLike = { name: string }
-type TableRef = { getTable: () => HTMLElement | null }
+type TableRef = { getTable: () => HTMLElement | null; scrollToAddon?: (name: string) => void }
 
 function useAddonSelection<T extends AddonLike>(
   addons: T[],
@@ -16,6 +16,12 @@ function useAddonSelection<T extends AddonLike>(
     if (addon) {
       const foundIndex = addons.findIndex((a) => a.name === addon.name)
       setAddons([addon])
+
+      // virtualized tables scroll themselves
+      if (addonListRef?.current?.scrollToAddon) {
+        addonListRef.current.scrollToAddon(addon.name)
+        return
+      }
 
       const tableEl = addonListRef?.current?.getTable()
 

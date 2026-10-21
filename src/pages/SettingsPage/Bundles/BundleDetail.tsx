@@ -97,7 +97,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
           // Inherited addons are removed upon saving server-side, so we can
           // keep them in formData safely
           //
-          // BundlesAddonList shows inherited addons differently
+          // BundleAddonsTable shows inherited addons differently
           // ATM this does not support inheriting from the staging bundle as we'd need
           // an additional switch somewhere to select the enviroment.
           for (const addon of addons) {

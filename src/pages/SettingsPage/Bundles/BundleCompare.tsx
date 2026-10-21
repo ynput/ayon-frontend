@@ -1,9 +1,11 @@
-import { Panel, Section } from '@ynput/ayon-react-components'
-import React, { useRef, useState } from 'react'
-import BundlesAddonList from './BundlesAddonList'
-import useScrollSync from '@hooks/useScrollSync'
-import { DataTableSortEvent } from 'primereact/datatable'
-import { Addon } from '@pages/SettingsPage/Bundles/types.ts'
+import React, { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { CellContext, ColumnDef, createColumnHelper } from '@tanstack/react-table'
+import { ListTable, type ListTableRowContextMenuBuilder } from '@shared/containers/ListTable'
+import { useAddonSearchContext } from '@pages/SettingsPage/Bundles/context/addon-search'
+import { AddonSearchInput } from './AddonSearchInput'
+import * as Styled from './BundleForm.styled'
+import type { Addon } from './types'
 
 type Bundle = {
   name: string
@@ -16,59 +18,147 @@ type BundleCompareProps = {
   addons: Addon[]
 }
 
-const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) => {
-  // for each bundle, in addons check if the same addon has a different version in another bundle
-  // if so, set a flag on the addon to show it's different
-  const diffAddonVersions: string[] = []
-  const [sortField, setSortField] = useState<string | null>(null)
-  const [sortOrder, setSortOrder] = useState<0 | 1 | -1 | null | undefined>(null)
-  const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons)
+type CompareRow = {
+  id: string
+  title: string
+  // version per bundle name, missing when the addon is not in that bundle
+  versions: Record<string, string | null | undefined>
+  differs: boolean
+  isInstaller?: boolean
+}
 
-  addons.forEach(({ name }) => {
-    // from addons get all the versions of that addon
-    const versions = bundlesAddons.map((addonMap) => addonMap[name])
-    // check to see if all the versions are the same
-    const allSame = versions.every((v) => v === versions[0])
+const INSTALLER_ROW_ID = '__installer__'
 
-    if (!allSame) {
-      diffAddonVersions.push(name)
-    }
-  })
+const columnHelper = createColumnHelper<CompareRow>()
 
-  const [selectedAddons, setSelectedAddons] = useState<any[]>([])
-  const addonListRefs = useRef<any[]>([])
+// ListTable sizes columns with css variables named after the column id,
+// so bundle names (dots) can't be used as ids
+const bundleColumnId = (index: number) => `bundle_${index}`
 
-  const handleRef = (index: number) => (ref: any) => {
-    addonListRefs.current[index] = ref
-  }
-
-  useScrollSync(addonListRefs as any, [bundles])
-  const handleSort = (e: DataTableSortEvent) => {
-    setSortOrder(e.sortOrder)
-    setSortField(e.sortField)
-
-  }
+// stable cell component, see BundleAddonsTableContext for why
+const CompareVersionCell = ({ getValue, row }: CellContext<CompareRow, any>) => {
+  const version = getValue() as string | null | undefined
   return (
-    <Section direction="row" style={{ alignItems: 'flex-start', overflow: 'auto' }}>
-      {bundles.map((bundle, index) => (
-        <Panel key={bundle.name} style={{ overflow: 'hidden', height: '100%' }}>
-          <h2>{bundle.name}</h2>
-          <span>Installer: {bundle.installerVersion}</span>
-          <BundlesAddonList
-            readOnly
-            formData={bundle}
-            setFormData={() => {}}
-            setSelected={setSelectedAddons}
-            selected={selectedAddons}
-            ref={handleRef(index)}
-            diffAddonVersions={diffAddonVersions}
-            handleSort={handleSort}
-            sortOrder={sortOrder}
-            sortField={sortField}
+    <Styled.CompareVersion $differs={row.original.differs} $missing={!version}>
+      {version || 'NONE'}
+    </Styled.CompareVersion>
+  )
+}
+
+const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) => {
+  const navigate = useNavigate()
+  const { resetSearch, search } = useAddonSearchContext()
+  const [selected, setSelected] = useState<string[]>([])
+
+  const rows = useMemo<CompareRow[]>(() => {
+    const toRow = (
+      id: string,
+      title: string,
+      getVersion: (bundle: Bundle) => string | null | undefined,
+      isInstaller?: boolean,
+    ): CompareRow => {
+      const versions = Object.fromEntries(bundles.map((b) => [b.name, getVersion(b)]))
+      const values = Object.values(versions).map((v) => v || null)
+      return {
+        id,
+        title,
+        versions,
+        differs: values.some((v) => v !== values[0]),
+        isInstaller,
+      }
+    }
+
+    const addonRows = addons
+      // only addons that are in at least one of the compared bundles
+      .filter((addon) => bundles.some((b) => b.addons?.[addon.name]))
+      .map((addon) => toRow(addon.name, addon.title || addon.name, (b) => b.addons?.[addon.name]))
+      .sort((a, b) => a.title.localeCompare(b.title))
+
+    const installerRow = toRow(INSTALLER_ROW_ID, 'Installer', (b) => b.installerVersion, true)
+    return search ? addonRows : [installerRow, ...addonRows]
+  }, [bundles, addons, search])
+
+  const columns = useMemo<ColumnDef<CompareRow, any>[]>(
+    () => [
+      columnHelper.accessor('title', { id: 'title', header: 'Addon', size: 180 }),
+      ...bundles.map((bundle, index) =>
+        columnHelper.accessor((row) => row.versions[bundle.name], {
+          id: bundleColumnId(index),
+          header: bundle.name,
+          size: 220,
+          enableSorting: false,
+          meta: { listTableCustomCell: true },
+          cell: CompareVersionCell,
+        }),
+      ),
+    ],
+    [bundles],
+  )
+
+  const columnVisibility = useMemo(
+    () => ({
+      title: true,
+      ...Object.fromEntries(bundles.map((_b, index) => [bundleColumnId(index), true])),
+    }),
+    [bundles],
+  )
+
+  const rowContextMenuBuilders = useMemo<ListTableRowContextMenuBuilder<CompareRow>[]>(
+    () => [
+      (_e, { row }) =>
+        row.original.isInstaller
+          ? undefined
+          : {
+              label: 'View in Market',
+              icon: 'store',
+              command: () => navigate(`/market/?selected=${row.original.id}`),
+            },
+    ],
+    [navigate],
+  )
+
+  const differCount = rows.filter((row) => row.differs).length
+
+  return (
+    <Styled.AddonsPanel>
+      <Styled.AddonsHeader>
+        <Styled.AddonsTitle>
+          Compare bundles
+          {differCount > 0 && (
+            <Styled.CompareSummary>
+              {differCount} difference{differCount !== 1 ? 's' : ''}
+            </Styled.CompareSummary>
+          )}
+        </Styled.AddonsTitle>
+        <AddonSearchInput />
+      </Styled.AddonsHeader>
+      <Styled.AddonsList>
+        <Styled.AddonsTableWrapper>
+          <ListTable<CompareRow>
+            data={rows}
+            columns={columns}
+            getRowId={(row) => row.id}
+            selectedRows={selected}
+            onSelectedRowsChange={setSelected}
+            multiSelection
+            rowContextMenuBuilders={rowContextMenuBuilders}
+            onUpdateRow={() => {}}
+            editable={false}
+            enableExpanding={false}
+            defaultColumnVisibility={columnVisibility}
+            enableColumnResizing
           />
-        </Panel>
-      ))}
-    </Section>
+          {search && (
+            <Styled.SearchHintText>
+              <span>Showing addons matching the search,</span>
+              <Styled.SearchHintLink onClick={resetSearch}>
+                remove search filter
+              </Styled.SearchHintLink>
+            </Styled.SearchHintText>
+          )}
+        </Styled.AddonsTableWrapper>
+      </Styled.AddonsList>
+    </Styled.AddonsPanel>
   )
 }
 

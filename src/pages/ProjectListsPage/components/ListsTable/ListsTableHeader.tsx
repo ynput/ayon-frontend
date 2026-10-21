@@ -6,6 +6,7 @@ import { FC, useMemo, useRef } from 'react'
 import styled from 'styled-components'
 import ListsFiltersBar from './ListsFiltersBar'
 import {
+  buildShowArchivedMenuItem,
   buildSortMenuItem,
   Menu,
   MenuContainer,
@@ -293,13 +294,8 @@ const ListsTableHeader: FC<ListsTableHeaderProps> = ({
       : []),
     { id: 'divider' },
     {
-      id: 'show-archived',
-      label: 'Show archived',
-      icon: 'inventory_2',
-      onClick: () => setShowArchived(!showArchived),
+      ...buildShowArchivedMenuItem({ showArchived, onToggle: setShowArchived }),
       isPinned: false,
-      selected: showArchived,
-      active: showArchived,
     },
     ...(!isReview
       ? [

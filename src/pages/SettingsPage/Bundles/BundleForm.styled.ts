@@ -57,6 +57,59 @@ export const AddonsList = styled.div`
   min-height: 0;
 `
 
+export const AddonsTableWrapper = styled.div`
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+
+  & > *:first-child {
+    flex: 1;
+    min-height: 0;
+    padding: 0;
+    /* without padding the last column's resize handle pokes past the edge */
+    overflow-x: hidden;
+  }
+`
+
+// version dropdown blends into the row like the details panel enum fields:
+// no box, the chevron marks which versions are editable
+export const AddonCell = styled.div`
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: visible !important;
+
+  /* plain text versions line up with the dropdown value */
+  & > span:first-child {
+    padding-left: 8px;
+  }
+
+  /* the version column is the last one and grows, keep the chevron near the value */
+  .dropdown {
+    height: 28px !important;
+    max-width: 200px;
+  }
+
+  .dropdown,
+  .dropdown .button,
+  .dropdown .template-value {
+    background-color: transparent;
+    border: none;
+    outline: none;
+  }
+
+  /* same as the details panel fields: a box appears on hover, one step above the row hover */
+  .dropdown .button {
+    border-radius: 4px;
+    padding: 0 4px;
+
+    &:hover {
+      background-color: var(--md-sys-color-surface-container-high-hover);
+    }
+  }
+`
+
 // same stack as the entity details panel
 export const DetailsCards = styled.div`
   display: flex;
@@ -136,4 +189,24 @@ export const SearchHintLink = styled.a`
   cursor: pointer;
   text-decoration: underline;
   color: inherit;
+`
+
+export const CompareSummary = styled.span`
+  margin-left: 8px;
+  color: var(--md-custom-color-warning);
+  ${theme.labelMedium}
+`
+
+// a version that differs between the compared bundles stands out
+export const CompareVersion = styled.span<{ $differs?: boolean; $missing?: boolean }>`
+  padding-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: ${({ $differs, $missing }) =>
+    $differs
+      ? 'var(--md-custom-color-warning)'
+      : $missing
+      ? 'var(--md-sys-color-outline)'
+      : 'inherit'};
 `

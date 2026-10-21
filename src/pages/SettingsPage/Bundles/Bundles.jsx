@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import BundleList from './BundleList'
+import BundlesTable from './BundlesTable/BundlesTable'
 import BundleDetail from './BundleDetail'
-import { Button, InputSwitch, Section } from '@ynput/ayon-react-components'
+import { Button, Section } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
 import { useListBundlesQuery } from '@shared/api'
 import { useUpdateBundleMutation, bundlesQueries } from '@shared/api'
@@ -466,35 +466,26 @@ const Bundles = () => {
                   <span className="large">Upload Dependency Package</span>
                   <span className="small">Package</span>
                 </Button>
-                <span style={{ whiteSpace: 'nowrap' }} className="large">
-                  Archived
-                </span>
-                <InputSwitch
-                  checked={showArchived}
-                  onChange={(e) => setShowArchived(e.target.checked)}
-                />
-                <span
-                  style={{ whiteSpace: 'nowrap' }}
-                  className="large"
-                  data-tooltip={'Show per-project bundles'}
-                >
-                  Project
-                </span>
-                <InputSwitch
-                  checked={showProject}
-                  onChange={(e) => setShowProject(e.target.checked)}
-                />
               </Styled.MainToolbar>
-              <BundleList
+              <BundlesTable
                 selectedBundles={selectedBundles}
                 onBundleSelect={handleBundleSelect}
                 bundleList={bundleList}
                 isLoading={isLoading}
+                onNewBundle={handleNewBundleStart}
                 onDuplicate={handleDuplicateBundle}
                 toggleBundleStatus={toggleBundleStatus}
-                errorMessage={!isFetching && isError && error?.data?.traceback}
+                errorMessage={
+                  !isFetching && isError
+                    ? error?.data?.traceback || 'Error loading bundles'
+                    : undefined
+                }
                 developerMode={developerMode}
                 onCopySettings={handleCopySettingsFrom}
+                showArchived={showArchived}
+                setShowArchived={setShowArchived}
+                showProject={showProject}
+                setShowProject={setShowProject}
               />
             </Section>
           </SplitterPanel>
