@@ -382,12 +382,20 @@ const CommentInput: FC<CommentInputProps> = ({
               suggestions: mentionSuggestionsData,
               project: { productTypes },
               taskTypes: projectInfo?.taskTypes,
+              folderTypes: project?.folderTypes,
               search: mentionSearch,
             }),
             // keep the picker short
             limit: 5,
           },
-    [isGuest, mentionSuggestionsData, productTypes, projectInfo?.taskTypes, mentionSearch],
+    [
+      isGuest,
+      mentionSuggestionsData,
+      productTypes,
+      projectInfo?.taskTypes,
+      project?.folderTypes,
+      mentionSearch,
+    ],
   )
 
   const handleMentionClick = ({ type, id }: { type: string; id: string }) => {
