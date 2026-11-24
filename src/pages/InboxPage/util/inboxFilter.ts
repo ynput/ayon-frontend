@@ -151,6 +151,7 @@ const INBOX_ACTIVITY_TYPES: Record<string, string[]> = {
     'status.change',
     'assignee.add',
     'assignee.remove',
+    'watch',
     'attrib.change',
     'tags.change',
     'subtype.change',
