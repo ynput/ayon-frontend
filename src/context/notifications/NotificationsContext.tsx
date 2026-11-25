@@ -8,9 +8,18 @@ import { Icon } from '@ynput/ayon-react-components'
 import { useAppSelector } from '@state/store'
 import { NotificationsContext } from './NotificationsContextInstance'
 import type { SendNotificationOptions } from './NotificationsContextInstance'
+import { getNotificationTitle } from './notificationTitle'
+import type { NotificationEntity } from './notificationTitle'
 
 type InboxNotificationMessage = {
-  summary?: { isImportant?: boolean; desktopEnabled?: boolean }
+  project?: string | null
+  summary?: {
+    isImportant?: boolean
+    desktopEnabled?: boolean
+    // where it happened, from servers that say it
+    origin?: NotificationEntity
+    parents?: NotificationEntity[]
+  }
   description: string
 }
 
@@ -88,7 +97,7 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
     (_topic: string, message: InboxNotificationMessage) => {
       // the server can decide for this user (desktopEnabled), by default
       // only important messages are shown
-      const { isImportant = false, desktopEnabled } = message.summary || {}
+      const { isImportant = false, desktopEnabled, origin, parents } = message.summary || {}
       if (!(desktopEnabled ?? isImportant)) return
 
       const link = isImportant ? '/inbox/important' : '/inbox/other'
@@ -103,7 +112,7 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
 
       // remove markdown from the message description
       const body = RemoveMarkdown(message?.description)
-      const title = 'New AYON message'
+      const title = getNotificationTitle(message.project, origin, parents)
 
       // check if window is already focused
       // show a toast instead of a desktop notification
@@ -113,8 +122,16 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
           icon: <Icon icon={'mark_email_unread'} />,
         }
 
+        const content = (
+          <>
+            <strong>{title}</strong>
+            <br />
+            {body}
+          </>
+        )
+
         if (toastId.current === null || !toast.isActive(toastId.current)) {
-          toastId.current = toast.info(body, toastConfig)
+          toastId.current = toast.info(content, toastConfig)
         } else {
           // update the toast message instead
           toast.update(toastId.current, toastConfig)
