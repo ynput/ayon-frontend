@@ -6,6 +6,9 @@ export const NavBar = styled.nav`
      .secondary class, which fills it) */
   background-color: transparent;
   padding: 6px 8px 0;
+  /* the line the tabs stand on, across the page: inside the bar's bottom edge, where the active
+     tab's underline covers it */
+  box-shadow: inset 0 -1px 0 0 var(--md-sys-color-outline-variant);
   display: flex;
   align-items: center;
   gap: var(--base-gap-small);
@@ -120,7 +123,7 @@ export const NavItem = styled.li`
       }
     }
 
-    /* the active tab is underlined in the accent colour */
+    /* the active tab is underlined in the accent colour, on the navbar's line */
     &.active {
       box-shadow: inset 0 -2px 0 0 var(--md-sys-color-primary);
 
