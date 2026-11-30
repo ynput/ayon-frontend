@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { ContributionView, prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { AddonSettingsContext, Contribution } from '@ynput/ayon-addon'
 import { Spacer, Toolbar } from '@ynput/ayon-react-components'
+import type { IconType } from '@ynput/ayon-react-components'
 import { PanelAddonTab, TabbedPanel } from '@shared/components'
 import type { TabbedPanelTab } from '@shared/components'
 import * as Styled from './AddonSettingsSlots.styled'
@@ -118,7 +119,7 @@ export const AddonSettingsSidePanel = ({
         (tab): TabbedPanelTab => ({
           id: tab.key,
           label: tab.label,
-          icon: tab.icon,
+          icon: tab.icon as IconType,
           header: false,
           render: () => <PanelAddonTab key={tab.key} contribution={tab} context={context} />,
         }),
