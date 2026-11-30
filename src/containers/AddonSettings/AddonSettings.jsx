@@ -55,7 +55,11 @@ import { projectBundleFromName } from '../../components/PerProjectBundleConfig/P
 import { useSessionStorage, readSessionStorage, writeSessionStorage } from '@shared/hooks'
 import { SETTINGS_VARIANT_KEY } from './settingsVariant'
 import { InfoMessage } from '@shared/components'
-import { AddonSettingsHistory, useAddonSettingsHistory } from './AddonSettingsHistory'
+import {
+  AddonSettingsSections,
+  AddonSettingsSidePanel,
+  useAddonSettingsSlots,
+} from './AddonSettingsSlots'
 
 /*
  * key is {addonName}|{addonVersion}|{variant}|{siteId}|{projectKey}
@@ -103,6 +107,14 @@ const isChildPath = (childPath, parentPath) => {
   }
   return true
 }
+
+// an addon as the slots get it (@ynput/ayon-addon AddonSettingsAddon)
+const toSlotAddon = ({ name, version, variant, title }) => ({
+  name,
+  version,
+  variant,
+  title: title || name,
+})
 
 const AddonSettings = ({ projectName, showSites = false, bypassPermissions = false }) => {
   const isUser = useSelector((state) => state.user.data.isUser)
@@ -190,17 +202,19 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     return storedBundle
   }, [storedBundle, devBundles, isDeveloper])
 
+  // every addon the list on the left shows, selected or not
+  const [listedAddons, setListedAddons] = useState([])
   const shownAddons = useMemo(
     () => selectedAddons.filter((addon) => !addon.isBroken).reverse(),
     [selectedAddons],
   )
-  // site settings have no history
-  const histories = useAddonSettingsHistory(showSites, shownAddons.length > 0)
+  // what addons add to the editor; site settings have none
+  const addonSlots = useAddonSettingsSlots(showSites, shownAddons.length > 0)
 
-  // what the history reads and changes of the editor, through functions that never change
+  // what the addons' sections and tabs read and changes of the editor, through functions that never change
   const editor = useRef(null)
   const settingMenus = useRef(new Set())
-  const [historyActions] = useState(() => {
+  const [slotActions] = useState(() => {
     const keyOf = (addonName) => {
       const addon = editor.current.addons.find((a) => a.name === addonName)
       return (
@@ -214,6 +228,10 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       return next
     }
     return {
+      selectAddons: (addonNames) => {
+        const { listedAddons, onSelectAddon } = editor.current
+        onSelectAddon(listedAddons.filter((addon) => addonNames.includes(addon.name)))
+      },
       focusSetting: (addonName, path) => {
         const addon = editor.current.addons.find((a) => a.name === addonName)
         if (!addon) return
@@ -396,6 +414,14 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setUnpinnedKeys({})
     reloadAddons(keys)
   } // end of onDismissChanges
+
+  const onClearAllChanges = () =>
+    confirmDialog({
+      header: 'Clear all changes',
+      message: <p>All unsaved changes will be lost. Are you sure you want to proceed?</p>,
+      accept: onRevertAllChanges,
+      reject: () => {},
+    })
 
   const onRevertChange = (keysToRevert) => {
     // keys to revert is a dict {addonKey: [ [path, to, change1], [path, to, change2] ]}
@@ -726,23 +752,20 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     changedKeys,
     unpinnedKeys,
     onRevertChange,
+    listedAddons,
   }
-  const historyAddons = useMemo(
-    () =>
-      shownAddons.map(({ name, version, variant, title }) => ({
-        name,
-        version,
-        variant,
-        title: title || name,
-      })),
-    [shownAddons],
+  const slotAddons = useMemo(() => shownAddons.map(toSlotAddon), [shownAddons])
+  const slotListedAddons = useMemo(
+    () => listedAddons.filter((addon) => !addon.isBroken).map(toSlotAddon),
+    [listedAddons],
   )
   const selectedAddonName = currentSelection?.path?.length
     ? currentSelection.addonString.split('@')[0]
     : null
+  // a new object on every click, also of the same setting, so a slot can react to the click
   const selectedSetting = useMemo(
     () => selectedAddonName && { addonName: selectedAddonName, path: currentSelection.path },
-    [selectedAddonName, currentSelection?.path],
+    [selectedAddonName, currentSelection],
   )
   // a new object only when the paths change: the editor replaces changedKeys on every edit
   const changedPathsJson = JSON.stringify(
@@ -756,10 +779,11 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     ),
   )
   const changedPaths = useMemo(() => JSON.parse(changedPathsJson), [changedPathsJson])
-  const historyContext = useMemo(
+  const slotContext = useMemo(
     () => ({
-      ...historyActions,
-      addons: historyAddons,
+      ...slotActions,
+      addons: slotAddons,
+      listedAddons: slotListedAddons,
       projectName: projectName || null,
       schemas: addonSchemas,
       selected: selectedSetting,
@@ -767,14 +791,19 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       changedPaths,
     }),
     [
-      historyActions,
-      historyAddons,
+      slotActions,
+      slotAddons,
+      slotListedAddons,
       projectName,
       addonSchemas,
       selectedSetting,
       canCommit,
       changedPaths,
     ],
+  )
+
+  const changesTable = (
+    <SettingsChangesTable changes={changedKeys} unpins={unpinnedKeys} onRevert={onRevertChange} />
   )
 
   const addonListHeader = useMemo(() => {
@@ -825,11 +854,10 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const commitToolbar = useMemo(
     () => (
       <>
-        <Spacer />
         <Button
-          label="Clear"
-          icon="clear"
-          onClick={onRevertAllChanges}
+          label="Clear all"
+          icon="delete"
+          onClick={onClearAllChanges}
           disabled={!canCommit}
           data-tooltip="Clear all changes"
           style={{ flexShrink: 0 }}
@@ -851,7 +879,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         />
       </>
     ),
-    [onRevertAllChanges, onSave, canCommit],
+    [onClearAllChanges, onSave, canCommit],
   )
 
   const onSelectAddon = (newSelection) => {
@@ -865,6 +893,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setSelectedAddons(newSelection)
     setCurrentSelection(null)
   }
+  editor.current.onSelectAddon = onSelectAddon
 
   const onUpdateAddonSchema = (addonName, schema) => {
     // TODO: Rewrite this to not rely on `settings` in addon settings list
@@ -899,9 +928,17 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }
 
   return (
-    <Splitter layout="horizontal" style={{ width: '100%', height: '100%' }}>
-      <SplitterPanel size={80} style={{ display: 'flex', flexDirection: 'row', gap: 8 }}>
-        <Section className="standard-rows" style={{ maxWidth: 400, minWidth: 400 }}>
+    <Splitter
+      layout="horizontal"
+      style={{ width: '100%', height: '100%' }}
+      stateKey="addon-settings-splitter"
+    >
+      <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
+        {/* the variant buttons shorten their labels by its width (VariantSelector) */}
+        <Section
+          className="standard-rows"
+          style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
+        >
           {addonListHeader}
           {showCopySettings && (
             <CopySettingsDialog
@@ -944,6 +981,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             projectName={projectName}
             siteSettings={showSites}
             onContextMenu={showAddonListContextMenu}
+            onAddonsChange={setListedAddons}
           />
 
           {showSites && (
@@ -955,7 +993,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             />
           )}
         </Section>
-
+      </SplitterPanel>
+      <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
         <Section className={showHelp && 'settings-help-visible'}>
           <SettingsListHeader
             addonsData={selectedAddons || []}
@@ -975,7 +1014,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               setFilterKeys(filterKeys)
             }}
           />
-          <AddonSettingsHistory histories={histories} piece="timeline" context={historyContext} />
+          <AddonSettingsSections sections={addonSlots.sections} context={slotContext} />
           <Section style={{ position: 'relative' }}>
             {showSites && !ayonClient.settings.sites.length ? (
               <EmptyPlaceholder
@@ -1084,16 +1123,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       </SplitterPanel>
       <SplitterPanel size={20} style={{ minWidth: 240 }}>
         <Section wrap>
-          <Toolbar>{commitToolbar}</Toolbar>
-          <AddonSettingsHistory histories={histories} piece="sidebar" context={historyContext} />
-          {/* the history takes the place of the unsaved changes while there are none */}
-          {(canCommit || !histories.length) && (
-            <SettingsChangesTable
-              changes={changedKeys}
-              unpins={unpinnedKeys}
-              onRevert={onRevertChange}
-            />
-          )}
+          <AddonSettingsSidePanel
+            tabs={addonSlots.tabs}
+            context={slotContext}
+            hasChanges={canCommit}
+            toolbar={commitToolbar}
+            changes={changesTable}
+          />
           {/*}
           <ScrollPanel className="transparent nopad" style={{ flexGrow: 1 }}>
             <pre style={{ whiteSpace: 'pre-wrap' }}>{JSON.stringify(localData, null, 2)}</pre>

@@ -1472,25 +1472,27 @@ profileSection({
 })
 ```
 
-### `addonSettings.history`: `addonSettingsHistory`
+### `addonSettings.section`: `addonSettingsSection`
 
-The history of the addon settings in the settings editor (Studio settings, Project settings), for the addons the editor shows: `timeline` above the settings, `sidebar` in the right column, where the unsaved changes are. While there are no unsaved changes, the sidebar takes their place; with unsaved changes, it shows above them. Both load when the editor shows an addon. Site settings have no history, so it doesn't show there. Loads: first shown.
+A section above the settings in the settings editor (Studio settings, Project settings), for the addons the editor shows, full width. `component` loads when the editor shows an addon. Site settings have none. Loads: first shown.
 
 | Description field | Type | |
 |---|---|---|
-| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `id` (required) | `string` | unique among the addon's sections |
 | `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
-| `slot` (required) | `'addonSettings.history'` | the slot this is rendered in |
+| `slot` (required) | `'addonSettings.section'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
-| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `listedAddons` (required) | `AddonSettingsAddon[]` | every addon the editor lists for the bundle, selected or not |
 | `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
 | `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
-| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor |
-| `hasChanges` (required) | `boolean` | the editor has unsaved changes; they show below the sidebar |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
 | `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `selectAddons` (required) | `(addonNames: string[]) => void` | shows these addons (of `listedAddons`) in the editor, in place of the ones it shows |
 | `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
 | `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
 | `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
@@ -1498,15 +1500,58 @@ The history of the addon settings in the settings editor (Studio settings, Proje
 | `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
 | `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
 
-Pieces: `timeline`, `sidebar`.
+Pieces: `component`.
 
 Example (what developer mode's Show slots renders here):
 
 ```ts
-addonSettingsHistory({
+addonSettingsSection({
   id: 'example',
-  timeline: () => import('./Timeline'),
-  sidebar: () => import('./Sidebar'),
+  component: () => import('./Component'),
+})
+```
+
+### `addonSettings.tab`: `addonSettingsTab`
+
+A tab in the settings editor's side panel (Studio settings, Project settings), before AYON's own "Changes" tab (the unsaved changes). Without addon tabs the panel shows the changes alone, as before. Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `component` loads when the tab is first opened. Site settings have none. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+| `id` (required) | `string` | the tab id is `<addon>.<id>` |
+| `label` (required) | `string` | the title of the tab's header, and the tab button's tooltip unless `tooltip` is set |
+| `tooltip` | `string \| undefined` | the tab button's tooltip; the label when not set |
+| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'addonSettings.tab'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `listedAddons` (required) | `AddonSettingsAddon[]` | every addon the editor lists for the bundle, selected or not |
+| `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
+| `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `selectAddons` (required) | `(addonNames: string[]) => void` | shows these addons (of `listedAddons`) in the editor, in place of the ones it shows |
+| `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
+| `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
+| `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
+| `revertChange` (required) | `(addonName: string, path: string[]) => void` | drops the unsaved change of a setting, and of the settings below it |
+| `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
+| `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+addonSettingsTab({
+  id: 'example',
+  label: 'Example tab',
+  icon: 'extension',
+  component: () => import('./Component'),
 })
 ```
 

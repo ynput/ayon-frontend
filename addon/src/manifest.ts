@@ -8,7 +8,8 @@ export type { AddonManifest, CommonMeta, ContributionFields, ContributionInput }
 export { EXPOSURE } from './exposure'
 export type { SlotDeclaration } from './slots'
 export {
-  addonSettingsHistory,
+  addonSettingsSection,
+  addonSettingsTab,
   appService,
   bundlesHistory,
   detailsPanelMenuItem,

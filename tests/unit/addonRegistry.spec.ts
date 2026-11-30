@@ -232,19 +232,20 @@ test('profile sections need a title and check powerFeature', () => {
   )
 })
 
-test('settings histories need a timeline and a sidebar and check powerFeature', () => {
-  const history = { slot: 'addonSettings.history', timeline: loader, sidebar: loader }
+test('settings sections and tabs need a component and check powerFeature', () => {
+  const section = { slot: 'addonSettings.section', component: loader }
+  const tab = { slot: 'addonSettings.tab', label: 'History', icon: 'history', component: loader }
   const { contributions, skipped } = checkManifest(addon, {
     contributes: [
-      { ...history, id: 'history' },
-      { ...history, id: 'power', powerFeature: true },
-      { ...history, id: 'noTimeline', timeline: undefined },
-      { ...history, id: 'noSidebar', sidebar: undefined },
-      { ...history, id: 'badPower', powerFeature: 'yes' },
+      { ...section, id: 'section' },
+      { ...section, id: 'noComponent', component: undefined },
+      { ...tab, id: 'tab', powerFeature: true },
+      { ...tab, id: 'noLabel', label: undefined },
+      { ...tab, id: 'badPower', powerFeature: 'yes' },
     ],
   })
-  expect(contributions.map((c) => c.key)).toEqual(['my-addon.history', 'my-addon.power'])
-  expect(skipped.map((s) => s.id)).toEqual(['noTimeline', 'noSidebar', 'badPower'])
+  expect(contributions.map((c) => c.key)).toEqual(['my-addon.section', 'my-addon.tab'])
+  expect(skipped.map((s) => s.id)).toEqual(['noComponent', 'noLabel', 'badPower'])
 })
 
 test('bundles histories need a component and check powerFeature', () => {

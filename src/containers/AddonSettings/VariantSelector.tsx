@@ -4,11 +4,42 @@ import styled from 'styled-components'
 import { useListBundlesQuery } from '@shared/api'
 import { toast } from 'react-toastify'
 
+// The labels shorten when the addon list (the `addon-list` container) is narrow:
+// Production, Staging, Dev, then Prod, Stage, Dev, then P, S, D
 const ButtonContainer = styled.div`
   display: flex;
   flex-direction: row;
   gap: 6px;
+
+  .short,
+  .letter {
+    display: none;
+  }
+
+  @container addon-list (max-width: 310px) {
+    .full {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
+  }
+
+  @container addon-list (max-width: 250px) {
+    .short {
+      display: none;
+    }
+    .letter {
+      display: inline;
+    }
+  }
 `
+
+const LABELS = {
+  production: ['Production', 'Prod', 'P'],
+  staging: ['Staging', 'Stage', 'S'],
+  dev: ['Dev', 'Dev', 'D'],
+} as const
 
 const VARIANT_STYLES = {
   production: {
@@ -66,7 +97,7 @@ const VariantSelector = ({
       {buttons.map((variantType) => (
         <Button
           key={variantType}
-          label={variantType.charAt(0).toUpperCase() + variantType.slice(1)}
+          aria-label={LABELS[variantType][0]}
           onClick={() => handleOnChange(variantType)}
           style={
             variantType === variant ||
@@ -75,7 +106,11 @@ const VariantSelector = ({
               : {}
           }
           disabled={disabled}
-        />
+        >
+          <span className="full">{LABELS[variantType][0]}</span>
+          <span className="short">{LABELS[variantType][1]}</span>
+          <span className="letter">{LABELS[variantType][2]}</span>
+        </Button>
       ))}
     </ButtonContainer>
   )

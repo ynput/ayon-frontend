@@ -85,9 +85,13 @@ export const userDetailsMenuItem = (item: ContributionFields<'userDetails.menuIt
 export const profileSection = (section: ContributionFields<'profile.section'>) =>
   contribute('profile.section', section)
 
-/** The history of the addon settings in the settings editor: a timeline above, a sidebar beside. */
-export const addonSettingsHistory = (history: ContributionFields<'addonSettings.history'>) =>
-  contribute('addonSettings.history', history)
+/** A section above the settings in the settings editor. */
+export const addonSettingsSection = (section: ContributionFields<'addonSettings.section'>) =>
+  contribute('addonSettings.section', section)
+
+/** A tab in the settings editor's side panel, before its "Changes" tab. */
+export const addonSettingsTab = (tab: ContributionFields<'addonSettings.tab'>) =>
+  contribute('addonSettings.tab', tab)
 
 /** The history of the bundles on the Bundles page: a row below the selected bundle's toolbar. */
 export const bundlesHistory = (history: ContributionFields<'bundles.history'>) =>

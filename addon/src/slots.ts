@@ -234,20 +234,27 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'profile.section'>>> }
   }
   /**
-   * The history of the addon settings in the settings editor (Studio settings, Project settings),
-   * for the addons the editor shows: `timeline` above the settings, `sidebar` in the right column,
-   * where the unsaved changes are. While there are no unsaved changes, the sidebar takes their place;
-   * with unsaved changes, it shows above them. Both load when the editor shows an addon. Site
-   * settings have no history, so it doesn't show there.
+   * A section above the settings in the settings editor (Studio settings, Project settings), for the
+   * addons the editor shows, full width. `component` loads when the editor shows an addon. Site
+   * settings have none.
    */
-  'addonSettings.history': {
+  'addonSettings.section': {
     version: 1
-    meta: AddonSettingsHistoryMeta
-    context: AddonSettingsHistoryContext
-    pieces: {
-      timeline: Loader<ComponentType<SlotProps<'addonSettings.history'>>>
-      sidebar: Loader<ComponentType<SlotProps<'addonSettings.history'>>>
-    }
+    meta: AddonSettingsSectionMeta
+    context: AddonSettingsContext
+    pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.section'>>> }
+  }
+  /**
+   * A tab in the settings editor's side panel (Studio settings, Project settings), before AYON's own
+   * "Changes" tab (the unsaved changes). Without addon tabs the panel shows the changes alone, as
+   * before. Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title;
+   * `component` loads when the tab is first opened. Site settings have none.
+   */
+  'addonSettings.tab': {
+    version: 1
+    meta: AddonSettingsTabMeta
+    context: AddonSettingsContext
+    pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.tab'>>> }
   }
   /**
    * The history of the bundles on the Bundles page (Studio settings → Bundles), for the bundles
@@ -396,7 +403,7 @@ export interface HeaderItemContext extends ButtonScope {
   projectName: string | null
 }
 
-/** Description of a panel tab: `detailsPanel.tab`, `listDetails.tab`. */
+/** Description of a panel tab: `detailsPanel.tab`, `listDetails.tab`, `addonSettings.tab`. */
 export interface PanelTabMeta {
   /** the tab id is `<addon>.<id>` */
   id: string
@@ -784,10 +791,16 @@ export interface ProfileSectionMeta {
 /** Context of a profile section: nothing besides `user`, the signed-in user it is about. */
 export type ProfileSectionContext = Record<never, never>
 
-/** Description of an `addonSettings.history` contribution. */
-export interface AddonSettingsHistoryMeta {
-  /** unique among the addon's contributions to the slot */
+/** Description of an `addonSettings.section` contribution. */
+export interface AddonSettingsSectionMeta {
+  /** unique among the addon's sections */
   id: string
+  /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** Description of an `addonSettings.tab` contribution. */
+export interface AddonSettingsTabMeta extends PanelTabMeta {
   /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
   powerFeature?: boolean
 }
@@ -823,20 +836,24 @@ export interface AddonSettingsMenuItem {
 /** Items to add at the top of the right-click menu of a setting, for its addon and path. */
 export type AddonSettingsMenu = (addonName: string, path: string[]) => AddonSettingsMenuItem[]
 
-/** Context of the settings history: the editor it is shown in. */
-export interface AddonSettingsHistoryContext {
-  /** the addons the editor shows, top to bottom */
+/** Context of the settings editor's slots (`addonSettings.section`, `addonSettings.tab`). */
+export interface AddonSettingsContext {
+  /** the addons the editor shows, top to bottom; empty when none is selected */
   addons: AddonSettingsAddon[]
+  /** every addon the editor lists for the bundle, selected or not */
+  listedAddons: AddonSettingsAddon[]
   /** the project whose settings the editor shows; `null` for the studio settings */
   projectName: string | null
   /** the settings schemas of the addons, by addon name, once the editor has loaded them */
   schemas: Record<string, Record<string, unknown>>
-  /** the setting selected in the editor */
+  /** the setting selected in the editor; a new object on every click, also of the same setting */
   selected: { addonName: string; path: string[] } | null
-  /** the editor has unsaved changes; they show below the sidebar */
+  /** the editor has unsaved changes (AYON's "Changes" tab) */
   hasChanges: boolean
   /** the paths of the unsaved changes of the addons shown, by addon name */
   changedPaths: Record<string, string[][]>
+  /** shows these addons (of `listedAddons`) in the editor, in place of the ones it shows */
+  selectAddons: (addonNames: string[]) => void
   /** selects a setting in the editor and scrolls to it */
   focusSetting: (addonName: string, path: string[]) => void
   /** the unsaved changes of an addon, read when called */
@@ -1145,10 +1162,19 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         ? 'powerFeature must be true or false'
         : undefined,
   },
-  'addonSettings.history': {
+  'addonSettings.section': {
     version: 1,
     required: [],
-    pieces: ['timeline', 'sidebar'],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'addonSettings.tab': {
+    version: 1,
+    required: ['label', 'icon'],
+    pieces: ['component'],
     check: (item) =>
       item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
         ? 'powerFeature must be true or false'

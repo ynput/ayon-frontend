@@ -109,10 +109,16 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
       "a section on the signed-in user's profile page (Account → Profile), next to AYON's profile form (below it on narrow screens)",
     loads: 'first shown',
   },
-  'addonSettings.history': {
-    helper: 'addonSettingsHistory',
+  'addonSettings.section': {
+    helper: 'addonSettingsSection',
     where:
-      'the history of the addon settings in the settings editor (Studio settings, Project settings): a timeline above the settings and a sidebar beside them',
+      'a section above the settings in the settings editor (Studio settings, Project settings)',
+    loads: 'first shown',
+  },
+  'addonSettings.tab': {
+    helper: 'addonSettingsTab',
+    where:
+      "a tab in the settings editor's side panel (Studio settings, Project settings), before its Changes tab",
     loads: 'first shown',
   },
   'bundles.history': {
