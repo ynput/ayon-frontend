@@ -19,6 +19,7 @@ import { getUserSortFunctions, USERS_TABLE_STATE_KEY } from './tableSorting'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState, getInvitationText } from './InvitationStatusHelpers'
 import { useColumnWidths } from './useColumnWidths'
+import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
 
 // fixed row height, needed by the virtual scroller
 const ROW_HEIGHT = 33
@@ -164,12 +165,18 @@ const UserList = ({
     const ctxSelection = userList.filter((u) => newSelectedUsers.includes(u.name))
     const ctxSelfSelected = newSelectedUsers.includes(selfName)
     const ctxHasInvitable = ctxSelection.some((u) => !!u.attrib?.email)
+    // the addons' items of the details panel's "more" menu (userDetails.menuItem)
+    const addonMenu = addonMenuItemsFor(ctxSelection)
+    addonMenu.prefetch()
+    // as the panel's items (id and slot inspector tags), with the context menu's `command`
+    const toCtxItem = ({ onClick, ...item }) => ({ ...item, command: withSelection(onClick) })
     const inviteLabel =
       ctxSelection.length === 1 && getInvitationState(ctxSelection[0]) === 'pending'
         ? 'Resend'
         : 'Invite'
 
     return [
+      ...addonMenu.topItems.map(toCtxItem),
       {
         label: 'Set username',
         disabled: ctxSelection.length !== 1,
@@ -195,6 +202,7 @@ const UserList = ({
         disabled: !ctxSelection.length,
         command: withSelection(() => tableExport?.openExport('selection')),
       },
+      ...addonMenu.items.map(toCtxItem),
       {
         label: 'Delete selected',
         disabled: !ctxSelection.length || ctxSelfSelected,
@@ -206,6 +214,7 @@ const UserList = ({
   }
 
   const [ctxMenuShow] = useCreateContextMenu()
+  const addonMenuItemsFor = useAddonUserMenuItemsFor(!!managerDisabled)
 
   // tableList is A to Z already (UsersSettings), as the export reads it
   const tableData = useTableLoadingData(tableList, isLoading, 40, 'name')
