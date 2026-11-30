@@ -70,6 +70,7 @@ export const Actions = ({
       return {
         entityType: 'project',
         projectName: projectActionsProjectName,
+        clientType: 'web',
         platform,
       }
     }
@@ -100,6 +101,7 @@ export const Actions = ({
       entityType: entityType,
       entityIds: entities.map((entity) => entity.id),
       entitySubtypes: entitySubTypesToUse,
+      clientType: 'web',
       platform,
     }
   }, [entities, entityType, entitySubTypes, projectActionsProjectName])
