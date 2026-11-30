@@ -361,7 +361,11 @@ test.describe('overview description cell', () => {
     projectName,
   }) => {
     const { tasks } = await createShot(api, projectName, ['anim', 'comp'])
-    await api.setWorkingViewColumns('overview', projectName, ['name', 'attrib_description'])
+    await api.setWorkingViewColumns('overview', projectName, [
+      'name',
+      'status',
+      'attrib_description',
+    ])
     const description = async (index: number) =>
       (await api.getTask(projectName, tasks[index].id)).attrib.description ?? ''
     const overview = new OverviewPage(page)
@@ -375,11 +379,20 @@ test.describe('overview description cell', () => {
     await expect(overview.cell('anim', 'attrib_description')).toContainText('Saved on click away')
     await expect.poll(() => description(0)).toBe('Saved on click away')
 
-    await editDescription(overview, 'comp', 'Discarded')
+    // a click that opens another cell's editor saves too
+    await editDescription(overview, 'comp', 'Saved on opening a status')
+    await overview.cell('anim', 'status').locator('.edit-trigger').click()
+
+    await expect(page.locator('.options')).toBeVisible()
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.options')).toBeHidden()
+
+    await editDescription(overview, 'comp', ' discarded')
     await page.keyboard.press('Escape')
 
     await expect(editor).toBeHidden()
-    await expect(overview.cell('comp', 'attrib_description')).not.toContainText('Discarded')
-    await expect.poll(() => description(1)).toBe('')
+    await expect(overview.cell('comp', 'attrib_description')).not.toContainText('discarded')
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
   })
 })

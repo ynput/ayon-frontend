@@ -351,6 +351,8 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
           isEditing={Boolean(isEditing || isPreview)}
           anchorId={cellId}
           onClose={isPreview ? onCancelEdit : handleClickOutside}
+          // save before a click on another cell's editor unmounts this one
+          closeBeforeTableClick={!isPreview}
           matchAnchorWidth
         >
           {dialogContent}
