@@ -3,7 +3,7 @@ import { menuSection } from '@shared/components/Menu/menuSections'
 import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { MenuItemPosition, MenuKind } from '@ynput/ayon-addon'
 import { contributionTags, isExample, menuItemsAt } from '@ynput/ayon-addon/host'
-import { activateMenuItem } from '@shared/components/AddonLayout/AddonMenuDialog'
+import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
 import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable/SimpleTable.types'
 import SimpleTable from '@shared/containers/SimpleTable/SimpleTable'
 import { Container, Header, HeaderButton } from '@shared/containers/SimpleTable/SimpleTable.styled'
@@ -321,7 +321,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
         id: item.key,
         label: item.label,
         icon: item.icon,
-        [menu === 'context' ? 'command' : 'onClick']: () => activateMenuItem(item, context),
+        [menu === 'context' ? 'command' : 'onClick']: () => activateContribution(item, context),
         ...contributionTags(item),
       }))
     return menuSection(menuItems)

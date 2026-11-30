@@ -11,7 +11,7 @@ import { useProjectContext } from '@shared/context'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { appliesToPage } from '../addonColumns/addonColumnsHelpers'
 import { menuSection } from '@shared/components/Menu/menuSections'
-import { activateMenuItem } from '@shared/components/AddonLayout/AddonMenuDialog'
+import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
 
 /**
  * Items addons contribute to the cells' right-click menu (entityMenuItem slot, @ynput/ayon-addon),
@@ -71,7 +71,7 @@ export const useAddonEntityMenuItems = (
             id: item.key,
             label: item.label,
             icon: item.icon,
-            command: () => activateMenuItem(item, context),
+            command: () => activateContribution(item, context),
             ...contributionTags(item),
           }
         })

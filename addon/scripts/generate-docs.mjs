@@ -348,6 +348,10 @@ A \`dialog\` piece (\`header.item\`, \`projectTable.toolbarItem\`, \`projectTabl
 \`dialogHeader: false\` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling \`close\`. Escape and a click outside still close it.
 
+AYON opens every \`dialog\` in one place outside the page, so it stays open when the menu, row or
+header cell that opened it goes away, and closes when the page changes. Read the project and
+the rest from the slot's context, not \`useParams()\`, and navigate to absolute paths.
+
 ## Who sees a contribution: \`minExposureLevel\`
 
 Every contribution, in every slot (also the slots of other addons), can set \`minExposureLevel\`:

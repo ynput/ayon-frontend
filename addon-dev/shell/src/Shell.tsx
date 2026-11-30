@@ -32,7 +32,7 @@ import type { RemoteModulesContextType } from '@ynput/ayon-frontend-shared/conte
 import { ContextMenuProvider, GlobalContextMenu } from '@ynput/ayon-frontend-shared/ContextMenu'
 import { ProjectDataProvider } from '@ynput/ayon-frontend-shared/ProjectTreeTable'
 import {
-  AddonMenuDialog,
+  AddonDialogOutlet,
   AddonServices,
   LoginPage,
   setSlotInspectorAvailable,
@@ -260,7 +260,8 @@ const Workbench = ({ options, mode }: { options: ShellOptions; mode: 'live' | 'p
     <>
       {/* the addon's services, once for the whole shell as in AYON; not remounted per selection */}
       <AddonServices projectName={selection.projectName ?? null} />
-      <AddonMenuDialog />
+      {/* preview renders the contribution alone, without the project's requests */}
+      <AddonDialogOutlet withProject={mode === 'live'} />
       <Splitter
         className={`ayon-shell${panelOpen ? '' : ' left-collapsed'}`}
         stateKey="ayon-addon-shell"

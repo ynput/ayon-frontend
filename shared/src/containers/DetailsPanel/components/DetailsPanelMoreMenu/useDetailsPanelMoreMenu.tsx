@@ -5,7 +5,8 @@ import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import { contributionTags, menuItemsAt } from '@ynput/ayon-addon/host'
 import type { PanelTool, PanelToolButtonProps } from '@shared/components/TabbedPanel'
 import { DetailsDialog } from '@shared/components/DetailsDialog/DetailsDialog'
-import { activateMenuItem } from '@shared/components/AddonLayout/AddonMenuDialog'
+import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
+import { isDetailsPipPage } from '../DetailsPanelFloating/detailsPip'
 import {
   useDeleteEntitiesContextOptional,
   isDeletableEntityType,
@@ -155,7 +156,10 @@ export const useDetailsPanelMoreMenu = ({
   const applicableAddonItems = useMemo(
     () =>
       addonMenuItems.filter(
-        (item) => !item.entityTypes?.length || item.entityTypes.includes(entityType),
+        (item) =>
+          (!item.entityTypes?.length || item.entityTypes.includes(entityType)) &&
+          // the picture-in-picture window has no dialog outlet
+          !(item.dialog && isDetailsPipPage()),
       ),
     [addonMenuItems, entityType],
   )
@@ -181,7 +185,7 @@ export const useDetailsPanelMoreMenu = ({
       label: item.label,
       icon: item.icon,
       pinned: item.pinned,
-      onClick: () => activateMenuItem(item, addonContext),
+      onClick: () => activateContribution(item, addonContext),
       onPrefetch: () => prefetchPiece(item.dialog || item.run),
       buttonProps: { 'data-addon-item': item.key, ...contributionTags(item) },
     }),
