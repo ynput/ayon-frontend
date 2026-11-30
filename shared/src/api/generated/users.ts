@@ -431,6 +431,8 @@ export type ProjectManagementPermissions = {
   access?: number
   /** Allow users to view or edit the project addon settings */
   settings?: number
+  /** Allow users to delete folders together with all their subfolders, tasks, products and versions */
+  force_delete?: boolean
 }
 export type FolderAccess = {
   access_type?: string
