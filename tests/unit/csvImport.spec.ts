@@ -211,6 +211,9 @@ test.describe('csv import values', () => {
     expect([infer('FALSE'), infer('0.0'), infer('no')]).toEqual(
       Array(3).fill({ action: ValueAction.MAP, targetValue: false }),
     )
-    expect(infer('2').action).toBe(ValueAction.SKIP)
+    expect([infer('2'), infer('0x1')].map(({ action }) => action)).toEqual([
+      ValueAction.SKIP,
+      ValueAction.SKIP,
+    ])
   })
 })
