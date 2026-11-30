@@ -47,6 +47,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
 - A component gets its slot's context as props (`SlotProps<'<slot>'>`); components below it call
   `useSlot('<slot>')` (or a list of slots). It throws when rendered in another slot.
 - Menu items have a `run` piece: a function that gets the context (`SlotContext<'<slot>'>`) on click.
+  `entityMenuItem`, `detailsPanel.menuItem` and `slicer.menuItem` can open a `dialog` instead (AYON
+  opens its dialog around your content, which gets the context and `close`); set exactly one.
 - Header and toolbar items set exactly one action: `to` (navigate), `run`, `dialog` (AYON opens
   its dialog around your content, which gets `close`), `menu` (a function returning the items),
   `popover` (AYON opens a popover under the button with your content, which gets `close`) or
@@ -208,7 +210,7 @@ projectTableColumnMenuItem({
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
-`table.shortcut`) sits in AYON's dialog with a header: the title and a close button. With
+`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
 `dialogHeader: false` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling `close`. Escape and a click outside still close it.
 
@@ -1021,7 +1023,7 @@ detailsPanelTab({
 
 ### `detailsPanel.menuItem`: `detailsPanelMenuItem`
 
-An item in the details panel's "more" menu. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
+An item in the details panel's "more" menu. It shows from the description; its code loads when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1032,6 +1034,9 @@ An item in the details panel's "more" menu. It shows from the description; `run`
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1041,7 +1046,7 @@ An item in the details panel's "more" menu. It shows from the description; `run`
 | `entityType` (required) | `string` | the type of every entity in `entities` |
 | `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -1122,7 +1127,7 @@ projectListMenuItem({
 
 ### `slicer.menuItem`: `slicerMenuItem`
 
-An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both (`in`), for the slice types it lists. Loads: menu open / click.
+An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both (`in`), for the slice types it lists. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1133,6 +1138,9 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1144,7 +1152,7 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `menu` (required) | `MenuKind` |  |
 | `projectName` (required) | `string` |  |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -1159,7 +1167,7 @@ slicerMenuItem({
 
 ### `entityMenuItem`: `entityMenuItem`
 
-An item in the right-click menu of the project tables' cells, for the selected entities. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
+An item in the right-click menu of the project tables' cells, for the selected entities. It shows from the description; its code loads when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1171,6 +1179,9 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1181,7 +1192,7 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `projectName` (required) | `string` |  |
 | `tableState` | `ProjectTableState \| undefined` | Overview and Products; `undefined` on the Lists page, in the panels' tables and on older hosts |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 

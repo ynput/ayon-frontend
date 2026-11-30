@@ -1,10 +1,11 @@
 // The details panel's "more" (…) menu and the buttons addons pin next to it, as the panel's
 // tools (TabbedPanel), with the dialogs its items open.
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
-import { prefetchPiece, runContribution, useContributions } from '@ynput/ayon-addon'
+import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import { contributionTags, menuItemsAt } from '@ynput/ayon-addon/host'
 import type { PanelTool, PanelToolButtonProps } from '@shared/components/TabbedPanel'
 import { DetailsDialog } from '@shared/components/DetailsDialog/DetailsDialog'
+import { activateMenuItem } from '@shared/components/AddonLayout/AddonMenuDialog'
 import {
   useDeleteEntitiesContextOptional,
   isDeletableEntityType,
@@ -180,8 +181,8 @@ export const useDetailsPanelMoreMenu = ({
       label: item.label,
       icon: item.icon,
       pinned: item.pinned,
-      onClick: () => runContribution(item, addonContext),
-      onPrefetch: () => prefetchPiece(item.run),
+      onClick: () => activateMenuItem(item, addonContext),
+      onPrefetch: () => prefetchPiece(item.dialog || item.run),
       buttonProps: { 'data-addon-item': item.key, ...contributionTags(item) },
     }),
     [addonContext],

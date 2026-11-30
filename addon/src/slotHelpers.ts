@@ -16,9 +16,16 @@ export const studioPage = (page: ContributionFields<'studio.page'>) =>
 export const detailsPanelTab = (tab: ContributionFields<'detailsPanel.tab'>) =>
   contribute('detailsPanel.tab', tab)
 
-/** An item in the details panel's "more" menu, for the entity types it lists. */
+// a menu item opening a `dialog` needs version 2 of its slot: an older AYON skips it
+const withDialogVersion = <T extends { dialog?: unknown }>(item: T) =>
+  item.dialog ? { ...item, slotVersion: 2 } : item
+
+/**
+ * An item in the details panel's "more" menu, for the entity types it lists: runs code or opens a
+ * dialog.
+ */
 export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menuItem'>) =>
-  contribute('detailsPanel.menuItem', item)
+  contribute('detailsPanel.menuItem', withDialogVersion(item))
 
 /**
  * A tab in a list's details panel (Lists and Reviews pages, a review session in Review): on every
@@ -27,17 +34,23 @@ export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menu
 export const listDetailsTab = (tab: ContributionFields<'listDetails.tab'>) =>
   contribute('listDetails.tab', tab.entityListTypes ? { ...tab, slotVersion: 2 } : tab)
 
-/** An item in the project tables' right-click menu, acting on the selected entities. */
+/**
+ * An item in the project tables' right-click menu, acting on the selected entities: runs code or
+ * opens a dialog.
+ */
 export const entityMenuItem = (item: ContributionFields<'entityMenuItem'>) =>
-  contribute('entityMenuItem', item)
+  contribute('entityMenuItem', withDialogVersion(item))
 
 /** An item in the project list's right-click menu and/or "more" dropdown (`in`). */
 export const projectListMenuItem = (item: ContributionFields<'projectList.menuItem'>) =>
   contribute('projectList.menuItem', item)
 
-/** An item in the slicer's right-click menu and/or panel dropdown (`in`). */
+/**
+ * An item in the slicer's right-click menu and/or panel dropdown (`in`): runs code or opens a
+ * dialog.
+ */
 export const slicerMenuItem = (item: ContributionFields<'slicer.menuItem'>) =>
-  contribute('slicer.menuItem', item)
+  contribute('slicer.menuItem', withDialogVersion(item))
 
 /** A button in the project tables' toolbar: navigates, runs code, or opens a dialog, menu or popover. */
 export const projectTableToolbarItem = (item: ContributionFields<'projectTable.toolbarItem'>) =>

@@ -90,6 +90,7 @@ import {
 import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
+import { AddonMenuDialog } from '@shared/components/AddonLayout/AddonMenuDialog'
 import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
 import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
@@ -283,6 +284,7 @@ const App = () => {
                                                     <PowerpackDialog />
                                                     <FileUploadPreviewContainer />
                                                     <AddonHostNavigation />
+                                                    <AddonMenuDialog />
                                                     <DetailsPipPage />
                                                   </>
                                                 ) : (
@@ -300,6 +302,7 @@ const App = () => {
                                                     <PowerpackDialog />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />
+                                                    <AddonMenuDialog />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
                                                     <TrialBanner />
