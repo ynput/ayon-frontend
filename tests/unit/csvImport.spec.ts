@@ -5,6 +5,8 @@ import {
   parseDate,
 } from '../../src/containers/ImportDialog/steps/ReviewValuesStep/dates'
 import { inferMapping } from '../../src/containers/ImportDialog/steps/MapColumnsStep/inferMapping'
+import { inferMapping as inferValueMapping } from '../../src/containers/ImportDialog/steps/ReviewValuesStep/inferMapping'
+import { parseCSV } from '../../src/containers/ImportDialog/utils'
 import {
   describeImportMode,
   getRequiredTargetGroups,
@@ -13,7 +15,12 @@ import {
   schemaForListValues,
   schemaForRowsEntityType,
 } from '../../src/containers/ImportDialog/steps/importMode'
-import { ColumnAction, ImportSchema } from '../../src/containers/ImportDialog/steps/common'
+import {
+  ColumnAction,
+  ExtendedImportableColumn,
+  ImportSchema,
+  ValueAction,
+} from '../../src/containers/ImportDialog/steps/common'
 
 const column = (key: string, label: string, required = false) => ({
   key,
@@ -183,5 +190,27 @@ test.describe('csv import into a list', () => {
     expect(describeImportMode('entity_list_item', ImportMode.CREATE_AND_UPDATE)).toContain(
       'on the list items',
     )
+  })
+})
+
+test.describe('csv import values', () => {
+  test('cells keep the text the file has, empty cells are null', async () => {
+    const { rows } = await parseCSV('name,active,score\n007,TRUE,1.50\nshot,,\n')
+    expect(rows).toEqual([
+      { name: '007', active: 'TRUE', score: '1.50' },
+      { name: 'shot', active: null, score: null },
+    ])
+  })
+
+  test('boolean columns read yes/no words and the numbers 1 and 0', () => {
+    const settings = { ...column('active', 'Active'), valueType: 'boolean' } as ExtendedImportableColumn
+    const infer = (value: string) => inferValueMapping(value, settings)
+    expect([infer('TRUE'), infer('1.0'), infer('Yes')]).toEqual(
+      Array(3).fill({ action: ValueAction.MAP, targetValue: true }),
+    )
+    expect([infer('FALSE'), infer('0.0'), infer('no')]).toEqual(
+      Array(3).fill({ action: ValueAction.MAP, targetValue: false }),
+    )
+    expect(infer('2').action).toBe(ValueAction.SKIP)
   })
 })

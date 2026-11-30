@@ -12,12 +12,15 @@ export const inferMapping = (
 ): ValueMapping | null => {
   const normalisedValue = normaliseForComparison(value)
   if (settings.valueType === "boolean") {
-    if (truthyBooleanStrings.has(normalisedValue)) {
+    // number cells such as 1.0 and 0.0 count by their value
+    const numeric = value.trim() !== "" ? Number(value) : NaN
+    const booleanValue = Number.isNaN(numeric) ? normalisedValue : String(numeric)
+    if (truthyBooleanStrings.has(booleanValue)) {
       return {
         action: ValueAction.MAP,
         targetValue: true,
       }
-    } else if (falsyBooleanStrings.has(normalisedValue)) {
+    } else if (falsyBooleanStrings.has(booleanValue)) {
       return {
         action: ValueAction.MAP,
         targetValue: false,
