@@ -254,12 +254,20 @@ const SelectWidget = (props: $Any) => {
       color: opt.color,
     }))
   } else {
+    // Static and function enums send item labels, icons and colors as maps keyed by value
     const enumLabels = props.schema?.enumLabels || {}
+    const enumIcons = props.schema?.enumIcons || {}
+    const enumColors = props.schema?.enumColors || {}
     options = []
     for (const opt of props.options.enumOptions) {
       const _value = opt.value
       const label = enumLabels[_value] || _value
-      options.push({ label, value: _value })
+      options.push({
+        label,
+        value: _value,
+        icon: getEnumItemIcon(enumIcons[_value]),
+        color: enumColors[_value] || undefined,
+      })
     }
   }
 
