@@ -144,7 +144,6 @@ import {
   type GetAddonColumnMenuItems,
   type PrefetchAddonColumnMenuItems,
 } from './addonColumnMenu/useAddonColumnMenuItems'
-import { AddonDialog } from '@shared/components/AddonLayout/AddonDialog'
 import { contributionTags } from '@ynput/ayon-addon/host'
 import type { ProjectTablePage } from '@ynput/ayon-addon'
 
@@ -638,7 +637,6 @@ export const ProjectTreeTable = ({
   const {
     getColumnMenuItems: getAddonColumnMenuItems,
     prefetchColumnMenuItems: prefetchAddonColumnMenuItems,
-    dialog: addonColumnMenuDialog,
   } = useAddonColumnMenuItems(addonPage)
 
   const table = useReactTable({
@@ -931,15 +929,7 @@ export const ProjectTreeTable = ({
       isAttribLocked={isAttribLocked}
       visibleColumns={visibleColumns}
     >
-      {/* outside the wrapper: its dialog's events would bubble into the table through the portal */}
       {addonPage && <AddonCellShortcuts page={addonPage} containerRef={tableContainerRef} />}
-      {addonColumnMenuDialog && (
-        <AddonDialog
-          contribution={addonColumnMenuDialog.contribution}
-          context={addonColumnMenuDialog.context}
-          title={addonColumnMenuDialog.title}
-        />
-      )}
       <Styled.TableWrapper {...props}>
         <Styled.TableContainer
           ref={tableContainerRef}

@@ -79,14 +79,15 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'detailsPanel.tab'>>> }
   }
   /**
-   * An item in the details panel's "more" menu. It shows from the description; `run` loads when
-   * the menu opens and is called on click.
+   * An item in the details panel's "more" menu. It shows from the description; its code loads
+   * when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set
+   * exactly one.
    */
   'detailsPanel.menuItem': {
-    version: 1
+    version: 2
     meta: DetailsPanelMenuItemMeta
     context: DetailsPanelMenuItemContext
-    pieces: { run: Loader<RunPiece<'detailsPanel.menuItem'>> }
+    pieces: MenuItemPieces<'detailsPanel.menuItem'>
   }
   /**
    * A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's
@@ -114,23 +115,25 @@ export interface SlotMap {
   }
   /**
    * An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both
-   * (`in`), for the slice types it lists.
+   * (`in`), for the slice types it lists. A click runs code (`run`) or opens a dialog (`dialog`,
+   * version 2); set exactly one.
    */
   'slicer.menuItem': {
-    version: 1
+    version: 2
     meta: SlicerMenuItemMeta
     context: SlicerMenuItemContext
-    pieces: { run: Loader<RunPiece<'slicer.menuItem'>> }
+    pieces: MenuItemPieces<'slicer.menuItem'>
   }
   /**
    * An item in the right-click menu of the project tables' cells, for the selected entities. It
-   * shows from the description; `run` loads when the menu opens and is called on click.
+   * shows from the description; its code loads when the menu opens. A click runs code (`run`) or
+   * opens a dialog (`dialog`, version 2); set exactly one.
    */
   entityMenuItem: {
-    version: 1
+    version: 2
     meta: EntityMenuItemMeta
     context: EntityMenuItemContext
-    pieces: { run: Loader<RunPiece<'entityMenuItem'>> }
+    pieces: MenuItemPieces<'entityMenuItem'>
   }
   /**
    * A button in the project tables' toolbar, before Customize (Overview, Products, Lists), drawn
@@ -417,8 +420,23 @@ export interface MenuItemMeta {
   order?: number
 }
 
+/**
+ * The pieces of a menu item that can open a dialog (`entityMenuItem`, `detailsPanel.menuItem`,
+ * `slicer.menuItem`): what a click does. Set exactly one.
+ */
+export interface MenuItemPieces<S extends SlotName> {
+  /** called with the context on click */
+  run?: Loader<RunPiece<S>>
+  /**
+   * the content of a dialog the host opens on click: AYON's dialog with title and close button,
+   * unless `dialogHeader: false`. Version 2 of the slot: the helper stamps `slotVersion: 2`, so an
+   * older AYON skips the item
+   */
+  dialog?: Loader<ComponentType<SlotProps<S> & DialogScope>>
+}
+
 /** Description of a `detailsPanel.menuItem` contribution. */
-export interface DetailsPanelMenuItemMeta extends MenuItemMeta {
+export interface DetailsPanelMenuItemMeta extends MenuItemMeta, DialogMeta {
   /** entity types the item shows for; all when not set */
   entityTypes?: string[]
   /**
@@ -525,7 +543,7 @@ export interface TableColumnFetchArgs extends ProjectNameScope {
 export type TableColumnFetch = (args: TableColumnFetchArgs) => Promise<Record<string, unknown>>
 
 /** Description of an `entityMenuItem` contribution. */
-export interface EntityMenuItemMeta extends MenuItemMeta {
+export interface EntityMenuItemMeta extends MenuItemMeta, DialogMeta {
   /** entity types it acts on: shown only when every selected entity is one of them. All when not set */
   entityTypes?: string[]
   /** which tables offer it; all (Overview, Products, Lists) when not set */
@@ -629,7 +647,7 @@ export interface ProjectListMenuItemContext {
 }
 
 /** Description of a `slicer.menuItem` contribution. */
-export interface SlicerMenuItemMeta extends ListMenuItemMeta {
+export interface SlicerMenuItemMeta extends ListMenuItemMeta, DialogMeta {
   /** slice types it shows for (`hierarchy`, `assignees`, `status`, ...); all when not set */
   sliceTypes?: string[]
 }
@@ -891,26 +909,32 @@ const checkButton = (item: Readonly<Record<string, unknown>>) => {
   return checkDialogHeader(item)
 }
 
-// table shortcuts: exactly one action, and keys that parse and aren't AYON's own
-const checkShortcut = (item: Readonly<Record<string, unknown>>) => {
+// menu items, column menu items and table shortcuts: `run` or `dialog`
+const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
   const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
   if (actions.length !== 1) return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  return checkDialogHeader(item)
+}
+const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
+
+// table shortcuts: exactly one action, and keys that parse and aren't AYON's own
+const checkShortcut = (item: Readonly<Record<string, unknown>>) => {
+  const action = checkRunOrDialog(item)
+  if (action) return action
   const shortcut = parseShortcut(String(item.keys))
   if (!shortcut) return `keys "${item.keys}" is not a key combination, e.g. "g" or "shift+mod+c"`
   if (isReservedShortcut(shortcut)) return `keys "${item.keys}" is one of AYON's own table keys`
-  return checkDialogHeader(item)
 }
 
 // column menu items: exactly one action, column ids as a list of names
 const checkColumnMenuItem = (item: Readonly<Record<string, unknown>>) => {
-  const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
-  if (actions.length !== 1) return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  const action = checkRunOrDialog(item)
+  if (action) return action
   const { columns, groupable } = item
   if (columns !== undefined && !(Array.isArray(columns) && columns.every((id) => typeof id === 'string' && id))) {
     return "columns must be a list of column ids, e.g. ['status', 'attrib_*']"
   }
   if (groupable !== undefined && typeof groupable !== 'boolean') return 'groupable must be true or false'
-  return checkDialogHeader(item)
 }
 
 // table columns: a menu name or false, and tags (RTK Query's shape) only with values to refresh
@@ -963,12 +987,15 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'detailsPanel.menuItem': {
-    version: 1,
+    version: 2,
     required: ['label', 'icon'],
-    pieces: ['run'],
-    optional: menuItemFields,
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
     check: (item) =>
-      item.pinned !== undefined && typeof item.pinned !== 'boolean' ? 'pinned must be true or false' : undefined,
+      item.pinned !== undefined && typeof item.pinned !== 'boolean'
+        ? 'pinned must be true or false'
+        : checkRunOrDialog(item),
   },
   tableColumn: {
     version: 1,
@@ -977,9 +1004,23 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     optionalPieces: ['fetchValues'],
     check: checkTableColumn,
   },
-  entityMenuItem: { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
+  entityMenuItem: {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: checkRunOrDialog,
+  },
   'projectList.menuItem': { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
-  'slicer.menuItem': { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
+  'slicer.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: checkRunOrDialog,
+  },
   'projectTable.toolbarItem': {
     version: 1,
     required: [],

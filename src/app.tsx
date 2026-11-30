@@ -90,6 +90,7 @@ import {
 import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
+import { AddonDialogOutlet } from '@shared/components/AddonLayout/AddonDialogOutlet'
 import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
 import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
@@ -300,6 +301,7 @@ const App = () => {
                                                     <PowerpackDialog />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />
+                                                    <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
                                                     <TrialBanner />
