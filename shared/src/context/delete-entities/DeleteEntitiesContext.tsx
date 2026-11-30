@@ -177,7 +177,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
               fetchProjectPermissions({ projectName }, true).unwrap(),
             ),
           )
-          return perms.every((p) => p.project?.force_delete)
+          return perms.every((p) => p.advanced?.force_delete)
         } catch {
           return true
         }
