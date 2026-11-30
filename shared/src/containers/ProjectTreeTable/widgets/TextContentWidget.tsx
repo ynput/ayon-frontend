@@ -105,6 +105,8 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
   mentionEntity,
 }) => {
   const hasDraftRef = useRef(draftValue != null)
+  // the user changed the text (a restored draft counts), so clicking away saves it
+  const isDirtyRef = useRef(draftValue != null)
   const normalizedValue = typeof value === 'string' ? value : value == null ? '' : String(value)
   // markdown (rich text) or plain text being edited, start with the value so the editor mounts with it
   const [editingValue, setEditingValue] = useState(draftValue ?? normalizedValue)
@@ -121,6 +123,7 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
 
   const updateEditingValue = useCallback(
     (newValue: string) => {
+      isDirtyRef.current = true
       setEditingValue(newValue)
       onEditingDraftChange?.(newValue)
     },
@@ -223,6 +226,12 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
     },
     [convertPlainValue, editingValue, isRichText, onChange, onCancelEdit, onEditingDraftChange],
   )
+
+  // clicking outside the editor saves the changes, like Enter (Escape cancels)
+  const handleClickOutside = useCallback(() => {
+    if (isDirtyRef.current) handleSave('Click')
+    else onCancelEdit?.()
+  }, [handleSave, onCancelEdit])
 
   // mention the users, sibling tasks and versions of the row entity
   const { projectName, productTypes, taskTypes } = useProjectContext()
@@ -341,7 +350,7 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
         <CellEditingDialog
           isEditing={Boolean(isEditing || isPreview)}
           anchorId={cellId}
-          onClose={onCancelEdit}
+          onClose={isPreview ? onCancelEdit : handleClickOutside}
           matchAnchorWidth
         >
           {dialogContent}

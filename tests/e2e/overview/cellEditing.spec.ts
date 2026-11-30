@@ -345,3 +345,41 @@ test.describe('overview tag and date cells', () => {
       .toBe(Date.parse('2026-11-18T00:00:00Z'))
   })
 })
+
+test.describe('overview description cell', () => {
+  const editDescription = async (overview: OverviewPage, label: string, text: string) => {
+    await overview.cell(label, 'attrib_description').dblclick()
+    const editor = overview.page.locator('.links-widget-popup [contenteditable="true"]')
+    await expect(editor).toBeFocused()
+    await overview.page.keyboard.type(text)
+    return editor
+  }
+
+  test('clicking away saves the description, Escape discards it', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { tasks } = await createShot(api, projectName, ['anim', 'comp'])
+    await api.setWorkingViewColumns('overview', projectName, ['name', 'attrib_description'])
+    const description = async (index: number) =>
+      (await api.getTask(projectName, tasks[index].id)).attrib.description ?? ''
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+
+    const editor = await editDescription(overview, 'anim', 'Saved on click away')
+    await overview.cell('comp', 'name').click()
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('anim', 'attrib_description')).toContainText('Saved on click away')
+    await expect.poll(() => description(0)).toBe('Saved on click away')
+
+    await editDescription(overview, 'comp', 'Discarded')
+    await page.keyboard.press('Escape')
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('comp', 'attrib_description')).not.toContainText('Discarded')
+    await expect.poll(() => description(1)).toBe('')
+  })
+})
