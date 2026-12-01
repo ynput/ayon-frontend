@@ -63,7 +63,8 @@ export const usePiece = <T>(loader: Loader<T> | undefined): PieceState<T> => {
     setState({ value: undefined, error: undefined, isLoading: true })
     loadPiece(loader).then(
       (value) => !cancelled && setState({ value, error: undefined, isLoading: false }),
-      (error) => !cancelled && setState({ value: undefined, error: toError(error), isLoading: false }),
+      (error) =>
+        !cancelled && setState({ value: undefined, error: toError(error), isLoading: false }),
     )
     return () => {
       cancelled = true
@@ -122,4 +123,20 @@ export const runContribution = async <S extends SlotName>(
   } catch (error) {
     reportContributionError(any, error)
   }
+}
+
+/**
+ * A click on an item that runs code or opens a dialog (a menu item, a header button): opens its
+ * `dialog` in AYON's dialog, or calls its `run`. Use it for the items of an addon's own slots that
+ * take either piece.
+ */
+export const activateContribution = <S extends SlotName>(
+  contribution: Contribution<S>,
+  context: SlotMap[S]['context'],
+) => {
+  const any = contribution as unknown as AnyContribution
+  if (!any.dialog) return runContribution(contribution, context)
+  const { openDialog } = getHost()
+  if (openDialog) openDialog(any, context as object)
+  else reportContributionError(any, new Error('this AYON cannot open addon dialogs'))
 }
