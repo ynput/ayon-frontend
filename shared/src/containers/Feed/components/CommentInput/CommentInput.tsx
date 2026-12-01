@@ -893,7 +893,6 @@ const CommentInput: FC<CommentInputProps> = ({
               onAnnotationClick={goToAnnotation}
               style={{
                 borderBottom: '1px solid var(--md-sys-color-outline-variant)',
-                height: '100%',
               }}
               isEditing
               pt={{
