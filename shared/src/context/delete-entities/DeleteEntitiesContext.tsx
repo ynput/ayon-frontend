@@ -210,7 +210,8 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       const childrenDetails = buildChildrenDetails(topLevelFolders, folderInfo)
 
       const entityLabel = buildEntityLabel(topLevel)
-      const askManager = 'Ask a manager to enable Force delete for your access group.'
+      const askManager =
+        'Ask a manager to enable "Allow force delete folders" for your access group.'
 
       // only products block a plain folder delete (tasks and subfolders cascade)
       const foldersWithProducts = topLevelFolders.filter((f) =>
@@ -219,9 +220,8 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       if (foldersWithProducts.length > 0 && !(await canForceDelete(foldersWithProducts))) {
         const blockedLabel = buildEntityLabel(foldersWithProducts)
         const verb = foldersWithProducts.length > 1 ? 'contain' : 'contains'
-        toast.error(
-          `${blockedLabel.charAt(0).toUpperCase()}${blockedLabel.slice(1)} ${verb} products. ${askManager}`,
-        )
+        const subject = blockedLabel.charAt(0).toUpperCase() + blockedLabel.slice(1)
+        toast.error(`${subject} ${verb} products. ${askManager}`)
         return
       }
 
@@ -248,7 +248,9 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
         recover: async (error: any): Promise<RecoverResult> => {
           if (!getQueryErrorCodes(error).includes(FOLDER_WITH_CHILDREN_CODE)) return 'unhandled'
           if (!(await canForceDelete(forceTargets.filter((e) => e.entityType === 'folder')))) {
-            throw { message: `Deleting ${entityLabel} needs Force delete. ${askManager}` }
+            throw {
+              message: `Deleting ${entityLabel} needs force delete permission. ${askManager}`,
+            }
           }
           const confirmed = await confirmForce({
             entityLabel,
