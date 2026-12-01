@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
@@ -55,6 +55,12 @@ import { projectBundleFromName } from '../../components/PerProjectBundleConfig/P
 import { useSessionStorage, readSessionStorage, writeSessionStorage } from '@shared/hooks'
 import { SETTINGS_VARIANT_KEY } from './settingsVariant'
 import { InfoMessage } from '@shared/components'
+import {
+  AddonSettingsSections,
+  AddonSettingsSidePanel,
+  useAddonSettingsSlots,
+} from './AddonSettingsSlots'
+import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 
 /*
  * key is {addonName}|{addonVersion}|{variant}|{siteId}|{projectKey}
@@ -102,6 +108,14 @@ const isChildPath = (childPath, parentPath) => {
   }
   return true
 }
+
+// an addon as the slots get it (@ynput/ayon-addon AddonSettingsAddon)
+const toSlotAddon = ({ name, version, variant, title }) => ({
+  name,
+  version,
+  variant,
+  title: title || name,
+})
 
 const AddonSettings = ({ projectName, showSites = false, bypassPermissions = false }) => {
   const isUser = useSelector((state) => state.user.data.isUser)
@@ -188,6 +202,79 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     }
     return storedBundle
   }, [storedBundle, devBundles, isDeveloper])
+
+  const shownAddons = useMemo(
+    () => selectedAddons.filter((addon) => !addon.isBroken).reverse(),
+    [selectedAddons],
+  )
+  // what addons add to the editor; site settings have none
+  const addonSlots = useAddonSettingsSlots(showSites, shownAddons.length > 0)
+
+  // what the addons' sections and tabs read and changes of the editor, through functions that never change
+  const editor = useRef(null)
+  const settingMenus = useRef(new Set())
+  const [slotActions] = useState(() => {
+    const keyOf = (addonName) => {
+      const addon = editor.current.addons.find((a) => a.name === addonName)
+      return (
+        addon && `${addon.name}|${addon.version}|${addon.variant}|_|${editor.current.projectKey}`
+      )
+    }
+    // the editor keeps no entry for an addon without changes
+    const setFor = (key, value) => (state) => {
+      const next = { ...state, [key]: value }
+      if (!value.length) delete next[key]
+      return next
+    }
+    return {
+      focusSetting: (addonName, path) => {
+        const addon = editor.current.addons.find((a) => a.name === addonName)
+        if (!addon) return
+        setCurrentSelection({
+          addonName,
+          addonVersion: addon.version,
+          addonString: `${addonName}@${addon.version}`,
+          path,
+          fieldId: ['root', ...path].join('_'),
+        })
+      },
+      getChanges: (addonName) => {
+        const key = keyOf(addonName)
+        const { localData, changedKeys, unpinnedKeys } = editor.current
+        return {
+          data: key ? localData[key] : undefined,
+          changed: (key && changedKeys[key]) || [],
+          unpinned: (key && unpinnedKeys[key]) || [],
+        }
+      },
+      setChanges: (addonName, { data, changed, unpinned }) => {
+        const key = keyOf(addonName)
+        if (!key) return
+        setLocalData((localData) => ({ ...localData, [key]: data }))
+        setChangedKeys(setFor(key, changed))
+        setUnpinnedKeys(setFor(key, unpinned))
+      },
+      revertChange: (addonName, path) => {
+        const key = keyOf(addonName)
+        if (key) editor.current.onRevertChange({ [key]: [path] })
+      },
+      formSelector: (addonName) => `[data-addon-settings="${CSS.escape(addonName)}"]`,
+      addSettingMenu: (menu) => {
+        settingMenus.current.add(menu)
+        return () => settingMenus.current.delete(menu)
+      },
+    }
+  })
+  // an addon's broken menu leaves the editor's own items
+  const getSettingMenuItems = (addonName, path) =>
+    [...settingMenus.current].flatMap((menu) => {
+      try {
+        return menu(addonName, path)
+      } catch (error) {
+        console.error(error)
+        return []
+      }
+    })
 
   const onSettingsLoad = (addonName, addonVersion, variant, siteId, data) => {
     const key = `${addonName}|${addonVersion}|${variant}|${siteId}|${projectKey}`
@@ -309,6 +396,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
     setUnpinnedKeys({})
 
+    // what was saved is the new baseline that reverting a change goes back to: dropped here, the
+    // reload stores it again (onSettingsLoad)
+    setOriginalData((data) => {
+      const next = { ...data }
+      for (const key of updatedKeys) delete next[key]
+      return next
+    })
     reloadAddons(updatedKeys)
 
     if (allOk) {
@@ -322,6 +416,14 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setUnpinnedKeys({})
     reloadAddons(keys)
   } // end of onDismissChanges
+
+  const onClearAllChanges = () =>
+    confirmDialog({
+      header: 'Clear all changes',
+      message: <p>All unsaved changes will be lost. Are you sure you want to proceed?</p>,
+      accept: onRevertAllChanges,
+      reject: () => {},
+    })
 
   const onRevertChange = (keysToRevert) => {
     // keys to revert is a dict {addonKey: [ [path, to, change1], [path, to, change2] ]}
@@ -644,6 +746,63 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   //
 
   const canCommit = useMemo(() => Object.keys(changedKeys).length > 0, [changedKeys])
+  // leaving with unsaved changes asks first; staying shows them in the side panel
+  const [revealChanges, setRevealChanges] = useState(0)
+  useUnsavedChangesPrompt(canCommit, () => setRevealChanges((n) => n + 1))
+
+  editor.current = {
+    addons: shownAddons,
+    projectKey,
+    localData,
+    changedKeys,
+    unpinnedKeys,
+    onRevertChange,
+  }
+  const slotAddons = useMemo(() => shownAddons.map(toSlotAddon), [shownAddons])
+  const selectedAddonName = currentSelection?.path?.length
+    ? currentSelection.addonString.split('@')[0]
+    : null
+  // a new object on every click, also of the same setting, so a slot can react to the click
+  const selectedSetting = useMemo(
+    () => selectedAddonName && { addonName: selectedAddonName, path: currentSelection.path },
+    [selectedAddonName, currentSelection],
+  )
+  // a new object only when the paths change: the editor replaces changedKeys on every edit
+  const changedPathsJson = JSON.stringify(
+    Object.fromEntries(
+      shownAddons
+        .map((addon) => [
+          addon.name,
+          changedKeys[`${addon.name}|${addon.version}|${addon.variant}|_|${projectKey}`],
+        ])
+        .filter(([, paths]) => paths?.length),
+    ),
+  )
+  const changedPaths = useMemo(() => JSON.parse(changedPathsJson), [changedPathsJson])
+  const slotContext = useMemo(
+    () => ({
+      ...slotActions,
+      addons: slotAddons,
+      projectName: projectName || null,
+      schemas: addonSchemas,
+      selected: selectedSetting,
+      hasChanges: canCommit,
+      changedPaths,
+    }),
+    [
+      slotActions,
+      slotAddons,
+      projectName,
+      addonSchemas,
+      selectedSetting,
+      canCommit,
+      changedPaths,
+    ],
+  )
+
+  const changesTable = (
+    <SettingsChangesTable changes={changedKeys} unpins={unpinnedKeys} onRevert={onRevertChange} />
+  )
 
   const addonListHeader = useMemo(() => {
     // site settings do not have variants
@@ -656,6 +815,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             variant={selectedBundle.variant}
             setVariant={(v) => setSelectedBundle({ variant: v, bundleName: null })}
             showDev
+            // the project settings' per-project bundle button
+            extraWidth={projectName ? 38 : 0}
           />
           <Spacer />
           {projectName && (
@@ -693,11 +854,10 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const commitToolbar = useMemo(
     () => (
       <>
-        <Spacer />
         <Button
-          label="Clear"
-          icon="clear"
-          onClick={onRevertAllChanges}
+          label="Clear all"
+          icon="delete"
+          onClick={onClearAllChanges}
           disabled={!canCommit}
           data-tooltip="Clear all changes"
           style={{ flexShrink: 0 }}
@@ -719,7 +879,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         />
       </>
     ),
-    [onRevertAllChanges, onSave, canCommit],
+    [onClearAllChanges, onSave, canCommit],
   )
 
   const onSelectAddon = (newSelection) => {
@@ -767,9 +927,17 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }
 
   return (
-    <Splitter layout="horizontal" style={{ width: '100%', height: '100%' }}>
-      <SplitterPanel size={80} style={{ display: 'flex', flexDirection: 'row', gap: 8 }}>
-        <Section className="standard-rows" style={{ maxWidth: 400, minWidth: 400 }}>
+    <Splitter
+      layout="horizontal"
+      style={{ width: '100%', height: '100%' }}
+      stateKey="addon-settings-splitter"
+    >
+      <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
+        {/* the variant buttons shorten their labels by its width (VariantSelector) */}
+        <Section
+          className="standard-rows"
+          style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
+        >
           {addonListHeader}
           {showCopySettings && (
             <CopySettingsDialog
@@ -823,7 +991,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             />
           )}
         </Section>
-
+      </SplitterPanel>
+      <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
         <Section className={showHelp && 'settings-help-visible'}>
           <SettingsListHeader
             addonsData={selectedAddons || []}
@@ -843,6 +1012,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               setFilterKeys(filterKeys)
             }}
           />
+          <AddonSettingsSections sections={addonSlots.sections} context={slotContext} />
           <Section style={{ position: 'relative' }}>
             {showSites && !ayonClient.settings.sites.length ? (
               <EmptyPlaceholder
@@ -872,84 +1042,77 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               )
             )}
             <StyledScrollPanel className="nopad" style={{ flexGrow: 1 }} id="settings-scroll-panel">
-              {selectedAddons
-                .filter((addon) => !addon.isBroken)
-                .reverse()
-                .map((addon) => {
-                  const sites = showSites ? (selectedSites.length ? selectedSites : []) : ['_']
+              {shownAddons.map((addon) => {
+                const sites = showSites ? (selectedSites.length ? selectedSites : []) : ['_']
 
-                  if (filterKeys.length === 0 && searchText !== '') {
-                    return (
-                      <StyledEmptyPlaceholder
-                        key={addon.name}
-                        icon="filter_list"
-                        message="No settings found for the current search"
-                      />
-                    )
-                  }
-                  return sites.map((siteId) => {
-                    const key = `${addon.name}|${addon.version}|${addon.variant}|${siteId}|${projectKey}`
+                if (filterKeys.length === 0 && searchText !== '') {
+                  return (
+                    <StyledEmptyPlaceholder
+                      key={addon.name}
+                      icon="filter_list"
+                      message="No settings found for the current search"
+                    />
+                  )
+                }
+                return sites.map((siteId) => {
+                  const key = `${addon.name}|${addon.version}|${addon.variant}|${siteId}|${projectKey}`
 
-                    return (
-                      <Panel
-                        key={key}
-                        style={{ flexGrow: 0 }}
-                        className="transparent nopad"
-                        size={1}
-                      >
-                        {addon.isProjectBundle && (
-                          <InfoMessage
-                            message="The addon settings for this project are frozen to the project bundle.
+                  return (
+                    <Panel
+                      key={key}
+                      style={{ flexGrow: 0 }}
+                      className="transparent nopad"
+                      size={1}
+                      data-addon-settings={addon.name}
+                    >
+                      {addon.isProjectBundle && (
+                        <InfoMessage
+                          message="The addon settings for this project are frozen to the project bundle.
                             Studio settings are also displayed alongside project-scoped settings."
-                            icon={FROZEN_BUNDLE_ICON}
-                          />
-                        )}
-                        <AddonSettingsPanel
-                          addon={addon}
-                          updateAddonSchema={onUpdateAddonSchema}
-                          onChange={(data) =>
-                            onSettingsChange(addon.name, addon.version, addon.variant, siteId, data)
-                          }
-                          onLoad={(data) =>
-                            onSettingsLoad(addon.name, addon.version, addon.variant, siteId, data)
-                          }
-                          onSetChangedKeys={(data) =>
-                            updateChangedKeys(
-                              addon.name,
-                              addon.version,
-                              addon.variant,
-                              siteId,
-                              data,
-                            )
-                          }
-                          localData={localData[key]}
-                          changedKeys={changedKeys[key]}
-                          currentSelection={currentSelection}
-                          onSelect={setCurrentSelection}
-                          projectName={projectName}
-                          includeStudioScope={addon.isProjectBundle}
-                          siteId={siteId === '_' ? null : siteId}
-                          // Needed for rerender, component memoized
-                          searchText={searchText}
-                          filterKeys={filterKeys}
-                          context={{
-                            headerProjectName: projectName,
-                            headerSiteId: siteId === '_' ? null : siteId,
-                            headerVariant: addon.variant,
-                            addonName: addon.name,
-                            searchText,
-                            filterKeys,
-                            onRemoveOverride: (path) => onRemoveOverride(addon, siteId, path),
-                            onPinOverride: (path) => onPinOverride(addon, siteId, path),
-                            onRemoveAllOverrides: () => onRemoveAllOverrides(addon, siteId),
-                            onPasteValue: (path) => onPasteValue(addon, siteId, path),
-                            includeStudioScope: !!addon.isProjectBundle,
-                          }}
+                          icon={FROZEN_BUNDLE_ICON}
                         />
-                      </Panel>
-                    )
-                  })
-                })}
+                      )}
+                      <AddonSettingsPanel
+                        addon={addon}
+                        updateAddonSchema={onUpdateAddonSchema}
+                        onChange={(data) =>
+                          onSettingsChange(addon.name, addon.version, addon.variant, siteId, data)
+                        }
+                        onLoad={(data) =>
+                          onSettingsLoad(addon.name, addon.version, addon.variant, siteId, data)
+                        }
+                        onSetChangedKeys={(data) =>
+                          updateChangedKeys(addon.name, addon.version, addon.variant, siteId, data)
+                        }
+                        localData={localData[key]}
+                        changedKeys={changedKeys[key]}
+                        currentSelection={currentSelection}
+                        onSelect={setCurrentSelection}
+                        projectName={projectName}
+                        includeStudioScope={addon.isProjectBundle}
+                        siteId={siteId === '_' ? null : siteId}
+                        // Needed for rerender, component memoized
+                        searchText={searchText}
+                        filterKeys={filterKeys}
+                        context={{
+                          headerProjectName: projectName,
+                          headerSiteId: siteId === '_' ? null : siteId,
+                          headerVariant: addon.variant,
+                          addonName: addon.name,
+                          searchText,
+                          filterKeys,
+                          onRemoveOverride: (path) => onRemoveOverride(addon, siteId, path),
+                          onPinOverride: (path) => onPinOverride(addon, siteId, path),
+                          onRemoveAllOverrides: () => onRemoveAllOverrides(addon, siteId),
+                          onPasteValue: (path) => onPasteValue(addon, siteId, path),
+                          getSettingMenuItems: (path) => getSettingMenuItems(addon.name, path),
+                          includeStudioScope: !!addon.isProjectBundle,
+                        }}
+                      />
+                    </Panel>
+                  )
+                })
+              })}
 
               <Spacer />
             </StyledScrollPanel>
@@ -958,11 +1121,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       </SplitterPanel>
       <SplitterPanel size={20} style={{ minWidth: 240 }}>
         <Section wrap>
-          <Toolbar>{commitToolbar}</Toolbar>
-          <SettingsChangesTable
-            changes={changedKeys}
-            unpins={unpinnedKeys}
-            onRevert={onRevertChange}
+          <AddonSettingsSidePanel
+            tabs={addonSlots.tabs}
+            context={slotContext}
+            hasChanges={canCommit}
+            revealChanges={revealChanges}
+            toolbar={commitToolbar}
+            changes={changesTable}
           />
           {/*}
           <ScrollPanel className="transparent nopad" style={{ flexGrow: 1 }}>

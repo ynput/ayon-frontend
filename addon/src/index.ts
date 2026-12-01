@@ -69,6 +69,16 @@ export type {
   UserSelection,
   ProfileSectionContext,
   ProfileSectionMeta,
+  AddonSettingsAddon,
+  AddonSettingsChanges,
+  AddonSettingsContext,
+  AddonSettingsSectionMeta,
+  AddonSettingsTabMeta,
+  AddonSettingsMenu,
+  AddonSettingsMenuItem,
+  BundlesPageBundle,
+  BundlesContext,
+  BundlesSectionMeta,
 } from './slots'
 export type {
   Access,

@@ -1491,6 +1491,113 @@ profileSection({
 })
 ```
 
+### `addonSettings.section`: `addonSettingsSection`
+
+A section above the settings in the settings editor (Studio settings, Project settings), for the addons the editor shows, full width. `component` loads when the editor shows an addon. Site settings have none. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's sections |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'addonSettings.section'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
+| `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
+| `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
+| `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
+| `revertChange` (required) | `(addonName: string, path: string[]) => void` | drops the unsaved change of a setting, and of the settings below it |
+| `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
+| `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+addonSettingsSection({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
+### `addonSettings.tab`: `addonSettingsTab`
+
+A tab in the settings editor's side panel (Studio settings, Project settings), after AYON's own "Changes" tab (the unsaved changes). Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `component` loads when the tab is first opened. Site settings have none. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+| `id` (required) | `string` | the tab id is `<addon>.<id>` |
+| `label` (required) | `string` | the title of the tab's header, and the tab button's tooltip unless `tooltip` is set |
+| `tooltip` | `string \| undefined` | the tab button's tooltip; the label when not set |
+| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'addonSettings.tab'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
+| `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
+| `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
+| `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
+| `revertChange` (required) | `(addonName: string, path: string[]) => void` | drops the unsaved change of a setting, and of the settings below it |
+| `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
+| `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+addonSettingsTab({
+  id: 'example',
+  label: 'Example tab',
+  icon: 'extension',
+  component: () => import('./Component'),
+})
+```
+
+### `bundles.section`: `bundlesSection`
+
+A section on the Bundles page (Studio settings → Bundles), for the bundles selected in the list: a row below the toolbar of the selected bundle, such as a history of the bundles. `component` loads with the page. Loads: with the page.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'bundles.section'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `bundles` (required) | `BundlesPageBundle[]` | the bundles the list shows, with its filters (archived, project, dev bundles) |
+| `selected` (required) | `string[]` | names of the bundles selected in the list |
+| `selectBundle` (required) | `(name: string) => void` | selects a bundle in the list and shows it |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+bundlesSection({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
 ### `app.service`: `appService`
 
 Code with no UI that runs while AYON is open, whatever the page: keeping a state, listening to websocket events, registering a store listener. `component` loads at startup and is mounted once for the whole app, under AYON's providers (store, router, contexts), so it can use hooks; it renders nothing (`return null`). Clean up in its effects. A crash unmounts it and shows a toast; the rest of AYON keeps working. Loads: at startup.

@@ -100,3 +100,15 @@ export const userDetailsMenuItem = (item: ContributionFields<'userDetails.menuIt
 /** A section on the signed-in user's profile page (Account → Profile). */
 export const profileSection = (section: ContributionFields<'profile.section'>) =>
   contribute('profile.section', section)
+
+/** A section above the settings in the settings editor. */
+export const addonSettingsSection = (section: ContributionFields<'addonSettings.section'>) =>
+  contribute('addonSettings.section', section)
+
+/** A tab in the settings editor's side panel, before its "Changes" tab. */
+export const addonSettingsTab = (tab: ContributionFields<'addonSettings.tab'>) =>
+  contribute('addonSettings.tab', tab)
+
+/** A section on the Bundles page: a row below the selected bundle's toolbar. */
+export const bundlesSection = (section: ContributionFields<'bundles.section'>) =>
+  contribute('bundles.section', section)
