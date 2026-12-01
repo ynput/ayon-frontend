@@ -245,9 +245,9 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.section'>>> }
   }
   /**
-   * A tab in the settings editor's side panel (Studio settings, Project settings), before AYON's own
-   * "Changes" tab (the unsaved changes). Without addon tabs the panel shows the changes alone, as
-   * before. Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title;
+   * A tab in the settings editor's side panel (Studio settings, Project settings), after AYON's own
+   * "Changes" tab (the unsaved changes). Like `detailsPanel.tab`, AYON puts a header above it with
+   * `label` as its title;
    * `component` loads when the tab is first opened. Site settings have none.
    */
   'addonSettings.tab': {
@@ -257,15 +257,15 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.tab'>>> }
   }
   /**
-   * The history of the bundles on the Bundles page (Studio settings → Bundles), for the bundles
-   * selected in the list: a row below the toolbar of the selected bundle. `component` loads with
-   * the page.
+   * A section on the Bundles page (Studio settings → Bundles), for the bundles selected in the
+   * list: a row below the toolbar of the selected bundle, such as a history of the bundles.
+   * `component` loads with the page.
    */
-  'bundles.history': {
+  'bundles.section': {
     version: 1
-    meta: BundlesHistoryMeta
-    context: BundlesHistoryContext
-    pieces: { component: Loader<ComponentType<SlotProps<'bundles.history'>>> }
+    meta: BundlesSectionMeta
+    context: BundlesContext
+    pieces: { component: Loader<ComponentType<SlotProps<'bundles.section'>>> }
   }
   /**
    * Code with no UI that runs while AYON is open, whatever the page: keeping a state, listening to
@@ -840,8 +840,6 @@ export type AddonSettingsMenu = (addonName: string, path: string[]) => AddonSett
 export interface AddonSettingsContext {
   /** the addons the editor shows, top to bottom; empty when none is selected */
   addons: AddonSettingsAddon[]
-  /** every addon the editor lists for the bundle, selected or not */
-  listedAddons: AddonSettingsAddon[]
   /** the project whose settings the editor shows; `null` for the studio settings */
   projectName: string | null
   /** the settings schemas of the addons, by addon name, once the editor has loaded them */
@@ -852,8 +850,6 @@ export interface AddonSettingsContext {
   hasChanges: boolean
   /** the paths of the unsaved changes of the addons shown, by addon name */
   changedPaths: Record<string, string[][]>
-  /** shows these addons (of `listedAddons`) in the editor, in place of the ones it shows */
-  selectAddons: (addonNames: string[]) => void
   /** selects a setting in the editor and scrolls to it */
   focusSetting: (addonName: string, path: string[]) => void
   /** the unsaved changes of an addon, read when called */
@@ -871,8 +867,8 @@ export interface AddonSettingsContext {
   addSettingMenu: (menu: AddonSettingsMenu) => () => void
 }
 
-/** Description of a `bundles.history` contribution. */
-export interface BundlesHistoryMeta {
+/** Description of a `bundles.section` contribution. */
+export interface BundlesSectionMeta {
   /** unique among the addon's contributions to the slot */
   id: string
   /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
@@ -880,17 +876,17 @@ export interface BundlesHistoryMeta {
 }
 
 /** A bundle in the list of the Bundles page. */
-export interface BundlesHistoryBundle {
+export interface BundlesPageBundle {
   name: string
   isProduction: boolean
   isStaging: boolean
   isDev: boolean
 }
 
-/** Context of the bundles history: the Bundles page it is shown on. */
-export interface BundlesHistoryContext {
+/** Context of a `bundles.section`: the Bundles page it is shown on. */
+export interface BundlesContext {
   /** the bundles the list shows, with its filters (archived, project, dev bundles) */
-  bundles: BundlesHistoryBundle[]
+  bundles: BundlesPageBundle[]
   /** names of the bundles selected in the list */
   selected: string[]
   /** selects a bundle in the list and shows it */
@@ -1180,7 +1176,7 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         ? 'powerFeature must be true or false'
         : undefined,
   },
-  'bundles.history': {
+  'bundles.section': {
     version: 1,
     required: [],
     pieces: ['component'],

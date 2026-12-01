@@ -75,9 +75,9 @@ export type {
   AddonSettingsTabMeta,
   AddonSettingsMenu,
   AddonSettingsMenuItem,
-  BundlesHistoryBundle,
-  BundlesHistoryContext,
-  BundlesHistoryMeta,
+  BundlesPageBundle,
+  BundlesContext,
+  BundlesSectionMeta,
 } from './slots'
 export type {
   Access,

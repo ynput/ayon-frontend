@@ -38,7 +38,7 @@ type BundleDetailProps = {
   installers: Installer[]
   toggleBundleStatus: (state: 'staging' | 'production', name: string) => void
   /** below the toolbar */
-  history?: React.ReactNode
+  sections?: React.ReactNode
 }
 
 const BundleDetail: React.FC<BundleDetailProps> = ({
@@ -46,7 +46,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
   onDuplicate,
   installers,
   toggleBundleStatus,
-  history,
+  sections,
 }) => {
   const [selectedBundle, setSelectedBundle] = useState<string | null>(null)
 
@@ -177,7 +177,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
           data-shortcut={getPlatformShortcutKey('D', [KeyMode.Shift])}
         />
       </Toolbar>
-      {history}
+      {sections}
       {selectedBundles.length > 1 && selectedBundles.length < 5 ? (
         <BundleCompare bundles={selectedBundles as any} addons={filteredAddons as any} />
       ) : (

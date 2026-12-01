@@ -60,6 +60,7 @@ import {
   AddonSettingsSidePanel,
   useAddonSettingsSlots,
 } from './AddonSettingsSlots'
+import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
 
 /*
  * key is {addonName}|{addonVersion}|{variant}|{siteId}|{projectKey}
@@ -202,8 +203,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     return storedBundle
   }, [storedBundle, devBundles, isDeveloper])
 
-  // every addon the list on the left shows, selected or not
-  const [listedAddons, setListedAddons] = useState([])
   const shownAddons = useMemo(
     () => selectedAddons.filter((addon) => !addon.isBroken).reverse(),
     [selectedAddons],
@@ -228,10 +227,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       return next
     }
     return {
-      selectAddons: (addonNames) => {
-        const { listedAddons, onSelectAddon } = editor.current
-        onSelectAddon(listedAddons.filter((addon) => addonNames.includes(addon.name)))
-      },
       focusSetting: (addonName, path) => {
         const addon = editor.current.addons.find((a) => a.name === addonName)
         if (!addon) return
@@ -744,6 +739,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   //
 
   const canCommit = useMemo(() => Object.keys(changedKeys).length > 0, [changedKeys])
+  // leaving with unsaved changes asks first; staying shows them in the side panel
+  const [revealChanges, setRevealChanges] = useState(0)
+  useUnsavedChangesPrompt(canCommit, () => setRevealChanges((n) => n + 1))
 
   editor.current = {
     addons: shownAddons,
@@ -752,13 +750,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     changedKeys,
     unpinnedKeys,
     onRevertChange,
-    listedAddons,
   }
   const slotAddons = useMemo(() => shownAddons.map(toSlotAddon), [shownAddons])
-  const slotListedAddons = useMemo(
-    () => listedAddons.filter((addon) => !addon.isBroken).map(toSlotAddon),
-    [listedAddons],
-  )
   const selectedAddonName = currentSelection?.path?.length
     ? currentSelection.addonString.split('@')[0]
     : null
@@ -783,7 +776,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     () => ({
       ...slotActions,
       addons: slotAddons,
-      listedAddons: slotListedAddons,
       projectName: projectName || null,
       schemas: addonSchemas,
       selected: selectedSetting,
@@ -793,7 +785,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     [
       slotActions,
       slotAddons,
-      slotListedAddons,
       projectName,
       addonSchemas,
       selectedSetting,
@@ -817,6 +808,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             variant={selectedBundle.variant}
             setVariant={(v) => setSelectedBundle({ variant: v, bundleName: null })}
             showDev
+            // the project settings' per-project bundle button
+            extraWidth={projectName ? 38 : 0}
           />
           <Spacer />
           {projectName && (
@@ -893,7 +886,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setSelectedAddons(newSelection)
     setCurrentSelection(null)
   }
-  editor.current.onSelectAddon = onSelectAddon
 
   const onUpdateAddonSchema = (addonName, schema) => {
     // TODO: Rewrite this to not rely on `settings` in addon settings list
@@ -981,7 +973,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             projectName={projectName}
             siteSettings={showSites}
             onContextMenu={showAddonListContextMenu}
-            onAddonsChange={setListedAddons}
           />
 
           {showSites && (
@@ -1127,6 +1118,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             tabs={addonSlots.tabs}
             context={slotContext}
             hasChanges={canCommit}
+            revealChanges={revealChanges}
             toolbar={commitToolbar}
             changes={changesTable}
           />

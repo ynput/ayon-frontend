@@ -5,7 +5,6 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ContributionView, prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { AddonSettingsContext, Contribution } from '@ynput/ayon-addon'
-import { Spacer, Toolbar } from '@ynput/ayon-react-components'
 import type { IconType } from '@ynput/ayon-react-components'
 import { PanelAddonTab, TabbedPanel } from '@shared/components'
 import type { TabbedPanelTab } from '@shared/components'
@@ -72,6 +71,8 @@ type SidePanelProps = {
   /** memoized */
   context: AddonSettingsContext
   hasChanges: boolean
+  /** a change of it opens "Changes", e.g. when the user stays on the page to see them */
+  revealChanges?: number
   /** AYON's Clear all and Save changes buttons */
   toolbar: ReactNode
   /** AYON's unsaved changes */
@@ -79,15 +80,16 @@ type SidePanelProps = {
 }
 
 /**
- * The editor's side panel: the toolbar and the unsaved changes, as before, without addon tabs.
- * With them, a panel like the details panels: "Changes" first, with the toolbar under its title,
- * and the addons' tabs after it. Without unsaved changes the first addon tab shows; new unsaved
- * changes open "Changes", and once they are saved or cleared the first addon tab shows again.
+ * The editor's side panel, like the details panels: "Changes" first, with the toolbar under its
+ * title, and the addons' tabs after it (none without addons that add one). Without unsaved changes
+ * the first addon tab shows; new unsaved changes open "Changes", and once they are saved or cleared
+ * the first addon tab shows again.
  */
 export const AddonSettingsSidePanel = ({
   tabs,
   context,
   hasChanges,
+  revealChanges,
   toolbar,
   changes,
 }: SidePanelProps) => {
@@ -103,6 +105,9 @@ export const AddonSettingsSidePanel = ({
     if (hasChanges !== hadChanges.current) setSelected(hasChanges ? CHANGES_TAB : undefined)
     hadChanges.current = hasChanges
   }, [hasChanges])
+  useEffect(() => {
+    if (revealChanges) setSelected(CHANGES_TAB)
+  }, [revealChanges])
 
   // the addons' tabs are drawn as the panel's own, right after "Changes"
   const panelTabs = useMemo<TabbedPanelTab[]>(
@@ -127,17 +132,6 @@ export const AddonSettingsSidePanel = ({
     ],
     [tabs, context, changes, toolbar],
   )
-
-  if (!tabs.length)
-    return (
-      <>
-        <Toolbar>
-          <Spacer />
-          {toolbar}
-        </Toolbar>
-        {changes}
-      </>
-    )
 
   return (
     <Styled.Panel>

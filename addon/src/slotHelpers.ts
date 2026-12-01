@@ -93,6 +93,6 @@ export const addonSettingsSection = (section: ContributionFields<'addonSettings.
 export const addonSettingsTab = (tab: ContributionFields<'addonSettings.tab'>) =>
   contribute('addonSettings.tab', tab)
 
-/** The history of the bundles on the Bundles page: a row below the selected bundle's toolbar. */
-export const bundlesHistory = (history: ContributionFields<'bundles.history'>) =>
-  contribute('bundles.history', history)
+/** A section on the Bundles page: a row below the selected bundle's toolbar. */
+export const bundlesSection = (section: ContributionFields<'bundles.section'>) =>
+  contribute('bundles.section', section)

@@ -118,13 +118,13 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
   'addonSettings.tab': {
     helper: 'addonSettingsTab',
     where:
-      "a tab in the settings editor's side panel (Studio settings, Project settings), before its Changes tab",
+      "a tab in the settings editor's side panel (Studio settings, Project settings), after its Changes tab",
     loads: 'first shown',
   },
-  'bundles.history': {
-    helper: 'bundlesHistory',
+  'bundles.section': {
+    helper: 'bundlesSection',
     where:
-      'the history of the bundles on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
+      'a section on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
     loads: 'with the page',
   },
 }

@@ -37,7 +37,7 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'profile.section': { title: 'Example section', component: exampleView },
   'addonSettings.section': { component: exampleInline },
   'addonSettings.tab': { label: 'Example tab', icon, component: exampleView },
-  'bundles.history': { component: exampleInline },
+  'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
 }
 

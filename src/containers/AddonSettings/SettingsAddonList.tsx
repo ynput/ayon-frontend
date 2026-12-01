@@ -36,8 +36,6 @@ interface SettingsAddonListProps {
   changedAddonKeys?: string[] | null
   projectName?: string
   siteId?: string
-  /** the addons the list shows */
-  onAddonsChange?: (addons: Addon[]) => void
 }
 
 const SettingsAddonList: FC<SettingsAddonListProps> = ({
@@ -53,7 +51,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   changedAddonKeys = null,
   projectName,
   siteId,
-  onAddonsChange,
 }) => {
   const { data, isLoading, isError } = useGetAddonSettingsListQuery({
     projectName,
@@ -97,10 +94,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
 
     return result
   }, [data, variant, siteSettings])
-
-  useEffect(() => {
-    onAddonsChange?.(addons)
-  }, [addons, onAddonsChange])
 
   useEffect(() => {
     // Maintain selection when addons are changed due to variant change

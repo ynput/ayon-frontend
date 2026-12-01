@@ -1486,13 +1486,11 @@ A section above the settings in the settings editor (Studio settings, Project se
 | `slot` (required) | `'addonSettings.section'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
 | `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
-| `listedAddons` (required) | `AddonSettingsAddon[]` | every addon the editor lists for the bundle, selected or not |
 | `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
 | `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
 | `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
 | `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
 | `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
-| `selectAddons` (required) | `(addonNames: string[]) => void` | shows these addons (of `listedAddons`) in the editor, in place of the ones it shows |
 | `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
 | `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
 | `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
@@ -1513,7 +1511,7 @@ addonSettingsSection({
 
 ### `addonSettings.tab`: `addonSettingsTab`
 
-A tab in the settings editor's side panel (Studio settings, Project settings), before AYON's own "Changes" tab (the unsaved changes). Without addon tabs the panel shows the changes alone, as before. Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `component` loads when the tab is first opened. Site settings have none. Loads: first shown.
+A tab in the settings editor's side panel (Studio settings, Project settings), after AYON's own "Changes" tab (the unsaved changes). Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `component` loads when the tab is first opened. Site settings have none. Loads: first shown.
 
 | Description field | Type | |
 |---|---|---|
@@ -1528,13 +1526,11 @@ A tab in the settings editor's side panel (Studio settings, Project settings), b
 | `slot` (required) | `'addonSettings.tab'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
 | `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
-| `listedAddons` (required) | `AddonSettingsAddon[]` | every addon the editor lists for the bundle, selected or not |
 | `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
 | `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
 | `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
 | `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
 | `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
-| `selectAddons` (required) | `(addonNames: string[]) => void` | shows these addons (of `listedAddons`) in the editor, in place of the ones it shows |
 | `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
 | `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
 | `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
@@ -1555,9 +1551,9 @@ addonSettingsTab({
 })
 ```
 
-### `bundles.history`: `bundlesHistory`
+### `bundles.section`: `bundlesSection`
 
-The history of the bundles on the Bundles page (Studio settings → Bundles), for the bundles selected in the list: a row below the toolbar of the selected bundle. `component` loads with the page. Loads: with the page.
+A section on the Bundles page (Studio settings → Bundles), for the bundles selected in the list: a row below the toolbar of the selected bundle, such as a history of the bundles. `component` loads with the page. Loads: with the page.
 
 | Description field | Type | |
 |---|---|---|
@@ -1566,9 +1562,9 @@ The history of the bundles on the Bundles page (Studio settings → Bundles), fo
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
-| `slot` (required) | `'bundles.history'` | the slot this is rendered in |
+| `slot` (required) | `'bundles.section'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
-| `bundles` (required) | `BundlesHistoryBundle[]` | the bundles the list shows, with its filters (archived, project, dev bundles) |
+| `bundles` (required) | `BundlesPageBundle[]` | the bundles the list shows, with its filters (archived, project, dev bundles) |
 | `selected` (required) | `string[]` | names of the bundles selected in the list |
 | `selectBundle` (required) | `(name: string) => void` | selects a bundle in the list and shows it |
 
@@ -1577,7 +1573,7 @@ Pieces: `component`.
 Example (what developer mode's Show slots renders here):
 
 ```ts
-bundlesHistory({
+bundlesSection({
   id: 'example',
   component: () => import('./Component'),
 })

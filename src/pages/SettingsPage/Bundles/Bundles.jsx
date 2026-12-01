@@ -22,7 +22,7 @@ import Shortcuts from '@containers/Shortcuts'
 import CopyBundleSettingsDialog from './CopyBundleSettingsDialog/CopyBundleSettingsDialog'
 import BundleFormLoading from './BundleFormLoading'
 import { AddonSearchProvider } from '@pages/SettingsPage/Bundles/context/addon-search'
-import { BundlesHistory, useBundlesHistory } from './BundlesHistory'
+import { BundlesSections, useBundlesSections } from './BundlesSections'
 
 const Bundles = () => {
   const userName = useSelector((state) => state.user.name)
@@ -405,12 +405,12 @@ const Bundles = () => {
   ]
 
   const {
-    histories,
-    context: historyContext,
-    pending: historyPending,
-  } = useBundlesHistory(bundleList, selectedBundles, handleBundleSelect)
-  const history = (
-    <BundlesHistory histories={histories} context={historyContext} pending={historyPending} />
+    sections: addonSections,
+    context: sectionContext,
+    pending: sectionsPending,
+  } = useBundlesSections(bundleList, selectedBundles, handleBundleSelect)
+  const sections = (
+    <BundlesSections sections={addonSections} context={sectionContext} pending={sectionsPending} />
   )
 
   const prodBundle = useMemo(() => bundlesData.find((b) => b.isProduction), [bundlesData])
@@ -530,7 +530,7 @@ const Bundles = () => {
                       isLoading={isLoadingInstallers || isFetching}
                       installers={installerVersions}
                       isDev
-                      history={history}
+                      sections={sections}
                     />
                   ) : (
                     <BundleDetail
@@ -540,7 +540,7 @@ const Bundles = () => {
                       installers={installerVersions}
                       toggleBundleStatus={toggleBundleStatus}
                       developerMode={isDeveloper}
-                      history={history}
+                      sections={sections}
                     />
                   ))
                 )}

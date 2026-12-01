@@ -11,7 +11,7 @@ export {
   addonSettingsSection,
   addonSettingsTab,
   appService,
-  bundlesHistory,
+  bundlesSection,
   detailsPanelMenuItem,
   detailsPanelTab,
   entityMenuItem,

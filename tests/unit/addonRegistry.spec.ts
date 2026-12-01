@@ -249,7 +249,7 @@ test('settings sections and tabs need a component and check powerFeature', () =>
 })
 
 test('bundles histories need a component and check powerFeature', () => {
-  const history = { slot: 'bundles.history', component: loader }
+  const history = { slot: 'bundles.section', component: loader }
   const { contributions, skipped } = checkManifest(addon, {
     contributes: [
       { ...history, id: 'history' },

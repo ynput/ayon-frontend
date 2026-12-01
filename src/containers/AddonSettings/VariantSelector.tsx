@@ -5,8 +5,9 @@ import { useListBundlesQuery } from '@shared/api'
 import { toast } from 'react-toastify'
 
 // The labels shorten when the addon list (the `addon-list` container) is narrow:
-// Production, Staging, Dev, then Prod, Stage, Dev, then P, S, D
-const ButtonContainer = styled.div`
+// Production, Staging, Dev, then Prod, Stage, Dev, then P, S, D. The widths fit the studio
+// settings' toolbar; `$extraWidth` is what the toolbar's other buttons take beyond it.
+const ButtonContainer = styled.div<{ $extraWidth: number }>`
   display: flex;
   flex-direction: row;
   gap: 6px;
@@ -16,7 +17,7 @@ const ButtonContainer = styled.div`
     display: none;
   }
 
-  @container addon-list (max-width: 310px) {
+  @container addon-list (max-width: ${({ $extraWidth }) => 310 + $extraWidth}px) {
     .full {
       display: none;
     }
@@ -25,7 +26,7 @@ const ButtonContainer = styled.div`
     }
   }
 
-  @container addon-list (max-width: 250px) {
+  @container addon-list (max-width: ${({ $extraWidth }) => 250 + $extraWidth}px) {
     .short {
       display: none;
     }
@@ -61,6 +62,8 @@ interface VariantSelectorProps {
   setVariant: (variant: string) => void
   disabled?: boolean
   showDev?: boolean
+  /** px the toolbar's other buttons take beyond the studio settings' ones, so labels shorten sooner */
+  extraWidth?: number
 }
 
 const VariantSelector = ({
@@ -68,6 +71,7 @@ const VariantSelector = ({
   setVariant,
   showDev = false,
   disabled = false,
+  extraWidth = 0,
 }: VariantSelectorProps) => {
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
   const isDeveloper = useAppSelector((state) => state.user.data.isDeveloper)
@@ -93,7 +97,7 @@ const VariantSelector = ({
   }
 
   return (
-    <ButtonContainer>
+    <ButtonContainer $extraWidth={extraWidth}>
       {buttons.map((variantType) => (
         <Button
           key={variantType}
