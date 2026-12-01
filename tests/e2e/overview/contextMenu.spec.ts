@@ -166,11 +166,15 @@ test.describe('overview context menu', () => {
 
     await overview.rowMenu('sq010', 'Expand children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /sh010$/, /anim$/, /assets$/])
+    // root folders come in no fixed order: check the branch apart from the other root folder
+    const branch = overview.nameCells().filter({ hasNotText: /assets$/ })
+    await expect(branch).toHaveText([/sq010$/, /sh010$/, /anim$/])
+    await expect(overview.nameCells()).toHaveCount(4)
 
     await overview.rowMenu('sq010', 'Collapse children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /assets$/])
+    await expect(branch).toHaveText([/sq010$/])
+    await expect(overview.nameCells()).toHaveCount(2)
   })
 
   test('rename a task from its row', async ({ page, api, projectName }) => {
