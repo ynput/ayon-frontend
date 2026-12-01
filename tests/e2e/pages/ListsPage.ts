@@ -300,6 +300,13 @@ export class ListsPage {
     await expect(this.page.locator('td.editing')).toHaveCount(0)
   }
 
+  /** Power Pack 1.8.2: the "List values" switch, off by default, shows the items' values instead of the entities' */
+  async showListValues() {
+    const toggle = this.page.getByRole('button', { name: 'List values', exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveClass(/selected/)
+  }
+
   async showItemColumn(label: string, submenu?: string) {
     // FLAG: icon-only button, and the lists panel has a second "add" button
     await this.page.locator('[data-tooltip="Add column"]').click()
