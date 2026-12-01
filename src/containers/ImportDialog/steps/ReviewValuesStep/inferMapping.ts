@@ -2,7 +2,7 @@ import { ExtendedEnumItem, ExtendedImportableColumn, normaliseForComparison, Val
 import { DateOrder, localeDateOrder, parseDate } from "./dates"
 
 const truthyBooleanStrings = new Set(["true", "yes", "1", "on", "ano", "ja", "si"])
-const falsyBooleanStrings = new Set(["false", "no", "0", "off", "ne", "nein", "no"])
+const falsyBooleanStrings = new Set(["false", "no", "0", "off", "ne", "nein"])
 // decimal numbers as papaparse reads them, so 0x1 or 0b1 stay text
 const decimalNumber = /^\s*-?(\d+\.?|\.\d+|\d+\.\d+)([eE][-+]?\d+)?\s*$/
 
