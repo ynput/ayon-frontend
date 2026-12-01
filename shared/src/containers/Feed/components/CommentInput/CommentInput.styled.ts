@@ -94,7 +94,19 @@ export const Comment = styled.div<CommentProps>`
     background-color: var(--background-color);
     border-radius: 0;
 
+    /* when the feed is short the text scrolls in a smaller editor, so the toolbar and footer stay in view */
+    min-height: 0;
+    .md-body {
+      min-height: 0;
+    }
+    .md-scroller {
+      align-self: stretch;
+      /* overrides the inline min height, the content keeps it when there is room */
+      min-height: 0 !important;
+    }
+
     .md-toolbar {
+      flex-shrink: 0;
       border-bottom: 1px solid var(--md-sys-color-surface-container-hover);
       background-color: var(--background-color);
     }
@@ -165,6 +177,7 @@ export const ToolbarDivider = styled.span`
 
 export const Footer = styled.footer`
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   padding: var(--padding-m);
   border-top: 1px solid var(--md-sys-color-surface-container-hover);
