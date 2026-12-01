@@ -3,6 +3,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { ContributionView, prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { BundlesContext, Contribution } from '@ynput/ayon-addon'
+import { contributionTags } from '@ynput/ayon-addon/host'
+import { useSlotInspector } from '@shared/components'
 import { usePowerpack } from '@shared/context'
 
 type Section = Contribution<'bundles.section'>
@@ -12,6 +14,7 @@ type ListedBundle = { name: string; isProduction?: boolean; isStaging?: boolean;
 // the place of a collapsed row, kept while it loads so the bundle below doesn't move
 const ROW_HEIGHT = 36
 const placeholder = <div style={{ height: ROW_HEIGHT, flexShrink: 0 }} />
+const sectionStyle = { display: 'flex', flexDirection: 'column', flexShrink: 0, minWidth: 0 } as const
 
 /**
  * The contributions to show, a power feature's only with a Power Pack licence, and their context:
@@ -66,24 +69,29 @@ type Props = {
   context: BundlesContext
 }
 
-// untagged: a section is a child of the page's section, which sizes its children (`> *`); the
-// slot inspector's wrapper would come between them. Memoized: the page re-renders often
-const SectionPieces = ({ sections, context, pending }: Props) =>
-  pending ? (
+// each section in a column of its own, the page section's child, which carries the slot
+// inspector's tags (the inspector's `display: contents` wrapper would leave the piece unsized).
+// Memoized: the page re-renders often
+const SectionPieces = ({ sections, context, pending }: Props) => {
+  // re-renders when Show slots turns the tags on or off
+  useSlotInspector()
+  return pending ? (
     placeholder
   ) : (
     <>
       {sections.map((section) => (
-        <ContributionView
-          key={section.key}
-          contribution={section}
-          context={context}
-          piece="component"
-          loading={placeholder}
-          untagged
-        />
+        <div key={section.key} style={sectionStyle} {...contributionTags(section)}>
+          <ContributionView
+            contribution={section}
+            context={context}
+            piece="component"
+            loading={placeholder}
+            untagged
+          />
+        </div>
       ))}
     </>
   )
+}
 
 export const BundlesSections = memo(SectionPieces)
