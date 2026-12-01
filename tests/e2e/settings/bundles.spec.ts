@@ -32,6 +32,7 @@ test.describe('bundles', () => {
     await expectRowSelection([selected], [other])
     await menuItem(page, 'Duplicate and edit').click()
     const escaped = prefix(otherName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    await expect(page.getByLabel('Bundle name')).toHaveValue(new RegExp(`^${escaped}\\d+$`))
+    // a name without a number gets "-01", e.g. studio -> studio-01, studio-01 -> studio-02
+    await expect(page.getByLabel('Bundle name')).toHaveValue(new RegExp(`^${escaped}.*\\d$`))
   })
 })
