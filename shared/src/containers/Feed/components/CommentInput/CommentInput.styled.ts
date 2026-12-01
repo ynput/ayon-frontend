@@ -8,9 +8,6 @@ export const AutoHeight = styled.div`
   /* transition: translate 0.1s, margin-top 0.1s; */
   position: relative;
 
-  /* the comment row can be shorter than the comment (short feed), the comment then shrinks */
-  grid-template-rows: minmax(0, auto);
-
   /* when closed default */
   translate: 0 50px;
   margin-top: -50px;
@@ -100,7 +97,7 @@ export const Comment = styled.div<CommentProps>`
     /* when the feed is short the text scrolls in a smaller editor, so the toolbar and footer stay in view */
     min-height: 0;
     .md-body {
-      min-height: 40px;
+      min-height: 0;
     }
     .md-scroller {
       align-self: stretch;
