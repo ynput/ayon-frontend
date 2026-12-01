@@ -8,6 +8,9 @@ export const AutoHeight = styled.div`
   /* transition: translate 0.1s, margin-top 0.1s; */
   position: relative;
 
+  /* the comment row can be shorter than the comment (short feed), the comment then shrinks */
+  grid-template-rows: minmax(0, auto);
+
   /* when closed default */
   translate: 0 50px;
   margin-top: -50px;
@@ -94,6 +97,20 @@ export const Comment = styled.div<CommentProps>`
     background-color: var(--background-color);
     border-radius: 0;
 
+    /* when the feed is short the text scrolls in a smaller editor, so the toolbar and footer stay in view */
+    min-height: 0;
+    .md-toolbar {
+      flex-shrink: 0;
+    }
+    .md-body {
+      min-height: 40px;
+    }
+    .md-scroller {
+      align-self: stretch;
+      /* overrides the inline min height, the content keeps it when there is room */
+      min-height: 0 !important;
+    }
+
     .md-toolbar {
       border-bottom: 1px solid var(--md-sys-color-surface-container-hover);
       background-color: var(--background-color);
@@ -165,6 +182,7 @@ export const ToolbarDivider = styled.span`
 
 export const Footer = styled.footer`
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   padding: var(--padding-m);
   border-top: 1px solid var(--md-sys-color-surface-container-hover);

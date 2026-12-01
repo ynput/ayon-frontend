@@ -940,7 +940,7 @@ const CommentInput: FC<CommentInputProps> = ({
                 bordered={false}
                 autoFocus={autoFocus}
                 minHeight={isEditing ? 40 : 88}
-                maxHeight={259}
+                maxHeight={400}
               />
             </>
           ) : (
