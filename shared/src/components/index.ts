@@ -44,6 +44,8 @@ export * from './AddonLayout/AddonButton'
 export * from './AddonLayout/AddonButtonHelpers'
 export * from './AddonLayout/AddonDialog'
 export * from './AddonLayout/AddonDialogOutlet'
+// for hosts (the dev shell); addons call the SDK's activateContribution
+export { openAddonDialog } from './AddonLayout/addonDialogStore'
 export * from './AddonLayout/AddonEntityPicker'
 export * from './AddonLayout/AddonListPicker'
 export * from './AddonLayout/AddonServices'

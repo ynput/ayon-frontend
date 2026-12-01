@@ -1098,7 +1098,7 @@ listDetailsTab({
 
 ### `projectList.menuItem`: `projectListMenuItem`
 
-An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. Loads: menu open / click.
+An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1109,6 +1109,9 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1117,7 +1120,7 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `projectNames` (required) | `string[]` | the selected projects (project folders left out) |
 | `menu` (required) | `MenuKind` |  |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -1132,7 +1135,7 @@ projectListMenuItem({
 
 ### `lists.menuItem`: `listsMenuItem`
 
-An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more" dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. Loads: menu open / click.
+An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more" dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1144,6 +1147,9 @@ An item in the lists panel's menus (Lists page, Reviews page): the right-click m
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1154,7 +1160,7 @@ An item in the lists panel's menus (Lists page, Reviews page): the right-click m
 | `menu` (required) | `MenuKind` |  |
 | `projectName` (required) | `string` |  |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 

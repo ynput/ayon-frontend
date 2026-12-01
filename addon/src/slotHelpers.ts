@@ -42,19 +42,19 @@ export const entityMenuItem = (item: ContributionFields<'entityMenuItem'>) =>
   contribute('entityMenuItem', withDialogVersion(item))
 
 /**
- * An item in the project list's right-click menu and/or "more" dropdown (`in`); `pinned` makes it a
- * button in the header as well.
+ * An item in the project list's right-click menu and/or "more" dropdown (`in`): runs code or opens
+ * a dialog; `pinned` makes it a button in the header as well.
  */
 export const projectListMenuItem = (item: ContributionFields<'projectList.menuItem'>) =>
-  contribute('projectList.menuItem', item)
+  contribute('projectList.menuItem', withDialogVersion(item))
 
 /**
  * An item in the lists panel's right-click menu and/or "more" dropdown (`in`), on the Lists and
- * Reviews pages, for every list type or the `entityListTypes` listed; `pinned` makes it a button in
- * the header as well.
+ * Reviews pages, for every list type or the `entityListTypes` listed: runs code or opens a dialog;
+ * `pinned` makes it a button in the header as well.
  */
 export const listsMenuItem = (item: ContributionFields<'lists.menuItem'>) =>
-  contribute('lists.menuItem', item)
+  contribute('lists.menuItem', withDialogVersion(item))
 
 /**
  * An item in the slicer's right-click menu and/or panel "more" dropdown (`in`): runs code or opens a

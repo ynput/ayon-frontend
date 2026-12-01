@@ -105,23 +105,25 @@ export interface SlotMap {
   }
   /**
    * An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the
-   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects.
+   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. A
+   * click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
    */
   'projectList.menuItem': {
-    version: 1
+    version: 2
     meta: ProjectListMenuItemMeta
     context: ProjectListMenuItemContext
-    pieces: { run: Loader<RunPiece<'projectList.menuItem'>> }
+    pieces: MenuItemPieces<'projectList.menuItem'>
   }
   /**
    * An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more"
-   * dropdown, or both (`in`), for the list types it lists. It acts on the selected lists.
+   * dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. A click
+   * runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
    */
   'lists.menuItem': {
-    version: 1
+    version: 2
     meta: ListsMenuItemMeta
     context: ListsMenuItemContext
-    pieces: { run: Loader<RunPiece<'lists.menuItem'>> }
+    pieces: MenuItemPieces<'lists.menuItem'>
   }
   /**
    * An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both
@@ -445,7 +447,9 @@ export interface HeaderMenuItemMeta extends MenuItemMeta {
 
 /**
  * The pieces of a menu item that can open a dialog (`entityMenuItem`, `detailsPanel.menuItem`,
- * `slicer.menuItem`): what a click does. Set exactly one.
+ * `slicer.menuItem`, `projectList.menuItem`, `lists.menuItem`): what a click does. Set exactly one.
+ * An addon's own slot of menu items can take them too: `useSlotMenuItems` and
+ * `activateContribution` open the `dialog`.
  */
 export interface MenuItemPieces<S extends SlotName> {
   /** called with the context on click */
@@ -668,7 +672,7 @@ export interface ListMenuItemMeta extends MenuItemMeta {
 }
 
 /** Description of a `projectList.menuItem` contribution: `pinned` applies to the "more" dropdown. */
-export interface ProjectListMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta {}
+export interface ProjectListMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {}
 
 /** Context of a project list menu item. */
 export interface ProjectListMenuItemContext {
@@ -678,7 +682,7 @@ export interface ProjectListMenuItemContext {
 }
 
 /** Description of a `lists.menuItem` contribution: `pinned` applies to the "more" dropdown. */
-export interface ListsMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta {
+export interface ListsMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {
   /** the list types it shows for (`generic`, `review-session`); every list type when not set */
   entityListTypes?: string[]
 }
@@ -1083,18 +1087,20 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     check: checkRunOrDialog,
   },
   'projectList.menuItem': {
-    version: 1,
+    version: 2,
     required: ['label', 'icon'],
-    pieces: ['run'],
-    optional: menuItemFields,
-    check: checkPinned,
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkRunOrDialog(item),
   },
   'lists.menuItem': {
-    version: 1,
+    version: 2,
     required: ['label', 'icon'],
-    pieces: ['run'],
-    optional: menuItemFields,
-    check: (item) => checkPinned(item) ?? checkListTypes(item),
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkListTypes(item) ?? checkRunOrDialog(item),
   },
   'slicer.menuItem': {
     version: 2,
