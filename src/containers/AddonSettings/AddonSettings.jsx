@@ -396,6 +396,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
     setUnpinnedKeys({})
 
+    // what was saved is the new baseline that reverting a change goes back to: dropped here, the
+    // reload stores it again (onSettingsLoad)
+    setOriginalData((data) => {
+      const next = { ...data }
+      for (const key of updatedKeys) delete next[key]
+      return next
+    })
     reloadAddons(updatedKeys)
 
     if (allOk) {

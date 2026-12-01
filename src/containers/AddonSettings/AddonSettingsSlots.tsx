@@ -42,7 +42,7 @@ export const useAddonSettingsSlots = (siteSettings: boolean, hasAddons: boolean)
   useEffect(() => {
     if (!siteSettings) for (const section of allSections.filter(licensed)) prefetchPiece(section.component)
   }, [siteSettings, allSections, licensed])
-  return { sections, tabs, licensed }
+  return { sections, tabs }
 }
 
 type SectionsProps = {
