@@ -16,9 +16,16 @@ export const studioPage = (page: ContributionFields<'studio.page'>) =>
 export const detailsPanelTab = (tab: ContributionFields<'detailsPanel.tab'>) =>
   contribute('detailsPanel.tab', tab)
 
-/** An item in the details panel's "more" menu, for the entity types it lists. */
+// a menu item opening a `dialog` needs version 2 of its slot: an older AYON skips it
+const withDialogVersion = <T extends { dialog?: unknown }>(item: T) =>
+  item.dialog ? { ...item, slotVersion: 2 } : item
+
+/**
+ * An item in the details panel's "more" menu, for the entity types it lists: runs code or opens a
+ * dialog.
+ */
 export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menuItem'>) =>
-  contribute('detailsPanel.menuItem', item)
+  contribute('detailsPanel.menuItem', withDialogVersion(item))
 
 /**
  * A tab in a list's details panel (Lists and Reviews pages, a review session in Review): on every
@@ -27,9 +34,12 @@ export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menu
 export const listDetailsTab = (tab: ContributionFields<'listDetails.tab'>) =>
   contribute('listDetails.tab', tab.entityListTypes ? { ...tab, slotVersion: 2 } : tab)
 
-/** An item in the project tables' right-click menu, acting on the selected entities. */
+/**
+ * An item in the project tables' right-click menu, acting on the selected entities: runs code or
+ * opens a dialog.
+ */
 export const entityMenuItem = (item: ContributionFields<'entityMenuItem'>) =>
-  contribute('entityMenuItem', item)
+  contribute('entityMenuItem', withDialogVersion(item))
 
 /**
  * An item in the project list's right-click menu and/or "more" dropdown (`in`); `pinned` makes it a
@@ -47,11 +57,11 @@ export const listsMenuItem = (item: ContributionFields<'lists.menuItem'>) =>
   contribute('lists.menuItem', item)
 
 /**
- * An item in the slicer's right-click menu and/or panel "more" dropdown (`in`); `pinned` makes it a
- * button in the panel's header as well.
+ * An item in the slicer's right-click menu and/or panel "more" dropdown (`in`): runs code or opens a
+ * dialog; `pinned` makes it a button in the panel's header as well.
  */
 export const slicerMenuItem = (item: ContributionFields<'slicer.menuItem'>) =>
-  contribute('slicer.menuItem', item)
+  contribute('slicer.menuItem', withDialogVersion(item))
 
 /** A button in the project tables' toolbar: navigates, runs code, or opens a dialog, menu or popover. */
 export const projectTableToolbarItem = (item: ContributionFields<'projectTable.toolbarItem'>) =>
@@ -91,7 +101,10 @@ export const appService = (service: ContributionFields<'app.service'>) =>
 export const userDetailsSection = (section: ContributionFields<'userDetails.section'>) =>
   contribute('userDetails.section', section)
 
-/** An item in the user details panel's "more" menu (Settings → Users), for the selected users. */
+/**
+ * An item in the user details panel's "more" menu (Settings → Users) and/or the users table's
+ * right-click menu (`in`), for the selected users.
+ */
 export const userDetailsMenuItem = (item: ContributionFields<'userDetails.menuItem'>) =>
   contribute('userDetails.menuItem', item)
 

@@ -1,8 +1,9 @@
 import { FC, useCallback, useEffect, useMemo } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
-import { prefetchPiece, runContribution, useContributions } from '@ynput/ayon-addon'
+import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { MenuItemPosition, MenuKind } from '@ynput/ayon-addon'
 import { contributionTags, isExample, menuItemsAt } from '@ynput/ayon-addon/host'
+import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
 import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable/SimpleTable.types'
 import SimpleTable from '@shared/containers/SimpleTable/SimpleTable'
 import { Container, HeaderButton } from '@shared/containers/SimpleTable/SimpleTable.styled'
@@ -307,18 +308,19 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
         id: item.key,
         label: item.label,
         icon: item.icon,
-        [menu === 'context' ? 'command' : 'onClick']: () => runContribution(item, context),
+        [menu === 'context' ? 'command' : 'onClick']: () => activateContribution(item, context),
         // a button in the panel's header too
         ...(menu === 'dropdown' && item.pinned && { isPinned: true }),
         ...contributionTags(item),
       }))
     return menuSection(menuItems)
   }
-  // the right-clicked row, or the selection it is part of; `run` loads when the menu opens
+  // the right-clicked row, or the selection it is part of; the items' code loads when the menu opens
   const addonRowContextMenu =
     (position: MenuItemPosition): SimpleTableRowContextMenuBuilder =>
     (_e, { rowId, selectedRows }) => {
-      if (position === 'top') addonMenuItems.forEach((item) => prefetchPiece(item.run))
+      if (position === 'top')
+        addonMenuItems.forEach((item) => prefetchPiece(item.dialog || item.run))
       return buildAddonItems(
         'context',
         selectedRows.includes(rowId) ? selectedRows : [rowId],

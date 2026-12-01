@@ -8,7 +8,13 @@ import { menuItemsAt } from '../../addon/src/menus'
 import { matchesShortcut, parseShortcut } from '../../addon/src/shortcuts'
 import { useSlot } from '../../addon/src/useSlot'
 import { SlotReactContext } from '../../addon/src/SlotContextInstance'
-import { listDetailsTab } from '../../addon/src/slotHelpers'
+import {
+  detailsPanelMenuItem,
+  entityMenuItem,
+  listDetailsTab,
+  slicerMenuItem,
+} from '../../addon/src/slotHelpers'
+import { SLOTS } from '../../addon/src/slots'
 
 const addon = { name: 'my-addon', version: '1.0.0', remote: 'my_addon' }
 const loader = () => Promise.resolve({ default: () => null })
@@ -265,6 +271,44 @@ test('list details tabs for some list types need version 2, which the helper sta
   expect(skipped.map((s) => s.id)).toEqual(['newer', 'badTypes'])
   expect(skipped.find((s) => s.id === 'badTypes')?.reason).toBe(
     'entityListTypes must be a list of list types',
+  )
+})
+
+test('menu items run code or open a dialog, which needs version 2 (the helpers stamp it)', () => {
+  const fields = { label: 'Links', icon: 'hub' }
+  const opens = entityMenuItem({ ...fields, id: 'opens', dialog: loader })
+  const runs = entityMenuItem({ ...fields, id: 'runs', run: loader })
+  expect(opens).toMatchObject({ slot: 'entityMenuItem', slotVersion: 2 })
+  expect(runs).not.toHaveProperty('slotVersion')
+  expect(detailsPanelMenuItem({ ...fields, id: 'panel', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+  expect(slicerMenuItem({ ...fields, id: 'slicer', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      opens,
+      runs,
+      { slot: 'slicer.menuItem', ...fields, id: 'both', run: loader, dialog: loader },
+      { slot: 'detailsPanel.menuItem', ...fields, id: 'none' },
+      { ...opens, id: 'big', dialogSize: 'huge' },
+      { ...opens, id: 'headerless', dialogHeader: 'no' },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['opens', 'runs'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['both', 'set exactly one of run, dialog (it has run, dialog)'],
+    ['none', 'set exactly one of run, dialog (it has none)'],
+    ['big', 'invalid dialogSize "huge"'],
+    ['headerless', 'dialogHeader must be true or false'],
+  ])
+
+  // an AYON from before the dialog skips the item and says to update
+  const before = { ...SLOTS, entityMenuItem: { ...SLOTS.entityMenuItem, version: 1 } }
+  expect(checkManifest(addon, { contributes: [opens] }, before).skipped[0].reason).toBe(
+    'it was built for version 2 of the slot, but this AYON version has version 1: update AYON',
   )
 })
 

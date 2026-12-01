@@ -38,11 +38,8 @@ export const PreviewStage = ({
   // another addon's slot: the piece the contribution has decides
   const declared = !(slot in SLOTS)
   const piece = declared ? declaredSlotPiece(contribution) : undefined
-  // a table shortcut with a dialog: its content, as for a page
-  const isDialog =
-    ((slot === 'table.shortcut' || slot === 'projectTable.columnMenuItem') &&
-      !!(contribution as { dialog?: unknown }).dialog) ||
-    piece === 'dialog'
+  // a menu item or table shortcut with a dialog: its content, as for a page
+  const isDialog = (!isPopup && !!(contribution as { dialog?: unknown }).dialog) || piece === 'dialog'
   const runs = (isMenuSlot(slot) && !isDialog) || piece === 'run'
 
   useSlotReport(slot, fixture ? (isPopup ? popup : context) : undefined)
