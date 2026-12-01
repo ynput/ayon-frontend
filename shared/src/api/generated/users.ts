@@ -431,6 +431,8 @@ export type ProjectManagementPermissions = {
   access?: number
   /** Allow users to view or edit the project addon settings */
   settings?: number
+  /** Allow users to delete folders that contain products, together with all their products and versions */
+  force_delete?: boolean
 }
 export type FolderAccess = {
   access_type?: string
@@ -469,8 +471,6 @@ export type EndpointsAccessList = {
 export type ProjectAdvancedPermissions = {
   /** If a user can access a task through the 'Assigned' permission, enabling this will also show all sibling tasks in the same folder. When disabled, only the assigned task is visible. */
   show_sibling_tasks?: boolean
-  /** Allow users to delete folders that contain products, together with all their products and versions */
-  force_delete?: boolean
 }
 export type Permissions = {
   studio?: StudioManagementPermissions
