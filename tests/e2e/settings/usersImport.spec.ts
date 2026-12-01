@@ -147,38 +147,37 @@ test.describe('users import', () => {
     await expect((await users.cell(lena, 'Active')).getByRole('img')).toHaveAccessibleName('Yes')
   })
 
-  // FLAG (app bug): the wizard keys value mappings by papaparse's typed value ("true"), the server looks them up by the raw cell ("TRUE"), so they are ignored
-  test.fixme(
-    'values mapped by hand apply to TRUE and FALSE from a spreadsheet',
-    async ({ page, api, fileUser }) => {
-      const locked = fileUser('locked')
-      const open = fileUser('open')
-      const file = csvFile('accounts.csv', [
-        ['Login', 'Full name', 'Disabled'],
-        [locked, 'Locked Account', 'TRUE'],
-        [open, 'Open Account', 'FALSE'],
-      ])
-      const users = new UsersSettingsPage(page)
-      await users.goto()
+  test('values mapped by hand apply to TRUE and FALSE from a spreadsheet', async ({
+    page,
+    api,
+    fileUser,
+  }) => {
+    const locked = fileUser('locked')
+    const open = fileUser('open')
+    const file = csvFile('accounts.csv', [
+      ['Login', 'Full name', 'Disabled'],
+      [locked, 'Locked Account', 'TRUE'],
+      [open, 'Open Account', 'FALSE'],
+    ])
+    const users = new UsersSettingsPage(page)
+    await users.goto()
 
-      const wizard = await users.openImport()
-      await wizard.upload(file, { rows: 2 })
-      await wizard.mapColumn('Login', 'User name')
-      await wizard.mapColumn('Disabled', 'Active')
-      await wizard.continueToValues()
-      // the review lists spreadsheet booleans as true and false
-      await wizard.mapValue('Active', 'true', false)
-      await wizard.mapValue('Active', 'false', true)
-      await wizard.continueToPreview({ created: 2, errors: 0 })
-      await wizard.importData({ created: 2 })
-      await wizard.close()
+    const wizard = await users.openImport()
+    await wizard.upload(file, { rows: 2 })
+    await wizard.mapColumn('Login', 'User name')
+    await wizard.mapColumn('Disabled', 'Active')
+    await wizard.continueToValues()
+    await wizard.mapValue('Active', 'TRUE', false)
+    await wizard.mapValue('Active', 'FALSE', true)
+    await wizard.continueToPreview({ created: 2, errors: 0 })
+    await wizard.importData({ created: 2 })
+    await wizard.close()
 
-      expect((await api.getUser(locked)).active).toBe(false)
-      expect((await api.getUser(open)).active).toBe(true)
-      await expect((await users.cell(locked, 'Active')).getByRole('img')).toHaveAccessibleName('No')
-      await expect((await users.cell(open, 'Active')).getByRole('img')).toHaveAccessibleName('Yes')
-    },
-  )
+    expect((await api.getUser(locked)).active).toBe(false)
+    expect((await api.getUser(open)).active).toBe(true)
+    await expect((await users.cell(locked, 'Active')).getByRole('img')).toHaveAccessibleName('No')
+    await expect((await users.cell(open, 'Active')).getByRole('img')).toHaveAccessibleName('Yes')
+  })
 
   test('rows that only name existing users are skipped and change nothing', async ({
     page,
