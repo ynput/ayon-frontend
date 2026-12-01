@@ -168,7 +168,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       )
       const runForceDelete = () => runOperationsDelete(forceTargets, true)
 
-      // managers get force_delete from the server too; on fetch error let the server decide
+      // managers get project.manage from the server too; on fetch error let the server decide
       const canForceDelete = async (targets: DeletableEntity[]) => {
         const projectNames = [...new Set(targets.map((e) => e.projectName))]
         try {
@@ -177,7 +177,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
               fetchProjectPermissions({ projectName }, true).unwrap(),
             ),
           )
-          return perms.every((p) => p.advanced?.force_delete)
+          return perms.every((p) => p.project?.manage)
         } catch {
           return true
         }
