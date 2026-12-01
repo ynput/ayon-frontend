@@ -99,9 +99,6 @@ export const Comment = styled.div<CommentProps>`
 
     /* when the feed is short the text scrolls in a smaller editor, so the toolbar and footer stay in view */
     min-height: 0;
-    .md-toolbar {
-      flex-shrink: 0;
-    }
     .md-body {
       min-height: 40px;
     }
@@ -112,6 +109,7 @@ export const Comment = styled.div<CommentProps>`
     }
 
     .md-toolbar {
+      flex-shrink: 0;
       border-bottom: 1px solid var(--md-sys-color-surface-container-hover);
       background-color: var(--background-color);
     }
