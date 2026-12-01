@@ -12,6 +12,8 @@ import {
   detailsPanelMenuItem,
   entityMenuItem,
   listDetailsTab,
+  listsMenuItem,
+  projectListMenuItem,
   slicerMenuItem,
 } from '../../addon/src/slotHelpers'
 import { SLOTS } from '../../addon/src/slots'
@@ -79,7 +81,7 @@ test('invalid ids, missing fields and pieces, and duplicates are skipped', () =>
   expect(skipped.map((s) => [s.id, s.reason.split(':')[0]])).toEqual([
     ['has-dash', 'invalid id "has-dash"'],
     ['noTitle', 'missing title'],
-    ['noComponent', "component must be a loader"],
+    ['noComponent', 'component must be a loader'],
     ['badWhen', 'when must be a loader'],
     ['ok', 'duplicate id in slot "test.page"'],
   ])
@@ -119,7 +121,14 @@ test('menu items are placed at the top or bottom and sorted by order', () => {
   const { skipped } = checkManifest(addon, {
     contributes: [
       { slot: 'entityMenuItem', id: 'ok', label: 'A', icon: 'link', run: loader, position: 'top' },
-      { slot: 'entityMenuItem', id: 'bad', label: 'B', icon: 'link', run: loader, position: 'first' },
+      {
+        slot: 'entityMenuItem',
+        id: 'bad',
+        label: 'B',
+        icon: 'link',
+        run: loader,
+        position: 'first',
+      },
     ],
   })
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([['bad', 'invalid position "first"']])
@@ -163,7 +172,10 @@ test('a popover may have its button drawn by a component, nothing else goes with
   })
   expect(contributions.map((c) => c.id)).toEqual(['popover', 'ownButton', 'toolbar'])
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
-    ['withDialog', 'set exactly one of to, run, dialog, menu, popover, component (it has dialog, popover)'],
+    [
+      'withDialog',
+      'set exactly one of to, run, dialog, menu, popover, component (it has dialog, popover)',
+    ],
     [
       'ownButtonAndMenu',
       'set exactly one of to, run, dialog, menu, popover, component (it has menu, popover, component)',
@@ -316,20 +328,29 @@ test('menu items run code or open a dialog, which needs version 2 (the helpers s
   expect(slicerMenuItem({ ...fields, id: 'slicer', dialog: loader })).toMatchObject({
     slotVersion: 2,
   })
+  expect(projectListMenuItem({ ...fields, id: 'projects', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+  expect(listsMenuItem({ ...fields, id: 'lists', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
 
   const { contributions, skipped } = checkManifest(addon, {
     contributes: [
       opens,
       runs,
+      listsMenuItem({ ...fields, id: 'listDialog', pinned: true, dialog: loader }),
       { slot: 'slicer.menuItem', ...fields, id: 'both', run: loader, dialog: loader },
+      { slot: 'projectList.menuItem', ...fields, id: 'neither' },
       { slot: 'detailsPanel.menuItem', ...fields, id: 'none' },
       { ...opens, id: 'big', dialogSize: 'huge' },
       { ...opens, id: 'headerless', dialogHeader: 'no' },
     ],
   })
-  expect(contributions.map((c) => c.id)).toEqual(['opens', 'runs'])
+  expect(contributions.map((c) => c.id)).toEqual(['opens', 'runs', 'listDialog'])
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
     ['both', 'set exactly one of run, dialog (it has run, dialog)'],
+    ['neither', 'set exactly one of run, dialog (it has none)'],
     ['none', 'set exactly one of run, dialog (it has none)'],
     ['big', 'invalid dialogSize "huge"'],
     ['headerless', 'dialogHeader must be true or false'],
@@ -404,6 +425,28 @@ test('a details panel item is pinned with true or false', () => {
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([['yes', 'pinned must be true or false']])
 })
 
+test('a project list, lists or slicer item is pinned with true or false, a lists item for list types', () => {
+  const projects = { slot: 'projectList.menuItem', label: 'Export', icon: 'download', run: loader }
+  const lists = { slot: 'lists.menuItem', label: 'Export', icon: 'download', run: loader }
+  const slicer = { slot: 'slicer.menuItem', label: 'Export', icon: 'download', run: loader }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...projects, id: 'pinned', pinned: true },
+      { ...projects, id: 'yes', pinned: 'yes' },
+      { ...lists, id: 'reviews', pinned: false, entityListTypes: ['review-session'] },
+      { ...lists, id: 'oneType', entityListTypes: 'generic' },
+      { ...slicer, id: 'slicerPinned', pinned: true },
+      { ...slicer, id: 'slicerOne', pinned: 1 },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['pinned', 'reviews', 'slicerPinned'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['yes', 'pinned must be true or false'],
+    ['oneType', 'entityListTypes must be a list of list types'],
+    ['slicerOne', 'pinned must be true or false'],
+  ])
+})
+
 test('a table column sits in a named submenu or at the top level', () => {
   const column = { slot: 'tableColumn', label: 'Due in', cell: loader }
   const { contributions, skipped } = checkManifest(addon, {
@@ -442,7 +485,8 @@ test('a table column lists tag types or { type, id } tags, and has values to ref
     ],
   })
   expect(contributions.map((c) => c.id)).toEqual(['types', 'ids'])
-  const badTags = "providesTags must be a list of tag types or { type, id } tags, e.g. ['myaddonItem']"
+  const badTags =
+    "providesTags must be a list of tag types or { type, id } tags, e.g. ['myaddonItem']"
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
     ['one', badTags],
     ['blank', badTags],

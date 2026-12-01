@@ -105,13 +105,25 @@ export interface SlotMap {
   }
   /**
    * An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the
-   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects.
+   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. A
+   * click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
    */
   'projectList.menuItem': {
-    version: 1
-    meta: ListMenuItemMeta
+    version: 2
+    meta: ProjectListMenuItemMeta
     context: ProjectListMenuItemContext
-    pieces: { run: Loader<RunPiece<'projectList.menuItem'>> }
+    pieces: MenuItemPieces<'projectList.menuItem'>
+  }
+  /**
+   * An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more"
+   * dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. A click
+   * runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
+   */
+  'lists.menuItem': {
+    version: 2
+    meta: ListsMenuItemMeta
+    context: ListsMenuItemContext
+    pieces: MenuItemPieces<'lists.menuItem'>
   }
   /**
    * An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both
@@ -455,8 +467,23 @@ export interface MenuItemMeta {
 }
 
 /**
+ * Description of an item in a panel header's "more" menu (the project list, the lists panel, the
+ * slicer, Review's playlist), which can also be a button in that header.
+ */
+export interface HeaderMenuItemMeta extends MenuItemMeta {
+  /**
+   * also a button in the header while there is room for it, in menu order from the right (the last
+   * pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without
+   * pinned buttons shows it in the menu only
+   */
+  pinned?: boolean
+}
+
+/**
  * The pieces of a menu item that can open a dialog (`entityMenuItem`, `detailsPanel.menuItem`,
- * `slicer.menuItem`): what a click does. Set exactly one.
+ * `slicer.menuItem`, `projectList.menuItem`, `lists.menuItem`): what a click does. Set exactly one.
+ * An addon's own slot of menu items can take them too: `useSlotMenuItems` and
+ * `activateContribution` open the `dialog`.
  */
 export interface MenuItemPieces<S extends SlotName> {
   /** called with the context on click */
@@ -598,7 +625,12 @@ export interface EntityMenuItemContext extends ProjectNameScope, ProjectTableSco
  * panels' tables: the slicer, the project list, the Lists page's lists and the Products page's
  * versions.
  */
-export type ShortcutTable = ProjectTablePage | 'slicer' | 'projects' | 'listsPanel' | 'versionsPanel'
+export type ShortcutTable =
+  | ProjectTablePage
+  | 'slicer'
+  | 'projects'
+  | 'listsPanel'
+  | 'versionsPanel'
 
 /** Description of a `table.shortcut` contribution. */
 export interface TableShortcutMeta extends DialogMeta {
@@ -673,6 +705,9 @@ export interface ListMenuItemMeta extends MenuItemMeta {
   in?: MenuKind[]
 }
 
+/** Description of a `projectList.menuItem` contribution: `pinned` applies to the "more" dropdown. */
+export interface ProjectListMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {}
+
 /** Context of a project list menu item. */
 export interface ProjectListMenuItemContext {
   /** the selected projects (project folders left out) */
@@ -680,8 +715,23 @@ export interface ProjectListMenuItemContext {
   menu: MenuKind
 }
 
-/** Description of a `slicer.menuItem` contribution. */
-export interface SlicerMenuItemMeta extends ListMenuItemMeta, DialogMeta {
+/** Description of a `lists.menuItem` contribution: `pinned` applies to the "more" dropdown. */
+export interface ListsMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {
+  /** the list types it shows for (`generic`, `review-session`); every list type when not set */
+  entityListTypes?: string[]
+}
+
+/** Context of a lists panel menu item. */
+export interface ListsMenuItemContext extends ProjectNameScope {
+  /** the selected lists (list folders left out) */
+  listIds: string[]
+  /** the list type the panel shows: `generic` on the Lists page, `review-session` on the Reviews page */
+  entityListType: string
+  menu: MenuKind
+}
+
+/** Description of a `slicer.menuItem` contribution: `pinned` applies to the panel's "more" dropdown. */
+export interface SlicerMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {
   /** slice types it shows for (`hierarchy`, `assignees`, `status`, ...); all when not set */
   sliceTypes?: string[]
 }
@@ -1037,9 +1087,12 @@ const checkDialogHeader = (item: Readonly<Record<string, unknown>>) =>
     : undefined
 const checkButton = (item: Readonly<Record<string, unknown>>) => {
   const actions = BUTTON_ACTIONS.filter((action) => item[action] !== undefined)
-  const clicks = item.popover !== undefined ? actions.filter((action) => action !== 'component') : actions
+  const clicks =
+    item.popover !== undefined ? actions.filter((action) => action !== 'component') : actions
   if (clicks.length !== 1) {
-    return `set exactly one of ${BUTTON_ACTIONS.join(', ')} (it has ${actions.join(', ') || 'none'})`
+    return `set exactly one of ${BUTTON_ACTIONS.join(', ')} (it has ${
+      actions.join(', ') || 'none'
+    })`
   }
   if (item.component === undefined && typeof item.icon !== 'string') return 'missing icon'
   return checkDialogHeader(item)
@@ -1048,7 +1101,8 @@ const checkButton = (item: Readonly<Record<string, unknown>>) => {
 // menu items, column menu items and table shortcuts: `run` or `dialog`
 const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
   const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
-  if (actions.length !== 1) return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  if (actions.length !== 1)
+    return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
   return checkDialogHeader(item)
 }
 const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
@@ -1067,10 +1121,14 @@ const checkColumnMenuItem = (item: Readonly<Record<string, unknown>>) => {
   const action = checkRunOrDialog(item)
   if (action) return action
   const { columns, groupable } = item
-  if (columns !== undefined && !(Array.isArray(columns) && columns.every((id) => typeof id === 'string' && id))) {
+  if (
+    columns !== undefined &&
+    !(Array.isArray(columns) && columns.every((id) => typeof id === 'string' && id))
+  ) {
     return "columns must be a list of column ids, e.g. ['status', 'attrib_*']"
   }
-  if (groupable !== undefined && typeof groupable !== 'boolean') return 'groupable must be true or false'
+  if (groupable !== undefined && typeof groupable !== 'boolean')
+    return 'groupable must be true or false'
 }
 
 // table columns: a menu name or false, and tags (RTK Query's shape) only with values to refresh
@@ -1080,7 +1138,11 @@ const isTag = (tag: unknown) => {
   return typeof type === 'string' && !!type && ['undefined', 'string', 'number'].includes(typeof id)
 }
 const checkTableColumn = (item: Readonly<Record<string, unknown>>) => {
-  if (item.menu !== undefined && item.menu !== false && !(typeof item.menu === 'string' && item.menu.trim())) {
+  if (
+    item.menu !== undefined &&
+    item.menu !== false &&
+    !(typeof item.menu === 'string' && item.menu.trim())
+  ) {
     return 'menu must be a name or false'
   }
   if (item.providesTags === undefined) return
@@ -1089,6 +1151,22 @@ const checkTableColumn = (item: Readonly<Record<string, unknown>>) => {
   }
   if (!item.fetchValues) return 'providesTags needs fetchValues: the tags refresh its values'
 }
+
+// a header menu item's button
+const checkPinned = (item: Readonly<Record<string, unknown>>) =>
+  item.pinned !== undefined && typeof item.pinned !== 'boolean'
+    ? 'pinned must be true or false'
+    : undefined
+
+// the list types a list contribution shows for
+const checkListTypes = (item: Readonly<Record<string, unknown>>) =>
+  item.entityListTypes !== undefined &&
+  !(
+    Array.isArray(item.entityListTypes) &&
+    item.entityListTypes.every((type) => typeof type === 'string')
+  )
+    ? 'entityListTypes must be a list of list types'
+    : undefined
 
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
@@ -1116,11 +1194,7 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     version: 2,
     required: ['label', 'icon'],
     pieces: ['component'],
-    check: (item) =>
-      item.entityListTypes !== undefined &&
-      !(Array.isArray(item.entityListTypes) && item.entityListTypes.every((type) => typeof type === 'string'))
-        ? 'entityListTypes must be a list of list types'
-        : undefined,
+    check: checkListTypes,
   },
   'detailsPanel.menuItem': {
     version: 2,
@@ -1148,14 +1222,29 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     optional: menuItemDialogFields,
     check: checkRunOrDialog,
   },
-  'projectList.menuItem': { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
+  'projectList.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkRunOrDialog(item),
+  },
+  'lists.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkListTypes(item) ?? checkRunOrDialog(item),
+  },
   'slicer.menuItem': {
     version: 2,
     required: ['label', 'icon'],
     pieces: [],
     optionalPieces: ['run', 'dialog'],
     optional: menuItemDialogFields,
-    check: checkRunOrDialog,
+    check: (item) => checkPinned(item) ?? checkRunOrDialog(item),
   },
   'projectTable.toolbarItem': {
     version: 1,

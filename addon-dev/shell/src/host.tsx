@@ -10,6 +10,7 @@ import {
   AddonMoreMenu,
   AddonPanelTabHeader,
   AddonTabbedPanel,
+  openAddonDialog,
   PanelAddonTab,
   ProjectListHost,
   ProjectPageLayoutHost,
@@ -80,6 +81,7 @@ export const provideShellHost = () =>
   provideHost({
     useUser,
     useContextMenu: useAddonContextMenu,
+    openDialog: (contribution, context) => openAddonDialog(contribution as never, context as never),
     // Show slots: outlines and placeholders of the slots rendered with the SDK
     devSlots,
     components: {
