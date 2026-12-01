@@ -113,7 +113,10 @@ test.describe('overview context menu', () => {
     }
 
     await expect(overview.row('light')).toBeVisible()
-    await expect(overview.nameCells()).toHaveText([/sh010$/, /sh020$/, /comp$/, /light$/])
+    // root folders come in no fixed order: check the target branch apart from the source folder
+    const branch = overview.nameCells().filter({ hasNotText: /sh010$/ })
+    await expect(branch).toHaveText([/sh020$/, /comp$/, /light$/])
+    await expect(overview.nameCells()).toHaveCount(4)
   })
 
   test('find the target folder by searching for all words of any comma separated part', async ({
