@@ -168,7 +168,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       )
       const runForceDelete = () => runOperationsDelete(forceTargets, true)
 
-      // managers get project.manage from the server too; on fetch error let the server decide
+      // managers get force_delete from the server too; on fetch error let the server decide
       const canForceDelete = async (targets: DeletableEntity[]) => {
         const projectNames = [...new Set(targets.map((e) => e.projectName))]
         try {
@@ -177,7 +177,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
               fetchProjectPermissions({ projectName }, false).unwrap(),
             ),
           )
-          return perms.every((p) => p.project?.manage)
+          return perms.every((p) => p.advanced?.force_delete)
         } catch {
           return true
         }
@@ -210,7 +210,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       const childrenDetails = buildChildrenDetails(topLevelFolders, folderInfo)
 
       const entityLabel = buildEntityLabel(topLevel)
-      const askManager = 'Ask a manager to enable Project management for your access group.'
+      const askManager = 'Ask a manager to enable Force delete for your access group.'
 
       // only products block a plain folder delete (tasks and subfolders cascade)
       const foldersWithProducts = topLevelFolders.filter((f) =>
@@ -248,7 +248,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
         recover: async (error: any): Promise<RecoverResult> => {
           if (!getQueryErrorCodes(error).includes(FOLDER_WITH_CHILDREN_CODE)) return 'unhandled'
           if (!(await canForceDelete(forceTargets.filter((e) => e.entityType === 'folder')))) {
-            throw { message: `Deleting ${entityLabel} needs Project management. ${askManager}` }
+            throw { message: `Deleting ${entityLabel} needs Force delete. ${askManager}` }
           }
           const confirmed = await confirmForce({
             entityLabel,
