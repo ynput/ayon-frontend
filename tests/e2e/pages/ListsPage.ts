@@ -301,16 +301,6 @@ export class ListsPage {
   }
 
   async showItemColumn(label: string, submenu?: string) {
-    // the project's first column change creates the working view, and the table re-renders when
-    // the views are fetched again: a cell edit started before that loses its text
-    const viewsPath = (url: string) => new URL(url).pathname
-    const saved = this.page.waitForResponse(
-      (r) => r.request().method() !== 'GET' && viewsPath(r.url()).startsWith('/api/views/lists'),
-    )
-    const refetched = this.page.waitForResponse(
-      (r) => r.request().method() === 'GET' && viewsPath(r.url()) === '/api/views/lists/working',
-    )
-    refetched.catch(() => undefined)
     // FLAG: icon-only button, and the lists panel has a second "add" button
     await this.page.locator('[data-tooltip="Add column"]').click()
     if (submenu) await menuItem(this.page, submenu).hover()
@@ -319,7 +309,6 @@ export class ListsPage {
     if (submenu) await this.page.keyboard.press('Escape')
     await this.page.keyboard.press('Escape')
     await expect(menuItem(this.page, label)).toBeHidden()
-    if ((await saved).request().method() === 'POST') await refetched
   }
 
   async createListAttribute(title: string) {
