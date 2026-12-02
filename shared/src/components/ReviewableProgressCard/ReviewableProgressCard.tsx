@@ -85,7 +85,10 @@ export const ReviewableProgressCard: FC<ReviewableProgressCardProps> = ({
       {...props}
     >
       <Styled.Type>
-        {src && <img src={src} />}
+        {src && (
+          // thumbnail can 404 for non-media files
+          <img src={src} onError={(e) => (e.currentTarget.style.display = 'none')} />
+        )}
         {icon && <Icon icon={icon} className={clsx({ spinning: isSpinning })} />}
       </Styled.Type>
 
