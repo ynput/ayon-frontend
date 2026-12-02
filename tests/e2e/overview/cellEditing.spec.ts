@@ -172,6 +172,8 @@ test.describe('overview tag and date cells', () => {
     // a new tag is created in the "Add tag" dialog, where it also gets a colour
     await search.press('Enter')
     await dialog(page, 'Add tag').getByRole('button', { name: 'Add' }).click()
+    // the dropdown selects the new tag a moment after the dialog closes: Escape before that keeps the old tags
+    await expect(page.locator('.options [data-value="adhoc"] .selected')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.options')).toBeHidden()
 
