@@ -200,6 +200,31 @@ test('a service has an id and a component', () => {
   ])
 })
 
+test('routes have a path of names and params that starts with a name', () => {
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { slot: 'project.route', id: 'editor', path: 'storyboards/:sessionId', component: loader },
+      { slot: 'project.route', id: 'rest', path: 'storyboards/files/*', component: loader },
+      { slot: 'studio.route', id: 'board', path: 'board', component: loader },
+      { slot: 'project.route', id: 'noPath', component: loader },
+      { slot: 'project.route', id: 'slash', path: '/storyboards', component: loader },
+      { slot: 'studio.route', id: 'param', path: ':id', component: loader },
+      { slot: 'studio.route', id: 'midStar', path: 'a/*/b', component: loader },
+      { slot: 'project.route', id: 'project', path: 'x/:projectName', component: loader },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['editor', 'rest', 'board'])
+  const shape = (path: string) =>
+    `path "${path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['noPath', 'missing path'],
+    ['slash', shape('/storyboards')],
+    ['param', shape(':id')],
+    ['midStar', shape('a/*/b')],
+    ['project', 'path can\'t have a ":projectName" param: AYON\'s route has it already'],
+  ])
+})
+
 test('user details sections and menu items check their selection and flags', () => {
   const section = { slot: 'userDetails.section', title: 'Rates', component: loader }
   const item = { slot: 'userDetails.menuItem', label: 'Send', icon: 'send', run: loader }

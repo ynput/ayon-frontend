@@ -31,6 +31,7 @@ import Favicon from '@components/Favicon/Favicon'
 import { ConfirmDialog } from 'primereact/confirmdialog'
 import { toast } from 'react-toastify'
 import TrialBanner from '@components/TrialBanner/TrialBanner'
+import { HideOnAddonRoute } from './remote/HideOnAddonRoute'
 
 // context
 import {
@@ -288,7 +289,9 @@ const App = () => {
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
+                                                    <HideOnAddonRoute>
+                                                      <Header />
+                                                    </HideOnAddonRoute>
                                                     <ShareDialog />
                                                     <ViewerDialog />
                                                     <ConfirmDialog />
@@ -304,7 +307,9 @@ const App = () => {
                                                     <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
-                                                    <TrialBanner />
+                                                    <HideOnAddonRoute>
+                                                      <TrialBanner />
+                                                    </HideOnAddonRoute>
                                                   </>
                                                 )}
                                               </TableExportProvider>

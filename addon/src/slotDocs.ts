@@ -15,6 +15,7 @@ export interface SlotDoc {
     | 'first click (component: with the page)'
     | 'key press'
     | 'at startup'
+    | 'when the route opens'
 }
 
 export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
@@ -27,6 +28,16 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     helper: 'studioPage',
     where: "a tab on the dashboard, /dashboard/<id>",
     loads: 'first shown',
+  },
+  'project.route': {
+    helper: 'projectRoute',
+    where: "a full-page view of a project, /projects/<project>/<path>, without AYON's header",
+    loads: 'when the route opens',
+  },
+  'studio.route': {
+    helper: 'studioRoute',
+    where: "a full-page view at studio level, /dashboard/<path>, without AYON's header",
+    loads: 'when the route opens',
   },
   'header.item': {
     helper: 'headerItem',

@@ -207,6 +207,35 @@ projectTableColumnMenuItem({
 })
 ```
 
+## Full-page views: `projectRoute`, `studioRoute`
+
+A view that needs the whole window (an editor, a player) is a route, not a page: AYON shows no
+header and no tabs on it, so the component is all there is. Don't render a `projectPage` with
+`position: fixed` over AYON's UI.
+
+```ts
+projectRoute({
+  id: 'editor',
+  // /projects/<project>/storyboards/<sessionId>
+  path: 'storyboards/:sessionId',
+  component: () => import('./EditorRoute'),
+})
+```
+
+- `path` is below `/projects/<project>/` (`projectRoute`) or `/dashboard/` (`studioRoute`),
+  in React Router's syntax. Read its params with `useParams` (`projectName` too, in a project
+  route). Its first part is a name: usually your own page's id, so the route sits under your page
+  (`storyboards` and `storyboards/:sessionId`). AYON's tabs and other addons' page ids there are
+  not shown.
+- The component fills the window with `height: 100%` (or `flex: 1`). Link back to a page with
+  `Link` or `navigate`: there is no header to leave by.
+- A project route has the project page's providers around it, without its tabs: the project, its
+  folders, the slicer's selection, lists, uploads and the details panel's entities; the context
+  is a `projectPage`'s without `views`. A studio route has the dashboard's: `<StudioPageLayout>`
+  and `<ProjectList>` work, and `selectedProjects` is its list's selection.
+- Its code loads as soon as the route opens. Users below the page level (`guest` on project
+  routes) are sent home, as on AYON's own pages.
+
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
@@ -258,6 +287,7 @@ Look in the browser console first: every message starts with `[addon <name>]`.
 | `… must be a loader: () => import('./File')` | A piece is a component or a static import. Pieces are dynamic imports of local files |
 | `duplicate id in slot "…"` | Ids are unique within a slot, across the whole addon |
 | `page "x" (project.page) is not shown: …` | The page id or `viewType` is one AYON, a legacy page or an earlier addon page already uses |
+| `route "x" (project.route) is not shown: …` | The first part of its `path` is one of AYON's tabs or another addon's page id, or an earlier route has the same path |
 | `useSlot(…) was called in a component rendered in slot '…'` or `… outside any addon slot` | The component is used in a slot you did not name: `useSlot(['a', 'b'])` names every slot it is used in. Outside a slot it has no context at all |
 | `the file has no default export` / `"run" has no default export function` | A piece's file must `export default` its component or function |
 | `x (addon): <message>` toast, and `[addon <name>] … failed` in the console | A `run`, `menu` or dialog piece threw. `… crashed` is a component that threw while rendering: it stays inside its own area |
@@ -949,6 +979,63 @@ Example (what developer mode's Show slots renders here):
 studioPage({
   id: 'example',
   title: 'Example page',
+  component: () => import('./Component'),
+})
+```
+
+### `project.route`: `projectRoute`
+
+A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the project page's providers around it (project, folders, slicer, lists, details panel). Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or `/dashboard/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs (`overview`, `tasks`, ...) and another addon's page id there are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'project.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `project` (required) | `ProjectInfo \| undefined` | the project; `undefined` while it loads |
+| `projectName` (required) | `string` |  |
+| `slicer` (required) | `SlicerSelection` | empty until the user selects something in a `<Slicer>` the page places |
+| `projectFolders` (required) | `ProjectFolders` | every folder of the project, with lookups for parents and children |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectRoute({
+  id: 'example',
+  path: 'example-route',
+  component: () => import('./Component'),
+})
+```
+
+### `studio.route`: `studioRoute`
+
+A full-page view at studio level, at `/dashboard/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's providers around it, so `<StudioPageLayout>` and `<ProjectList>` work. Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or `/dashboard/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs (`overview`, `tasks`, ...) and another addon's page id there are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'studio.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `selectedProjects` (required) | `string[]` | projects selected in the route's `<ProjectList>`; saved per route |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+studioRoute({
+  id: 'example',
+  path: 'example-route',
   component: () => import('./Component'),
 })
 ```
