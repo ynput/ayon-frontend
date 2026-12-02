@@ -92,7 +92,9 @@ function FieldTemplate(props: FieldTemplateProps) {
 
   const onContextMenu = (e: $Any) => {
     e.preventDefault()
-    contextMenu(e, buildContextMenu())
+    // what addons add for this setting (addonSettings.history slot)
+    const addonItems = props.formContext.getSettingMenuItems?.(path) ?? []
+    contextMenu(e, [...addonItems, ...buildContextMenu()])
     if (onSetBreadcrumbs && path) onSetBreadcrumbs(path)
   }
 

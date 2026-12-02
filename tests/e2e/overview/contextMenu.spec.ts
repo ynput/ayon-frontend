@@ -3,6 +3,18 @@ import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
 import { holdFolderTasks } from '../support/holdFolderTasks'
 
+// Root folders come in no fixed order: the branch's rows in order, with the other root folder before
+// or after them
+const expectBranchRows = (overview: OverviewPage, branch: string[], otherRoot: string) =>
+  expect
+    .poll(async () => {
+      const cells = await overview.nameCells().allTextContents()
+      const shows = (names: string[]) =>
+        names.length === cells.length && names.every((name, i) => cells[i].trim().endsWith(name))
+      return shows([...branch, otherRoot]) || shows([otherRoot, ...branch]) || cells
+    })
+    .toBe(true)
+
 test.describe('overview context menu', () => {
   test('create a child folder from a folder row', async ({ page, api, projectName }) => {
     const parent = await api.createFolder(projectName, { name: 'sq010', folderType: 'Sequence' })
@@ -113,7 +125,7 @@ test.describe('overview context menu', () => {
     }
 
     await expect(overview.row('light')).toBeVisible()
-    await expect(overview.nameCells()).toHaveText([/sh010$/, /sh020$/, /comp$/, /light$/])
+    await expectBranchRows(overview, ['sh020', 'comp', 'light'], 'sh010')
   })
 
   test('find the target folder by searching for all words of any comma separated part', async ({
@@ -166,11 +178,11 @@ test.describe('overview context menu', () => {
 
     await overview.rowMenu('sq010', 'Expand children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /sh010$/, /anim$/, /assets$/])
+    await expectBranchRows(overview, ['sq010', 'sh010', 'anim'], 'assets')
 
     await overview.rowMenu('sq010', 'Collapse children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /assets$/])
+    await expectBranchRows(overview, ['sq010'], 'assets')
   })
 
   test('rename a task from its row', async ({ page, api, projectName }) => {

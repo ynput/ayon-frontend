@@ -1,5 +1,5 @@
-// The host's dialog around a contribution's `dialog` piece (header and toolbar items, table
-// shortcuts): AYON's Dialog with the title and size from the description, the piece inside.
+// The host's dialog around a contribution's `dialog` piece: AYON's Dialog with the title and size
+// from the description, the piece inside. Rendered only by AddonDialogOutlet (addonDialogStore).
 import { useCallback, useEffect, useRef } from 'react'
 import { ContributionView } from '@ynput/ayon-addon'
 import type { AnyContribution, Contribution, SlotMap, SlotName } from '@ynput/ayon-addon'

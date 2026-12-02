@@ -46,7 +46,7 @@ import {
 } from './SimpleTable.types'
 import { useCreateContextMenu } from '../ContextMenu'
 import type { TableRowRef } from '@ynput/ayon-addon'
-import { AddonDialog } from '@shared/components/AddonLayout/AddonDialog'
+import { useAddonDialogOpen } from '@shared/components/AddonLayout/addonDialogStore'
 import { useAddonTableShortcuts } from '@shared/components/AddonLayout/useAddonTableShortcuts'
 
 const toMenuItems = (items: ReturnType<SimpleTableRowContextMenuBuilder>) => {
@@ -707,11 +707,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
   )
 
   // addon shortcuts: the row keys above stop their own keys, so only the others get here
-  const {
-    hasShortcuts,
-    handleShortcut,
-    dialog: addonDialog,
-  } = useAddonTableShortcuts(addonShortcuts?.table)
+  const { hasShortcuts, handleShortcut } = useAddonTableShortcuts(addonShortcuts?.table)
+  const addonDialog = useAddonDialogOpen()
   const handleContainerKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     props.onKeyDown?.(e)
     const target = e.target as HTMLElement
@@ -802,10 +799,6 @@ const SimpleTable: FC<SimpleTableProps> = ({
         )}
         {!!error && <EmptyPlaceholder error={error} />}
       </Styled.TableContainer>
-      {/* outside the container: the dialog's clicks and keys would bubble into it through the portal */}
-      {addonDialog && (
-        <AddonDialog contribution={addonDialog.contribution} context={addonDialog.context} />
-      )}
     </>
   )
 }

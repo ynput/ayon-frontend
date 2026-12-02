@@ -22,20 +22,21 @@ import cloneDeep from 'lodash/cloneDeep'
 import { useStableFormContext } from './formContextStore'
 import { useFlatSettingsLayout, useFlatSettingsLayoutClassName } from '@hooks/useFlatSettingsLayout'
 
-const waitForElm = (selector, timeout = 3000) => {
+// in `root`: with several addons shown, their forms have the same field ids
+const waitForElm = (selector, root = document, timeout = 3000) => {
   return new Promise((resolve, reject) => {
-    if (document.querySelector(selector)) {
-      return resolve(document.querySelector(selector))
+    if (root.querySelector(selector)) {
+      return resolve(root.querySelector(selector))
     }
 
     const observer = new MutationObserver(() => {
-      if (document.querySelector(selector)) {
+      if (root.querySelector(selector)) {
         observer.disconnect()
-        resolve(document.querySelector(selector))
+        resolve(root.querySelector(selector))
       }
     })
 
-    observer.observe(document.body, {
+    observer.observe(root === document ? document.body : root, {
       childList: true,
       subtree: true,
     })
@@ -175,7 +176,7 @@ const SettingsEditor = ({
     const wrapper = document.getElementById('settings-scroll-panel')
     if (!wrapper) return
 
-    waitForElm(`[data-fieldid='${currentId}']`).then((el) => {
+    waitForElm(`[data-fieldid='${currentId}']`, formWrapperRef.current || document).then((el) => {
       const rect = el.getBoundingClientRect()
       const wrapperRect = wrapper.getBoundingClientRect()
       if (rect.top > wrapperRect.top && rect.top < wrapperRect.bottom) return

@@ -212,6 +212,10 @@ export default ({ mode }) => {
           find: '@ynput/ayon-frontend-shared/context',
           replacement: fileURLToPath(new URL('./shared/src/context', import.meta.url)),
         },
+        {
+          find: '@ynput/ayon-frontend-shared/hooks',
+          replacement: fileURLToPath(new URL('./shared/src/hooks', import.meta.url)),
+        },
       ],
       // @ynput/ayon-player asks for a newer styled-components, which yarn installs nested —
       // two stylesheet managers on the same data-styled attribute break rehydration

@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
-import {
-  FormLayout,
-  FormRow,
-  Section,
-  Panel,
-  SaveButton,
-  InputSwitch,
-} from '@ynput/ayon-react-components'
+import { FormRow, Section, Panel, SaveButton, InputSwitch } from '@ynput/ayon-react-components'
 import { useUpdateUserMutation, useSetFrontendPreferencesMutation } from '@shared/api'
 import Avatar from '@components/Avatar/Avatar'
 import styled from 'styled-components'
@@ -24,8 +17,6 @@ import { useContributions } from '@ynput/ayon-addon'
 import { AddonProfileSections } from '@shared/components'
 import { PersonalApiKeysPreview } from './PersonalApiKeysPreview'
 import clsx from 'clsx'
-import { useFlatSettingsLayout } from '@hooks/useFlatSettingsLayout'
-import { FlatFormCard } from '@components/FlatFormCard'
 import { AvatarName, ReadOnlyInput } from './ProfilePage.styled'
 import { EditableLockedInput } from '../SettingsPage/UsersSettings/userDetail.styled'
 import { DividerSmallStyled } from '../SettingsPage/UsersSettings/UserAttribForm.styled'
@@ -37,16 +28,13 @@ const FormsStyled = styled.section`
   gap: var(--base-gap-small);
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
-  /* two 600px columns and the gap between them */
-  max-width: 1232px;
 
   .label {
     min-width: 170px;
   }
 
-  /* every card's header (AYON's profile and the addon sections) is as tall as a button, so the
-     columns line up whether or not a header has one */
   .profile-card-header {
     display: flex;
     align-items: center;
@@ -55,28 +43,19 @@ const FormsStyled = styled.section`
   }
 `
 
-// the profile form, and next to it what addons add to the page; below it on narrow screens
-const ColumnsStyled = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--base-gap-large) 32px;
-
-  && > * {
-    flex: 1 1 400px;
-    max-width: 600px;
-  }
-`
-
-const SideStyled = styled.div`
+// one column: AYON's profile form, then each addon section, every one in its own bordered card
+const ColumnStyled = styled.div`
   display: flex;
   flex-direction: column;
   gap: var(--base-gap-large);
+  width: 100%;
+  max-width: 720px;
+  padding-bottom: 16px;
 
-  /* no addon sections and no preview: the form stays centred on its own */
-  &:empty {
-    display: none;
+  && > * {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--border-radius-l);
+    padding: 16px;
   }
 `
 
@@ -92,7 +71,6 @@ const ProfilePage = ({ user = {}, isLoading }) => {
   const dispatch = useDispatch()
   const attributes = useMemo(() => ayonClient.getAttribsByScope('user'), [])
   const [showSetPassword, setShowSetPassword] = useState(false)
-  const flatLayout = useFlatSettingsLayout()
 
   // UPDATE USER DATA
   const [updateUser, { isLoading: isUpdatingUser }] = useUpdateUserMutation()
@@ -292,7 +270,7 @@ const ProfilePage = ({ user = {}, isLoading }) => {
   const profileRows = (
     <>
       <FormRow label="Username" key="Username">
-        <ReadOnlyInput className="flat-form-plain" value={name} readOnly />
+        <ReadOnlyInput value={name} readOnly />
       </FormRow>
       <UserAttribForm
         formData={formData}
@@ -401,39 +379,25 @@ const ProfilePage = ({ user = {}, isLoading }) => {
           <AvatarName className={clsx({ loading: !userName || isLoading }, 'shimmer-lightest')}>
             <span className={Type.headlineMedium}>{userName ? userName : 'User FullName'}</span>
           </AvatarName>
-          <ColumnsStyled>
-            {flatLayout ? (
-              <div className="flat-form">
-                {/* saves this card and the preferences: addon sections save their own data */}
-                <FlatFormCard title="Profile" action={saveButton}>
-                  <FormLayout>{profileRows}</FormLayout>
-                </FlatFormCard>
-                <FlatFormCard title="Preferences">
-                  <FormLayout>{preferenceRows}</FormLayout>
-                </FlatFormCard>
-              </div>
-            ) : (
-              <Panel>
-                {/* saves this card only: addon sections save their own data */}
-                <header className="profile-card-header">
-                  <b>Profile</b>
-                  {saveButton}
-                </header>
-                {profileRows}
-                <DividerSmallStyled />
-                {preferenceRows}
-              </Panel>
-            )}
-            <SideStyled>
-              {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
-              <AddonProfileSections />
-              {!isLoadingLicense &&
-                !user?.data?.isGuest &&
-                (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
-                  <PersonalApiKeysPreview needsUpdate={powerLicense} />
-                )}
-            </SideStyled>
-          </ColumnsStyled>
+          <ColumnStyled>
+            <Panel>
+              {/* saves this card only: addon sections save their own data */}
+              <header className="profile-card-header">
+                <b>Profile</b>
+                {saveButton}
+              </header>
+              {profileRows}
+              <DividerSmallStyled />
+              {preferenceRows}
+            </Panel>
+            {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
+            <AddonProfileSections />
+            {!isLoadingLicense &&
+              !user?.data?.isGuest &&
+              (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
+                <PersonalApiKeysPreview needsUpdate={powerLicense} />
+              )}
+          </ColumnStyled>
         </FormsStyled>
       </Section>
       {showSetPassword && (

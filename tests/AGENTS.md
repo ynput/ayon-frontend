@@ -141,7 +141,6 @@ Still open (worked around in the tests, marked with `FLAG` in the code):
 - Backend: uploaded files of deleted projects are only moved to `.trash` folders, which are never purged.
 - Backend (planner addon 2.3.1-dev): `handle_user_created` re-syncs every user and fails with a unique violation when two users are created at the same time.
 - Import: a Folder type column not named `folder_type` lists no values to review (`getHierarchyRowFilter` checks the file column, not its target).
-- Import: value mappings for spreadsheet `TRUE`/`FALSE` cells are keyed by the parsed value (`true`), the server looks them up by the raw cell, so they are ignored.
 - Backend import: the preview already creates a folder type made from a value, a new folder type shared by several rows fails on the second row, and the user import drops `active` on existing users.
 
 Tests retry once locally (twice on CI) to ride out these backend hiccups. A test that passes on retry is reported as **flaky**. Look into it rather than ignoring it.
