@@ -58,7 +58,9 @@ export interface SlotMap {
   /**
    * A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so
    * the component is all there is on the page. Fill it with `height: 100%`. It has the project page's
-   * providers around it (project, folders, slicer, lists, details panel).
+   * providers around it (project, folders, slicer, lists, details panel). Like the project pages it is
+   * for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may
+   * not be able to read the project (`project` stays `undefined`).
    */
   'project.route': {
     version: 1

@@ -46,9 +46,9 @@ const ProjectRoute = ({
     dispatch(selectProject(projectName))
   }, [projectName, dispatch])
 
-  // a refetch of the same project keeps the route mounted
-  if (isLoading && loadedProjectName !== projectName) return <LoadingPage />
-  if (error) return <Navigate to="/dashboard/tasks" replace />
+  // a refetch of the same project keeps the route mounted. A project the user can't read (a guest
+  // in a review session) is no reason to leave: the route gets no `project`, its server decides
+  if (isLoading && loadedProjectName !== projectName && !error) return <LoadingPage />
 
   return (
     <ProjectPageProviders

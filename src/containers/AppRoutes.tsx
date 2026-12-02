@@ -25,6 +25,7 @@ const AddonStudioRoute = lazy(() =>
 
 import { useLoadRemotePages } from '../remote/useLoadRemotePages'
 import { useAddonRoutes } from '../remote/AddonRoutesHelpers'
+import { EXPOSURE } from '@ynput/ayon-addon'
 
 import LoadingPage from '@pages/LoadingPage'
 import { RemoteAddon, useGlobalContext } from '@shared/context'
@@ -97,13 +98,18 @@ const AppRoutes: FC<AppRoutesProps> = () => {
           }
         />
       ))}
+      {/* before AYON's routes: of two routes with the same path (reviews/:sessionId below), the first wins */}
       {projectRoutes.map(({ contribution, path }) => (
         <Route
           key={`project.route:${contribution.key}`}
           path={path}
           element={
-            // as the project pages
-            <ProtectedRoute isAllowed={level >= 500} redirectPath="/">
+            // users from level user, as the project pages, unless the route opens to lower levels
+            // (Review's sessions to guests); the registry has already hidden it from lower ones
+            <ProtectedRoute
+              isAllowed={level >= (contribution.minExposureLevel ?? EXPOSURE.user)}
+              redirectPath="/"
+            >
               <AddonProjectRoute contribution={contribution} />
             </ProtectedRoute>
           }

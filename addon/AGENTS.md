@@ -233,8 +233,10 @@ projectRoute({
   folders, the slicer's selection, lists, uploads and the details panel's entities; the context
   is a `projectPage`'s without `views`. A studio route has the dashboard's: `<StudioPageLayout>`
   and `<ProjectList>` work, and `selectedProjects` is its list's selection.
-- Its code loads as soon as the route opens. Users below the page level (`guest` on project
-  routes) are sent home, as on AYON's own pages.
+- Its code loads as soon as the route opens. A project route is for users from `EXPOSURE.user`
+  up, as AYON's project pages; lower ones are sent home. Set `minExposureLevel: EXPOSURE.guest`
+  to open it to guests (a review session a guest was invited to): `project` stays `undefined`
+  when they can't read the project, and your server checks what they may see.
 
 ## Dialogs without AYON's header: `dialogHeader: false`
 
@@ -985,7 +987,7 @@ studioPage({
 
 ### `project.route`: `projectRoute`
 
-A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the project page's providers around it (project, folders, slicer, lists, details panel). Loads: when the route opens.
+A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the project page's providers around it (project, folders, slicer, lists, details panel). Like the project pages it is for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may not be able to read the project (`project` stays `undefined`). Loads: when the route opens.
 
 | Description field | Type | |
 |---|---|---|
