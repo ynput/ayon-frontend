@@ -33,8 +33,11 @@ test.describe('bundles', () => {
     await menuItem(page, 'Duplicate and edit').click()
     const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     // the copy's number goes up (studio-01 -> studio-02), a name without one gets it (studio -> studio-01)
-    await expect(page.getByLabel('Bundle name')).toHaveValue(
-      new RegExp(`^${escape(prefix(otherName))}\\d+$|^${escape(otherName)}-\\d+$`),
-    )
+    const copyName = /-\d+$/.test(otherName)
+      ? new RegExp(`^${escape(prefix(otherName))}\\d+$`)
+      : new RegExp(`^${escape(otherName)}-\\d+$`)
+    const bundleName = page.getByLabel('Bundle name')
+    await expect(bundleName).toHaveValue(copyName)
+    await expect(bundleName).not.toHaveValue(otherName)
   })
 })
