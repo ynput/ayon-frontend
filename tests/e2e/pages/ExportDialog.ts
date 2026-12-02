@@ -35,8 +35,12 @@ export class ExportDialog {
     const exportButton = this.page.getByRole('button', { name: 'download Export', exact: true })
     await expect(menuButton.or(exportButton)).toBeVisible({ timeout: 30_000 })
     if (await menuButton.isVisible()) {
-      await menuButton.click()
-      await menuItem(this.page, 'Export').click()
+      // a review session's page re-renders once the Review addon has loaded, which closes the menu
+      const item = menuItem(this.page, 'Export')
+      await expect(async () => {
+        if (!(await item.isVisible())) await menuButton.click()
+        await item.click({ timeout: 2_000 })
+      }).toPass({ timeout: 15_000 })
     } else {
       await exportButton.click()
     }
