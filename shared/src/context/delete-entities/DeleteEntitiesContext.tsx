@@ -168,16 +168,14 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       )
       const runForceDelete = () => runOperationsDelete(forceTargets, true)
 
-      // managers get force_delete from the server too; on fetch error let the server decide
-      const canForceDelete = async (targets: DeletableEntity[]) => {
-        const projectNames = [...new Set(targets.map((e) => e.projectName))]
+      // provider sits above any project context, so read cached permissions on demand
+      const canForceDelete = async () => {
         try {
-          const perms = await Promise.all(
-            projectNames.map((projectName) =>
-              fetchProjectPermissions({ projectName }, false).unwrap(),
-            ),
-          )
-          return perms.every((p) => p.project?.force_delete)
+          const perms = await fetchProjectPermissions(
+            { projectName: topLevel[0].projectName },
+            true,
+          ).unwrap()
+          return !!perms.project?.force_delete
         } catch {
           return true
         }
@@ -217,7 +215,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       const foldersWithProducts = topLevelFolders.filter((f) =>
         folderInfo.some((info) => info.id === f.id && info.totalProductCount > 0),
       )
-      if (foldersWithProducts.length > 0 && !(await canForceDelete(foldersWithProducts))) {
+      if (foldersWithProducts.length > 0 && !(await canForceDelete())) {
         const blockedLabel = buildEntityLabel(foldersWithProducts)
         const verb = foldersWithProducts.length > 1 ? 'contain' : 'contains'
         const subject = blockedLabel.charAt(0).toUpperCase() + blockedLabel.slice(1)
@@ -247,7 +245,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
         accept: runDelete,
         recover: async (error: any): Promise<RecoverResult> => {
           if (!getQueryErrorCodes(error).includes(FOLDER_WITH_CHILDREN_CODE)) return 'unhandled'
-          if (!(await canForceDelete(forceTargets.filter((e) => e.entityType === 'folder')))) {
+          if (!(await canForceDelete())) {
             throw {
               message: `Deleting ${entityLabel} needs force delete permission. ${askManager}`,
             }
