@@ -28,10 +28,9 @@ const ViewerPlayer = ({
       </EmptyPlaceholder>
     )
 
-  // mediaInfo can be empty for files ffprobe can't read
+  // ViewerComponent shows the message when mediaInfo is incomplete
   const { frameRate, width, height } = reviewable.mediaInfo || {}
-  if (!frameRate || !width || !height)
-    return <EmptyPlaceholder icon="hide_image" message="This file format is not supported yet" />
+  if (!frameRate || !width || !height) return null
 
   const videoSrc = `/api/projects/${projectName}/files/${reviewable.fileId}`
 

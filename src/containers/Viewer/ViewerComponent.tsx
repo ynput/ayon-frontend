@@ -37,7 +37,11 @@ const ViewerComponent = ({
 
   const availability = selectedReviewable?.availability
   // unknown = any file type the server can't probe (no video track)
-  const isUnknown = availability === 'unknown'
+  const mediaInfo = selectedReviewable?.mediaInfo
+  const isUnknown =
+    availability === 'unknown' ||
+    (!!selectedReviewable?.mimetype.includes('video') &&
+      !(mediaInfo?.frameRate && mediaInfo?.width && mediaInfo?.height))
   const isPlayable = availability !== 'conversionRequired' && !isUnknown
   const allUnknown = !!reviewables.length && reviewables.every((r) => r.availability === 'unknown')
   const hasPlayableReviewable = reviewables.some((r) =>
@@ -83,7 +87,7 @@ const ViewerComponent = ({
       message = 'This version has no online reviewables'
       canUploadReviewable = true
     } else if (isUnknown || allUnknown) {
-      message = 'This file format is not supported yet'
+      message = 'This file type is not supported yet'
     } else if (!isPlayable || !hasPlayableReviewable) {
       message = 'File not supported and needs conversion'
     }
