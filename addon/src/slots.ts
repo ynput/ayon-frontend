@@ -929,6 +929,11 @@ export interface AddonSettingsContext {
   selected: { addonName: string; path: string[] } | null
   /** the editor has unsaved changes (AYON's "Changes" tab) */
   hasChanges: boolean
+  /**
+   * the editor is still loading the settings of an addon it shows: requests of your own wait until
+   * it is done, so the settings don't wait on them
+   */
+  isLoading: boolean
   /** the paths of the unsaved changes of the addons shown, by addon name */
   changedPaths: Record<string, string[][]>
   /** selects a setting in the editor and scrolls to it */
