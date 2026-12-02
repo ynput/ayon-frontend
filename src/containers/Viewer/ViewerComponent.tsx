@@ -43,7 +43,6 @@ const ViewerComponent = ({
     (!!selectedReviewable?.mimetype.includes('video') &&
       !(mediaInfo?.frameRate && mediaInfo?.width && mediaInfo?.height))
   const isPlayable = availability !== 'conversionRequired' && !isUnknown
-  const allUnknown = !!reviewables.length && reviewables.every((r) => r.availability === 'unknown')
   const hasPlayableReviewable = reviewables.some((r) =>
     ['ready', 'conversionRecommended'].includes(r.availability || ''),
   )
@@ -86,10 +85,8 @@ const ViewerComponent = ({
     } else if (!reviewables.length) {
       message = 'This version has no online reviewables'
       canUploadReviewable = true
-    } else if (isUnknown || allUnknown) {
-      message = 'This file type is not supported yet'
     } else if (!isPlayable || !hasPlayableReviewable) {
-      message = 'File not supported and needs conversion'
+      message = 'File not supported'
     }
     const placeholderStyles = {
       position: 'relative',

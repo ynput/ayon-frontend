@@ -42,7 +42,7 @@ export const ReviewableProgressCard: FC<ReviewableProgressCardProps> = ({
       icon = 'settings'
       break
     case 'unsupported':
-      message = 'Unsupported - conversion required'
+      message = 'Unsupported'
       icon = 'visibility_off'
       break
     case 'upload':
