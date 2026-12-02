@@ -51,6 +51,17 @@ export const Chip = styled.div`
   }
 `
 
+// before the advanced filter's chip: moves the filters before it into it
+export const MoveButton = styled(Button)`
+  margin-left: auto;
+  padding: 2px 4px;
+  gap: 0;
+
+  .icon {
+    font-size: 18px;
+  }
+`
+
 // the last item inside the search bar, at its right end whatever the bar holds
 export const BarButton = styled(Button)`
   order: 2;

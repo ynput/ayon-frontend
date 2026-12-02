@@ -49,6 +49,9 @@ export type AdvancedFilterProps = {
   // "pill": a chip inside the search bar, shown while the filter has rules or is being edited
   appearance?: 'button' | 'pill'
   openRequest?: number // opens the panel each time it changes
+  // filters in the search bar that can move into the advanced filter: the panel offers to move
+  // them. `current` is the panel's filter, which may hold edits not emitted yet: they are kept.
+  searchBarFilters?: { count: number; onMove: (current?: QueryFilter) => void }
 }
 
 const isCondition = (node: QueryCondition | QueryFilter): node is QueryCondition => 'key' in node

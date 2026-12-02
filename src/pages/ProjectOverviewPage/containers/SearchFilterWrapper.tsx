@@ -555,9 +555,11 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
             editor={advancedFilterBar.editor}
             fields={advancedFilterBar.fields}
             openRequest={advancedFilterBar.openRequest}
+            searchBarFilters={advancedFilterBar.searchBarFilters}
           />
           <AdvancedFilterBarButton
             searchFilterRef={searchFilterRef}
+            value={advancedFilter}
             editor={advancedFilterBar.editor}
             movableCount={advancedFilterBar.movableCount}
             onMove={advancedFilterBar.moveToAdvancedFilter}

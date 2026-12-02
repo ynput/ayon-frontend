@@ -6,7 +6,12 @@ import {
   AdvancedFilterField,
   countAdvancedFilterRules,
 } from '@shared/containers/ProjectTreeTable/utils/advancedFilter'
-import { ADVANCED_FILTER_LABEL, ADVANCED_FILTER_MAX_DEPTH } from './AdvancedFilterSlotHelpers'
+import {
+  ADVANCED_FILTER_LABEL,
+  ADVANCED_FILTER_MAX_DEPTH,
+  CONVERT_FILTERS_LABEL,
+  CONVERT_FILTERS_TOOLTIP,
+} from './AdvancedFilterSlotHelpers'
 import type { AdvancedFilterEditor } from './useAdvancedFilterEditor'
 import { useSearchBarSlot } from './useSearchBarSlot'
 import * as Styled from './AdvancedFilterSlot.styled'
@@ -21,6 +26,9 @@ export interface AdvancedFilterSlotProps {
   // opens the editor each time it changes
   openRequest?: number
   disabled?: boolean
+  // the search bar's filters that can move into the advanced filter (useAdvancedFilterInSearchBar):
+  // an arrow before the chip moves them, and so does the editor's panel
+  searchBarFilters?: { count: number; onMove: (current?: QueryFilter) => void }
 }
 
 // Only clicks on the chip itself: the editor's panel and its dropdowns are rendered elsewhere in
@@ -42,6 +50,7 @@ export const AdvancedFilterSlot: FC<AdvancedFilterSlotProps> = ({
   fields,
   openRequest,
   disabled,
+  searchBarFilters,
 }) => {
   const slot = useSearchBarSlot(searchFilterRef)
   if (!slot) return null
@@ -49,15 +58,30 @@ export const AdvancedFilterSlot: FC<AdvancedFilterSlotProps> = ({
   let content = null
   if (Editor) {
     content = (
-      <Editor
-        appearance="pill"
-        value={value}
-        onChange={onChange}
-        fields={fields}
-        disabled={disabled}
-        maxDepth={ADVANCED_FILTER_MAX_DEPTH}
-        openRequest={openRequest}
-      />
+      <>
+        {/* with an advanced filter there, the filters before it move into it (the filter button at
+            the end of the bar does it when there is none) */}
+        {!!searchBarFilters && !!value && countAdvancedFilterRules(value) > 0 && (
+          <Styled.MoveButton
+            variant="text"
+            icon="arrow_forward"
+            aria-label={CONVERT_FILTERS_LABEL}
+            data-tooltip={CONVERT_FILTERS_TOOLTIP}
+            disabled={disabled}
+            onClick={() => searchBarFilters.onMove()}
+          />
+        )}
+        <Editor
+          appearance="pill"
+          value={value}
+          onChange={onChange}
+          fields={fields}
+          disabled={disabled}
+          maxDepth={ADVANCED_FILTER_MAX_DEPTH}
+          openRequest={openRequest}
+          searchBarFilters={disabled ? undefined : searchBarFilters}
+        />
+      </>
     )
   } else if (value) {
     content = (
