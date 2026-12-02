@@ -12,6 +12,7 @@ import {
   CONVERT_FILTERS_LABEL,
   CONVERT_FILTERS_TOOLTIP,
 } from './AdvancedFilterSlotHelpers'
+import { ADVANCED_FILTER_SLOT } from './AdvancedFilterSlot.styled'
 import type { AdvancedFilterEditor } from './useAdvancedFilterEditor'
 import { useSearchBarSlot } from './useSearchBarSlot'
 import * as Styled from './AdvancedFilterSlot.styled'
@@ -52,7 +53,7 @@ export const AdvancedFilterSlot: FC<AdvancedFilterSlotProps> = ({
   disabled,
   searchBarFilters,
 }) => {
-  const slot = useSearchBarSlot(searchFilterRef)
+  const slot = useSearchBarSlot(searchFilterRef, ADVANCED_FILTER_SLOT)
   if (!slot) return null
 
   let content = null

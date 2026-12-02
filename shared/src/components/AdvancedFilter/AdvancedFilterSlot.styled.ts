@@ -1,13 +1,21 @@
 import styled from 'styled-components'
 import { Button } from '@ynput/ayon-react-components'
 
-// no box of its own: its chip is one of the search bar's, at the end before the filter button
+// the slot of the advanced filter's chip (search-bar-slot--advanced-filter)
+export const ADVANCED_FILTER_SLOT = 'advanced-filter'
+
+// No box of its own: what it holds sits in the search bar's row, at the right end, whatever the bar
+// holds before it: the arrow and the advanced filter's chip (order 1), then the filter button
+// (order 2). The first of them that shows takes the free space before it, so they stay together.
 export const SlotContent = styled.span`
   display: contents;
 
   & > * {
     order: 1;
     flex-shrink: 0;
+  }
+  .search-bar-slot--${ADVANCED_FILTER_SLOT} > & > :first-child {
+    margin-left: auto;
   }
 `
 
@@ -53,7 +61,6 @@ export const Chip = styled.div`
 
 // before the advanced filter's chip: moves the filters before it into it
 export const MoveButton = styled(Button)`
-  margin-left: auto;
   padding: 2px 4px;
   gap: 0;
 
@@ -64,8 +71,15 @@ export const MoveButton = styled(Button)`
 
 // the last item inside the search bar, at its right end whatever the bar holds
 export const BarButton = styled(Button)`
-  order: 2;
-  margin-left: auto;
+  /* && for the specificity over SlotContent: after the chip whatever the order of the slots */
+  && {
+    order: 2;
+    margin-left: auto;
+  }
+  /* with the chip (or the arrow) showing, they take the free space */
+  .search-bar:has(.search-bar-slot--${ADVANCED_FILTER_SLOT} button) && {
+    margin-left: 0;
+  }
   flex-shrink: 0;
   gap: 0;
   padding: 2px 4px;

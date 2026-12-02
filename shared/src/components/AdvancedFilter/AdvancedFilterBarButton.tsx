@@ -62,21 +62,23 @@ export const AdvancedFilterBarButton: FC<AdvancedFilterBarButtonProps> = ({
   }
 
   return createPortal(
-    <Styled.BarButton
-      variant="text"
-      aria-label={label}
-      data-tooltip={tooltip}
-      disabled={!onClick}
-      // the search bar opens its dropdown on a click
-      onMouseDown={stop}
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick?.()
-      }}
-    >
-      <Icon icon="filter_alt" />
-      {!powerLicense && <Icon icon="bolt" className="bolt" />}
-    </Styled.BarButton>,
+    <Styled.SlotContent>
+      <Styled.BarButton
+        variant="text"
+        aria-label={label}
+        data-tooltip={tooltip}
+        disabled={!onClick}
+        // the search bar opens its dropdown on a click
+        onMouseDown={stop}
+        onClick={(e) => {
+          e.stopPropagation()
+          onClick?.()
+        }}
+      >
+        <Icon icon="filter_alt" />
+        {!powerLicense && <Icon icon="bolt" className="bolt" />}
+      </Styled.BarButton>
+    </Styled.SlotContent>,
     slot,
   )
 }
