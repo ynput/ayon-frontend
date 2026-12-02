@@ -58,6 +58,19 @@ export const Grid = styled.div`
       align-self: flex-start;
       flex: none;
     }
+    /* the name on its own (the tags have their row below), shortened when long */
+    .titles h2 {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .preview-tags {
+      margin-top: 4px;
+      .tags-select {
+        flex-wrap: wrap;
+      }
+    }
     /* the assignees (or author) at the start of their row, the priority at the end */
     .assignee-select {
       justify-self: start;
@@ -252,6 +265,9 @@ export const ReadOnlyTags = styled.div`
     text-overflow: ellipsis;
     border-radius: 3px;
     padding: 0 4px;
+    /* as in the tags field: a tag without a colour on a surface */
+    background-color: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
   }
 `
 

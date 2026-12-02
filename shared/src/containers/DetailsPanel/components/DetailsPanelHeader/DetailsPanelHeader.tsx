@@ -20,6 +20,7 @@ import type { DetailsPanelEntityData } from '@shared/api'
 import { getPriorityOptions, getSelectableAssignees } from '@shared/util'
 import { useScopedStatuses } from '@shared/hooks/useScopedStatuses'
 import { useEditProjectTags } from '@shared/hooks/useEditProjectTags'
+import { getPillColors } from '@shared/util/pillColors'
 import { EnumItemDialog } from '@shared/components/EnumItemDialog'
 import { useEntityEditing } from '@shared/components/DetailsPanelDetails/hooks/useEntityEditing'
 import { useDetailsPanelContext } from '@shared/context'
@@ -240,6 +241,23 @@ const DetailsPanelHeader = ({
 
   // Get title and subtitle from the imported function
   const { title, subTitle } = buildDetailsPanelTitles(entities, entityType)
+
+  // tags the user can't edit, and all tags in the preview
+  const readOnlyTags = (
+    <Styled.ReadOnlyTags className="tags-select">
+      {union(...tagsValues).length
+        ? union(...tagsValues).map((tag) => {
+            const color = tagsOptionsObject[tag]?.color
+            return (
+              // tinted, as tags are everywhere else
+              <span key={tag} style={color ? getPillColors(color, 'tinted') : undefined}>
+                {tag}
+              </span>
+            )
+          })
+        : '-'}
+    </Styled.ReadOnlyTags>
+  )
   const status =
     statuses?.length !== 0 && statuses?.find((status) => status.name === statusesValue[0])
 
@@ -318,24 +336,7 @@ const DetailsPanelHeader = ({
                     {projectTags && <EnumItemDialog {...projectTags.dialog} />}
                   </>
                 ) : (
-                  <Styled.ReadOnlyTags className="tags-select">
-                    {union(...tagsValues).length
-                      ? union(...tagsValues).map((tag) => {
-                          const color = tagsOptionsObject[tag]?.color
-                          return (
-                            <span
-                              key={tag}
-                              style={{
-                                backgroundColor: color || undefined,
-                                color: color ? getTextColor(color) : undefined,
-                              }}
-                            >
-                              {tag}
-                            </span>
-                          )
-                        })
-                      : '-'}
-                  </Styled.ReadOnlyTags>
+                  !isPreview && readOnlyTags
                 )}
               </Styled.Title>
               <div className="sub-title">
@@ -345,6 +346,10 @@ const DetailsPanelHeader = ({
                 )}
                 <h3>{subTitle}</h3>
               </div>
+              {/* the preview: the tags on their own row, so the name stays readable */}
+              {isPreview && allTags.length > 0 && (
+                <div className="preview-tags">{readOnlyTags}</div>
+              )}
               {entityType === 'version' && !isMultiple && !isLoading && firstEntity && (
                 <LinkedTaskRow
                   key={firstEntity.id}
