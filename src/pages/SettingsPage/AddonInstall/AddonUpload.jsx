@@ -49,7 +49,9 @@ const StyledProgressBar = styled.hr`
 const AddonUpload = ({
   onClose,
   type = 'addon',
-  onInstall,
+  onAddonInstall,
+  isInstalling,
+  installError,
   dropOnly,
   abortController,
   onUploadStateChange,
@@ -214,8 +216,6 @@ const AddonUpload = ({
     setIsComplete(true)
 
     setFiles([])
-
-    onInstall(type)
   }
 
   const cancelToken = axios.CancelToken
@@ -223,6 +223,7 @@ const AddonUpload = ({
 
   const handleAddonInstall = async () => {
     let index = 0
+    const eventIds = []
     toggleIsUploading(true)
     try {
       for (const file of files) {
@@ -239,17 +240,14 @@ const AddonUpload = ({
             ),
         }
 
-        await axios.post('/api/addons/install', file.file, opts)
+        const res = await axios.post('/api/addons/install', file.file, opts)
+        if (res.data?.eventId) eventIds.push(res.data.eventId)
         index++
       }
       toggleIsUploading(false)
       setIsComplete(true)
 
       setFiles([])
-      onInstall(type)
-
-      // update addon list
-      dispatch(api.util.invalidateTags(['bundleList', 'addonList']))
     } catch (error) {
       console.log(error)
       toggleIsUploading(false)
@@ -257,6 +255,8 @@ const AddonUpload = ({
       dispatch(onUploadFinished())
       setErrorMessage('ERROR: ' + error?.response?.data?.detail)
     }
+    // the addon list refreshes once the server has loaded them
+    if (eventIds.length) onAddonInstall?.(eventIds)
   }
 
   const handleSubmit = () => {
@@ -271,13 +271,16 @@ const AddonUpload = ({
 
   let message = ''
   // complete message
+  const error = errorMessage || installError
   if (isComplete && !isUploading) {
-    if (errorMessage) {
+    if (error) {
       message = (
         <span style={{ color: 'var(--color-hl-error)' }}>
-          {typeof errorMessage === 'object' ? JSON.stringify(errorMessage) : errorMessage}
+          {typeof error === 'object' ? JSON.stringify(error) : error}
         </span>
       )
+    } else if (isInstalling) {
+      message = 'Installing...'
     } else {
       message = 'Upload complete!'
     }

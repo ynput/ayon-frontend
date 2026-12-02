@@ -27,6 +27,8 @@ export interface LinksManagerDialogProps {
   children?: React.ReactNode
   /** When true, dialog width matches the anchor cell width exactly (no 400px minimum). */
   matchAnchorWidth?: boolean
+  /** Handle outside clicks before the table does, so onClose runs before another cell starts editing. */
+  closeBeforeTableClick?: boolean
 }
 
 export const CellEditingDialog: FC<LinksManagerDialogProps> = ({
@@ -36,6 +38,7 @@ export const CellEditingDialog: FC<LinksManagerDialogProps> = ({
   onClose,
   children,
   matchAnchorWidth,
+  closeBeforeTableClick,
 }) => {
   const popupRef = useRef<HTMLDivElement>(null)
 
@@ -204,11 +207,12 @@ export const CellEditingDialog: FC<LinksManagerDialogProps> = ({
       }
     }
 
-    document.addEventListener('mousedown', handleClickOutside)
+    const capture = !!closeBeforeTableClick
+    document.addEventListener('mousedown', handleClickOutside, capture)
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('mousedown', handleClickOutside, capture)
     }
-  }, [onClose, anchorElement])
+  }, [onClose, anchorElement, closeBeforeTableClick])
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     // check we are not inside an input or textarea

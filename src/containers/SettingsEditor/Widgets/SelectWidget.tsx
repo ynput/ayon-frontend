@@ -3,6 +3,7 @@ import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-co
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
+import type { EnumItem } from '@shared/api/generated/attributes'
 import styled from 'styled-components'
 import OrderedListWidget from './OrderedListWidget'
 import { isEqual } from 'lodash'
@@ -242,16 +243,19 @@ const SelectWidget = (props: $Any) => {
     }, 100)
   }, [value])
 
+  // Resolver enums are fetched; static and function enums send their items in the schema.
+  // Older servers send only enumLabels, so fall back to the plain enum values then.
+  const schemaEnumItems: EnumItem[] | undefined = props.schema?.enumItems
   let options: { label: string; value: $Any; icon?: string; color?: string }[]
-  if (enumResolverName) {
-    // Backend-resolved options carry their own labels; enumLabels only applies to static enums.
+  if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
+    const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    options = getSelectableEnumItems(resolvedEnumOptions, selectedValues).map((opt) => ({
+    options = getSelectableEnumItems(enumItems, selectedValues).map((opt) => ({
       label: opt.label,
       value: opt.value,
       icon: getEnumItemIcon(opt.icon),
-      color: opt.color,
+      color: opt.color ?? undefined,
     }))
   } else {
     const enumLabels = props.schema?.enumLabels || {}

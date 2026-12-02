@@ -1,8 +1,8 @@
 // Addon keyboard shortcuts on table cells (table.shortcut slot, @ynput/ayon-addon), for the
 // project tables and SimpleTable. The table calls `handleShortcut` from its key handler with a
-// function that builds the context (only when a key matches) and renders `dialog` when it is set.
-import { useCallback, useMemo, useState } from 'react'
-import { runContribution, useContributions } from '@ynput/ayon-addon'
+// function that builds the context (only when a key matches); a `dialog` opens in AddonDialogOutlet.
+import { useCallback, useMemo } from 'react'
+import { useContributions } from '@ynput/ayon-addon'
 import type {
   Contribution,
   EntityRef,
@@ -11,16 +11,12 @@ import type {
   TableShortcutContext,
 } from '@ynput/ayon-addon'
 import { matchesShortcut, parseShortcut } from '@ynput/ayon-addon/host'
+import { activateContribution } from './addonDialogStore'
 
 type ShortcutKeyEvent = Pick<
   KeyboardEvent,
   'key' | 'code' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'repeat'
 > & { preventDefault: () => void; stopPropagation: () => void }
-
-export interface OpenAddonShortcutDialog {
-  contribution: Contribution<'table.shortcut'>
-  context: TableShortcutContext & { close: () => void }
-}
 
 /** The context without `entities`: the hook adds them from the rows. */
 export type TableShortcutRows = Omit<TableShortcutContext, 'entities'>
@@ -45,7 +41,6 @@ export const shortcutEntities = (
 /** `table`: which table this is; no shortcuts when not set. */
 export const useAddonTableShortcuts = (table: ShortcutTable | undefined) => {
   const { contributions } = useContributions('table.shortcut')
-  const [dialog, setDialog] = useState<OpenAddonShortcutDialog | null>(null)
 
   const shortcuts = useMemo(
     () =>
@@ -64,12 +59,7 @@ export const useAddonTableShortcuts = (table: ShortcutTable | undefined) => {
     (contribution: Contribution<'table.shortcut'>, rowsContext: TableShortcutRows) => {
       const { table, projectName, rows } = rowsContext
       const context = { ...rowsContext, entities: shortcutEntities(table, projectName, rows) }
-      if (contribution.dialog) {
-        const close = () => setDialog(null)
-        setDialog({ contribution, context: { ...context, close } })
-      } else {
-        runContribution(contribution, context)
-      }
+      activateContribution(contribution, context)
     },
     [],
   )
@@ -97,5 +87,5 @@ export const useAddonTableShortcuts = (table: ShortcutTable | undefined) => {
     [shortcuts, table, runShortcut],
   )
 
-  return { hasShortcuts: shortcuts.length > 0, handleShortcut, runShortcut, dialog }
+  return { hasShortcuts: shortcuts.length > 0, handleShortcut, runShortcut }
 }
