@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import VideoPlayer from '@containers/VideoPlayer'
 import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import { Button } from '@ynput/ayon-react-components'
@@ -20,20 +19,6 @@ const ViewerPlayer = ({
   autoplay,
   onPlay,
 }: ViewerPlayerProps) => {
-  const [frameRate, setFrameRate] = useState<null | number>(null)
-  const [aspectRatio, setAspectRatio] = useState<null | number>(null)
-
-  useEffect(() => {
-    const mediaInfo = reviewable?.mediaInfo
-    if (!mediaInfo) return
-    const { frameRate, width, height } = mediaInfo
-    // all are not undefined
-    if (frameRate !== undefined && width !== undefined && height !== undefined) {
-      setFrameRate(frameRate)
-      setAspectRatio(width / height)
-    }
-  }, [reviewable])
-
   if (!reviewable)
     return (
       <EmptyPlaceholder icon="hide_image" message="This version has no reviewable content">
@@ -43,22 +28,23 @@ const ViewerPlayer = ({
       </EmptyPlaceholder>
     )
 
+  // mediaInfo can be empty for files ffprobe can't read
+  const { frameRate, width, height } = reviewable.mediaInfo || {}
+  if (!frameRate || !width || !height)
+    return <EmptyPlaceholder icon="hide_image" message="This file format is not supported yet" />
+
   const videoSrc = `/api/projects/${projectName}/files/${reviewable.fileId}`
 
   return (
-    <>
-      {frameRate && aspectRatio && (
-        <VideoPlayer
-          src={videoSrc}
-          frameRate={frameRate}
-          aspectRatio={aspectRatio}
-          autoplay={autoplay}
-          onPlay={onPlay}
-          reviewableId={reviewable.activityId}
-          // label={reviewable.label}
-        />
-      )}
-    </>
+    <VideoPlayer
+      src={videoSrc}
+      frameRate={frameRate}
+      aspectRatio={width / height}
+      autoplay={autoplay}
+      onPlay={onPlay}
+      reviewableId={reviewable.activityId}
+      // label={reviewable.label}
+    />
   )
 }
 
