@@ -415,7 +415,7 @@ export const NotificationDot = styled.span`
 
 // --- groups of items (an arrangement's folders)
 
-// a group on the sidebar: its tile, and its items over the ones below while it is open
+// a group on the sidebar: its tile, and its items beside the sidebar while it is open
 export const FolderWrap = styled.div`
   position: relative;
   flex-shrink: 0;
@@ -457,25 +457,27 @@ export const FolderIcons = styled.span`
   }
 `
 
-// the group's items, over the items below it (or above, near the sidebar's end)
+// the group's items, beside the sidebar level with its tile (RailFolder places it)
 export const FolderPanel = styled.div`
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 10;
+  position: fixed;
+  z-index: 300;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 2px 0;
+  padding: 4px;
   border-radius: var(--border-radius-l);
   background-color: var(--md-sys-color-surface-container-high);
   box-shadow: var(--md-sys-elevation-overlay);
 
-  &.up {
-    top: auto;
-    bottom: 100%;
+  /* the gap back to the tile counts as the panel, so the pointer crossing it keeps it open */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 12px;
   }
 `
 

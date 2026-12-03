@@ -117,8 +117,9 @@ project" on Home is a plain button (review, 2026-12-03).
   the user can't see an item, or after the items folded into More) doesn't show. `arrangeTabs` lays
   out the tab rows (an unmentioned pin follows its page, other unmentioned tabs at the end),
   `folders` group items (`RailFolder`: their first icons in a square and the group's name;
-  pointing at it, or tabbing to it, opens its items over the ones below a moment later, upward
-  near the sidebar's end, so nothing below moves and folding counts only the tile; a folded group's
+  pointing at it, or tabbing to it, opens its items a moment later in a flyout beside the
+  sidebar, level with its tile (higher near the window's end; review 2026-12-03), so nothing on
+  the sidebar moves and folding counts only the tile; a folded group's
   items are in More one by one; its tile is active when one of its items is),
   `splitAdminItems` the promoted admin pages, `iconsOnly` narrows the sidebar to its icons and
   `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a group's

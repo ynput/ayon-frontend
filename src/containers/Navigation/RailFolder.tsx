@@ -17,15 +17,19 @@ interface RailFolderProps {
   renderItem: (item: NonNullable<RailEntry['item']>) => ReactNode
 }
 
+// the flyout keeps this far from the window's edges
+const EDGE = 6
+
 /**
  * A group of sidebar items (the arrangement's folder): its first items' icons in a square and its
- * name. Pointing at it, or tabbing to it, opens its items over the ones below (above, when the
- * sidebar ends first); nothing below moves. A click opens or closes it too (touch).
+ * name. Pointing at it, or tabbing to it, opens its items beside the sidebar, level with the tile
+ * (higher when the window ends first); nothing on the sidebar moves. A click opens or closes it
+ * too (touch).
  */
 const RailFolder = ({ entry, activeId, renderItem }: RailFolderProps) => {
   const { label, items } = entry.folder
   const [open, setOpen] = useState(false)
-  const [up, setUp] = useState(false)
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const timer = useRef<number>()
@@ -35,15 +39,20 @@ const RailFolder = ({ entry, activeId, renderItem }: RailFolderProps) => {
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
-  // below the tile when the sidebar has the room, else above it
+  // beside the sidebar, past the gap to the page, its top level with the tile's; higher when the
+  // window ends first. Fixed, so the sidebar doesn't clip it, and still after the tile for Tab
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open) return setPlace(null)
     const wrap = wrapRef.current
     const panel = panelRef.current
-    const rail = wrap?.closest('[data-nav-rail]')
-    if (!wrap || !panel || !rail) return
-    const room = rail.getBoundingClientRect().bottom - wrap.getBoundingClientRect().bottom
-    setUp(panel.offsetHeight > room)
+    const sidebar = wrap?.closest('[data-nav-rail]')
+    if (!wrap || !panel || !sidebar) return
+    const tile = wrap.getBoundingClientRect()
+    const bottom = window.innerHeight - EDGE - panel.offsetHeight
+    setPlace({
+      left: sidebar.getBoundingClientRect().right + EDGE,
+      top: Math.max(EDGE, Math.min(tile.top, bottom)),
+    })
   }, [open])
 
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
@@ -88,7 +97,8 @@ const RailFolder = ({ entry, activeId, renderItem }: RailFolderProps) => {
         // a click on one of its items opens it and closes the group
         <Styled.FolderPanel
           ref={panelRef}
-          className={up ? 'up' : undefined}
+          // hidden until placed, so it never shows where it doesn't belong
+          style={place ?? { visibility: 'hidden' }}
           data-rail-folder-panel=""
           onClick={() => later(false, 0)}
         >
