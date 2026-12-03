@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
-import {
-  FormRow,
-  Section,
-  Panel,
-  LockedInput,
-  SaveButton,
-  InputText,
-  InputSwitch,
-} from '@ynput/ayon-react-components'
+import { FormRow, Section, Panel, SaveButton, InputSwitch } from '@ynput/ayon-react-components'
 import { useUpdateUserMutation, useSetFrontendPreferencesMutation } from '@shared/api'
 import Avatar from '@components/Avatar/Avatar'
 import styled from 'styled-components'
@@ -25,7 +17,8 @@ import { useContributions } from '@ynput/ayon-addon'
 import { AddonProfileSections } from '@shared/components'
 import { PersonalApiKeysPreview } from './PersonalApiKeysPreview'
 import clsx from 'clsx'
-import { AvatarName } from './ProfilePage.styled'
+import { AvatarName, ReadOnlyInput } from './ProfilePage.styled'
+import { EditableLockedInput } from '../SettingsPage/UsersSettings/userDetail.styled'
 import { DividerSmallStyled } from '../SettingsPage/UsersSettings/UserAttribForm.styled'
 
 const FormsStyled = styled.section`
@@ -35,16 +28,13 @@ const FormsStyled = styled.section`
   gap: var(--base-gap-small);
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
-  /* two 600px columns and the gap between them */
-  max-width: 1232px;
 
   .label {
     min-width: 170px;
   }
 
-  /* every card's header (AYON's profile and the addon sections) is as tall as a button, so the
-     columns line up whether or not a header has one */
   .profile-card-header {
     display: flex;
     align-items: center;
@@ -53,28 +43,19 @@ const FormsStyled = styled.section`
   }
 `
 
-// the profile form, and next to it what addons add to the page; below it on narrow screens
-const ColumnsStyled = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--base-gap-large) 32px;
-
-  && > * {
-    flex: 1 1 400px;
-    max-width: 600px;
-  }
-`
-
-const SideStyled = styled.div`
+// one column: AYON's profile form, then each addon section, every one in its own bordered card
+const ColumnStyled = styled.div`
   display: flex;
   flex-direction: column;
   gap: var(--base-gap-large);
+  width: 100%;
+  max-width: 720px;
+  padding-bottom: 16px;
 
-  /* no addon sections and no preview: the form stays centred on its own */
-  &:empty {
-    display: none;
+  && > * {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--border-radius-l);
+    padding: 16px;
   }
 `
 
@@ -273,13 +254,19 @@ const ProfilePage = ({ user = {}, isLoading }) => {
 
   return (
     <main>
-      <Section style={{ paddingTop: 16 }}>
+      <Section
+        style={{
+          paddingTop: 16,
+          backgroundColor: 'var(--panel-background)',
+          borderRadius: 'var(--border-radius-m)',
+        }}
+      >
         <FormsStyled>
           <Avatar user={user} />
           <AvatarName className={clsx({ loading: !userName || isLoading }, 'shimmer-lightest')}>
             <span className={Type.headlineMedium}>{userName ? userName : 'User FullName'}</span>
           </AvatarName>
-          <ColumnsStyled>
+          <ColumnStyled>
             <Panel>
               {/* saves this card only: addon sections save their own data */}
               <header className="profile-card-header">
@@ -293,7 +280,7 @@ const ProfilePage = ({ user = {}, isLoading }) => {
                 />
               </header>
               <FormRow label="Username" key="Username">
-                <InputText value={name} disabled />
+                <ReadOnlyInput value={name} readOnly />
               </FormRow>
               <UserAttribForm
                 formData={formData}
@@ -304,7 +291,7 @@ const ProfilePage = ({ user = {}, isLoading }) => {
 
               {!user?.data?.disablePasswordLogin && (
                 <FormRow label="Password" key="Password">
-                  <LockedInput
+                  <EditableLockedInput
                     label="Password"
                     value={password}
                     type="password"
@@ -339,16 +326,14 @@ const ProfilePage = ({ user = {}, isLoading }) => {
                 </div>
               </FormRow>
             </Panel>
-            <SideStyled>
-              {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
-              <AddonProfileSections />
-              {!isLoadingLicense &&
-                !user?.data?.isGuest &&
-                (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
-                  <PersonalApiKeysPreview needsUpdate={powerLicense} />
-                )}
-            </SideStyled>
-          </ColumnsStyled>
+            {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
+            <AddonProfileSections />
+            {!isLoadingLicense &&
+              !user?.data?.isGuest &&
+              (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
+                <PersonalApiKeysPreview needsUpdate={powerLicense} />
+              )}
+          </ColumnStyled>
         </FormsStyled>
       </Section>
       {showSetPassword && (

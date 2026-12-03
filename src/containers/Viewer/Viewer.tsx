@@ -447,20 +447,22 @@ const ViewerBody = ({
     return (
       <Styled.Container ref={containerRef}>
         <ViewerCloseContext.Provider value={onClose}>
-          <Player
-            clips={clips}
-            context={playerContext}
-            user={user as any}
-            theatreContainerRef={containerRef}
-            plugins={plugins}
-            isSubscribed={!!reviewPlugins}
-            onChangeReviewable={handleReviewableChange}
-            initial={initial}
-            onChangeView={setSavedView}
-            headerStart={headerStart}
-            headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
-            onCurrentClipChange={handleCurrentClipChange}
-          />
+          <Styled.ThemeScope data-theme="dark">
+            <Player
+              clips={clips}
+              context={playerContext}
+              user={user as any}
+              theatreContainerRef={containerRef}
+              plugins={plugins}
+              isSubscribed={!!reviewPlugins}
+              onChangeReviewable={handleReviewableChange}
+              initial={initial}
+              onChangeView={setSavedView}
+              headerStart={headerStart}
+              headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
+              onCurrentClipChange={handleCurrentClipChange}
+            />
+          </Styled.ThemeScope>
         </ViewerCloseContext.Provider>
       </Styled.Container>
     )

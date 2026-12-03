@@ -1,17 +1,23 @@
 // The host's button for header.item and projectTable.toolbarItem contributions (@ynput/ayon-addon).
-// The addon picks what a click does; the host draws the button (renderButton), the dialog, the
-// menu and the popover, so they look like AYON's own. Used by the app's header and toolbars and by
-// the dev shell.
+// The addon picks what a click does; the host draws the button (renderButton), the menu and the
+// popover, so they look like AYON's own; the dialog opens in AddonDialogOutlet. Used by the app's
+// header and toolbars and by the dev shell.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ContributionView, prefetchPiece, runContribution } from '@ynput/ayon-addon'
 import type { AddonMenuItem, AnyContribution, Contribution, SlotMap } from '@ynput/ayon-addon'
-import { loadPiece, pieceContext, reportContributionError } from '@ynput/ayon-addon/host'
+import {
+  contributionTags,
+  loadPiece,
+  pieceContext,
+  reportContributionError,
+  useContributionWrappers,
+} from '@ynput/ayon-addon/host'
 import { Menu } from '@shared/components/Menu/Menu'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import { MenuContainer } from '@shared/components/Menu/MenuContainer'
 import { useMenuContext } from '@shared/context'
-import { AddonDialog } from './AddonDialog'
+import { closeAddonDialog, openAddonDialog, useAddonDialogOpen } from './addonDialogStore'
 import { AddonPopover } from './AddonPopover'
 import { getButtonAction, toMenuItems } from './AddonButtonHelpers'
 import type { ButtonSlot } from './AddonButtonHelpers'
@@ -51,10 +57,21 @@ export const AddonButton = <S extends ButtonSlot>({
     [context, navigate],
   )
 
-  // dialog: the host's Dialog around the addon's content
-  const [dialogOpen, setDialogOpen] = useState(!!autoOpen && action === 'dialog')
-  const close = useCallback(() => setDialogOpen(false), [])
-  const dialogContext = useMemo(() => ({ ...actionContext, close }), [actionContext, close])
+  // dialog: the host's Dialog around the addon's content, in AddonDialogOutlet
+  const dialogOpen = useAddonDialogOpen(any)
+  const dialogContext = useMemo(
+    () => ({ ...actionContext, close: closeAddonDialog }),
+    [actionContext],
+  )
+  const openDialog = useCallback(
+    () => openAddonDialog(contribution, actionContext),
+    [contribution, actionContext],
+  )
+  useEffect(() => {
+    if (autoOpen && action === 'dialog') openDialog()
+    // once, when the dev shell shows the item
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // popover: the header menus' container around the addon's content; its own open state, so a
   // menu opened inside it (the app has one open menu at a time) doesn't close it
@@ -82,6 +99,7 @@ export const AddonButton = <S extends ButtonSlot>({
   const menuId = `addon:${any.slot}:${any.key}`
   const [menuItems, setMenuItems] = useState<MenuItemType[]>([])
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const wrappers = useContributionWrappers()
 
   useEffect(
     () =>
@@ -122,8 +140,10 @@ export const AddonButton = <S extends ButtonSlot>({
   const onClick = () => {
     if (action === 'to') navigate(any.to as string)
     else if (action === 'run') runContribution(contribution, actionContext)
-    else if (action === 'dialog') setDialogOpen((open) => !open)
-    else if (action === 'popover') togglePopover()
+    else if (action === 'dialog') {
+      if (dialogOpen) closeAddonDialog()
+      else openDialog()
+    } else if (action === 'popover') togglePopover()
     else if (action === 'menu') {
       if (menuOpen === menuId) return setMenuOpen(false)
       // the items are built each time the menu opens, from the current context
@@ -142,16 +162,25 @@ export const AddonButton = <S extends ButtonSlot>({
     }
   }
 
+  const button = renderButton({
+    ref: setAnchor,
+    active: dialogOpen || popoverOpen || menuOpen === menuId,
+    onClick,
+    onMouseEnter: () => action && action !== 'to' && prefetchPiece(any[action] as never),
+  })
+  // the slot inspector's tags, while it is on (ContributionView does the same for a component),
+  // on a wrapper that stays while the inspector is available, so the button isn't remounted
+  const tags = contributionTags(any)
+  const wrapped = wrappers || !!tags
+
   return (
     <>
-      {renderButton({
-        ref: setAnchor,
-        active: dialogOpen || popoverOpen || menuOpen === menuId,
-        onClick,
-        onMouseEnter: () => action && action !== 'to' && prefetchPiece(any[action] as never),
-      })}
-      {action === 'dialog' && dialogOpen && (
-        <AddonDialog contribution={contribution} context={dialogContext} />
+      {wrapped ? (
+        <span style={{ display: 'contents' }} data-ayon-wrap="" {...tags}>
+          {button}
+        </span>
+      ) : (
+        button
       )}
       {action === 'menu' && (
         <MenuContainer id={menuId} target={anchor}>

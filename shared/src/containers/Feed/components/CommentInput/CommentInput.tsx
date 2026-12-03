@@ -341,7 +341,7 @@ const CommentInput: FC<CommentInputProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const hasText = !!editorValue.trim()
-const isEmpty =
+  const isEmpty =
     !hasText &&
     !files.length &&
     !filesUploading.length &&
@@ -893,7 +893,6 @@ const isEmpty =
               onAnnotationClick={goToAnnotation}
               style={{
                 borderBottom: '1px solid var(--md-sys-color-outline-variant)',
-                height: '100%',
               }}
               isEditing
               pt={{
@@ -940,7 +939,7 @@ const isEmpty =
                 bordered={false}
                 autoFocus={autoFocus}
                 minHeight={isEditing ? 40 : 88}
-                maxHeight={259}
+                maxHeight={400}
               />
             </>
           ) : (
@@ -1042,7 +1041,6 @@ const isEmpty =
           </Styled.Dropzone>
         </Styled.Comment>
 
-        <Styled.VersionReviewButtonsSpacer />
         {versionReviewButtons}
       </Styled.AutoHeight>
     </>

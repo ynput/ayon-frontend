@@ -81,9 +81,11 @@ const AddonSettingsPanel = ({
   })
 
   const reload = async (force = false) => {
-    await refetchSchema().unwrap()
-    await refetchOverrides().unwrap()
-    const res = await refetchSettings().unwrap()
+    const [, , res] = await Promise.all([
+      refetchSchema().unwrap(),
+      refetchOverrides().unwrap(),
+      refetchSettings().unwrap(),
+    ])
     if (force || !localData) {
       onChange(res)
     }

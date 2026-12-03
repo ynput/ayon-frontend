@@ -45,6 +45,13 @@ export const HeaderStart = styled.div`
   }
 `
 
+// a data-theme scope without a box: the player (media, controls, annotation tools) stays dark in
+// the light theme, and its details panel goes back to the app's theme
+export const ThemeScope = styled.div`
+  display: contents;
+  color: var(--md-sys-color-on-surface);
+`
+
 export const HeaderDropdown = styled(Dropdown)`
   flex-shrink: 1;
   min-width: 3.5rem;
