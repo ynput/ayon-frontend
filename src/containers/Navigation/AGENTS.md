@@ -40,7 +40,7 @@ project" on Home is a plain button (review, 2026-12-03).
   (48px, names in tooltips) to 120px, remembered in this browser; a drag that ends nearer icons
   only than the narrowest width with names (64px) snaps to it, arrow keys step it and a double
   click sets AYON's 72px back. While a layout is edited an icons-only sidebar shows names (72px),
-  so groups can be named. The styles size items from `--rail-width` on the sidebar.
+  so folders can be named. The styles size items from `--rail-width` on the sidebar.
 - **When the sidebar is too short** nothing scrolls (Milan, 2026-11-25). The admin area gives way
   first: `NavRail` hands it the height its items leave (`footer(space)`), and it keeps the pages
   that fit, top down (`fitDocked`, counting the Admin button that then shows); the rest go into
@@ -77,22 +77,32 @@ project" on Home is a plain button (review, 2026-12-03).
   page doesn't show products. Below, "Overview" is that page.
 
 - **Item ids are stable** and are what arrangements refer to: a core module key
-  (`production`, `reviews`, `workfiles`), `addon:<addon>/<page id>`, `group:<addon>/<group>`,
-  `remote:<module>`, `classic:<addon>`. Don't derive them from labels or positions.
+  (`production`, `reviews`, `workfiles`), `addon:<addon>/<page id>`, `group:<addon>/<addon>` for
+  an addon's main sidebar group (`<addon>`) and `group:<addon>/<name>` for its others
+  (`<addon>/<name>`), `scheduler` for AYON's `schedule` group, `remote:<module>`,
+  `classic:<addon>`. Don't derive them from labels or positions.
 - **`filterNavigation` is the only filter** over the registry: access and the arrangement's hidden
   ids. Arrangements plug in through `NavLayout` there and in `splitAdminItems` (which admin pages
   are promoted from the Admin menu), nowhere else. It
   decides which items show; tabs keep their `accessLevels`, so the tab row can still redirect from a
   tab the user can't open.
-- **Page placement** (`addon/src/scopes.ts` `PageMeta`): `placement`, `icon`, `section`, `group`,
-  `groupTitle`, `order`. What a page declares wins; `knownPages.ts` places known addons that don't
-  declare yet; anything else is `other` with the `extension` icon. `placement: 'tab'` puts the page
-  in the first item (Overview, My work).
+- **Page placement** (`placePages.ts`; the SDK's `addon/src/sidebarGroups.ts`, review 2026-12-03):
+  a sidebar group is an item its addon declares once (`sidebarGroups` in the manifest: id, title,
+  icon, section, order); a page names the group it joins (`group`), its addon's or another's. Its
+  tabs are the owner's pages, then the others', each in registry order. AYON's groups: `overview`
+  (the first item: Overview, My work) and `schedule` (the Schedule item, which the planner's
+  Schedule page joins). The registry holds the declared groups (`useSidebarGroups`), so a group
+  whose addon loads after the pages that join it (also one without pages here) moves them in. A
+  page without a group goes where `knownPages.ts` puts its module (legacy and classic pages, and
+  addon pages from before groups, such as an older planner's Plan and Resources in
+  `group:planner/planner`); a page whose group doesn't resolve (its addon missing, a typo) and
+  any other page get an item of their own in `other`, with the `extension` icon, and the
+  registry says why in the console once every manifest is in. A page is never dropped.
 - **Sidebar order:** `NAV_SECTIONS`, then `order`, then registry order, a divider between
   sections; until an arrangement says otherwise.
 - **Default positions** (Milan's "My layout", 2026-11-27): a project's sidebar is Overview;
   Review; Schedule, Time, Reports; Storyboards, Workfiles and the other pipeline pages. The known
-  placements carry the order (`knownPages.ts`, `order`); what a page declares wins.
+  placements carry the order (`knownPages.ts`, `order`); a declared group carries its own.
 - **AYON's own addons keep their places** (`defaultPlaces.ts`, Milan 2026-11-27): Review,
   Schedule/Planner, Time, Reports and Storyboards show in every studio, so the sidebar has the same
   shape everywhere; on Home only Planner and Time, the ones with a studio page (no "coming soon"
@@ -110,11 +120,13 @@ project" on Home is a plain button (review, 2026-12-03).
   dimmed, and its eye and drag move them. Right-click on the sidebar offers `customize`. Settings'
   own tab row isn't arranged (no eyes; decided 2026-11-25). On the sidebar nothing moves aside
   while dragging (`DropEntry`, `stayPut`, a copy follows the pointer): a line shows before or
-  after, a ring that an item goes into another item (a group of the two) or into a group (Milan,
+  after, a ring that an item goes into another item (a folder of the two) or into a folder (Milan,
   2026-11-27, as Discord's folders), from where the pointer is on the entry (`underPointer`, and
   `onDragOver` too: a move reports the target it had before). `placeItem` gets the sidebar as
-  shown (`RailRow`s, a group's items with its id); without it entries only reorder (`moveItem`).
-  While editing a group is open in place, its name on its own line and Ungroup beside its icon.
+  shown (`RailRow`s, a folder's items with its id); without it entries only reorder (`moveItem`).
+  While editing a folder is open in place, its name on its own line and Remove folder beside its
+  icon. The user's groups of items are **folders** in the UI too (review 2026-12-03): a sidebar
+  group is what an addon declares.
 - **Showing it** (`arrange.ts`): `filterNavigation` hides items, `arrangeRail` lays out the
   sidebar: a `free` arrangement's order (an item it doesn't mention, such as an addon page
   installed since, goes after the last item of its section, hidden ones included, so it is in the
@@ -122,13 +134,13 @@ project" on Home is a plain button (review, 2026-12-03).
   Outside editing, a divider that separates nothing (at either end or after another one, as when
   the user can't see an item, or after the items folded into More) doesn't show. `arrangeTabs` lays
   out the tab rows (an unmentioned pin follows its page, other unmentioned tabs at the end),
-  `folders` group items (`RailFolder`: their first icons in a square and the group's name;
+  `folders` group items (`RailFolder`: their first icons in a square and the folder's name;
   pointing at it, or tabbing to it, opens its items a moment later in a flyout beside the
   sidebar, level with its tile (higher near the window's end; review 2026-12-03), so nothing on
-  the sidebar moves and folding counts only the tile; a folded group's
+  the sidebar moves and folding counts only the tile; a folded folder's
   items are in More one by one; its tile is active when one of its items is),
   `splitAdminItems` the promoted admin pages and
-  `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a group's
+  `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a folder's
   tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project, the
   project's own colour (its data's `color`, `#rgb` or `#rrggbb`) comes first. The host remembers
   each context's tint in this browser, so the sidebar has its colour before the module loads. A hidden page still opens by its link; when another arrangement applies (its id) while a page or

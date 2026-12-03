@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useContributions } from '@ynput/ayon-addon'
-import { contributionTags } from '@ynput/ayon-addon/host'
+import { contributionTags, useSidebarGroups } from '@ynput/ayon-addon/host'
 import { useGetDashboardAddonsQuery } from '@shared/api'
 import { useGetBundleAddon } from '@shared/hooks'
 import { useAppSelector } from '@state/store'
@@ -67,6 +67,9 @@ export const useStudioNavigation = () => {
     ],
     remotePages.map((p) => p.viewType),
   )
+  // the sidebar groups addons declare, for the pages that join them; one that arrives late (also
+  // from an addon without pages here) moves its pages into its item
+  const sidebarGroups = useSidebarGroups()
 
   const items: NavItem[] = useMemo(() => {
     const myWork: NavItem = {
@@ -147,10 +150,9 @@ export const useStudioNavigation = () => {
       }),
     ]
 
-    // AYON's own addons keep their places, also a project's Review and Reports, which have no
-    // studio page yet: the sidebar keeps them when you leave a project
+    // AYON's own addons with a studio page keep their places, faded when they aren't usable here
     return withDefaultPlaces(
-      [myWork, ...placePages(myWork, entries, KNOWN_STUDIO_PAGES)],
+      [myWork, ...placePages(myWork, entries, KNOWN_STUDIO_PAGES, sidebarGroups)],
       DEFAULT_STUDIO_PLACES,
       unavailable,
     )
@@ -160,6 +162,7 @@ export const useStudioNavigation = () => {
     dashboardAddons,
     remotePages,
     addonStudioPages,
+    sidebarGroups,
     getAddonBundle,
     isAdmin,
     isManager,

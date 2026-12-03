@@ -20,6 +20,7 @@ export {
   unregisterAddon,
   useContributionWrappers,
   useHiddenContributions,
+  useSidebarGroups,
 } from './registry'
 export type { ContributionTags, ManifestEntry } from './registry'
 export {
@@ -36,6 +37,15 @@ export type {
   SkippedContribution,
   SkippedDeclaration,
 } from './validate'
+export {
+  BUILT_IN_SIDEBAR_GROUPS,
+  checkSidebarGroups,
+  formatSkippedSidebarGroup,
+  isBuiltInSidebarGroup,
+  sidebarGroupOwner,
+  unresolvedSidebarGroup,
+} from './sidebarGroups'
+export type { DeclaredSidebarGroup, SidebarGroupCheck, SkippedSidebarGroup } from './sidebarGroups'
 export { contributionExposureLevel, EXPOSURE, isExposed } from './exposure'
 export { isKnownSlot, SLOTS } from './slots'
 export type { SlotDeclaration, SlotDefinition, SlotExample } from './slots'

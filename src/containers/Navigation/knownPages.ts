@@ -1,4 +1,4 @@
-import type { NavSection } from './types'
+import type { NavItem, NavSection } from './types'
 
 export interface KnownPlacement {
   section: NavSection
@@ -12,9 +12,10 @@ export interface KnownPlacement {
 }
 
 /**
- * Where AYON puts the pages of addons that don't declare `icon`, `section` or `group` yet, by the
- * page's module (its URL segment). What a page declares itself wins. Any other addon page goes to
- * `other` with the `extension` icon.
+ * Where AYON puts pages that name no sidebar group, by the page's module (its URL segment): legacy
+ * keyword modules, classic (iframe) addons, and addon pages from before sidebar groups. A page that
+ * names a group goes there instead. Any other page gets an item of its own in `other`, with the
+ * `extension` icon.
  */
 // Default positions (Milan's "My layout", 2026-11-27): Schedule, Time and Reports in that order;
 // Storyboards with the pipeline's pages, first
@@ -41,3 +42,15 @@ export const KNOWN_STUDIO_PAGES: Record<string, KnownPlacement> = {
 }
 
 export const DEFAULT_ADDON_ICON = 'extension'
+
+/**
+ * AYON's `schedule` group: Schedule in a project, which the planner's page joins. Its id is the
+ * planner page's, as when that page had an item of its own, so layouts keep referring to it.
+ */
+export const SCHEDULE_ITEM: Omit<NavItem, 'tabs' | 'tags'> = {
+  id: 'scheduler',
+  label: 'Schedule',
+  icon: 'calendar_month',
+  section: 'plan',
+  order: 10,
+}

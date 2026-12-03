@@ -4,6 +4,7 @@
 // from useSlot / the props of the contribution's component.
 
 // slots and manifests (the manifest itself uses @ynput/ayon-addon/manifest, see there)
+export type { SidebarGroup, SidebarGroupId, SidebarGroupMap, SidebarSection } from './sidebarGroups'
 export type {
   Loader,
   SlotContext,
@@ -92,7 +93,6 @@ export type {
   EntityScope,
   FolderInfo,
   PageMeta,
-  PageSection,
   PageViews,
   ProjectPageMeta,
   ProjectFolders,

@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { checkManifest } from '../../addon/src/validate'
+import {
+  getRegistry,
+  registerManifests,
+  setManifestsLoading,
+  unregisterAddon,
+} from '../../addon/src/registry'
+import { checkSidebarGroups, unresolvedSidebarGroup } from '../../addon/src/sidebarGroups'
+import type { DeclaredSidebarGroup } from '../../addon/src/sidebarGroups'
 import { placePages } from '../../src/containers/Navigation/placePages'
 import type { PageEntry } from '../../src/containers/Navigation/placePages'
 import { KNOWN_PROJECT_PAGES, KNOWN_STUDIO_PAGES } from '../../src/containers/Navigation/knownPages'
@@ -18,7 +26,8 @@ import {
   withDefaultPlaces,
 } from '../../src/containers/Navigation/defaultPlaces'
 
-const addon = { name: 'planner', version: '1.0.0', remote: 'planner' }
+const info = (name: string) => ({ name, version: '1.0.0', remote: name })
+const addon = info('planner')
 const loader = () => Promise.resolve({ default: () => null })
 const page = (fields: object) => ({
   slot: 'studio.page',
@@ -36,83 +45,289 @@ const main = (): NavItem => ({
   tabs: [{ name: 'My tasks', path: '/dashboard/tasks', module: 'tasks' }],
 })
 
-const entry = (module: string, meta: PageEntry['meta'] = {}, name = module): PageEntry => ({
-  id: `addon:planner/${module}`,
-  addon: 'planner',
+const entry = (
+  module: string,
+  meta: PageEntry['meta'] = {},
+  name = module,
+  owner = 'planner',
+): PageEntry => ({
+  id: `addon:${owner}/${module}`,
+  addon: owner,
   meta,
   tab: { name, module, path: `/dashboard/${module}` },
 })
 
-test('page slots take the placement fields', () => {
-  const { contributions, skipped } = checkManifest(addon, {
-    contributes: [
-      page({
-        icon: 'event_note',
-        section: 'plan',
-        group: 'planner',
-        groupTitle: 'Planner',
-        order: 2,
-        placement: 'sidebar',
-      }),
-    ],
-  })
-  expect(skipped).toEqual([])
-  expect(contributions).toHaveLength(1)
+const declared = (owner: string, ...groups: object[]): DeclaredSidebarGroup[] =>
+  checkSidebarGroups(info(owner), { sidebarGroups: groups }).groups
+
+const PLANNER_GROUPS = declared('planner', {
+  id: 'planner',
+  title: 'Planner',
+  icon: 'event_note',
+  section: 'plan',
+  order: 10,
 })
 
-test('page slots refuse placement fields they cannot use', () => {
+const summary = (items: NavItem[]) =>
+  items.map((item) => [item.id, item.label, item.icon, item.section, item.order])
+const modules = (item: NavItem) => item.tabs.map((tab) => tab.module)
+
+// the console warnings of `fn`
+const warnings = (fn: () => unknown) => {
+  const original = console.warn
+  const lines: string[] = []
+  console.warn = (line: string) => lines.push(line)
+  try {
+    fn()
+  } finally {
+    console.warn = original
+  }
+  return lines
+}
+
+test('a page names a group; other placement fields and a group that is no id keep the page', () => {
   for (const fields of [
-    { icon: 'Event Note' },
-    { section: 'admin' },
-    { placement: 'header' },
-    { group: '1planner' },
-    { order: '2' },
+    { group: 'planner' },
+    { group: 'not a group!' },
+    { group: 5 },
+    // a manifest written for the fields pages had before sidebar groups
+    {
+      icon: 'event_note',
+      section: 'plan',
+      group: 'planner',
+      groupTitle: 'Planner',
+      order: 2,
+      placement: 'tab',
+    },
   ]) {
     const { contributions, skipped } = checkManifest(addon, { contributes: [page(fields)] })
-    expect(contributions, JSON.stringify(fields)).toHaveLength(0)
-    expect(skipped, JSON.stringify(fields)).toHaveLength(1)
+    expect(skipped, JSON.stringify(fields)).toEqual([])
+    expect(contributions, JSON.stringify(fields)).toHaveLength(1)
   }
 })
 
-test('a page declaring placement tab becomes a tab of the first item', () => {
-  const first = main()
-  const items = placePages(first, [entry('budget', { placement: 'tab' })], {})
-  expect(items).toEqual([])
-  expect(first.tabs.map((tab) => tab.module)).toEqual(['tasks', 'budget'])
+test("an addon declares <addon> and <addon>/<name>; AYON's, another addon's and <addon>/<addon> are refused", () => {
+  const { groups, skipped } = checkSidebarGroups(addon, {
+    sidebarGroups: [
+      { id: 'planner', title: 'Planner', icon: 'event_note', section: 'plan', order: 10 },
+      { id: 'planner/capacity', title: 'Capacity' },
+      { id: 'planner/planner', title: 'Planner again' },
+      { id: 'timetracker', title: 'Time' },
+      { id: 'timetracker/planner', title: 'Time' },
+      { id: 'schedule', title: 'Schedule' },
+      { id: 'planner', title: 'Twice' },
+      { id: 'planner/no title' },
+      { id: 'planner/notitle' },
+      { id: 'planner/icon', title: 'Icon', icon: 'Event Note' },
+      { id: 'planner/section', title: 'Section', section: 'admin' },
+      { id: 'planner/order', title: 'Order', order: '2' },
+    ],
+  })
+  expect(groups.map((group) => [group.id, group.owner.name])).toEqual([
+    ['planner', 'planner'],
+    ['planner/capacity', 'planner'],
+  ])
+  expect(skipped.map(({ group, reason }) => `${group}: ${reason}`)).toEqual([
+    `planner/planner: the addon's main group is "planner"`,
+    `timetracker: only addon "timetracker" can declare it: groups of addon "planner" are "planner" and "planner/<name>"`,
+    `timetracker/planner: only addon "timetracker" can declare it: groups of addon "planner" are "planner" and "planner/<name>"`,
+    `schedule: it is one of AYON's own groups`,
+    `planner: addon "planner" already declares it`,
+    `planner/no title: invalid id "planner/no title": use "planner" or "planner/<name>", <name> a letter, then letters, digits and _`,
+    'planner/notitle: missing title',
+    'planner/icon: icon "Event Note" is not a Material Symbols name',
+    'planner/section: section "admin" is none of review, plan, pipeline, other',
+    'planner/order: order must be a number',
+  ])
+  // another addon can't take the planner's id either
+  expect(
+    checkSidebarGroups(info('timetracker'), {
+      sidebarGroups: [{ id: 'planner/planner', title: 'P' }],
+    }).skipped[0].reason,
+  ).toBe(
+    'only addon "planner" can declare it: groups of addon "timetracker" are "timetracker" and "timetracker/<name>"',
+  )
+  // an addon name with dots
+  expect(
+    checkSidebarGroups(info('studio.tools'), {
+      sidebarGroups: [
+        { id: 'studio.tools', title: 'Tools' },
+        { id: 'studio.tools/more', title: 'More' },
+      ],
+    }).groups.map((group) => group.id),
+  ).toEqual(['studio.tools', 'studio.tools/more'])
 })
 
-test('pages of one group are one item, with the group title and the first icon', () => {
+test("pages join their addon's group: its title, icon, section and order, the tabs in page order", () => {
   const items = placePages(
     main(),
     [
-      entry('bookings', {
-        group: 'planner',
-        groupTitle: 'Planner',
-        icon: 'event_note',
-        section: 'plan',
-      }),
-      entry('time', { icon: 'timer', section: 'plan' }),
-      entry('resources', { group: 'planner', icon: 'groups' }),
+      entry('bookings', { group: 'planner' }, 'Plan'),
+      entry('resources', { group: 'planner' }, 'Resources'),
     ],
     {},
+    PLANNER_GROUPS,
   )
-  expect(items.map((item) => [item.id, item.label, item.icon, item.section])).toEqual([
-    ['group:planner/planner', 'Planner', 'event_note', 'plan'],
-    ['addon:planner/time', 'time', 'timer', 'plan'],
-  ])
-  expect(items[0].tabs.map((tab) => tab.module)).toEqual(['bookings', 'resources'])
+  expect(summary(items)).toEqual([['group:planner/planner', 'Planner', 'event_note', 'plan', 10]])
+  expect(modules(items[0])).toEqual(['bookings', 'resources'])
 })
 
-test('order sorts the tabs in a group', () => {
-  const [item] = placePages(
+test("a page joins another addon's group, after the owner's pages", () => {
+  const items = placePages(
     main(),
     [
-      entry('bookings', { group: 'planner', groupTitle: 'Planner', order: 2 }),
-      entry('resources', { group: 'planner', order: 1 }),
+      entry('capacity', { group: 'planner' }, 'Capacity', 'capacity'),
+      entry('bookings', { group: 'planner' }, 'Plan'),
+      entry('resources', { group: 'planner' }, 'Resources'),
     ],
     {},
+    PLANNER_GROUPS,
   )
-  expect(item.tabs.map((tab) => tab.module)).toEqual(['resources', 'bookings'])
+  expect(items.map((item) => item.id)).toEqual(['group:planner/planner'])
+  expect(modules(items[0])).toEqual(['bookings', 'resources', 'capacity'])
+})
+
+test('a group with more than the main item: group:<addon>/<name>, defaults for what it leaves out', () => {
+  const items = placePages(
+    main(),
+    [entry('capacity', { group: 'planner/capacity' }, 'Capacity')],
+    {},
+    declared('planner', { id: 'planner/capacity', title: 'Capacity' }),
+  )
+  expect(summary(items)).toEqual([
+    ['group:planner/capacity', 'Capacity', 'extension', 'other', undefined],
+  ])
+})
+
+test('overview: the page is a tab of the first item', () => {
+  const first = main()
+  const items = placePages(first, [entry('budget', { group: 'overview' }, 'Budget', 'budget')], {})
+  expect(items).toEqual([])
+  expect(modules(first)).toEqual(['tasks', 'budget'])
+})
+
+test("schedule: the page is a tab of AYON's Schedule item, the id layouts know", () => {
+  const items = placePages(
+    main(),
+    [
+      { ...entry('scheduler', { group: 'schedule' }, 'Schedule'), id: 'scheduler' },
+      entry('capacity', { group: 'schedule' }, 'Capacity', 'capacity'),
+    ],
+    KNOWN_PROJECT_PAGES,
+  )
+  expect(summary(items)).toEqual([['scheduler', 'Schedule', 'calendar_month', 'plan', 10]])
+  expect(modules(items[0])).toEqual(['scheduler', 'capacity'])
+  // a planner whose page names no group keeps the same item, from AYON's table
+  const old = placePages(
+    main(),
+    [{ ...entry('scheduler', {}, 'Schedule'), id: 'scheduler' }],
+    KNOWN_PROJECT_PAGES,
+  )
+  expect(summary(old)).toEqual([['scheduler', 'Schedule', 'calendar_month', 'plan', 10]])
+})
+
+test('a page without a group, or with one no addon declares, gets its own item; AYON knows only pages without one', () => {
+  const items = placePages(
+    main(),
+    [
+      // AYON's table knows these modules
+      entry('bookings', {}, 'Plan'),
+      entry('reports', { group: 'reports' }, 'Reports', 'reports'),
+      entry('time', { group: 'timetracker/nope' }, 'Time', 'timetracker'),
+      entry('budget', { group: 'not a group!' }, 'Budget', 'budget'),
+      entry('invoices', {}, 'Invoices', 'budget'),
+    ],
+    { ...KNOWN_STUDIO_PAGES, ...KNOWN_PROJECT_PAGES },
+    PLANNER_GROUPS,
+  )
+  expect(summary(items)).toEqual([
+    ['group:planner/planner', 'Planner', 'event_note', 'plan', 10],
+    ['addon:reports/reports', 'Reports', 'extension', 'other', undefined],
+    ['addon:timetracker/time', 'Time', 'extension', 'other', undefined],
+    ['addon:budget/budget', 'Budget', 'extension', 'other', undefined],
+    ['addon:budget/invoices', 'Invoices', 'extension', 'other', undefined],
+  ])
+})
+
+test('an unknown group: a malformed id and a well-formed one say different things', () => {
+  expect(unresolvedSidebarGroup('planner', PLANNER_GROUPS)).toBeUndefined()
+  expect(unresolvedSidebarGroup('overview', [])).toBeUndefined()
+  expect(unresolvedSidebarGroup(undefined, [])).toBeUndefined()
+  expect(unresolvedSidebarGroup('not a group!', [])).toBe(
+    '"not a group!" is not a sidebar group id: use "overview", "schedule", "<addon>" or "<addon>/<name>"',
+  )
+  expect(unresolvedSidebarGroup('planner/x y', [])).toContain('is not a sidebar group id')
+  expect(unresolvedSidebarGroup('planner/capacity', PLANNER_GROUPS, ['planner'])).toBe(
+    'addon "planner" doesn\'t declare sidebar group "planner/capacity"',
+  )
+  expect(unresolvedSidebarGroup('budget', [], ['planner'])).toBe(
+    'sidebar group "budget" is addon "budget"\'s, which isn\'t here',
+  )
+})
+
+test.describe('the registry', () => {
+  const capacity = info('capacity')
+  const planner = info('planner')
+  const joining = { contributes: [page({ id: 'capacity', title: 'Capacity', group: 'planner' })] }
+  // a planner that declares its group and has no studio page
+  const owner = {
+    sidebarGroups: [{ id: 'planner', title: 'Planner', icon: 'event_note', section: 'plan' }],
+    contributes: [],
+  }
+
+  test.afterEach(() => {
+    unregisterAddon(capacity.name)
+    unregisterAddon(planner.name)
+    setManifestsLoading(false)
+  })
+
+  test('a late owner without pages moves the pages that join its group into it', () => {
+    setManifestsLoading(false)
+    const place = () =>
+      placePages(
+        main(),
+        getRegistry()
+          .contributions.filter((c) => c.addon.name === 'capacity')
+          .map((c) => entry(c.id, { group: c.group as string }, c.title as string, c.addon.name)),
+        {},
+        getRegistry().sidebarGroups,
+      ).map((item) => item.id)
+
+    registerManifests([{ addon: capacity, manifest: joining }])
+    expect(place()).toEqual(['addon:capacity/capacity'])
+    registerManifests([{ addon: planner, manifest: owner }])
+    expect(place()).toEqual(['group:planner/planner'])
+    // the same groups again keep the same list
+    const groups = getRegistry().sidebarGroups
+    registerManifests([{ addon: capacity, manifest: joining }])
+    expect(getRegistry().sidebarGroups).toBe(groups)
+  })
+
+  test('the warning about a group no addon declares waits until every manifest is in, once', () => {
+    setManifestsLoading(true)
+    expect(warnings(() => registerManifests([{ addon: capacity, manifest: joining }]))).toEqual([])
+    const line =
+      '[addon capacity] studio.page "capacity": sidebar group "planner" is addon "planner"\'s, which isn\'t here: the page gets a sidebar item of its own'
+    expect(warnings(() => setManifestsLoading(false))).toEqual([line])
+    expect(warnings(() => registerManifests([{ addon: capacity, manifest: joining }]))).toEqual([])
+    // its owner arrives: nothing to say
+    expect(warnings(() => registerManifests([{ addon: planner, manifest: owner }]))).toEqual([])
+  })
+
+  test('a refused declaration warns, naming both addons', () => {
+    setManifestsLoading(false)
+    const lines = warnings(() =>
+      registerManifests([
+        {
+          addon: capacity,
+          manifest: { sidebarGroups: [{ id: 'planner', title: 'Mine' }], contributes: [] },
+        },
+      ]),
+    )
+    expect(lines).toEqual([
+      '[addon capacity] skipped sidebar group "planner": only addon "planner" can declare it: groups of addon "capacity" are "capacity" and "capacity/<name>"',
+    ])
+  })
 })
 
 test('known pages follow the built-in map, unknown ones go to other', () => {
@@ -125,15 +340,6 @@ test('known pages follow the built-in map, unknown ones go to other', () => {
     ['group:planner/planner', 'Planner', 'event_note', 'plan'],
     ['addon:planner/invoices', 'invoices', 'extension', 'other'],
   ])
-})
-
-test('what a page declares wins over the built-in map', () => {
-  const [item] = placePages(
-    main(),
-    [entry('reports', { section: 'pipeline', icon: 'bar_chart' })],
-    KNOWN_PROJECT_PAGES,
-  )
-  expect([item.section, item.icon]).toEqual(['pipeline', 'bar_chart'])
 })
 
 test('a page the built-in map renames gets the new name on its item and tab', () => {

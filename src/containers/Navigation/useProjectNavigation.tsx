@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Icon } from '@ynput/ayon-react-components'
 import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
-import { contributionTags, useHiddenContributions } from '@ynput/ayon-addon/host'
+import { contributionTags, useHiddenContributions, useSidebarGroups } from '@ynput/ayon-addon/host'
 import { useGetProjectAddonsQuery } from '@shared/api'
 import { useGetBundleAddon } from '@shared/hooks'
 import { useGlobalContext } from '@shared/context'
@@ -120,6 +120,9 @@ export const useProjectNavigation = (projectName: string) => {
   )
   // the addon pages the user's exposure level hides (minExposureLevel, access)
   const hiddenPages = useHiddenContributions('project.page')
+  // the sidebar groups addons declare, for the pages that join them; one that arrives late (also
+  // from an addon without pages here) moves its pages into its item
+  const sidebarGroups = useSidebarGroups()
 
   const showBrowser = frontendFlags.includes(BROWSER_FLAG)
 
@@ -295,6 +298,7 @@ export const useProjectNavigation = (projectName: string) => {
       production,
       [...owned, ...remotes, ...contributed, ...classic],
       KNOWN_PROJECT_PAGES,
+      sidebarGroups,
     )
     // the sidebar orders by section; within one, by this order. AYON's own addons keep their
     // places, faded when they aren't usable here
@@ -324,6 +328,7 @@ export const useProjectNavigation = (projectName: string) => {
     showBrowser,
     hiddenPages,
     addonPages,
+    sidebarGroups,
     remotePages,
     addonsData,
     getAddonBundle,
