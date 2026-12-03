@@ -2,22 +2,22 @@ import type { FocusEvent } from 'react'
 import styled, { css } from 'styled-components'
 import { Link } from 'react-router-dom'
 import { Icon } from '@ynput/ayon-react-components'
+import { SIDEBAR_WIDTH } from './sidebarWidth'
 
-// one static width: the icons need their labels, addon icons are not recognisable alone
-export const RAIL_WIDTH = 72
-// the buttons keep clear of the page's edge
-const ITEM_WIDTH = RAIL_WIDTH - 8
-// icons only (the layout's choice): each item its icon, its name in its tooltip
+// the sidebar's width is the user's (`sidebarWidth.ts`), `--rail-width` on it; the buttons keep
+// clear of the page's edge
+const ITEM_WIDTH = 'calc(var(--rail-width) - 8px)'
+// icons only (a narrow sidebar): each item its icon, its name in its tooltip
 const ICON_ITEM = 40
-const ICONS_ONLY_WIDTH = ICON_ITEM + 8
 // none on top: Home and its divider are above the places
 export const RAIL_PADDING_BOTTOM = 8
 
 // the sidebar: a sheet beside the page, from the window's top (inset as far as the top bar's
 // padding), with Home at its top and the context's places below
 export const Column = styled.nav`
-  flex: 0 0 ${RAIL_WIDTH}px;
-  width: ${RAIL_WIDTH}px;
+  --rail-width: ${SIDEBAR_WIDTH}px;
+  flex: 0 0 var(--rail-width);
+  width: var(--rail-width);
   min-height: 0;
   margin: 6px 0 6px 6px;
   /* Home's top level with the path's */
@@ -28,10 +28,38 @@ export const Column = styled.nav`
   border-radius: var(--border-radius-xxl);
   background-color: var(--md-sys-color-background);
   overflow: hidden;
+`
 
-  &.icons-only {
-    flex-basis: ${ICONS_ONLY_WIDTH}px;
-    width: ${ICONS_ONLY_WIDTH}px;
+// the gap between the sidebar and the page: dragging it sets the sidebar's width, a double click
+// sets AYON's back. A line shows while pointing at it. Fixed, so the sidebar doesn't clip it
+export const Resize = styled.div`
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail-width) + 6px);
+  width: 6px;
+  z-index: 20;
+  cursor: col-resize;
+  touch-action: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 2px;
+    width: 2px;
+    border-radius: 1px;
+    background-color: transparent;
+    transition: background-color 0.15s 0.1s;
+  }
+  &:hover::after,
+  &.dragging::after,
+  &:focus-visible::after {
+    background-color: var(--md-sys-color-primary);
+  }
+  &:focus-visible {
+    outline: none;
   }
 `
 
@@ -100,7 +128,7 @@ export const DividerRemove = styled.button`
 // while the layout is edited: a divider, tall enough to grab
 export const EditDivider = styled.div`
   position: relative;
-  width: ${ITEM_WIDTH}px;
+  width: ${ITEM_WIDTH};
   height: 16px;
   display: flex;
   align-items: center;
@@ -142,7 +170,7 @@ export const Label = styled.span`
 const itemStyles = css`
   position: relative;
   flex-shrink: 0;
-  width: ${ITEM_WIDTH}px;
+  width: ${ITEM_WIDTH};
   min-height: 52px;
   padding: 6px 1px 5px;
   display: flex;
@@ -333,7 +361,7 @@ export const HomeItem = styled(Link)`
 // while the layout is edited: adds a divider at the end of the sidebar's items
 export const AddDivider = styled.button`
   flex-shrink: 0;
-  width: ${ITEM_WIDTH}px;
+  width: ${ITEM_WIDTH};
   margin-top: 4px;
   padding: 3px 0;
   display: flex;
@@ -488,7 +516,7 @@ export const EditFolder = styled.div`
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: ${ITEM_WIDTH}px;
+  width: ${ITEM_WIDTH};
   padding-bottom: 2px;
   border: 1px dashed var(--md-sys-color-outline-variant);
   border-radius: var(--border-radius-l);
@@ -504,7 +532,7 @@ export const FolderHeader = styled.div`
   grid-template-columns: 1fr auto;
   align-items: center;
   row-gap: 1px;
-  width: ${ITEM_WIDTH - 2}px;
+  width: calc(var(--rail-width) - 10px);
   padding: 3px 3px 0;
   cursor: grab;
 

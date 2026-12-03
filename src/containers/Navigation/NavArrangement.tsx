@@ -34,7 +34,12 @@ export interface NavArrangementEdit {
    * the two, into a group (or one of its items) joins it. An item dragged out of its group leaves
    * it; a group left empty goes. Without it, entries only reorder (`moveItem`).
    */
-  placeItem?: (rows: RailRow[], id: string, overId: string, where: 'before' | 'after' | 'into') => void
+  placeItem?: (
+    rows: RailRow[],
+    id: string,
+    overId: string,
+    where: 'before' | 'after' | 'into',
+  ) => void
   /** names a group */
   renameFolder?: (id: string, label: string) => void
   /** puts a group's items back on the sidebar, where the group was */
@@ -141,10 +146,10 @@ const projectFromPath = (pathname: string) => {
   return match ? decodeURIComponent(match[1]) : undefined
 }
 
-// How the last arrangement looked (icons only, and each context's tint), so the sidebar has its
-// width and colour before the module has loaded (it doesn't jump). Kept in this browser only.
+// How the last arrangement looked (each context's tint), so the sidebar has its colour before the
+// module has loaded (it doesn't jump). Kept in this browser only.
 const LOOK_KEY = 'nav-arrangement-look'
-type Look = { iconsOnly?: boolean; tint?: Partial<Record<'project' | 'studio', string>> }
+type Look = { tint?: Partial<Record<'project' | 'studio', string>> }
 const readLook = (): Look => {
   try {
     return JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') ?? {}
@@ -192,10 +197,7 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!state?.ready) return
     setLook((before) => {
-      const next = {
-        iconsOnly: !!state.layout.iconsOnly,
-        tint: { ...before.tint, [context]: state.layout.tint },
-      }
+      const next = { tint: { ...before.tint, [context]: state.layout.tint } }
       keepLook(next)
       return next
     })
@@ -205,10 +207,7 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   const expected = (powerLicense || !!storedLicense) && (isLoadingModules || provided)
   const value = useMemo<NavArrangementState>(
     () =>
-      state ??
-      (expected
-        ? { layout: { iconsOnly: look.iconsOnly, tint: look.tint?.[context] }, ready: false }
-        : UNARRANGED),
+      state ?? (expected ? { layout: { tint: look.tint?.[context] }, ready: false } : UNARRANGED),
     [state, expected, look, context],
   )
 

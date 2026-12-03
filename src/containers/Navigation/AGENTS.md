@@ -35,6 +35,11 @@ project" on Home is a plain button (review, 2026-12-03).
   Restart, Ynput Cloud). `splitAdminItems` decides which are items, in their order:
   `NavLayout.promoted`, else `DEFAULT_PROMOTED`. Menu id `app` is the one the `/appMenu` redirect
   (Ynput Cloud sign-in) reopens.
+- **The sidebar's width is the user's** (`sidebarWidth.ts`, review 2026-12-03), not a layout's:
+  dragging the gap between the sidebar and the page sets it (`SidebarResize`), from icons only
+  (48px, names in tooltips) to 120px, remembered in this browser; a drag that ends nearer icons
+  only than the narrowest width with names (64px) snaps to it, arrow keys step it and a double
+  click sets AYON's 72px back. The styles size items from `--rail-width` on the sidebar.
 - **When the sidebar is too short** nothing scrolls (Milan, 2026-11-25). The admin area gives way
   first: `NavRail` hands it the height its items leave (`footer(space)`), and it keeps the pages
   that fit, top down (`fitDocked`, counting the Admin button that then shows); the rest go into
@@ -121,12 +126,11 @@ project" on Home is a plain button (review, 2026-12-03).
   sidebar, level with its tile (higher near the window's end; review 2026-12-03), so nothing on
   the sidebar moves and folding counts only the tile; a folded group's
   items are in More one by one; its tile is active when one of its items is),
-  `splitAdminItems` the promoted admin pages, `iconsOnly` narrows the sidebar to its icons and
+  `splitAdminItems` the promoted admin pages and
   `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a group's
   tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project, the
   project's own colour (its data's `color`, `#rgb` or `#rrggbb`) comes first. The host remembers
-  both in this browser (each context's tint), so the sidebar has its width and colour before the
-  module loads. A hidden page still opens by its link; when another arrangement applies (its id) while a page or
+  each context's tint in this browser, so the sidebar has its colour before the module loads. A hidden page still opens by its link; when another arrangement applies (its id) while a page or
   pinned tab it hides is open (and the one before showed it), the sidebar opens the item's first
   shown tab, or the arrangement's first item when it hides the item too. The first load and another
   project aren't a switch, nor is anything before `ready`. Pages find themselves in AYON's tabs,

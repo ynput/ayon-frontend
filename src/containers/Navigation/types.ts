@@ -76,8 +76,6 @@ export interface NavLayout {
    * (`DEFAULT_PROMOTED` in `arrange.ts` when not set)
    */
   promoted?: string[]
-  /** the sidebar shows its items' icons only, their names in tooltips */
-  iconsOnly?: boolean
   /** the context's colour (`#rrggbb`): the sidebar's selected item and Home's icon take it */
   tint?: string
   /**

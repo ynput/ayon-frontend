@@ -50,6 +50,16 @@ import AdminDock from './AdminDock'
 import RailItem from './RailItem'
 import RailFolder from './RailFolder'
 import DropEntry, { type DropWhere } from './DropEntry'
+import {
+  ICONS_ONLY_WIDTH,
+  isIconsOnly,
+  keepSidebarWidth,
+  readSidebarWidth,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_WIDTH,
+  snapSidebarWidth,
+  stepSidebarWidth,
+} from './sidebarWidth'
 import * as Styled from './NavRail.styled'
 
 // the project path a page is on: the project rail shows there, Home's rail everywhere else
@@ -70,6 +80,8 @@ interface RailProps {
   nav: NavArrangementState
   /** where the rail is (a project, or Home): an arrangement that applies elsewhere isn't a switch */
   scope: string
+  /** the sidebar is too narrow for names: each item its icon */
+  iconsOnly: boolean
 }
 
 // entries don't move aside while one is dragged: a copy follows the pointer, a hint shows where it
@@ -123,7 +135,7 @@ const FolderName = ({ label, onRename }: { label: string; onRename?: (label: str
 const MORE_HEIGHT = 54
 const MORE_HEIGHT_ICONS = 40
 
-const Rail = ({ items, footer, nav, scope }: RailProps) => {
+const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
   const { layout, id: layoutId, ready: layoutReady, edit, customize } = nav
   const editing = !!edit
   const { pathname, search } = useLocation()
@@ -230,7 +242,7 @@ const Rail = ({ items, footer, nav, scope }: RailProps) => {
   const dockSpace = measured && Number.isFinite(space) ? space - total - 2 : Infinity
   const folded = useMemo(() => {
     if (!measured || !Number.isFinite(available) || total <= available) return new Set<string>()
-    let used = (layout.iconsOnly ? MORE_HEIGHT_ICONS : MORE_HEIGHT) + 2
+    let used = (iconsOnly ? MORE_HEIGHT_ICONS : MORE_HEIGHT) + 2
     const fit = new Set<string>()
     for (const entry of visible) {
       if (used + cost(entry) > available) break
@@ -240,7 +252,7 @@ const Rail = ({ items, footer, nav, scope }: RailProps) => {
     return new Set(visible.filter((entry) => !fit.has(entry.id)).map((entry) => entry.id))
     // `cost` reads `heights`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measured, total, visible, heights, available, layout.iconsOnly])
+  }, [measured, total, visible, heights, available, iconsOnly])
 
   // what stays on the sidebar: without the folded items, nor a divider left at the end
   const onRail = useMemo(
@@ -520,13 +532,23 @@ const Rail = ({ items, footer, nav, scope }: RailProps) => {
   )
 }
 
-const ProjectRail = ({ projectName, nav }: { projectName: string; nav: NavArrangementState }) => {
+interface ContextRailProps {
+  nav: NavArrangementState
+  iconsOnly: boolean
+}
+
+const ProjectRail = ({
+  projectName,
+  nav,
+  iconsOnly,
+}: ContextRailProps & { projectName: string }) => {
   const { items } = useProjectNavigation(projectName)
   return (
     <Rail
       items={items}
       nav={nav}
       scope={projectName}
+      iconsOnly={iconsOnly}
       footer={(space) => (
         <AdminDock projectName={projectName} layout={nav.layout} edit={nav.edit} space={space} />
       )}
@@ -534,13 +556,14 @@ const ProjectRail = ({ projectName, nav }: { projectName: string; nav: NavArrang
   )
 }
 
-const StudioRail = ({ nav }: { nav: NavArrangementState }) => {
+const StudioRail = ({ nav, iconsOnly }: ContextRailProps) => {
   const { items } = useStudioNavigation()
   return (
     <Rail
       items={items}
       nav={nav}
       scope="studio"
+      iconsOnly={iconsOnly}
       footer={(space) => <AdminDock layout={nav.layout} edit={nav.edit} space={space} />}
     />
   )
@@ -561,13 +584,88 @@ export const NavRail = () => {
 // as a project's colour is stored (`#rgb` or `#rrggbb`)
 const HEX_COLOUR = /^#(?:[0-9a-f]{3}){1,2}$/i
 
+interface SidebarResizeProps {
+  width: number
+  /** while dragging: the width so far */
+  onChange: (width: number) => void
+  /** the width it ends at, to remember */
+  onDone: (width: number) => void
+}
+
+/**
+ * The gap between the sidebar and the page: dragging it sets the sidebar's width (icons only when
+ * narrow), arrow keys step it, a double click sets AYON's width back.
+ */
+const SidebarResize = ({ width, onChange, onDone }: SidebarResizeProps) => {
+  const drag = useRef<{ x: number; width: number; last: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  // the whole window shows the resize cursor and selects no text while dragging
+  useEffect(() => {
+    if (!dragging) return
+    const root = document.documentElement.style
+    root.cursor = 'col-resize'
+    root.userSelect = 'none'
+    return () => {
+      root.cursor = ''
+      root.userSelect = ''
+    }
+  }, [dragging])
+  const end = () => {
+    if (!drag.current) return
+    onDone(drag.current.last)
+    drag.current = null
+    setDragging(false)
+  }
+  return (
+    <Styled.Resize
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Sidebar width"
+      aria-valuenow={width}
+      aria-valuemin={ICONS_ONLY_WIDTH}
+      aria-valuemax={SIDEBAR_MAX_WIDTH}
+      tabIndex={0}
+      className={clsx({ dragging })}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { x: e.clientX, width, last: width }
+        setDragging(true)
+      }}
+      onPointerMove={(e) => {
+        if (!drag.current) return
+        const next = snapSidebarWidth(drag.current.width + e.clientX - drag.current.x)
+        if (next === drag.current.last) return
+        drag.current.last = next
+        onChange(next)
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onDoubleClick={() => {
+        onChange(SIDEBAR_WIDTH)
+        onDone(SIDEBAR_WIDTH)
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+        e.preventDefault()
+        const next = stepSidebarWidth(width, e.key === 'ArrowLeft' ? -1 : 1)
+        onChange(next)
+        onDone(next)
+      }}
+    />
+  )
+}
+
 const Sidebar = () => {
   const { pathname } = useLocation()
   const projectName = pathname.match(PROJECT_PATH)?.[1]
   const project = projectName ? decodeURIComponent(projectName) : undefined
-  // the arrangement that applies here: the context's places, and whether the sidebar shows icons
-  // only
+  // the arrangement that applies here: the context's places
   const nav = useNavArrangement()
+  // the user's width, remembered in this browser; too narrow for names, icons only
+  const [width, setWidth] = useState(readSidebarWidth)
+  const iconsOnly = isIconsOnly(width)
   // the context's colour on the selection: the project's own (its data), else the arrangement's.
   // Only a colour: both are shared, so nothing else goes into the style. The open project's only
   // (`currentData`), so the last one's doesn't linger while another loads
@@ -583,8 +681,10 @@ const Sidebar = () => {
     <Styled.Column
       aria-label="Sidebar"
       data-nav-rail
-      className={clsx({ 'icons-only': nav.layout.iconsOnly, tinted: !!tint })}
-      style={tint ? ({ '--rail-tint': tint } as CSSProperties) : undefined}
+      className={clsx({ 'icons-only': iconsOnly, tinted: !!tint })}
+      style={
+        { '--rail-width': `${width}px`, ...(tint ? { '--rail-tint': tint } : {}) } as CSSProperties
+      }
     >
       {/* Home is the context of every page outside a project */}
       <Styled.HomeItem
@@ -598,7 +698,12 @@ const Sidebar = () => {
         <Styled.Label>Home</Styled.Label>
       </Styled.HomeItem>
       <Styled.Divider />
-      {project ? <ProjectRail projectName={project} nav={nav} /> : <StudioRail nav={nav} />}
+      {project ? (
+        <ProjectRail projectName={project} nav={nav} iconsOnly={iconsOnly} />
+      ) : (
+        <StudioRail nav={nav} iconsOnly={iconsOnly} />
+      )}
+      <SidebarResize width={width} onChange={setWidth} onDone={keepSidebarWidth} />
     </Styled.Column>
   )
 }
