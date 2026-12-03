@@ -37,6 +37,13 @@ const Chip = styled.div`
     min-width: 0;
   }
 
+  /* a bare text node in a flex row cannot ellipsis, so the label gets its own box */
+  .chip-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &:hover {
     background-color: var(--md-sys-color-surface-container-high-hover);
   }
@@ -84,6 +91,7 @@ export type ChipValue = {
 interface ChipsProps {
   values: ChipValue[]
   disabled?: boolean
+  readOnly?: boolean
   className?: string
   pt?: {
     chip?: Partial<HTMLAttributes<HTMLDivElement>>
@@ -95,7 +103,7 @@ type ChipsLayout = {
   rows: number
 }
 
-export const Chips: FC<ChipsProps> = ({ values, disabled, className, pt }) => {
+export const Chips: FC<ChipsProps> = ({ values, disabled, readOnly, className, pt }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const [{ visibleCount, rows }, setLayout] = useState<ChipsLayout>({
     visibleCount: 0,
@@ -173,6 +181,7 @@ export const Chips: FC<ChipsProps> = ({ values, disabled, className, pt }) => {
 
   // for no values return plus button
   if (!values.length) {
+    if (readOnly) return null
     return <AddIcon icon="add" className={pt?.chip?.className} />
   }
 
@@ -191,24 +200,38 @@ export const Chips: FC<ChipsProps> = ({ values, disabled, className, pt }) => {
           onMouseDown={chip.onClick ? (e) => e.stopPropagation() : pt?.chip?.onMouseDown}
           className={clsx(
             'chip',
-            { last: index === visibleValues.length - 1 && hiddenCount > 0 },
+            // a single chip can still be wider than the cell: the last one always gives way
+            { last: index === visibleValues.length - 1 },
             pt?.chip?.className,
           )}
         >
           {chip.prefix}
           {chip?.icon && <Icon icon={chip.icon} />}
-          {chip.label}
+          <span className="chip-label">{chip.label}</span>
           {chip.suffix}
         </Chip>
       ))}
       {hiddenCount > 0 && (
-        <MoreChip className={clsx('more-chip', pt?.chip?.className)}>+{hiddenCount}</MoreChip>
+        <MoreChip
+          className={clsx('more-chip', pt?.chip?.className)}
+          // read-only cells open no editor, so this is the only way to see the rest
+          data-tooltip={
+            readOnly
+              ? values
+                  .slice(visibleCount)
+                  .map((chip) => chip.label)
+                  .join(', ')
+              : undefined
+          }
+        >
+          +{hiddenCount}
+        </MoreChip>
       )}
       {offscreenChips.map((chip, index) => (
         <OffscreenChip key={chip.label + index} className="offscreen-chip">
           {chip.prefix}
           {chip?.icon && <Icon icon={chip.icon} />}
-          {chip.label}
+          <span className="chip-label">{chip.label}</span>
           {chip.suffix}
         </OffscreenChip>
       ))}
