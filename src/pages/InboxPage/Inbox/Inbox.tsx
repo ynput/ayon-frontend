@@ -132,7 +132,7 @@ const Inbox = ({ filter }: InboxProps) => {
     () => ({
       projectName: selectedProject as string,
       userName: user,
-      referenceTypes: getInboxReferenceTypes(inboxFilter),
+      referenceTypes: getInboxReferenceTypes(inboxFilter, isImportant),
       activityTypes: getInboxActivityTypes(inboxFilter),
       filter: buildInboxFilter({
         userName: user,
@@ -671,6 +671,7 @@ const Inbox = ({ filter }: InboxProps) => {
                   filter={inboxFilter}
                   onChange={onUpdateFilter}
                   projectName={selectedProject}
+                  isImportant={isImportant}
                   isLoading={isLoadingInbox || isLoadingViews}
                 />
                 {/* clearing a message also marks it read, so unread is meaningless on the cleared tab */}

@@ -62,6 +62,7 @@ interface InboxSearchFilterProps {
   filter: QueryFilter
   onChange: (filter: QueryFilter) => void
   projectName?: string | null
+  isImportant?: boolean | null
   isLoading?: boolean
 }
 
@@ -69,6 +70,7 @@ const InboxSearchFilter = ({
   filter,
   onChange,
   projectName,
+  isImportant,
   isLoading,
 }: InboxSearchFilterProps) => {
   const isDisabled = !projectName
@@ -139,7 +141,8 @@ const InboxSearchFilter = ({
         icon: 'notifications',
         type: 'list_of_strings' as const,
         operator: 'OR' as const,
-        values: REASON_VALUES,
+        // the Important tab already pins mention + watching, so relation would return nothing
+        values: isImportant === true ? REASON_VALUES.slice(0, 2) : REASON_VALUES,
       },
       {
         id: 'origin_type',
@@ -169,7 +172,7 @@ const InboxSearchFilter = ({
         values: generateDateOptions(),
       },
     ]
-  }, [users, categories, isLoadingCategories, hasSavedCategory])
+  }, [users, categories, isImportant, isLoadingCategories, hasSavedCategory])
 
   const filters = useMemo(() => feedFilterToClientFilters(filter, options), [filter, options])
 
