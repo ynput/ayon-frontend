@@ -663,9 +663,11 @@ const Sidebar = () => {
   const project = projectName ? decodeURIComponent(projectName) : undefined
   // the arrangement that applies here: the context's places
   const nav = useNavArrangement()
-  // the user's width, remembered in this browser; too narrow for names, icons only
+  // the user's width, remembered in this browser; too narrow for names, icons only. While a layout
+  // is edited it shows names, so a group can be named
   const [width, setWidth] = useState(readSidebarWidth)
-  const iconsOnly = isIconsOnly(width)
+  const shownWidth = nav.edit && isIconsOnly(width) ? SIDEBAR_WIDTH : width
+  const iconsOnly = isIconsOnly(shownWidth)
   // the context's colour on the selection: the project's own (its data), else the arrangement's.
   // Only a colour: both are shared, so nothing else goes into the style. The open project's only
   // (`currentData`), so the last one's doesn't linger while another loads
@@ -683,7 +685,10 @@ const Sidebar = () => {
       data-nav-rail
       className={clsx({ 'icons-only': iconsOnly, tinted: !!tint })}
       style={
-        { '--rail-width': `${width}px`, ...(tint ? { '--rail-tint': tint } : {}) } as CSSProperties
+        {
+          '--rail-width': `${shownWidth}px`,
+          ...(tint ? { '--rail-tint': tint } : {}),
+        } as CSSProperties
       }
     >
       {/* Home is the context of every page outside a project */}
@@ -703,7 +708,7 @@ const Sidebar = () => {
       ) : (
         <StudioRail nav={nav} iconsOnly={iconsOnly} />
       )}
-      <SidebarResize width={width} onChange={setWidth} onDone={keepSidebarWidth} />
+      <SidebarResize width={shownWidth} onChange={setWidth} onDone={keepSidebarWidth} />
     </Styled.Column>
   )
 }

@@ -39,7 +39,8 @@ project" on Home is a plain button (review, 2026-12-03).
   dragging the gap between the sidebar and the page sets it (`SidebarResize`), from icons only
   (48px, names in tooltips) to 120px, remembered in this browser; a drag that ends nearer icons
   only than the narrowest width with names (64px) snaps to it, arrow keys step it and a double
-  click sets AYON's 72px back. The styles size items from `--rail-width` on the sidebar.
+  click sets AYON's 72px back. While a layout is edited an icons-only sidebar shows names (72px),
+  so groups can be named. The styles size items from `--rail-width` on the sidebar.
 - **When the sidebar is too short** nothing scrolls (Milan, 2026-11-25). The admin area gives way
   first: `NavRail` hands it the height its items leave (`footer(space)`), and it keeps the pages
   that fit, top down (`fitDocked`, counting the Admin button that then shows); the rest go into

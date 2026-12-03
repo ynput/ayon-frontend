@@ -38,7 +38,8 @@ export const Resize = styled.div`
   bottom: 0;
   left: calc(var(--rail-width) + 6px);
   width: 6px;
-  z-index: 20;
+  /* above the page beside it, below dialogs and menus */
+  z-index: 1;
   cursor: col-resize;
   touch-action: none;
 
