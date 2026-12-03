@@ -52,7 +52,7 @@ project" on Home is a plain button (review, 2026-12-03).
   the arrangement for the context on screen (`NavArrangementState`: the `NavLayout` to show, its id,
   `ready`, `customize`, the controls' actions while it is edited, the pinned views) and renders its
   own controls. Without the module the navigation is as AYON lays it out and nothing is editable.
-  The header's `LayoutMenuHost` is the slot for the module's menu (`LayoutMenu`). AYON knows
+  The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
   nothing of how an arrangement is stored or chosen.
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
   (`PINNED_PAGES`: pages that read the host's views context) pinned from the views menu
