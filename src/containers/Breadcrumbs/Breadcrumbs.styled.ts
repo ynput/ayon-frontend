@@ -9,12 +9,13 @@ export const Slot = styled.div`
   display: flex;
 `
 
-// the context pill: project, path to the selected entity and a copy button
+// the context pill: project, path to the selected entity and a copy button. The top bar's height,
+// like its icon buttons, so it lines up with the sidebar: 6px from the window's top and the page
 export const Pill = styled.div`
   display: flex;
   align-items: center;
   min-width: 0;
-  height: 32px;
+  height: 40px;
   border-radius: var(--border-radius-m);
   overflow: hidden;
   background-color: var(--md-sys-color-surface-container-highest);
@@ -25,7 +26,7 @@ export const Pill = styled.div`
 export const Actions = styled.div`
   display: flex;
   flex-shrink: 0;
-  height: 32px;
+  height: 40px;
   border-radius: 0 var(--border-radius-m) var(--border-radius-m) 0;
   overflow: hidden;
   background-color: var(--md-sys-color-surface-container-highest);
@@ -57,8 +58,8 @@ export const Thumb = styled.span`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 50px;
-  height: 28px;
+  width: 64px;
+  height: 36px;
   flex-shrink: 0;
   overflow: hidden;
   /* in line with the pill's corners (4px) at the 2px rim */
