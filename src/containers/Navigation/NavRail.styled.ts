@@ -510,7 +510,7 @@ export const FolderPanel = styled.div`
   }
 `
 
-// while editing: a group open in place, its name and Ungroup on top
+// while editing: a folder open in place, its name and Remove folder on top
 export const EditFolder = styled.div`
   flex-shrink: 0;
   display: flex;
@@ -527,7 +527,7 @@ export const EditFolder = styled.div`
   }
 `
 
-// its name on its own line under the group icon and Ungroup, so a long one fits
+// its name on its own line under the folder icon and Remove folder, so a long one fits
 export const FolderHeader = styled.div`
   display: grid;
   grid-template-columns: 1fr auto;

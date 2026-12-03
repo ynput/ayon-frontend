@@ -114,7 +114,7 @@ const FolderName = ({ label, onRename }: { label: string; onRename?: (label: str
   return (
     <input
       value={value}
-      aria-label="Group name"
+      aria-label="Folder name"
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
       // typing in it never drags the group
@@ -319,7 +319,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
       <Styled.Divider key={id} />
     )
 
-  // a group: its tile, or while editing, open in place with its name and Ungroup on top
+  // a folder: its tile, or while editing, open in place with its name and Remove folder on top
   const renderFolder = (entry: RailEntry & { folder: NonNullable<RailEntry['folder']> }) =>
     editing ? (
       <Styled.EditFolder key={entry.id}>
@@ -333,8 +333,8 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
             {edit?.ungroup && (
               <button
                 type="button"
-                aria-label="Ungroup"
-                data-tooltip="Ungroup: its items back on the sidebar"
+                aria-label="Remove folder"
+                data-tooltip="Remove the folder: its items back on the sidebar"
                 onClick={() => edit.ungroup?.(entry.id)}
               >
                 <Icon icon="folder_off" />
