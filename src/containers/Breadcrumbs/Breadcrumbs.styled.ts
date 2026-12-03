@@ -33,6 +33,34 @@ export const Actions = styled.div`
   opacity: 0;
 `
 
+// where there's no path to click: the room after the pill opens the URI field; its name shows
+// while you point at the pill (or tab to it)
+export const UriHint = styled.button`
+  flex-shrink: 0;
+  height: 40px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--border-radius-m);
+  background: none;
+  color: var(--md-sys-color-outline);
+  cursor: text;
+  opacity: 0;
+  white-space: nowrap;
+
+  font-family: var(--md-sys-typescale-body-large-font-family-name);
+  font-size: 14px;
+  line-height: 20px;
+
+  &:hover {
+    background-color: var(--color-nav-hover);
+    color: var(--md-sys-color-on-surface-variant);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+    outline-offset: -2px;
+  }
+`
+
 // the pill and its buttons
 export const Group = styled.div`
   display: flex;
@@ -41,11 +69,11 @@ export const Group = styled.div`
 
   &:hover,
   &:has(:focus-visible) {
-    ${Actions} {
+    ${Actions}, ${UriHint} {
       opacity: 1;
     }
     /* square where the buttons join it */
-    ${Pill}:not(:last-child) {
+    ${Pill}:has(+ ${Actions}) {
       border-top-right-radius: 0;
       border-bottom-right-radius: 0;
     }
@@ -120,19 +148,9 @@ export const ProjectButton = styled.button`
     padding-left: 2px;
   }
 
-  /* on Home: no project yet, an empty place in the path */
-  &.choose {
-    outline: 1px dashed var(--md-sys-color-outline);
-    outline-offset: -1px;
-    border-radius: var(--border-radius-m) 0 0 var(--border-radius-m);
-  }
-  /* alone in the pill: its corners */
-  &.choose:last-child {
-    border-radius: inherit;
-  }
+  /* on Home: no project yet, a plain button to choose one */
   &.choose strong {
     font-weight: 500;
-    color: var(--md-sys-color-on-surface-variant);
   }
 `
 

@@ -304,17 +304,15 @@ const Breadcrumbs = ({ onProjectsClick, projectsOpen }: BreadcrumbsProps) => {
             )
           )}
         </Styled.Pill>
-        {/* shown while you point at the pill (the path itself opens the URI too) */}
-        {!editMode && (
+        {/* no path to click: the room after the pill opens the URI field, named while you point */}
+        {!editMode && !shownPath.length && (
+          <Styled.UriHint type="button" onClick={() => setEditMode(true)}>
+            Go to URI…
+          </Styled.UriHint>
+        )}
+        {/* shown while you point at the pill (the path itself opens the URI field) */}
+        {!editMode && !!localUri && (
           <Styled.Actions>
-            {!shownPath.length && (
-              <Styled.PillButton
-                icon="edit"
-                onClick={() => setEditMode(true)}
-                variant="text"
-                data-tooltip="Go to a URI"
-              />
-            )}
             {localUri && (
               <Styled.PillButton
                 icon="content_copy"

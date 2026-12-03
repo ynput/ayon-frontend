@@ -11,9 +11,11 @@ the top bar and the page; Home's top is level with the path's, and the path star
 the page's edge. Without a sidebar (guests, an addon's own route) Home leads the path in the top
 bar instead (`.header-home`, hidden beside the sidebar in `index.scss`). The context pill leads
 with the project's thumbnail (the pill's height but a 2px rim; without one, a placeholder with the
-project icon, as on the Projects page) and isn't tinted. The pill's edit and copy buttons show
-only while you point at it (or tab to them); they keep their room when hidden, so showing them
-never folds the path again.
+project icon, as on the Projects page) and isn't tinted. Clicking the path turns it into the
+URI field (useful for settings URIs); where there's no path, the room after the pill does, named
+"Go to URI…" while you point at it. The copy button shows only while you point at the pill (or
+tab to it); it keeps its room when hidden, so showing it never folds the path again. "Choose a
+project" on Home is a plain button (review, 2026-12-03).
 
 ## How it fits together
 
