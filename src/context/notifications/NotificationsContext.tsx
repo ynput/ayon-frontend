@@ -102,12 +102,7 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
 
       const link = isImportant ? '/inbox/important' : '/inbox/other'
 
-      if (notificationSound && !document.hasFocus()) {
-        // play a notification sound
-        soundRef.current?.play()
-      }
-
-      // user has disabled notifications
+      // user has disabled notifications (the sound goes with them)
       if (!notifications) return
 
       // remove markdown from the message description
@@ -139,6 +134,9 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
       } else {
         // check if the user has granted permission to send notifications
         if (Notification.permission !== 'granted') return
+
+        // the chime comes with the system notification
+        if (notificationSound) soundRef.current?.play()
 
         // send a desktop notification to the user
         sendNotification({
