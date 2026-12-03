@@ -3,8 +3,6 @@ import { buildBackendFilterObject } from '@shared/containers/Feed/helpers/buildB
 
 // reference types the inbox shows: everything the user is referenced by, except their own authorship
 export const INBOX_REFERENCE_TYPES = ['mention', 'watching', 'relation']
-// what can be in the Important tab: the server puts relations in Other
-export const IMPORTANT_REFERENCE_TYPES = ['mention', 'watching']
 
 // neither is a whitelisted column, so they must never reach the QueryFilter
 export const REASON_FILTER_KEY = 'reason'
@@ -26,14 +24,10 @@ const getSelectedValues = (uiFilter: QueryFilter | undefined, key: string): stri
 const getSelectedReasons = (uiFilter: QueryFilter | undefined): string[] =>
   getSelectedValues(uiFilter, REASON_FILTER_KEY)
 
-export const getInboxReferenceTypes = (
-  uiFilter: QueryFilter | undefined,
-  isImportant: boolean | null,
-): string[] => {
-  const allowed = isImportant === true ? IMPORTANT_REFERENCE_TYPES : INBOX_REFERENCE_TYPES
-
-  const valid = getSelectedReasons(uiFilter).filter((type) => allowed.includes(type))
-  return valid.length ? valid : allowed
+// the server splits important from other, so any reference type can be in either tab
+export const getInboxReferenceTypes = (uiFilter: QueryFilter | undefined): string[] => {
+  const valid = getSelectedReasons(uiFilter).filter((type) => INBOX_REFERENCE_TYPES.includes(type))
+  return valid.length ? valid : INBOX_REFERENCE_TYPES
 }
 
 // not entity_path or entity_name: on inbox rows the first is always NULL and the second
