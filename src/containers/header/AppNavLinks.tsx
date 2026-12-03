@@ -311,14 +311,14 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
               className={Typography.titleSmall}
               tabIndex={-1}
             >
-              {startContent && startContent}
+              {startContent}
               <span className="tab-name" data-name={name}>
                 <span className="tab-label">{name}</span>
               </span>
               {deprecated && (
                 <LegacyBadge tooltip={typeof deprecated === 'string' ? deprecated : undefined} />
               )}
-              {endContent && endContent}
+              {endContent}
               {viewType && <Styled.Views id={getViewsPortalId(viewType as any)} />}
               {id && (
                 <Styled.TabEye

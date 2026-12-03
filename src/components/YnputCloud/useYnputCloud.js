@@ -59,7 +59,7 @@ export const useYnputCloud = ({
 
   useEffect(() => {
     if (!isLoading && onConnection) {
-      if (!isError && connectData?.connected && onConnection) {
+      if (!isError && connectData?.connected) {
         onConnection(true, hasActiveSub(connectData.subscriptions))
       } else {
         onConnection(false, false)
