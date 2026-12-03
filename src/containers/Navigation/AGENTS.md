@@ -87,13 +87,12 @@ never folds the path again.
   placements carry the order (`knownPages.ts`, `order`); what a page declares wins.
 - **AYON's own addons keep their places** (`defaultPlaces.ts`, Milan 2026-11-27): Review,
   Schedule/Planner, Time, Reports and Storyboards show in every studio, so the sidebar has the same
-  shape everywhere and between Home and a project. One whose addon isn't in the bundle is faded
+  shape everywhere; on Home only Planner and Time, the ones with a studio page (no "coming soon"
+  placeholders, review 2026-12-03). One whose addon isn't in the bundle is faded
   (`disabled`: why, as its tooltip, `useAddonAvailability`): admins read from the Market whether it
   needs a licence, isn't installed or isn't in the bundle; others are asked to ask an admin. A
   place whose page explains the missing addon (Review's and Schedule's splash) still opens it;
-  the others open nothing. On Home, Review and Reports have no studio page yet: while their addons
-  are here they are faded as coming soon. Ids are the items' own, so arrangements treat a place as
-  its item. A disabled item without tabs is kept by `filterNavigation`, is never active and isn't
+  the others open nothing. Ids are the items' own, so arrangements treat a place as its item. A disabled item without tabs is kept by `filterNavigation`, is never active and isn't
   where an arrangement switch lands.
 - **Editing an arrangement** is the module's; the navigation offers its controls while
   `NavArrangementState.edit` is there: the sidebar and the tab rows show every item and tab, hidden

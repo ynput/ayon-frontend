@@ -85,7 +85,12 @@ test('pages of one group are one item, with the group title and the first icon',
   const items = placePages(
     main(),
     [
-      entry('bookings', { group: 'planner', groupTitle: 'Planner', icon: 'event_note', section: 'plan' }),
+      entry('bookings', {
+        group: 'planner',
+        groupTitle: 'Planner',
+        icon: 'event_note',
+        section: 'plan',
+      }),
       entry('time', { icon: 'timer', section: 'plan' }),
       entry('resources', { group: 'planner', icon: 'groups' }),
     ],
@@ -134,13 +139,27 @@ test('what a page declares wins over the built-in map', () => {
 test('a page the built-in map renames gets the new name on its item and tab', () => {
   const [item] = placePages(
     main(),
-    [{ id: 'classic:archival_tool', tab: { name: 'ArchivalTool', module: 'archival_tool', path: '/a' } }],
+    [
+      {
+        id: 'classic:archival_tool',
+        tab: { name: 'ArchivalTool', module: 'archival_tool', path: '/a' },
+      },
+    ],
     KNOWN_PROJECT_PAGES,
   )
-  expect([item.label, item.tabs[0].name, item.section]).toEqual(['Archival', 'Archival', 'pipeline'])
+  expect([item.label, item.tabs[0].name, item.section]).toEqual([
+    'Archival',
+    'Archival',
+    'pipeline',
+  ])
 })
 
-const item = (id: string, section: NavItem['section'], tabs: NavItem['tabs'], extra = {}): NavItem => ({
+const item = (
+  id: string,
+  section: NavItem['section'],
+  tabs: NavItem['tabs'],
+  extra = {},
+): NavItem => ({
   id,
   label: id,
   icon: 'extension',
@@ -184,7 +203,7 @@ test('an item shows when the user can open one of its tabs', () => {
 
 test('a disabled item shows without tabs, opens nothing and is never active', () => {
   const access = { manager: false, admin: false }
-  const review = item('reviews', 'review', [], { disabled: 'Coming soon' })
+  const review = item('reviews', 'review', [], { disabled: 'Not set up' })
   expect(filterNavigation([review], access)).toEqual([review])
   expect(filterNavigation([review], access, { hidden: ['reviews'] })).toEqual([])
   expect(itemLandingPath(review, access)).toBeUndefined()
@@ -193,7 +212,10 @@ test('a disabled item shows without tabs, opens nothing and is never active', ()
 
 test('the active item holds the path in a tab or a match prefix', () => {
   const items = [
-    item('production', 'main', [{ path: '/projects/p/overview' }, { path: '/projects/p/products' }]),
+    item('production', 'main', [
+      { path: '/projects/p/overview' },
+      { path: '/projects/p/products' },
+    ]),
     item('reviews', 'review', [{ path: '/projects/p/reviews' }]),
     item('projects', 'admin', [{ path: '/manageProjects/projectSettings' }], {
       match: ['/manageProjects'],
@@ -274,8 +296,15 @@ test("AYON's own addons keep their places, faded with why when they aren't usabl
   ])
 })
 
-test('on Home, Review and Reports are coming soon while their addons are here', () => {
+test('on Home, only addons with a studio page keep a place', () => {
   const home = withDefaultPlaces([item('my-work', 'main', [])], DEFAULT_STUDIO_PLACES, () => null)
-  expect(home.filter((i) => i.disabled).map((i) => i.id)).toEqual(['reviews', 'reports'])
-  expect(home.find((i) => i.id === 'reports')?.disabled).toContain('coming soon')
+  expect(home.map((i) => i.id)).toEqual(['my-work'])
+  const missing = withDefaultPlaces([item('my-work', 'main', [])], DEFAULT_STUDIO_PLACES, () => ({
+    reason: 'not here',
+  }))
+  expect(missing.map((i) => i.id)).toEqual([
+    'my-work',
+    'group:planner/planner',
+    'addon:timetracker/time',
+  ])
 })
