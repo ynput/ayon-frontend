@@ -245,8 +245,8 @@ const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorProps>(
               end={toolbarEnd}
             />
           )}
-          <Styled.Body>
-            <Styled.EditorScroller style={{ minHeight, maxHeight }}>
+          <Styled.Body className="md-body">
+            <Styled.EditorScroller className="md-scroller" style={{ minHeight, maxHeight }}>
               <Styled.Content>
                 <ContentEditable
                   className={clsx('md-content', contentClassName)}

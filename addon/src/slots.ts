@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type {
+  EntityListRef,
   EntityRef,
   EntityScope,
   ProjectTablePage,
@@ -67,7 +68,9 @@ export interface SlotMap {
   }
   /**
    * A tab in the details panel. The tab button shows from the description, for `entityTypes`;
-   * `component` loads when the tab is first opened.
+   * `component` loads when the tab is first opened. AYON puts a header above it with `label` as its
+   * title; `PanelTabHeader` adds a "more" menu, a search and filter bar and other content to
+   * that header.
    */
   'detailsPanel.tab': {
     version: 1
@@ -76,44 +79,73 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'detailsPanel.tab'>>> }
   }
   /**
-   * An item in the details panel's "more" menu. It shows from the description; `run` loads when
-   * the menu opens and is called on click.
+   * An item in the details panel's "more" menu. It shows from the description; its code loads
+   * when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set
+   * exactly one.
    */
   'detailsPanel.menuItem': {
-    version: 1
+    version: 2
     meta: DetailsPanelMenuItemMeta
     context: DetailsPanelMenuItemContext
-    pieces: { run: Loader<RunPiece<'detailsPanel.menuItem'>> }
+    pieces: MenuItemPieces<'detailsPanel.menuItem'>
+  }
+  /**
+   * A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's
+   * sidebar in Review. The tab button shows from the description, after the panel's own tabs;
+   * `component` loads when the tab is first opened. Like `detailsPanel.tab`, AYON puts a header
+   * above it with `label` as its title; `PanelTabHeader` adds a "more" menu, a search and filter
+   * bar and other content to that header. It shows on every list unless `entityListTypes` is set
+   * (version 2).
+   */
+  'listDetails.tab': {
+    version: 2
+    meta: ListDetailsTabMeta
+    context: ListDetailsTabContext
+    pieces: { component: Loader<ComponentType<SlotProps<'listDetails.tab'>>> }
   }
   /**
    * An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the
-   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects.
+   * right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. A
+   * click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
    */
   'projectList.menuItem': {
-    version: 1
-    meta: ListMenuItemMeta
+    version: 2
+    meta: ProjectListMenuItemMeta
     context: ProjectListMenuItemContext
-    pieces: { run: Loader<RunPiece<'projectList.menuItem'>> }
+    pieces: MenuItemPieces<'projectList.menuItem'>
+  }
+  /**
+   * An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more"
+   * dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. A click
+   * runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one.
+   */
+  'lists.menuItem': {
+    version: 2
+    meta: ListsMenuItemMeta
+    context: ListsMenuItemContext
+    pieces: MenuItemPieces<'lists.menuItem'>
   }
   /**
    * An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both
-   * (`in`), for the slice types it lists.
+   * (`in`), for the slice types it lists. A click runs code (`run`) or opens a dialog (`dialog`,
+   * version 2); set exactly one.
    */
   'slicer.menuItem': {
-    version: 1
+    version: 2
     meta: SlicerMenuItemMeta
     context: SlicerMenuItemContext
-    pieces: { run: Loader<RunPiece<'slicer.menuItem'>> }
+    pieces: MenuItemPieces<'slicer.menuItem'>
   }
   /**
    * An item in the right-click menu of the project tables' cells, for the selected entities. It
-   * shows from the description; `run` loads when the menu opens and is called on click.
+   * shows from the description; its code loads when the menu opens. A click runs code (`run`) or
+   * opens a dialog (`dialog`, version 2); set exactly one.
    */
   entityMenuItem: {
-    version: 1
+    version: 2
     meta: EntityMenuItemMeta
     context: EntityMenuItemContext
-    pieces: { run: Loader<RunPiece<'entityMenuItem'>> }
+    pieces: MenuItemPieces<'entityMenuItem'>
   }
   /**
    * A button in the project tables' toolbar, before Customize (Overview, Products, Lists), drawn
@@ -154,8 +186,10 @@ export interface SlotMap {
    * A read-only column in the project tables (Overview, Products, Lists). It is in the column
    * settings from the description; `cell` and `fetchValues` load with the table. The host draws
    * the cell box (padding, selection, focus), so `cell` renders only its content; selecting, the
-   * right-click menu and Copy (the cell's `value` as text) work as in other columns. Not sortable,
-   * and pasting into it changes nothing. When the values depend on data your mutations change, list
+   * right-click menu and Copy work as in other columns. Copy takes the cell's `value` as text, or
+   * the text `fetchValues` gives with `cellValue(value, { copy })`, so `value` can be data that
+   * only `cell` turns into text. Not sortable, and pasting into it changes nothing. When the
+   * values depend on data your mutations change, list
    * its cache tags in `providesTags` and the column refreshes itself when they are invalidated:
    * `tableColumn({ id, label, cell, fetchValues, providesTags: [{ type: 'myaddonLog', id: 'LIST' }] })`.
    */
@@ -193,13 +227,14 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'userDetails.section'>>> }
   }
   /**
-   * An item in the user details panel's "more" menu (Settings → Users), for the selected users.
-   * It shows from the description; `run` loads when the menu opens and is called on click.
+   * An item in the user details panel's "more" menu (Settings → Users) and/or the users table's
+   * right-click menu, for the selected users. It shows from the description; `run` loads when the
+   * menu opens and is called on click.
    */
   'userDetails.menuItem': {
     version: 1
     meta: UserDetailsMenuItemMeta
-    context: UserDetailsContext
+    context: UserDetailsMenuItemContext
     pieces: { run: Loader<RunPiece<'userDetails.menuItem'>> }
   }
   /**
@@ -213,6 +248,40 @@ export interface SlotMap {
     meta: ProfileSectionMeta
     context: ProfileSectionContext
     pieces: { component: Loader<ComponentType<SlotProps<'profile.section'>>> }
+  }
+  /**
+   * A section above the settings in the settings editor (Studio settings, Project settings), for the
+   * addons the editor shows, full width. `component` loads when the editor shows an addon. Site
+   * settings have none.
+   */
+  'addonSettings.section': {
+    version: 1
+    meta: AddonSettingsSectionMeta
+    context: AddonSettingsContext
+    pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.section'>>> }
+  }
+  /**
+   * A tab in the settings editor's side panel (Studio settings, Project settings), after AYON's own
+   * "Changes" tab (the unsaved changes). Like `detailsPanel.tab`, AYON puts a header above it with
+   * `label` as its title;
+   * `component` loads when the tab is first opened. Site settings have none.
+   */
+  'addonSettings.tab': {
+    version: 1
+    meta: AddonSettingsTabMeta
+    context: AddonSettingsContext
+    pieces: { component: Loader<ComponentType<SlotProps<'addonSettings.tab'>>> }
+  }
+  /**
+   * A section on the Bundles page (Studio settings → Bundles), for the bundles selected in the
+   * list: a row below the toolbar of the selected bundle, such as a history of the bundles.
+   * `component` loads with the page.
+   */
+  'bundles.section': {
+    version: 1
+    meta: BundlesSectionMeta
+    context: BundlesContext
+    pieces: { component: Loader<ComponentType<SlotProps<'bundles.section'>>> }
   }
   /**
    * Code with no UI that runs while AYON is open, whatever the page: keeping a state, listening to
@@ -350,14 +419,20 @@ export interface HeaderItemContext extends ButtonScope {
   projectName: string | null
 }
 
-/** Description of a `detailsPanel.tab` contribution. */
-export interface DetailsPanelTabMeta {
+/** Description of a panel tab: `detailsPanel.tab`, `listDetails.tab`, `addonSettings.tab`. */
+export interface PanelTabMeta {
   /** the tab id is `<addon>.<id>` */
   id: string
-  /** the tab button's tooltip */
+  /** the title of the tab's header, and the tab button's tooltip unless `tooltip` is set */
   label: string
+  /** the tab button's tooltip; the label when not set */
+  tooltip?: string
   /** a Material Symbols icon name, the tab button */
   icon: string
+}
+
+/** Description of a `detailsPanel.tab` contribution. */
+export interface DetailsPanelTabMeta extends PanelTabMeta {
   /** entity types the tab shows for; all when not set */
   entityTypes?: string[]
 }
@@ -391,8 +466,38 @@ export interface MenuItemMeta {
   order?: number
 }
 
+/**
+ * Description of an item in a panel header's "more" menu (the project list, the lists panel, the
+ * slicer, Review's playlist), which can also be a button in that header.
+ */
+export interface HeaderMenuItemMeta extends MenuItemMeta {
+  /**
+   * also a button in the header while there is room for it, in menu order from the right (the last
+   * pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without
+   * pinned buttons shows it in the menu only
+   */
+  pinned?: boolean
+}
+
+/**
+ * The pieces of a menu item that can open a dialog (`entityMenuItem`, `detailsPanel.menuItem`,
+ * `slicer.menuItem`, `projectList.menuItem`, `lists.menuItem`): what a click does. Set exactly one.
+ * An addon's own slot of menu items can take them too: `useSlotMenuItems` and
+ * `activateContribution` open the `dialog`.
+ */
+export interface MenuItemPieces<S extends SlotName> {
+  /** called with the context on click */
+  run?: Loader<RunPiece<S>>
+  /**
+   * the content of a dialog the host opens on click: AYON's dialog with title and close button,
+   * unless `dialogHeader: false`. Version 2 of the slot: the helper stamps `slotVersion: 2`, so an
+   * older AYON skips the item
+   */
+  dialog?: Loader<ComponentType<SlotProps<S> & DialogScope>>
+}
+
 /** Description of a `detailsPanel.menuItem` contribution. */
-export interface DetailsPanelMenuItemMeta extends MenuItemMeta {
+export interface DetailsPanelMenuItemMeta extends MenuItemMeta, DialogMeta {
   /** entity types the item shows for; all when not set */
   entityTypes?: string[]
   /**
@@ -404,6 +509,27 @@ export interface DetailsPanelMenuItemMeta extends MenuItemMeta {
 
 /** Context of a details panel menu item. */
 export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntityScope {}
+
+/** Description of a `listDetails.tab` contribution. */
+export interface ListDetailsTabMeta extends PanelTabMeta {
+  /**
+   * the list types it shows on (`generic`, `review-session`); every list when not set. Needs
+   * version 2 of the slot: `listDetailsTab` stamps `slotVersion: 2` when it is set, so an older
+   * AYON skips the tab instead of showing it on every list
+   */
+  entityListTypes?: string[]
+}
+
+/** Context of a list details tab. */
+export interface ListDetailsTabContext extends ProjectNameScope {
+  /** the list the panel shows */
+  list: EntityListRef
+  /**
+   * where the panel is: `lists` (the Lists page), `reviews` (the Reviews page) or `review` (a
+   * review session in Review)
+   */
+  scope: string
+}
 
 /** Description of a `tableColumn` contribution. */
 export interface TableColumnMeta {
@@ -445,7 +571,10 @@ export type TableColumnTag = string | { type: string; id?: string | number }
 export interface TableCellContext extends ProjectNameScope {
   page: ProjectTablePage
   entity: EntityRef
-  /** what the column's `fetchValues` returned for this entity; `undefined` without `fetchValues` */
+  /**
+   * what the column's `fetchValues` returned for this entity (for a `cellValue(value, { copy })`,
+   * its `value`); `undefined` without `fetchValues`
+   */
   value: unknown
 }
 
@@ -459,7 +588,11 @@ export interface TableColumnFetchArgs extends ProjectNameScope {
 }
 
 /**
- * Gets a column's values, by entity id; each cell gets its own as `value`. AYON calls it with
+ * Gets a column's values, by entity id; each cell gets its own as `value`. A value is any plain
+ * data (no class instances or functions): the value itself, or `cellValue(value, { copy })` to
+ * give Copy its own text, such as `cellValue({ total: 12500, currency: 'EUR' }, { copy: '12500 EUR' })`.
+ * Copy takes `copy`, else the value as text (strings, numbers, booleans, lists joined with `, `;
+ * nothing for other objects). A plain `{ value, copy }` object is a value like any other. AYON calls it with
  * the rows that come on screen and that it has no value for yet, in batches once scrolling
  * pauses, and keeps what it returns: scrolling back costs nothing. A row whose entity changes
  * (here or by someone else) is asked for again; for anything else the values depend on, list its
@@ -471,7 +604,7 @@ export interface TableColumnFetchArgs extends ProjectNameScope {
 export type TableColumnFetch = (args: TableColumnFetchArgs) => Promise<Record<string, unknown>>
 
 /** Description of an `entityMenuItem` contribution. */
-export interface EntityMenuItemMeta extends MenuItemMeta {
+export interface EntityMenuItemMeta extends MenuItemMeta, DialogMeta {
   /** entity types it acts on: shown only when every selected entity is one of them. All when not set */
   entityTypes?: string[]
   /** which tables offer it; all (Overview, Products, Lists) when not set */
@@ -492,7 +625,12 @@ export interface EntityMenuItemContext extends ProjectNameScope, ProjectTableSco
  * panels' tables: the slicer, the project list, the Lists page's lists and the Products page's
  * versions.
  */
-export type ShortcutTable = ProjectTablePage | 'slicer' | 'projects' | 'listsPanel' | 'versionsPanel'
+export type ShortcutTable =
+  | ProjectTablePage
+  | 'slicer'
+  | 'projects'
+  | 'listsPanel'
+  | 'versionsPanel'
 
 /** Description of a `table.shortcut` contribution. */
 export interface TableShortcutMeta extends DialogMeta {
@@ -558,11 +696,17 @@ export interface TableShortcutPieces {
 /** Which menu a list's menu item is in: the right-click menu or the "more" dropdown. */
 export type MenuKind = 'context' | 'dropdown'
 
-/** Description of a `projectList.menuItem` or `slicer.menuItem` contribution. */
+/**
+ * Description of a `projectList.menuItem`, `slicer.menuItem` or `userDetails.menuItem`
+ * contribution.
+ */
 export interface ListMenuItemMeta extends MenuItemMeta {
   /** which menus show it: both when not set */
   in?: MenuKind[]
 }
+
+/** Description of a `projectList.menuItem` contribution: `pinned` applies to the "more" dropdown. */
+export interface ProjectListMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {}
 
 /** Context of a project list menu item. */
 export interface ProjectListMenuItemContext {
@@ -571,8 +715,23 @@ export interface ProjectListMenuItemContext {
   menu: MenuKind
 }
 
-/** Description of a `slicer.menuItem` contribution. */
-export interface SlicerMenuItemMeta extends ListMenuItemMeta {
+/** Description of a `lists.menuItem` contribution: `pinned` applies to the "more" dropdown. */
+export interface ListsMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {
+  /** the list types it shows for (`generic`, `review-session`); every list type when not set */
+  entityListTypes?: string[]
+}
+
+/** Context of a lists panel menu item. */
+export interface ListsMenuItemContext extends ProjectNameScope {
+  /** the selected lists (list folders left out) */
+  listIds: string[]
+  /** the list type the panel shows: `generic` on the Lists page, `review-session` on the Reviews page */
+  entityListType: string
+  menu: MenuKind
+}
+
+/** Description of a `slicer.menuItem` contribution: `pinned` applies to the panel's "more" dropdown. */
+export interface SlicerMenuItemMeta extends ListMenuItemMeta, HeaderMenuItemMeta, DialogMeta {
   /** slice types it shows for (`hierarchy`, `assignees`, `status`, ...); all when not set */
   sliceTypes?: string[]
 }
@@ -672,7 +831,7 @@ export interface UserDetailsSectionMeta {
 }
 
 /** Description of a `userDetails.menuItem` contribution. */
-export interface UserDetailsMenuItemMeta extends MenuItemMeta {
+export interface UserDetailsMenuItemMeta extends ListMenuItemMeta {
   /** `single`: only when one user is selected; `multi` (default): for one or more */
   selection?: UserSelection
 }
@@ -684,6 +843,15 @@ export interface UserDetailsContext extends UsersScope {
    * don't edit
    */
   readOnly: boolean
+}
+
+/**
+ * Context of a user details menu item: in the panel's "more" dropdown or the table's right-click
+ * menu.
+ */
+export interface UserDetailsMenuItemContext extends UserDetailsContext {
+  /** the menu it was clicked in */
+  menu: MenuKind
 }
 
 /** Description of a `profile.section` contribution. */
@@ -703,6 +871,113 @@ export interface ProfileSectionMeta {
 
 /** Context of a profile section: nothing besides `user`, the signed-in user it is about. */
 export type ProfileSectionContext = Record<never, never>
+
+/** Description of an `addonSettings.section` contribution. */
+export interface AddonSettingsSectionMeta {
+  /** unique among the addon's sections */
+  id: string
+  /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** Description of an `addonSettings.tab` contribution. */
+export interface AddonSettingsTabMeta extends PanelTabMeta {
+  /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** An addon in the settings editor. */
+export interface AddonSettingsAddon {
+  name: string
+  version: string
+  /** `production`, `staging` or the name of a dev bundle */
+  variant: string
+  title: string
+}
+
+/** The unsaved changes of an addon in the settings editor, as the editor keeps them. */
+export interface AddonSettingsChanges {
+  /** the settings with the unsaved changes, undefined until the editor loaded them */
+  data: Record<string, unknown> | undefined
+  /** paths of the changed settings */
+  changed: string[][]
+  /** paths of the overrides to remove */
+  unpinned: string[][]
+}
+
+/** An item of the right-click menu of a setting. */
+export interface AddonSettingsMenuItem {
+  label?: string
+  icon?: string
+  command?: () => void
+  disabled?: boolean
+  separator?: boolean
+}
+
+/** Items to add at the top of the right-click menu of a setting, for its addon and path. */
+export type AddonSettingsMenu = (addonName: string, path: string[]) => AddonSettingsMenuItem[]
+
+/** Context of the settings editor's slots (`addonSettings.section`, `addonSettings.tab`). */
+export interface AddonSettingsContext {
+  /** the addons the editor shows, top to bottom; empty when none is selected */
+  addons: AddonSettingsAddon[]
+  /** the project whose settings the editor shows; `null` for the studio settings */
+  projectName: string | null
+  /** the settings schemas of the addons, by addon name, once the editor has loaded them */
+  schemas: Record<string, Record<string, unknown>>
+  /** the setting selected in the editor; a new object on every click, also of the same setting */
+  selected: { addonName: string; path: string[] } | null
+  /** the editor has unsaved changes (AYON's "Changes" tab) */
+  hasChanges: boolean
+  /**
+   * the editor is still loading the settings of an addon it shows: requests of your own wait until
+   * it is done, so the settings don't wait on them
+   */
+  isLoading: boolean
+  /** the paths of the unsaved changes of the addons shown, by addon name */
+  changedPaths: Record<string, string[][]>
+  /** selects a setting in the editor and scrolls to it */
+  focusSetting: (addonName: string, path: string[]) => void
+  /** the unsaved changes of an addon, read when called */
+  getChanges: (addonName: string) => AddonSettingsChanges
+  /** replaces the unsaved changes of an addon; the editor's Save button saves them */
+  setChanges: (addonName: string, changes: AddonSettingsChanges) => void
+  /** drops the unsaved change of a setting, and of the settings below it */
+  revertChange: (addonName: string, path: string[]) => void
+  /**
+   * a CSS selector of an addon's settings form, to style its settings: each setting is an element
+   * with `data-fieldid` `root_<path joined by _>`
+   */
+  formSelector: (addonName: string) => string
+  /** adds items to the top of the right-click menu of a setting; returns the function removing them */
+  addSettingMenu: (menu: AddonSettingsMenu) => () => void
+}
+
+/** Description of a `bundles.section` contribution. */
+export interface BundlesSectionMeta {
+  /** unique among the addon's contributions to the slot */
+  id: string
+  /** a Power Pack feature: shown only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** A bundle in the list of the Bundles page. */
+export interface BundlesPageBundle {
+  name: string
+  isProduction: boolean
+  isStaging: boolean
+  isDev: boolean
+}
+
+/** Context of a `bundles.section`: the Bundles page it is shown on. */
+export interface BundlesContext {
+  /** the bundles the list shows, with its filters (archived, project, dev bundles) */
+  bundles: BundlesPageBundle[]
+  /** names of the bundles selected in the list */
+  selected: string[]
+  /** selects a bundle in the list and shows it */
+  selectBundle: (name: string) => void
+}
 
 /** Description of an `app.service` contribution. */
 export interface AppServiceMeta {
@@ -768,6 +1043,38 @@ export interface SlotDefinition {
   check?: (contribution: Readonly<Record<string, unknown>>) => string | undefined
 }
 
+/**
+ * A slot an addon declares for other addons to contribute to: what the host checks, under a name
+ * that starts with the addon's own (`<addon>.<name>`). Its types reach contributors through the
+ * addon's contract package, which augments `SlotMap`; this is the run-time half.
+ */
+export interface SlotDeclaration extends SlotDefinition {
+  /** `<addon>.<name>`, the name without dots, e.g. `example.cardMenuItem` */
+  name: string
+  /**
+   * a short title for people, e.g. `Card menu item`: what the dev shell lists the slot as. Without
+   * one, the name after the dot in words (`cardMenuItem`: "Card menu item")
+   */
+  label?: string
+  /** where it shows, one line for `ayon-addon slots` */
+  description?: string
+  /**
+   * a contribution of the slot's shape that AYON shows with Show slots on (developer mode), after
+   * the slot's real contributions: its description fields and, optionally, its pieces. A required
+   * field or piece left out is filled in: the label, and a piece that shows it in one line, with
+   * the slot and its context in its tooltip (`ExampleInline`), or, for `run`, says it was used.
+   * Its `run` is always AYON's, which only says it was used: using an example changes nothing. Its
+   * components are your code: keep them to display only
+   */
+  example?: SlotExample
+}
+
+/**
+ * A slot's example contribution: the fields of a contribution to the slot, without `id` (AYON
+ * gives it one). Pieces are optional loaders, like a contribution's.
+ */
+export type SlotExample = { readonly [field: string]: unknown }
+
 // the server's NAME_REGEX: what the views API takes as a view type
 const VIEW_TYPE_PATTERN = /^[a-zA-Z0-9_]([a-zA-Z0-9_.-]*[a-zA-Z0-9_])?$/
 const pageFields = { access: /^(manager|admin)$/, viewType: VIEW_TYPE_PATTERN }
@@ -785,34 +1092,48 @@ const checkDialogHeader = (item: Readonly<Record<string, unknown>>) =>
     : undefined
 const checkButton = (item: Readonly<Record<string, unknown>>) => {
   const actions = BUTTON_ACTIONS.filter((action) => item[action] !== undefined)
-  const clicks = item.popover !== undefined ? actions.filter((action) => action !== 'component') : actions
+  const clicks =
+    item.popover !== undefined ? actions.filter((action) => action !== 'component') : actions
   if (clicks.length !== 1) {
-    return `set exactly one of ${BUTTON_ACTIONS.join(', ')} (it has ${actions.join(', ') || 'none'})`
+    return `set exactly one of ${BUTTON_ACTIONS.join(', ')} (it has ${
+      actions.join(', ') || 'none'
+    })`
   }
   if (item.component === undefined && typeof item.icon !== 'string') return 'missing icon'
   return checkDialogHeader(item)
 }
 
+// menu items, column menu items and table shortcuts: `run` or `dialog`
+const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
+  const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
+  if (actions.length !== 1)
+    return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  return checkDialogHeader(item)
+}
+const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
+
 // table shortcuts: exactly one action, and keys that parse and aren't AYON's own
 const checkShortcut = (item: Readonly<Record<string, unknown>>) => {
-  const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
-  if (actions.length !== 1) return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  const action = checkRunOrDialog(item)
+  if (action) return action
   const shortcut = parseShortcut(String(item.keys))
   if (!shortcut) return `keys "${item.keys}" is not a key combination, e.g. "g" or "shift+mod+c"`
   if (isReservedShortcut(shortcut)) return `keys "${item.keys}" is one of AYON's own table keys`
-  return checkDialogHeader(item)
 }
 
 // column menu items: exactly one action, column ids as a list of names
 const checkColumnMenuItem = (item: Readonly<Record<string, unknown>>) => {
-  const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
-  if (actions.length !== 1) return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
+  const action = checkRunOrDialog(item)
+  if (action) return action
   const { columns, groupable } = item
-  if (columns !== undefined && !(Array.isArray(columns) && columns.every((id) => typeof id === 'string' && id))) {
+  if (
+    columns !== undefined &&
+    !(Array.isArray(columns) && columns.every((id) => typeof id === 'string' && id))
+  ) {
     return "columns must be a list of column ids, e.g. ['status', 'attrib_*']"
   }
-  if (groupable !== undefined && typeof groupable !== 'boolean') return 'groupable must be true or false'
-  return checkDialogHeader(item)
+  if (groupable !== undefined && typeof groupable !== 'boolean')
+    return 'groupable must be true or false'
 }
 
 // table columns: a menu name or false, and tags (RTK Query's shape) only with values to refresh
@@ -822,7 +1143,11 @@ const isTag = (tag: unknown) => {
   return typeof type === 'string' && !!type && ['undefined', 'string', 'number'].includes(typeof id)
 }
 const checkTableColumn = (item: Readonly<Record<string, unknown>>) => {
-  if (item.menu !== undefined && item.menu !== false && !(typeof item.menu === 'string' && item.menu.trim())) {
+  if (
+    item.menu !== undefined &&
+    item.menu !== false &&
+    !(typeof item.menu === 'string' && item.menu.trim())
+  ) {
     return 'menu must be a name or false'
   }
   if (item.providesTags === undefined) return
@@ -831,6 +1156,22 @@ const checkTableColumn = (item: Readonly<Record<string, unknown>>) => {
   }
   if (!item.fetchValues) return 'providesTags needs fetchValues: the tags refresh its values'
 }
+
+// a header menu item's button
+const checkPinned = (item: Readonly<Record<string, unknown>>) =>
+  item.pinned !== undefined && typeof item.pinned !== 'boolean'
+    ? 'pinned must be true or false'
+    : undefined
+
+// the list types a list contribution shows for
+const checkListTypes = (item: Readonly<Record<string, unknown>>) =>
+  item.entityListTypes !== undefined &&
+  !(
+    Array.isArray(item.entityListTypes) &&
+    item.entityListTypes.every((type) => typeof type === 'string')
+  )
+    ? 'entityListTypes must be a list of list types'
+    : undefined
 
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
@@ -854,13 +1195,22 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     check: checkButton,
   },
   'detailsPanel.tab': { version: 1, required: ['label', 'icon'], pieces: ['component'] },
-  'detailsPanel.menuItem': {
-    version: 1,
+  'listDetails.tab': {
+    version: 2,
     required: ['label', 'icon'],
-    pieces: ['run'],
-    optional: menuItemFields,
+    pieces: ['component'],
+    check: checkListTypes,
+  },
+  'detailsPanel.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
     check: (item) =>
-      item.pinned !== undefined && typeof item.pinned !== 'boolean' ? 'pinned must be true or false' : undefined,
+      item.pinned !== undefined && typeof item.pinned !== 'boolean'
+        ? 'pinned must be true or false'
+        : checkRunOrDialog(item),
   },
   tableColumn: {
     version: 1,
@@ -869,9 +1219,38 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     optionalPieces: ['fetchValues'],
     check: checkTableColumn,
   },
-  entityMenuItem: { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
-  'projectList.menuItem': { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
-  'slicer.menuItem': { version: 1, required: ['label', 'icon'], pieces: ['run'], optional: menuItemFields },
+  entityMenuItem: {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: checkRunOrDialog,
+  },
+  'projectList.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkRunOrDialog(item),
+  },
+  'lists.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkListTypes(item) ?? checkRunOrDialog(item),
+  },
+  'slicer.menuItem': {
+    version: 2,
+    required: ['label', 'icon'],
+    pieces: [],
+    optionalPieces: ['run', 'dialog'],
+    optional: menuItemDialogFields,
+    check: (item) => checkPinned(item) ?? checkRunOrDialog(item),
+  },
   'projectTable.toolbarItem': {
     version: 1,
     required: [],
@@ -921,6 +1300,33 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
   'profile.section': {
     version: 1,
     required: ['title'],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'addonSettings.section': {
+    version: 1,
+    required: [],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'addonSettings.tab': {
+    version: 1,
+    required: ['label', 'icon'],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'bundles.section': {
+    version: 1,
+    required: [],
     pieces: ['component'],
     check: (item) =>
       item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'

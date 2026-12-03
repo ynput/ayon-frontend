@@ -395,20 +395,22 @@ const ViewerBody = ({
   if (clips.length && !isLoadingDetails) {
     return (
       <Styled.Container ref={containerRef}>
-        <Player
-          clips={clips}
-          context={playerContext}
-          user={user as any}
-          theatreContainerRef={containerRef}
-          plugins={plugins}
-          isSubscribed={!!reviewPlugins}
-          onChangeReviewable={handleReviewableChange}
-          initial={initial}
-          onChangeView={setSavedView}
-          headerStart={headerStart}
-          headerEnd={headerEnd}
-          onCurrentClipChange={handleCurrentClipChange}
-        />
+        <Styled.ThemeScope data-theme="dark">
+          <Player
+            clips={clips}
+            context={playerContext}
+            user={user as any}
+            theatreContainerRef={containerRef}
+            plugins={plugins}
+            isSubscribed={!!reviewPlugins}
+            onChangeReviewable={handleReviewableChange}
+            initial={initial}
+            onChangeView={setSavedView}
+            headerStart={headerStart}
+            headerEnd={headerEnd}
+            onCurrentClipChange={handleCurrentClipChange}
+          />
+        </Styled.ThemeScope>
       </Styled.Container>
     )
   }

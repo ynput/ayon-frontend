@@ -31,9 +31,9 @@ const ViewerEmpty = ({
 }: Props) => {
   const { viewer, dispatch } = useDetailsPanelContext()
 
-  let message = 'File not supported and needs conversion'
-  if (noVersions) message = 'This task has published no versions.'
-  else if (!reviewables.length) message = 'This version has no online reviewables.'
+  let message = 'File not supported'
+  if (noVersions) message = 'This task has published no versions'
+  else if (!reviewables.length) message = 'This version has no online reviewables'
   const placeholder = (
     <EmptyPlaceholder icon="hide_image" message={message} style={placeholderStyles} />
   )

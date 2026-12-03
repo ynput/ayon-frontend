@@ -9,8 +9,18 @@ import type {
 
 const PLAYABLE = ['ready', 'conversionRecommended']
 
-export const isPlayable = (reviewable: { availability?: string | null }) =>
-  PLAYABLE.includes(reviewable.availability || '')
+type PlayableCheck = {
+  availability?: string | null
+  mimetype?: string | null
+  mediaInfo?: { frameRate?: number | null; width?: number | null; height?: number | null } | null
+}
+
+// unknown = any file type the server can't probe: a video without frame rate and size
+export const isPlayable = ({ availability, mimetype, mediaInfo }: PlayableCheck) => {
+  if (!PLAYABLE.includes(availability || '')) return false
+  if (!mimetype?.includes('video')) return true
+  return !!(mediaInfo?.frameRate && mediaInfo?.width && mediaInfo?.height)
+}
 
 const toNumber = (value: unknown) => (typeof value === 'number' ? value : undefined)
 
