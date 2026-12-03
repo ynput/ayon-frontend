@@ -202,7 +202,7 @@ const AdminDock = ({ projectName, layout, edit, space = Infinity }: AdminDockPro
             {/* the menu opens beside the sidebar */}
             <Styled.DockAnchor ref={anchorRef} />
           </Styled.MoreItem>
-          <MenuContainer id="app" target={anchorRef.current} align="left">
+          <MenuContainer id="app" target={anchorRef.current} align="left" size="large">
             <AppMenu
               user={user}
               places={inMenu.map((item) => ({

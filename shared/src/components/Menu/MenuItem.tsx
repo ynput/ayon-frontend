@@ -89,12 +89,9 @@ const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
           <span key={index}>{label}</span>
         ))}
         {shortcut && (
-          <ShortcutTag
-            style={{ minWidth: 22, textAlign: 'center', ...shortcutStyle }}
-            align={'right'}
-          >
-            {shortcut}
-          </ShortcutTag>
+          <div className="menu-shortcut">
+            <ShortcutTag style={shortcutStyle}>{shortcut}</ShortcutTag>
+          </div>
         )}
         {(active || reserveActiveSlot) && (
           <Icon

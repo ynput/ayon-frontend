@@ -12,6 +12,7 @@ import { AddonPanelTabHeader } from '@shared/components/AddonLayout/AddonPanelTa
 import { AddonTabbedPanel } from '@shared/components/AddonLayout/AddonTabbedPanel'
 import { PanelAddonTab } from '@shared/components/PanelTabs'
 import { useAddonContextMenu } from '@shared/components/AddonLayout/useAddonContextMenu'
+import { openAddonDialog } from '@shared/components/AddonLayout/addonDialogStore'
 import { StudioPageLayoutHost } from '@shared/components/AddonLayout/StudioPageLayout'
 import { AppProjectListHost } from './AddonLayout'
 import { LazyEntityTable } from './EntityTable/LazyEntityTable'
@@ -61,6 +62,8 @@ export const provideAddonHost = () =>
       else store.dispatch(openViewer(target))
     },
     useContextMenu: useAddonContextMenu,
+    // a `dialog` from activateContribution (useSlotMenuItems, addons' own slots)
+    openDialog: (contribution, context) => openAddonDialog(contribution as never, context as never),
     components: {
       ProjectPageLayout: ProjectPageLayoutHost,
       Slicer: SlicerHost,

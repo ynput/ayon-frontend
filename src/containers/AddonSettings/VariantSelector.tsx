@@ -4,11 +4,43 @@ import styled from 'styled-components'
 import { useListBundlesQuery } from '@shared/api'
 import { toast } from 'react-toastify'
 
-const ButtonContainer = styled.div`
+// The labels shorten when the addon list (the `addon-list` container) is narrow:
+// Production, Staging, Dev, then Prod, Stage, Dev, then P, S, D. The widths fit the studio
+// settings' toolbar; `$extraWidth` is what the toolbar's other buttons take beyond it.
+const ButtonContainer = styled.div<{ $extraWidth: number }>`
   display: flex;
   flex-direction: row;
   gap: 6px;
+
+  .short,
+  .letter {
+    display: none;
+  }
+
+  @container addon-list (max-width: ${({ $extraWidth }) => 310 + $extraWidth}px) {
+    .full {
+      display: none;
+    }
+    .short {
+      display: inline;
+    }
+  }
+
+  @container addon-list (max-width: ${({ $extraWidth }) => 250 + $extraWidth}px) {
+    .short {
+      display: none;
+    }
+    .letter {
+      display: inline;
+    }
+  }
 `
+
+const LABELS = {
+  production: ['Production', 'Prod', 'P'],
+  staging: ['Staging', 'Stage', 'S'],
+  dev: ['Dev', 'Dev', 'D'],
+} as const
 
 const VARIANT_STYLES = {
   production: {
@@ -30,6 +62,8 @@ interface VariantSelectorProps {
   setVariant: (variant: string) => void
   disabled?: boolean
   showDev?: boolean
+  /** px the toolbar's other buttons take beyond the studio settings' ones, so labels shorten sooner */
+  extraWidth?: number
 }
 
 const VariantSelector = ({
@@ -37,6 +71,7 @@ const VariantSelector = ({
   setVariant,
   showDev = false,
   disabled = false,
+  extraWidth = 0,
 }: VariantSelectorProps) => {
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
   const isDeveloper = useAppSelector((state) => state.user.data.isDeveloper)
@@ -62,11 +97,11 @@ const VariantSelector = ({
   }
 
   return (
-    <ButtonContainer>
+    <ButtonContainer $extraWidth={extraWidth}>
       {buttons.map((variantType) => (
         <Button
           key={variantType}
-          label={variantType.charAt(0).toUpperCase() + variantType.slice(1)}
+          aria-label={LABELS[variantType][0]}
           onClick={() => handleOnChange(variantType)}
           style={
             variantType === variant ||
@@ -75,7 +110,11 @@ const VariantSelector = ({
               : {}
           }
           disabled={disabled}
-        />
+        >
+          <span className="full">{LABELS[variantType][0]}</span>
+          <span className="short">{LABELS[variantType][1]}</span>
+          <span className="letter">{LABELS[variantType][2]}</span>
+        </Button>
       ))}
     </ButtonContainer>
   )

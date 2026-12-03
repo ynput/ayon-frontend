@@ -17,7 +17,7 @@ function calculateMenuPosition(
   if (!targetElement) return null
 
   const targetRect = targetElement.getBoundingClientRect()
-  // the layout size: the open animation scales the menu, which its bounding rect would include
+  // layout size, not getBoundingClientRect: the open animation scales the menu down
   const menuWidth = menuElement?.offsetWidth || 200
   const menuHeight = menuElement?.offsetHeight || 300
   const padding = 8 // Minimum distance from screen edges

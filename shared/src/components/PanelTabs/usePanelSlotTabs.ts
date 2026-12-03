@@ -3,7 +3,7 @@ import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution, SlotMap } from '@ynput/ayon-addon'
 
 /** The slots whose contributions are panel tabs: a button in a panel's tab bar and the tab itself. */
-export type PanelTabSlotName = 'detailsPanel.tab' | 'listDetails.tab'
+export type PanelTabSlotName = 'detailsPanel.tab' | 'listDetails.tab' | 'addonSettings.tab'
 
 /** The slot a panel's tabs take addon tabs from. */
 export interface PanelTabSlot<S extends PanelTabSlotName = PanelTabSlotName> {
