@@ -63,5 +63,5 @@ test('an action form keeps read only fields and requires required ones', async (
   await formRow(formDialog, 'Code').locator('input').fill('sh010')
   await run.click()
   await expect(formDialog).toBeHidden()
-  expect(submitted).toEqual([{ source: 'fixed', code: 'sh010' }])
+  await expect.poll(() => submitted).toEqual([{ source: 'fixed', code: 'sh010' }])
 })

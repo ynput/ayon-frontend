@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { SimpleFormField } from '../../shared/src/api'
 import { computeFieldPatches } from '../../shared/src/components/SimpleForm/ruleEngine'
+import { getDefaults } from '../../shared/src/components/SimpleForm/defaults'
 import { getFieldErrors } from '../../shared/src/components/SimpleForm/validateFields'
 import type { SimpleFormValueDict } from '../../shared/src/components/SimpleForm/types'
 
@@ -87,4 +88,16 @@ test('a field that is read only, statically or by a rule, is not checked', () =>
 test('a regex JS cannot compile does not block the form', () => {
   const python: SimpleFormField[] = [{ type: 'text', name: 'n', regex: '(?P<name>a)' }]
   expect(errorsFor(python, { n: 'b' })).toEqual({})
+})
+
+test('a falsy default is kept: a read only field could not restore it', () => {
+  const options = [
+    { value: 0, label: 'None' },
+    { value: 1, label: 'One' },
+  ]
+  expect(
+    getDefaults([{ type: 'select', name: 'level', value: 0, options, read_only: true }], {}),
+  ).toEqual({
+    level: 0,
+  })
 })
