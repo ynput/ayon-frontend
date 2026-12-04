@@ -1,3 +1,4 @@
+import { uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
 
@@ -30,5 +31,42 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('scene_v001.ma')).toBeVisible()
     await expect.poll(() => api.workfileExists(projectName, old)).toBe(false)
     expect(await api.workfileExists(projectName, keep)).toBe(true)
+  })
+
+  test('the path for a Windows site uses backslashes', async ({ page, api, projectName }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'lighting',
+      taskType: 'Lighting',
+    })
+    await api.createWorkfile(projectName, {
+      taskId: task.id,
+      path: '{root[work]}/sh010/lighting/scene_v001.ma',
+    })
+    await api.updateProjectAnatomy(projectName, (anatomy) => ({
+      ...anatomy,
+      roots: [
+        {
+          name: 'work',
+          windows: 'P:\\projects',
+          linux: '/mnt/projects',
+          darwin: '/Volumes/projects',
+        },
+      ],
+    }))
+    const site = uniqueName('site')
+    await api.registerSite(site, 'windows')
+    try {
+      const workfiles = new WorkfilesPage(page)
+      await workfiles.goto(projectName)
+      await workfiles.openTask('sh010', 'lighting')
+      await workfiles.row('scene_v001.ma').click()
+
+      const path = await workfiles.pathForSite(site)
+      await expect(path).toContainText('P:\\projects\\sh010\\lighting\\scene_v001.ma')
+    } finally {
+      await api.deleteSite(site)
+    }
   })
 })
