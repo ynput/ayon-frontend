@@ -88,8 +88,10 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
       }
     }
 
-    const queryFilter = clientFilterToQueryFilter(resolveEnumCustomValues(newFilters, options))
-    onChange(queryFilter)
+    const resolvedFilters = resolveEnumCustomValues(newFilters, options)
+    // the saved query may not change (text resolving to values already selected)
+    setLocalFilters(resolvedFilters)
+    onChange(clientFilterToQueryFilter(resolvedFilters))
   }
 
   return (

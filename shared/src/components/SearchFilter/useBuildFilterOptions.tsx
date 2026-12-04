@@ -645,7 +645,9 @@ export const useBuildFilterOptions = ({
           entityType,
           (attributeScopeCounts.get(attribute.name) || 0) > 1,
         )
-        if (enums?.length) option.enumValues = enums.map((item) => item.value.toString())
+        if (enums?.length && !attribute.data.enumResolver) {
+          option.enumValues = enums.map((item) => item.value.toString())
+        }
         if (attribute.data.enumResolver) {
           const attributeData = attribute.data
           // resolvers are project scoped; a multi project filter uses the first project
