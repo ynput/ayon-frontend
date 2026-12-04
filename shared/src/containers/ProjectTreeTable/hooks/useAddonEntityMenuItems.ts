@@ -71,6 +71,7 @@ export const useAddonEntityMenuItems = (
             id: item.key,
             label: item.label,
             icon: item.icon,
+            shortcut: item.shortcut,
             command: () => activateContribution(item, context),
             ...contributionTags(item),
           }

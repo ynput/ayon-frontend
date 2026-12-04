@@ -70,6 +70,7 @@ const toMenuItems = (
     id: item.key,
     label: item.label,
     icon: item.icon,
+    shortcut: item.shortcut,
     'data-addon-item': item.key,
     onClick: () => runContribution(item, { ...context, menu }),
     ...contributionTags(item),

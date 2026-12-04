@@ -464,6 +464,12 @@ export interface MenuItemMeta {
   position?: MenuItemPosition
   /** order among addon items with the same position, lowest first */
   order?: number
+  /**
+   * a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it
+   * with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON
+   * leaves it out
+   */
+  shortcut?: string
 }
 
 /**

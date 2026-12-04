@@ -308,6 +308,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
         id: item.key,
         label: item.label,
         icon: item.icon,
+        shortcut: item.shortcut,
         [menu === 'context' ? 'command' : 'onClick']: () => activateContribution(item, context),
         // a button in the panel's header too
         ...(menu === 'dropdown' && item.pinned && { isPinned: true }),

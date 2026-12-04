@@ -58,6 +58,8 @@ export interface SlotMenuItem {
   id: string
   label: string
   icon: string
+  /** the key shown next to the label (`MenuItemMeta.shortcut`) */
+  shortcut?: string
   command: () => void
   /** a header menu item (`HeaderMenuItemMeta`) that is a button too; leave it out of other menus */
   isPinned?: boolean
@@ -87,6 +89,7 @@ export const useSlotMenuItems = <S extends SlotName>(slot: S) => {
         : contributions) as unknown as (AnyContribution & {
         label: string
         icon: string
+        shortcut?: string
         position?: MenuItemPosition
         pinned?: boolean
       })[]
@@ -97,6 +100,7 @@ export const useSlotMenuItems = <S extends SlotName>(slot: S) => {
             id: item.key,
             label: item.label,
             icon: item.icon,
+            shortcut: item.shortcut,
             command: () => void activateContribution(item as unknown as Contribution<S>, context),
             ...(item.pinned && { isPinned: true }),
             ...contributionTags(item),

@@ -184,6 +184,7 @@ export const useDetailsPanelMoreMenu = ({
       id: item.key,
       label: item.label,
       icon: item.icon,
+      shortcut: item.shortcut,
       pinned: item.pinned,
       onClick: () => activateContribution(item, addonContext),
       onPrefetch: () => prefetchPiece(item.dialog || item.run),

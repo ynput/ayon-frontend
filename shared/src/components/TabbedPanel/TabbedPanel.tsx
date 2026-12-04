@@ -62,7 +62,7 @@ export interface PanelToolItem {
   active?: boolean
   disabled?: boolean
   hidden?: boolean
-  /** the shortcut shown in its tooltip; the panel handles the key itself */
+  /** the shortcut shown in its tooltip, or next to its text in the menu; the panel handles the key itself */
   shortcut?: string
   /** its tooltip when that is not `label` (why it is disabled) */
   tooltip?: string
@@ -175,6 +175,7 @@ const PanelTools = ({
             id: tool.id,
             icon: tool.icon,
             label: tool.label,
+            shortcut: tool.shortcut,
             disabled: tool.disabled,
             danger: tool.danger,
             'data-tooltip': tool.tooltip,

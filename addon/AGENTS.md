@@ -1038,6 +1038,7 @@ An item in the details panel's "more" menu. It shows from the description; its c
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
@@ -1108,6 +1109,7 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
@@ -1146,6 +1148,7 @@ An item in the lists panel's menus (Lists page, Reviews page): the right-click m
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
@@ -1186,6 +1189,7 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
@@ -1228,6 +1232,7 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
@@ -1307,6 +1312,7 @@ An item in the "more" menu of a project table column's header (Overview, Product
 | `id` (required) | `string` | unique among the addon's items of the slot |
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
 
@@ -1486,6 +1492,7 @@ An item in the user details panel's "more" menu (Settings → Users) and/or the 
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `shortcut` | `string \| undefined` | a key shown next to the label, e.g. `L`. Only shown: the item doesn't handle the key, pair it with a `table.shortcut` (or the addon's own key handler) that does the same. An older AYON leaves it out |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
