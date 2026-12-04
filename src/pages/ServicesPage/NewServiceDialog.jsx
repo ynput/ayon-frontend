@@ -95,7 +95,11 @@ const ServiceDialog = ({ onHide, editService = null }) => {
   const [selectedVersion, setSelectedVersion] = useState(null)
   const [selectedService, setSelectedService] = useState(null)
   const [selectedHost, setSelectedHost] = useState(null)
-  const [settingsVariant, setSettingsVariant] = useState('production')
+  // from the service being edited, once: the effect below runs again while addons load
+  const [settingsVariant, setSettingsVariant] = useState(() => {
+    const env = editService?.data?.env || {}
+    return env[STAGING_ENV_KEY] === '1' ? 'staging' : env[VARIANT_ENV_KEY] || 'production'
+  })
   const [storages, setStorages] = useState('')
   const [ports, setPorts] = useState('')
   const [envVars, setEnvVars] = useState('')
@@ -121,11 +125,6 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         setSelectedVersion(editService.addonVersion)
         setSelectedService(editService.service)
       }
-
-      // Set settings variant if available
-      const env = editService.data?.env || {}
-      const variant = env[VARIANT_ENV_KEY] || (env[STAGING_ENV_KEY] === '1' ? 'staging' : null)
-      if (variant) setSettingsVariant(variant)
 
       // Set storages if available
       const volumes = editService.data?.volumes
