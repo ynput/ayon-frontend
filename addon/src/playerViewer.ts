@@ -55,6 +55,27 @@ export interface PlayerViewerComponentProps {
   file: PlayerViewerFile
 }
 
+/**
+ * What a `player.viewer` `compare` gets: two files it shows and the state of the player's compare
+ * controls. The viewer decides what each mode means for its format (e.g. a code viewer's diff).
+ * Without `compare`, the player compares frames itself (wipe, opacity, side-by-side, swap) and
+ * components side by side or by swapping.
+ */
+export interface PlayerViewerCompareProps {
+  /** the clip's file (A) */
+  file: PlayerViewerFile
+  /** the file it is compared with (B) */
+  compareFile: PlayerViewerFile
+  /** the mode picked in the compare controls */
+  style: 'swap' | 'side-by-side' | 'overlay' | 'split'
+  /** `swap`: true shows B */
+  swapOn: boolean
+  /** `split`: the divider, 0 to 1 from the left */
+  splitterPosition: number
+  /** `overlay`: the opacity of B, 0 to 1 */
+  overlayOpacity: number
+}
+
 /** What a `player.viewer` contribution describes, besides its `id` and `engine` or `component`. */
 export interface PlayerViewerMeta {
   /** shown to users, e.g. "PDF" */

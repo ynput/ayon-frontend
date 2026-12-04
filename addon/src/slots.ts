@@ -17,6 +17,7 @@ import type {
 } from './scopes'
 import { isReservedShortcut, parseShortcut } from './shortcuts'
 import type {
+  PlayerViewerCompareProps,
   PlayerViewerComponentProps,
   PlayerViewerEngine,
   PlayerViewerMeta,
@@ -313,9 +314,13 @@ export interface SlotMap {
     version: 1
     meta: PlayerViewerMeta
     context: Record<string, never>
-    pieces:
+    pieces: (
       | { engine: Loader<PlayerViewerEngine>; component?: never }
       | { component: Loader<ComponentType<PlayerViewerComponentProps>>; engine?: never }
+    ) & {
+      /** its own compare view for two files it shows, driven by the player's compare controls */
+      compare?: Loader<ComponentType<PlayerViewerCompareProps>>
+    }
   }
 }
 
@@ -1307,7 +1312,8 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     required: ['label'],
     pieces: [],
     // `engine` (frames) or `component` (its own view): exactly one
-    optionalPieces: ['engine', 'component'],
+    // plus `compare`, its own compare view
+    optionalPieces: ['engine', 'component', 'compare'],
     optional: { when: /^(prefer|fallback)$/ },
     check: (item) => {
       const pieces = ['engine', 'component'].filter((piece) => item[piece] !== undefined)

@@ -130,6 +130,7 @@ export type { ContributionsResult } from './registry'
 export type {
   PlayerFrameSource,
   PlayerFrameSourceInfo,
+  PlayerViewerCompareProps,
   PlayerViewerComponentProps,
   PlayerViewerEngine,
   PlayerViewerFile,
