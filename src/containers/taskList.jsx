@@ -254,7 +254,8 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   const tableData = useTableLoadingData(tasksData, isFetching, 6)
 
   if (isError) {
-    toast.error(`Unable to load tasks.`)
+    // runs on every render while the request fails: one toast, not one per render
+    toast.error(`Unable to load tasks.`, { toastId: 'task-list-error' })
     return <>Error</>
   }
 
