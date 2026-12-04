@@ -18,6 +18,16 @@ export class HierarchySlicer {
       .filter({ has: this.page.locator('.value').getByText(label, { exact: true }) })
   }
 
+  /** the row's focusable cell, which carries the `selected` class */
+  cell(label: string) {
+    return this.row(label).locator('td > [tabindex]').first()
+  }
+
+  async select(label: string) {
+    await this.cell(label).click()
+    await expect(this.cell(label)).toHaveClass(/selected/)
+  }
+
   expander(label: string) {
     return this.row(label).locator('.expander')
   }

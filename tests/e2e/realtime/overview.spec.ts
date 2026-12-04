@@ -11,12 +11,13 @@ import {
   syncButton,
 } from './live'
 
-const seed = async (api: AyonApi, projectName: string) => {
+const seed = async (api: AyonApi, projectName: string, status?: string) => {
   const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
   const task = await api.createTask(projectName, {
     folderId: folder.id,
     name: 'comp',
     taskType: 'Compositing',
+    status,
   })
   return { folder, task }
 }
@@ -150,6 +151,45 @@ test.describe('overview live updates', () => {
       await expect(sync).not.toHaveClass(/has-updates/)
     },
   )
+
+  test('tasks created elsewhere show on sync only when they match the active filter', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    test.slow()
+    const { folder, task } = await seed(api, projectName, 'In progress')
+    await api.setWorkingViewSettings('overview', projectName, {
+      showHierarchy: false,
+      filter: {
+        operator: 'and',
+        conditions: [{ key: 'task_status', value: ['In progress'], operator: 'in' }],
+      },
+    })
+    const overview = new OverviewPage(page)
+    const live = new LiveUpdates(page)
+    await overview.goto(projectName)
+    await overview.filters.expectChip('Task Status', 'In progress')
+    await expect(overview.nameCell('comp')).toBeVisible()
+    await live.expectSubscribed('entity.task.created', projectName)
+
+    const folderId = folder.id
+    await api.createTask(projectName, { folderId, name: 'roto', status: 'In progress' })
+    await api.createTask(projectName, { folderId, name: 'paint', status: 'Not ready' })
+    // a later rename is fetched together with, or after, a streamed creation
+    await api.updateTask(projectName, task.id, { label: 'Final grade' })
+
+    await expect(overview.nameCell('Final grade')).toBeVisible(LIVE_UPDATE)
+    await expect(overview.nameCell('roto')).toBeHidden()
+    await expect(overview.nameCell('paint')).toBeHidden()
+    const sync = syncButton(overview.table)
+    await expectSyncHighlighted(sync, /new task/)
+
+    await sync.click()
+
+    await expect(overview.nameCell('roto')).toBeVisible()
+    await expect(overview.nameCell('paint')).toBeHidden()
+  })
 
   // FLAG (backend bug): a multi-field update sends events that all carry the last field's value
   // fixed in ynput/ayon-backend#1167, switch back to test() once it is merged

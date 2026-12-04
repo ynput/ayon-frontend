@@ -31,6 +31,27 @@ test.describe('project overview', () => {
       .toMatchObject({ parentId: parent.id, folderType: 'Shot' })
   })
 
+  test('the new folder dialog names the parent of a task in the folder picked in the hierarchy', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const root = await api.createFolder(projectName, { name: 'rootf', label: 'Root Label' })
+    await api.createFolder(projectName, { name: 'childf', parentId: root.id })
+    await api.createTask(projectName, { folderId: root.id, name: 'editorial', taskType: 'Edit' })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    // the table then shows the folder's content, not the folder itself
+    await overview.toggleSidebarFolder('Root Label')
+    await overview.selectRow('editorial')
+    await overview.openCreate('folder')
+
+    const createDialog = overview.createDialog()
+    await expect(createDialog).toContainText('Add New Folder - Root Label')
+    await expect(createDialog).not.toContainText(root.id)
+  })
+
   test('create a task in the selected folder', async ({ page, api, projectName }) => {
     const folder = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
     const overview = new OverviewPage(page)

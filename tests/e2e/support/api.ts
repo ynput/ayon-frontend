@@ -262,7 +262,7 @@ export class AyonApi extends BaseApi {
   /** ids of the entities on the other end of an entity's links; `in` = links the entity is the output of */
   async listLinkedIds(
     project: string,
-    entityType: 'version' | 'product',
+    entityType: 'task' | 'version' | 'product',
     id: string,
     direction: 'in' | 'out',
   ): Promise<string[]> {

@@ -1,6 +1,8 @@
 import { expect, test } from '../fixtures'
 import { MEDIA } from '../media'
 import { DetailsPanel } from '../pages/DetailsPanel'
+import { HierarchySlicer } from '../pages/HierarchySlicer'
+import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from './seed'
@@ -200,4 +202,49 @@ test.describe('viewer', () => {
       await viewer.expectVersion('v001')
     },
   )
+
+  for (const pageName of ['overview', 'products'] as const) {
+    test(`space on a cell of the ${pageName} table opens the viewer and keeps the folder selected in the hierarchy`, async ({
+      page,
+      api,
+      projectName,
+    }) => {
+      const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+      const task = await api.createTask(projectName, {
+        folderId: shot.id,
+        name: 'compositing',
+        taskType: 'Compositing',
+      })
+      const product = await api.createProduct(projectName, {
+        folderId: shot.id,
+        name: 'renderMain',
+      })
+      const v1 = await api.createVersion(projectName, {
+        productId: product.id,
+        version: 1,
+        taskId: task.id,
+      })
+      await api.uploadReviewable(projectName, v1.id, MEDIA.stillImage.path)
+      await api.setWorkingViewSettings('versions', projectName, { showGrid: false })
+      const overview = new OverviewPage(page)
+      const products = new ProductsPage(page)
+      const cell = (column: string) =>
+        pageName === 'overview'
+          ? overview.cell('compositing', column)
+          : products.cell('renderMain - v001', column)
+      await (pageName === 'overview' ? overview : products).goto(projectName)
+      const slicer = new HierarchySlicer(page)
+      const viewer = new ViewerPage(page)
+      await slicer.select('sh010')
+
+      for (const column of ['name', 'status']) {
+        // the left edge: the chevron of the status cell opens its dropdown
+        await cell(column).click({ position: { x: 4, y: 4 } })
+        await page.keyboard.press(' ')
+        await viewer.expectOpen()
+        await viewer.close()
+        await expect(slicer.cell('sh010')).toHaveClass(/selected/)
+      }
+    })
+  }
 })
