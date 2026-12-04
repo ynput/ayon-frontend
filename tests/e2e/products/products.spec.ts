@@ -121,6 +121,8 @@ test.describe('versions', () => {
     const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     const render = await api.createProduct(projectName, { folderId: shot.id, name: 'renderMain' })
     await api.createVersion(projectName, { productId: render.id, version: 1 })
+    const anim = await api.createProduct(projectName, { folderId: shot.id, name: 'animMain' })
+    await api.createVersion(projectName, { productId: anim.id, version: 1 })
     // FLAG: a new working view and a reset copy the studio default view when the server has one
     await api.setWorkingViewSettings('versions', projectName, {})
     await page.route('**/api/views/versions/base*', (route) =>
@@ -142,6 +144,12 @@ test.describe('versions', () => {
 
     await expect(products.columnHeader('status')).toBeVisible()
     await expect(products.groupRows()).toHaveCount(0)
-    await expect(products.row('renderMain - v001')).toBeVisible()
+    await expect
+      .poll(async () =>
+        (await products.table.getByRole('row').allTextContents())
+          .map((text) => text.match(/(anim|render)Main - v\d{3}/)?.[0])
+          .filter(Boolean),
+      )
+      .toEqual(['animMain - v001', 'renderMain - v001'])
   })
 })
