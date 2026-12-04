@@ -26,4 +26,9 @@ export type SavedAnnotationMetadata = {
   transparent: string
   range: number[]
   activityId?: string
+  /**
+   * How the viewer showed the frame when it was drawn (a 3D viewer's camera), so going back to
+   * the annotation shows the same picture under it. Only viewers that have one set it.
+   */
+  view?: unknown
 }

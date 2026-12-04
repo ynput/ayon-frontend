@@ -70,6 +70,8 @@ const useAnnotationsUpload = ({ projectName, onSuccess, onProgress, onStart, onE
             id: annotation.id,
             composite: uploads[0].data.id,
             transparent: uploads[1].data.id,
+            // a viewer's view (3D camera) the annotation was drawn in
+            ...(annotation.view !== undefined && { view: annotation.view }),
           })
         } else {
           toast.error('Upload failed: ' + result.reason.message)
