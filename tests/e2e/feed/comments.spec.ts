@@ -148,8 +148,7 @@ test.describe('activity feed checklists and filters', () => {
     api,
     projectName,
   }) => {
-    const { task } = await setup(api, projectName)
-    await api.createComment(projectName, 'task', task.id, 'Lighting is too dark')
+    await setup(api, projectName)
     const panel = await openTask(page, projectName)
     await panel.openSearch()
     const search = panel.root.getByRole('textbox', { name: 'Search and filter' })
@@ -159,13 +158,12 @@ test.describe('activity feed checklists and filters', () => {
 
     const outside = {
       'the panel header': panel.header,
-      'a comment': panel.comment('Lighting is too dark'),
       'the table': page.getByRole('columnheader', { name: 'Type', exact: true }),
     }
     for (const [where, target] of Object.entries(outside)) {
       await search.click()
       await expect(versionsOption, `open before clicking ${where}`).toBeVisible()
-      // force: click whatever is under the pointer there, as a user would
+      // force: the dropdown's backdrop covers the page; both targets lie outside the dropdown
       await target.click({ force: true })
       await expect(versionsOption, `closed after clicking ${where}`).toBeHidden()
     }

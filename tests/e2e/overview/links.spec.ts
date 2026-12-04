@@ -30,9 +30,12 @@ test.describe('overview link columns', () => {
     )
     await overview.toggleSidebarFolder('sh010')
     await sh010Links.responseCaptured
-    await overview.toggleSidebarFolder('sh020')
-    await expect(overview.row('comp')).toBeVisible()
-    sh010Links.release()
+    try {
+      await overview.toggleSidebarFolder('sh020')
+      await expect(overview.row('comp')).toBeVisible()
+    } finally {
+      sh010Links.release()
+    }
 
     await expect(overview.cell('anim', REFERENCE_IN)).toContainText('layout', { timeout: 15_000 })
 

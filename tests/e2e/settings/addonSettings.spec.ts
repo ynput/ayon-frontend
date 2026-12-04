@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
 import { SettingsEditor } from '../pages/SettingsEditor'
+import { requireAddon } from '../support/addons'
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -77,15 +78,14 @@ test.describe('addon settings', () => {
     expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
   })
 
-  test('the settings search shows the settings whose label matches', async ({ page }) => {
+  test('the settings search shows the settings whose label matches', async ({ page, api }) => {
+    await requireAddon(api, 'core')
     await page.goto('/settings/studio')
-    const list = page.locator('.addon-list-table')
-    await expect(list).not.toHaveClass(/\bloading\b/)
-    const core = list
+    await page
+      .locator('.addon-list-table')
       .getByRole('row')
       .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
-    test.skip(!(await core.count()), 'the production bundle needs the core addon')
-    await core.click()
+      .click()
     const editor = new SettingsEditor(page)
     const studioCode = editor.field('root_studio_code')
     const studioName = editor.field('root_studio_name')
