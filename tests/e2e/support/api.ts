@@ -72,6 +72,27 @@ export class AyonApi extends BaseApi {
     return res.ok()
   }
 
+  // ---------------------------------------------------------------------------
+  // sites
+  // ---------------------------------------------------------------------------
+
+  /** Registers a site for this client's user, the way the launcher does on /api/info */
+  async registerSite(id: string, platform: 'windows' | 'linux' | 'darwin') {
+    const res = await this.request.get('/api/info', {
+      headers: {
+        'x-ayon-site-id': id,
+        'x-ayon-platform': platform,
+        'x-ayon-hostname': id,
+        'x-ayon-version': '1.0.0',
+      },
+    })
+    await this.check('GET', '/api/info', res)
+  }
+
+  async deleteSite(id: string) {
+    await this.delete(`/api/system/sites/${id}`)
+  }
+
   async uploadReviewable(
     project: string,
     versionId: string,
