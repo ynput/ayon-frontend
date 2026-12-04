@@ -170,8 +170,10 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   if (isError) tableData = []
 
   // the server answers "Bundle not found" when no bundle is set to the variant
+  // (dev bundles come in as the variant and keep the server's message)
   const errorMessage =
     !bundleName &&
+    ['production', 'staging'].includes(variant) &&
     (error as { status?: unknown })?.status === 404 &&
     getRequestErrorString(error) === 'Bundle not found'
       ? `No bundle set to ${variant}`
