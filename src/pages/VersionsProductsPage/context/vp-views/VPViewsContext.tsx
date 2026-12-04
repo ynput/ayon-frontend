@@ -140,9 +140,27 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     [versionsSettings],
   )
 
+  // Columns, sorting, grouping and grid are kept locally after an update. Drop them when the
+  // saved value changes, so a reset or another view replaces them (own updates patch the
+  // cache with the same value). Per field, so one update does not clear the others.
+  const serverColumnsKey = JSON.stringify(serverColumns)
+  useEffect(() => {
+    setLocalColumns(null)
+  }, [serverColumnsKey])
+
+  useEffect(() => {
+    setLocalSorting(null)
+  }, [serverSorting])
+
+  useEffect(() => {
+    setLocalViewGroupBy(null)
+  }, [serverViewGroupBy])
+
+  useEffect(() => {
+    setLocalShowGrid(null)
+  }, [serverShowGrid])
+
   // Sync local state with server when viewSettings change
-  // Note: Excluded localColumns, localSorting, localShowGrid, and localViewGroupBy
-  // because we manage them ourselves for immediate updates
   useEffect(() => {
     setLocalFilters(null)
     setLocalGridHeight(null)
