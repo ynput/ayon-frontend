@@ -1,4 +1,8 @@
-import { BuildFilterOptions, useBuildFilterOptions } from '@shared/components'
+import {
+  BuildFilterOptions,
+  useBuildFilterOptions,
+  resolveEnumCustomValues,
+} from '@shared/components'
 import { FC, useState, useEffect, useMemo } from 'react'
 import { ALLOW_GLOBAL_SEARCH, ALLOW_MULTIPLE_SAME_FILTERS } from './featureFlags'
 import { SearchFilter, Filter } from '@ynput/ayon-react-components'
@@ -84,7 +88,7 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
       }
     }
 
-    const queryFilter = clientFilterToQueryFilter(newFilters)
+    const queryFilter = clientFilterToQueryFilter(resolveEnumCustomValues(newFilters, options))
     onChange(queryFilter)
   }
 
