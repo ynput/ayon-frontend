@@ -18,6 +18,7 @@ import type {
 import { isReservedShortcut, parseShortcut } from './shortcuts'
 import type {
   PlayerViewerCompareProps,
+  PlayerViewerOverlayProps,
   PlayerViewerComponentProps,
   PlayerViewerEngine,
   PlayerViewerMeta,
@@ -315,8 +316,13 @@ export interface SlotMap {
     meta: PlayerViewerMeta
     context: Record<string, never>
     pieces: (
-      | { engine: Loader<PlayerViewerEngine>; component?: never }
-      | { component: Loader<ComponentType<PlayerViewerComponentProps>>; engine?: never }
+      | {
+          engine: Loader<PlayerViewerEngine>
+          /** a layer over the frames for input of its own (orbiting a 3D view) */
+          overlay?: Loader<ComponentType<PlayerViewerOverlayProps>>
+          component?: never
+        }
+      | { component: Loader<ComponentType<PlayerViewerComponentProps>>; engine?: never; overlay?: never }
     ) & {
       /** its own compare view for two files it shows, driven by the player's compare controls */
       compare?: Loader<ComponentType<PlayerViewerCompareProps>>
@@ -1313,12 +1319,13 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     pieces: [],
     // `engine` (frames) or `component` (its own view): exactly one
     // plus `compare`, its own compare view
-    optionalPieces: ['engine', 'component', 'compare'],
+    optionalPieces: ['engine', 'component', 'compare', 'overlay'],
     optional: { when: /^(prefer|fallback)$/ },
     check: (item) => {
       const pieces = ['engine', 'component'].filter((piece) => item[piece] !== undefined)
       if (pieces.length !== 1)
         return `set exactly one of engine, component (it has ${pieces.join(', ') || 'none'})`
+      if (item.overlay !== undefined && item.engine === undefined) return 'overlay needs an engine'
       const list = (field: string) =>
         item[field] === undefined ||
         (Array.isArray(item[field]) &&

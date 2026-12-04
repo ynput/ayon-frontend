@@ -55,6 +55,32 @@ export interface PlayerViewerComponentProps {
   file: PlayerViewerFile
 }
 
+/** The player's playback, for an `overlay`. Frames are 0-based, like `decode`. */
+export interface PlayerViewerPlayer {
+  /** the frame on screen */
+  frame: number
+  frames: number
+  fps: number
+  playing: boolean
+  play(): void
+  pause(): void
+  /** shows a frame of this clip */
+  seek(frame: number): void
+  /** the source draws differently now (a 3D camera moved): the player decodes the shown frame again */
+  redraw(): void
+}
+
+/**
+ * What a `player.viewer` `overlay` gets: a layer over an `engine`'s frames for input of its own
+ * (orbiting a 3D view). It gets the pointer while no annotation tool draws; annotations draw on top.
+ */
+export interface PlayerViewerOverlayProps {
+  file: PlayerViewerFile
+  /** the frame source the `engine` made for the file */
+  source: PlayerFrameSource
+  player: PlayerViewerPlayer
+}
+
 /**
  * What a `player.viewer` `compare` gets: two files it shows and the state of the player's compare
  * controls. The viewer decides what each mode means for its format (e.g. a code viewer's diff).

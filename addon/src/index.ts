@@ -131,6 +131,8 @@ export type {
   PlayerFrameSource,
   PlayerFrameSourceInfo,
   PlayerViewerCompareProps,
+  PlayerViewerOverlayProps,
+  PlayerViewerPlayer,
   PlayerViewerComponentProps,
   PlayerViewerEngine,
   PlayerViewerFile,
