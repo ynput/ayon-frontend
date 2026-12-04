@@ -30,8 +30,30 @@ test('regex, min and max are enforced', () => {
   })
 })
 
-test('empty values are not checked: the schema has no required rule', () => {
+test('empty values only fail required', () => {
   expect(errorsFor(fields, { code: '', count: NaN, ratio: NaN })).toEqual({})
+
+  const required: SimpleFormField[] = [
+    { type: 'text', name: 'code', regex: '^[a-z]+$', required: true },
+    { type: 'integer', name: 'count', required: true },
+    { type: 'select', name: 'kind', options: [{ value: 'a', label: 'A' }], required: true },
+    { type: 'multiselect', name: 'tags', options: [{ value: 'a', label: 'A' }], required: true },
+    { type: 'file', name: 'upload', required: true },
+    { type: 'boolean', name: 'confirm', required: true },
+  ]
+  expect(
+    errorsFor(required, { code: '', count: NaN, kind: null, tags: [], confirm: false }),
+  ).toEqual({
+    code: 'Required',
+    count: 'Required',
+    kind: 'Required',
+    tags: 'Required',
+    upload: 'Required',
+  })
+  expect(errorsFor(required, { code: 'ABC', count: 0, kind: 'a', tags: ['a'] })).toEqual({
+    code: 'Must match pattern ^[a-z]+$',
+    upload: 'Required',
+  })
 })
 
 test('a field a rule hides or disables is not checked', () => {
@@ -47,6 +69,19 @@ test('a field a rule hides or disables is not checked', () => {
   ]
   expect(errorsFor(withRule, { custom: false, frames: 0 })).toEqual({})
   expect(errorsFor(withRule, { custom: true, frames: 0 })).toEqual({ frames: 'Must be ≥ 1' })
+})
+
+test('a field that is read only, statically or by a rule, is not checked', () => {
+  const readOnly: SimpleFormField[] = [
+    { type: 'text', name: 'code', regex: '^[a-z]+$', read_only: true },
+    {
+      type: 'text',
+      name: 'note',
+      required: true,
+      rules: [{ when: { conditions: [] }, set: { read_only: true } }],
+    },
+  ]
+  expect(errorsFor(readOnly, { code: 'ABC', note: '' })).toEqual({})
 })
 
 test('a regex JS cannot compile does not block the form', () => {
