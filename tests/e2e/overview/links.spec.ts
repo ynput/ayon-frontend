@@ -32,7 +32,8 @@ test.describe('overview link columns', () => {
     await sh010Links.responseCaptured
     try {
       await overview.toggleSidebarFolder('sh020')
-      await expect(overview.row('comp')).toBeVisible()
+      // an interaction with the new rows gives them time to ask for their links while the first request is held
+      await overview.selectRow('comp')
     } finally {
       sh010Links.release()
     }

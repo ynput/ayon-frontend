@@ -225,7 +225,9 @@ test.describe('viewer', () => {
         taskId: task.id,
       })
       await api.uploadReviewable(projectName, v1.id, MEDIA.stillImage.path)
-      await api.setWorkingViewSettings('versions', projectName, { showGrid: false })
+      if (pageName === 'products') {
+        await api.setWorkingViewSettings('versions', projectName, { showGrid: false })
+      }
       const overview = new OverviewPage(page)
       const products = new ProductsPage(page)
       const cell = (column: string) =>
