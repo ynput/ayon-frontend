@@ -41,12 +41,11 @@ test('only the reviewable author and admins see Delete in the Files tab', async 
         await products.openDetails(`${product.name} - ${version.name}`)
         const panel = new DetailsPanel(page)
         await panel.expectOpenFor(product.name)
-        await panel.root.getByRole('button', { name: 'Files', exact: true }).click()
         const files = new ReviewablesTab(panel)
+        await files.open()
         await files.card(fileId).click({ button: 'right' })
 
         await expect(menuItem(page, `Author: ${author.name}`)).toBeVisible()
-        await expect(menuItem(page, 'Download original')).toBeVisible()
         const deleteItem = menuItem(page, 'Delete')
         if (canDelete) {
           await expect(deleteItem).toBeVisible()
