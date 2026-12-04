@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 // Third-party libraries
 import { ExpandedState } from '@tanstack/react-table'
-import { OverviewSettings } from '@shared/api'
+import { OverviewSettings, type OperationResponseModel } from '@shared/api'
 
 // Shared components and hooks
 import { useSessionStorage, useGetEntityGroups } from '@shared/hooks'
@@ -258,6 +258,40 @@ export const ProjectOverviewProvider = ({
     sliceFilters: slicerFolderFilters,
   })
 
+  // Folders the user creates stay visible while the filters they were created under are applied,
+  // even if no task in them matches yet
+  const createdUnderKey = JSON.stringify([
+    projectName,
+    combinedTaskFilter.filterString,
+    combinedTaskFilter.search,
+    combinedFolderFilter.filterString,
+    combinedFolderFilter.search,
+  ])
+  const [createdFolders, setCreatedFolders] = useState({
+    key: createdUnderKey,
+    generation: 0,
+    ids: [] as string[],
+  })
+  // a new generation starts when the filters change: folders created, or still being created, under
+  // the previous ones are forgotten, so going back to the same filters doesn't bring them back
+  if (createdFolders.key !== createdUnderKey) {
+    setCreatedFolders({ key: createdUnderKey, generation: createdFolders.generation + 1, ids: [] })
+  }
+  const keepFolderIds = createdFolders.key === createdUnderKey ? createdFolders.ids : undefined
+  const { generation } = createdFolders
+  const onEntitiesCreated = useCallback(
+    (ops: OperationResponseModel[]) => {
+      const ids = ops.flatMap((op) =>
+        op.entityType === 'folder' && op.entityId ? [op.entityId] : [],
+      )
+      if (!ids.length) return
+      setCreatedFolders((prev) =>
+        prev.generation === generation ? { ...prev, ids: [...prev.ids, ...ids] } : prev,
+      )
+    },
+    [generation],
+  )
+
   // Use the shared hook to handle filter logic (for backward compatibility)
   const queryFiltersResult = useQueryFilters({
     queryFilters,
@@ -441,6 +475,7 @@ export const ProjectOverviewProvider = ({
       filterString: combinedFolderFilter.filterString,
       search: combinedFolderFilter.search,
     },
+    keepFolderIds,
     expanded,
     sorting: sorting,
     groupBy: viewGroupByObj,
@@ -495,6 +530,7 @@ export const ProjectOverviewProvider = ({
         folderStatsError,
         taskStatsError,
         taskGroups,
+        onEntitiesCreated,
         // Separate task and folder filters
         taskFilters: {
           filter: combinedTaskFilter.filter,

@@ -85,6 +85,40 @@ test.describe('overview filters', () => {
     await expect.poll(savedFilter(api, projectName)).toEqual([])
   })
 
+  test('folders created under a task filter stay visible', async ({ page, api, projectName }) => {
+    await createShot(api, projectName, [['anim', 'Animation', 'In progress']])
+    await api.setWorkingViewSettings('overview', projectName, {
+      filter: {
+        operator: 'and',
+        conditions: [{ key: 'task_status', value: ['In progress'], operator: 'in' }],
+      },
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await expect(overview.row('sh010')).toBeVisible()
+    await expect(overview.row('props')).toBeHidden()
+
+    await overview.createFolder({ label: 'newset' })
+
+    await expect(overview.row('newset')).toBeVisible()
+    await expect(overview.nameCell('newset')).toHaveClass(/selected/)
+
+    // the new folder is selected, so it becomes the parent
+    await overview.createFolder({ label: 'newchild' })
+
+    await overview.expand('newset')
+    await expect(overview.row('newchild')).toBeVisible()
+    await expect(overview.row('newset')).toBeVisible()
+    await expect(overview.row('props')).toBeHidden()
+
+    // once the filters change, they are filtered like any other folder, also after going back
+    await overview.addFilter('Task', 'Task Type', 'Animation')
+    await expect(overview.row('newset')).toBeHidden()
+    await overview.removeFilter('Task Type')
+    await expect(overview.row('sh010')).toBeVisible()
+    await expect(overview.row('newset')).toBeHidden()
+  })
+
   test('selecting a folder in the hierarchy sidebar shows only its content', async ({
     page,
     api,
