@@ -51,6 +51,64 @@ test.describe('addon settings', () => {
     await expectRowSelection([other], [selected])
   })
 
+  test('selecting addons does not break the hooks of the settings search header', async ({
+    page,
+    api,
+  }) => {
+    // React only checks hooks and logs these warnings in a development build
+    test.skip(!process.env.TEST_DEV_SERVER, 'needs the vite dev server (TEST_DEV_SERVER=1)')
+    const hookWarnings: string[] = []
+    page.on('console', (msg) => {
+      const text = msg.text()
+      if (
+        /Expected static flag was missing|change in the order of Hooks|Rendered (more|fewer) hooks/.test(
+          text,
+        )
+      )
+        hookWarnings.push(text)
+    })
+
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const titles = await list
+      .locator('tbody tr td:first-child')
+      .evaluateAll((tds) => tds.map((td) => td.textContent!.trim()))
+    test.skip(titles.length < 2, 'the production bundle needs two addons with settings')
+    const [firstTitle, otherTitle] = titles
+    const addonRow = (title: string) =>
+      list.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) })
+    const search = page.getByPlaceholder('Search and filter settings')
+
+    // no addon selected: the header is hidden; selecting one shows it
+    await expect(search).toBeHidden()
+    await addonRow(firstTitle).click()
+    await expect(search).toBeVisible()
+
+    // staging without the selected addon empties the selection, which hides the header again;
+    // it is served from the production list, so the test needs no staging bundle
+    const { addons } = await api.get('/api/addons')
+    const firstName = addons.find((a: any) => a.title === firstTitle).name
+    await page.route(
+      (url) => url.pathname === '/api/settings' && url.searchParams.get('variant') === 'staging',
+      async (route) => {
+        const url = new URL(route.request().url())
+        url.searchParams.set('variant', 'production')
+        const response = await route.fetch({ url: url.toString() })
+        const data = await response.json()
+        data.addons = data.addons.filter((a: any) => a.name !== firstName)
+        await route.fulfill({ response, json: data })
+      },
+    )
+    await page.getByRole('button', { name: 'Staging', exact: true }).click()
+    await expect(page.getByText('Select an addon to edit its settings')).toBeVisible()
+    await expect(search).toBeHidden()
+
+    await addonRow(otherTitle).click()
+    await expect(search).toBeVisible()
+    expect(hookWarnings).toEqual([])
+  })
+
   test('the changes panel shows the whole revert button of an unsaved change', async ({ page }) => {
     await page.goto('/settings/studio')
     const list = page.locator('.addon-list-table')
