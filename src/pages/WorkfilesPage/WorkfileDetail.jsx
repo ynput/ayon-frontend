@@ -36,7 +36,7 @@ const WorkfileDetail = ({ style }) => {
   // the server resolves a site's roots for the site's platform, so the path is for that platform
   const site = ayonClient.settings?.sites?.find((s) => s.id === selectedSite)
   const platform = site?.platform || getCurrentPlatform()
-  const { data: rootsData = {} } = useGetSiteRootsQuery({
+  const { currentData: rootsData = {} } = useGetSiteRootsQuery({
     projectName,
     siteId: selectedSite,
     platform,

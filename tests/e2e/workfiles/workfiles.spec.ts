@@ -55,7 +55,8 @@ test.describe('workfiles', () => {
         },
       ],
     }))
-    const site = uniqueName('site')
+    // site ids allow only lowercase letters, digits and dashes
+    const site = uniqueName('site').toLowerCase().replace(/_/g, '-')
     await api.registerSite(site, 'windows')
     try {
       const workfiles = new WorkfilesPage(page)
