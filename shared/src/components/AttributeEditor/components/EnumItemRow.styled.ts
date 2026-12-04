@@ -17,8 +17,11 @@ export const EnumItemRow = styled.div`
   img {
     width: 20px;
     height: 20px;
-    border-radius: 50%;
     object-fit: cover;
+
+    &.round {
+      border-radius: 50%;
+    }
   }
 
   .icon-slot {

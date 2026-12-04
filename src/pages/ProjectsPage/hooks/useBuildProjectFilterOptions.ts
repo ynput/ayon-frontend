@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useGetAttributeListQuery } from '@shared/api'
 import { usePowerpack } from '@shared/context'
-import { getAttributeIcon } from '@shared/util'
+import { getAttributeIcon, getEnumIconName } from '@shared/util'
 import { generateDateOptions } from '@shared/components/SearchFilter/filterDates'
 
 // Minimal option shape matching what SearchFilter expects
@@ -90,8 +90,8 @@ export const useBuildProjectFilterOptions = (): ProjectFilterOption[] => {
         values = attr.data.enum.map((e) => ({
           id: String(e.value),
           label: String(e.label ?? e.value),
-          icon: (e as any).icon ?? null,
-          color: (e as any).color ?? null,
+          icon: getEnumIconName(e.icon) ?? null,
+          color: e.color ?? null,
         }))
       } else if (attr.data.type === 'boolean') {
         values = [

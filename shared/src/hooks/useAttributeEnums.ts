@@ -79,7 +79,10 @@ export const useAttributeEnums = <T extends EnumAttributeLike>(
         ...attribute,
         enumIsLoading: false,
         enumError: state.error ? getEnumErrorText(state.error) : undefined,
-        data: { ...attribute.data, enum: normalizeEnumItems(state.items) },
+        data: {
+          ...attribute.data,
+          enum: normalizeEnumItems(state.items, attribute.data?.enumResolver),
+        },
       }
     })
   }, [attributes, keyByName, data, isError])

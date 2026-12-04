@@ -25,20 +25,61 @@ export const sortKeysDeep = (value: unknown): unknown => {
 }
 
 // Addon icons arrive as templates ("{addon_url}/icons/x.png") that only /api/actions expands
-const isUnresolvedTemplate = (icon?: string) => !!icon && icon.includes('{')
+const isUnresolvedTemplate = (icon?: string | null) => !!icon && icon.includes('{')
 
-// Resolvers may return an IconModel where widgets expect an icon name or url
-export const getEnumItemIcon = (icon: EnumItem['icon']): string | undefined => {
+// FE only: `shape` is set where the source is known to be people (users resolver, assignees)
+export type EnumIconModel = IconModel & { shape?: 'circle' }
+
+export type EnumIconVisual =
+  | { kind: 'image'; src: string; round: boolean }
+  | { kind: 'icon'; name: string; color?: string }
+
+const isImageUrl = (icon: string) => /^(\/|\.\/|\.\.\/|https?:\/\/)/.test(icon)
+
+export const getEnumIconVisual = (icon: EnumItem['icon']): EnumIconVisual | undefined => {
   if (!icon) return undefined
-  if (typeof icon === 'string') return isUnresolvedTemplate(icon) ? undefined : icon
-  const model = icon as IconModel
-  if (model.type !== 'url') return model.name
-  return isUnresolvedTemplate(model.url) ? undefined : model.url
+  if (typeof icon === 'string') {
+    if (isUnresolvedTemplate(icon)) return undefined
+    // fallback for plain strings: icon names, unless one is an image url
+    if (!isImageUrl(icon)) return { kind: 'icon', name: icon }
+    return { kind: 'image', src: icon, round: icon.includes('avatar') }
+  }
+  const model = icon as EnumIconModel
+  if (model.type !== 'url') {
+    return model.name
+      ? { kind: 'icon', name: model.name, color: model.color ?? undefined }
+      : undefined
+  }
+  if (!model.url || isUnresolvedTemplate(model.url)) return undefined
+  return { kind: 'image', src: model.url, round: model.shape === 'circle' }
 }
 
-// Resolvers may return an IconModel where widgets expect a plain icon string
-export const normalizeEnumItems = <T extends { icon?: EnumItem['icon'] }>(items: T[]): T[] =>
-  items.map((item) => ({ ...item, icon: getEnumItemIcon(item.icon) }))
+// For string-only props (icon names); images have no name
+export const getEnumIconName = (icon: EnumItem['icon']): string | undefined => {
+  const visual = getEnumIconVisual(icon)
+  return visual?.kind === 'icon' ? visual.name : undefined
+}
+
+export const userAvatarIcon = (name: string): EnumIconModel => ({
+  type: 'url',
+  url: `/api/users/${encodeURIComponent(name)}/avatar`,
+  shape: 'circle',
+})
+
+// users resolver images are avatars
+const AVATAR_RESOLVERS = ['users']
+
+export const normalizeEnumItems = <T extends { icon?: EnumItem['icon'] }>(
+  items: T[],
+  resolver?: string | null,
+): T[] => {
+  if (!resolver || !AVATAR_RESOLVERS.includes(resolver)) return items
+  return items.map((item) =>
+    item.icon && typeof item.icon === 'object' && item.icon.type === 'url'
+      ? { ...item, icon: { ...item.icon, shape: 'circle' } as EnumIconModel }
+      : item,
+  )
+}
 
 export const getEnumErrorText = (message?: string): string =>
   message ? `Could not load options: ${message}` : 'Could not load options'
@@ -46,9 +87,6 @@ export const getEnumErrorText = (message?: string): string =>
 // Dropdown renders its error through CSS `content: '...'`, where quotes and backslashes break out
 export const toDropdownErrorText = (text?: string): string | undefined =>
   text?.replace(/'/g, '’').replace(/[\\\n]/g, ' ')
-
-export const isEnumIconImage = (icon?: string): boolean =>
-  !!icon && /^(\/|\.\/|\.\.\/|https?:\/\/)/.test(icon)
 
 type HideableEnumItem = { value: string | number | boolean; hidden?: boolean }
 

@@ -9,6 +9,7 @@ import { useGetAttributeListQuery } from '@shared/api'
 import type { AttributeModel, EnumItem } from '@shared/api'
 import { formatUTCDate } from '@shared/util/formatUTCDate'
 import { DATE_FORMAT } from '@shared/util/formatDate'
+import { getEnumIconVisual } from '@shared/util/attributeEnum'
 import { markdownToPlainText } from '@shared/components/MarkdownEditor/markdown/plainText'
 
 type FieldDisplayValue = {
@@ -20,8 +21,9 @@ type FieldDisplayValue = {
 }
 
 const getEnumDisplay = (item: EnumItem): FieldDisplayValue => {
-  const icon = typeof item.icon === 'string' ? item.icon : item.icon?.name
-  const color = item.color ?? (typeof item.icon === 'object' ? item.icon?.color : undefined)
+  const visual = getEnumIconVisual(item.icon)
+  const icon = visual?.kind === 'icon' ? visual.name : undefined
+  const color = item.color ?? (visual?.kind === 'icon' ? visual.color : undefined)
   return { name: item.label, icon, color }
 }
 

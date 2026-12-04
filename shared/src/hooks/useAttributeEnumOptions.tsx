@@ -60,7 +60,7 @@ export const useFetchAttributeEnumOptions = (): FetchAttributeEnumOptions => {
           true,
         ).unwrap()
         if (result.error) throw new Error(result.error)
-        return normalizeEnumItems(result.items)
+        return normalizeEnumItems(result.items, data.enumResolver)
       } catch (error) {
         throw toEnumRequestError(error)
       }
@@ -116,7 +116,7 @@ export const useAttributeEnumOptions = (
   const options = useMemo(() => {
     if (!resolver) return data?.enum || EMPTY_OPTIONS
     if (!resolved) return EMPTY_OPTIONS
-    return normalizeEnumItems(resolved.items)
+    return normalizeEnumItems(resolved.items, resolver)
   }, [resolver, resolved, data?.enum])
 
   const isError = !!resolver && !isFetching && (isRequestError || !!resolved?.error)
