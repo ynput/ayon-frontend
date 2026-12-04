@@ -18,6 +18,8 @@ import {
 import { provideHost } from '../../addon/src/hostBridge'
 import { runContribution } from '../../addon/src/pieces'
 import { readContractPreviews, readContractSlots } from '../../addon-dev/src/contractSlots'
+import { sidebarGroupFindings } from '../../addon-dev/src/check'
+import * as checkEntry from '../../addon/src/check'
 import { loadManifests } from '../../shared/src/context/remote-modules/loadManifests'
 import { useSlotMenuItems } from '../../addon/src/SlotOutlet'
 import { manifestSnippet } from '../../addon-dev/shell/src/places'
@@ -707,4 +709,66 @@ test('the CLI finds the slots of the contract packages among the dependencies', 
   expect(problems).toEqual([
     { reason: 'broken: its slots failed to load: ./slots.js does not export a "slots" list' },
   ])
+})
+
+test("check reads the contract packages' sidebar groups, also of a contract without slots", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'addon-contract-'))
+  try {
+    const install = (name: string, files: Record<string, string>) => {
+      const dir = path.join(root, 'node_modules', name)
+      mkdirSync(dir, { recursive: true })
+      const pkg = { name, type: 'module', ayonAddon: { slots: './slots.js' } }
+      writeFileSync(path.join(dir, 'package.json'), JSON.stringify(pkg))
+      Object.entries(files).forEach(([file, text]) => writeFileSync(path.join(dir, file), text))
+    }
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ dependencies: { planner: '1', odd: '1' } }))
+    install('planner', {
+      'slots.js': `export const slots = []\nexport const sidebarGroups = [{ id: 'planner', title: 'Planner' }]`,
+    })
+    install('odd', { 'slots.js': `export const slots = []\nexport const sidebarGroups = 'planner'` })
+
+    const { slots, sidebarGroups, problems } = await readContractSlots(root)
+    expect(slots).toEqual([])
+    expect(sidebarGroups).toEqual([{ id: 'planner', title: 'Planner', package: 'planner' }])
+    expect(problems).toEqual([{ reason: 'odd: "sidebarGroups" in ./slots.js is not a list' }])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('check notes pages without a group or with an unknown one, and groups without an icon', () => {
+  const addon = { name: 'budget', version: '1.0.0', remote: 'check' }
+  const manifest = {
+    sidebarGroups: [
+      { id: 'budget', title: 'Budget' },
+      { id: 'planner', title: 'Not mine' },
+    ],
+  }
+  const pages = [
+    { slot: 'studio.page', id: 'costs', group: 'budget' },
+    { slot: 'studio.page', id: 'capacity', group: 'planner' },
+    { slot: 'project.page', id: 'budget', group: 'overview' },
+    { slot: 'project.page', id: 'invoices' },
+    { slot: 'project.page', id: 'typo', group: 'timetracker' },
+    { slot: 'project.page', id: 'bad', group: 'not a group!' },
+    { slot: 'header.item', id: 'timer' },
+  ]
+  const result = sidebarGroupFindings(checkEntry, addon, manifest, pages, [{ id: 'planner' }])
+  const own = "the page gets an item of its own, with the extension icon in the sidebar's last section"
+  expect(result.declares).toEqual([{ id: 'budget', title: 'Budget' }])
+  expect(result.problems).toEqual([
+    {
+      id: 'planner',
+      reason:
+        'sidebar group: only addon "planner" can declare it: groups of addon "budget" are "budget" and "budget/<name>"',
+    },
+  ])
+  expect(result.notes.map(({ id, reason }) => `${id}: ${reason}`)).toEqual([
+    'budget: sidebar group without an icon: its item shows the extension icon',
+    `invoices: no sidebar group: ${own}`,
+    `typo: sidebar group "timetracker" is neither this addon's nor in an installed contract package: without it, ${own}`,
+    `bad: "not a group!" is not a sidebar group id ("overview", "schedule", "<addon>" or "<addon>/<name>"): ${own}`,
+  ])
+  // an SDK from before sidebar groups: nothing to say
+  expect(sidebarGroupFindings({}, addon, manifest, pages, [])).toEqual({ declares: [], problems: [], notes: [] })
 })

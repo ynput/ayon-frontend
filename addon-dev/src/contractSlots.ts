@@ -1,7 +1,8 @@
 // Slots of other addons: their contract packages (@ynput/ayon-addon-<addon>) mark themselves in
 // their package.json with `"ayonAddon": { "slots": "./slots.js", "previews": "./previews.js" }`.
-// `slots` is a plain JS module that exports the declarations as `slots`; `previews` (optional) one
-// that exports `previews`, the scenes the dev shell renders the slots in (contractPreviews.ts).
+// `slots` is a plain JS module that exports the declarations as `slots` (`[]` when the addon has
+// none) and, optionally, its sidebar groups as `sidebarGroups`; `previews` (optional) one that
+// exports `previews`, the scenes the dev shell renders the slots in (contractPreviews.ts).
 // `check` and `slots` read those of the addon's own dependencies, the dev shell imports them.
 import { readFileSync, realpathSync } from 'fs'
 import { createRequire } from 'module'
@@ -23,8 +24,17 @@ export interface ContractSlot {
   package: string
 }
 
+/** A sidebar group of another addon, from its contract package: pages can join it. */
+export interface ContractSidebarGroup {
+  id: string
+  title?: string
+  /** the contract package it comes from */
+  package: string
+}
+
 export interface ContractSlots {
   slots: ContractSlot[]
+  sidebarGroups: ContractSidebarGroup[]
   problems: { reason: string }[]
 }
 
@@ -112,7 +122,7 @@ export const contractsCode = (root: string, addonName: string) => {
 
 export const readContractSlots = async (root: string): Promise<ContractSlots> => {
   const found = findContractPackages(root)
-  const result: ContractSlots = { slots: [], problems: [...found.problems] }
+  const result: ContractSlots = { slots: [], sidebarGroups: [], problems: [...found.problems] }
 
   for (const contract of found.packages) {
     if (!contract.slots) continue
@@ -122,6 +132,16 @@ export const readContractSlots = async (root: string): Promise<ContractSlots> =>
         throw new Error(`${contract.entries.slots} does not export a "slots" list`)
       }
       result.slots.push(...module.slots.map((slot: ContractSlot) => ({ ...slot, package: contract.name })))
+      const groups: unknown = module.sidebarGroups
+      if (groups !== undefined && !Array.isArray(groups)) {
+        result.problems.push({ reason: `${contract.name}: "sidebarGroups" in ${contract.entries.slots} is not a list` })
+      } else {
+        for (const group of (groups || []) as { id?: unknown; title?: string }[]) {
+          if (typeof group?.id === 'string') {
+            result.sidebarGroups.push({ id: group.id, title: group.title, package: contract.name })
+          }
+        }
+      }
     } catch (error) {
       result.problems.push({
         reason: `${contract.name}: its slots failed to load: ${(error as Error).message}`,

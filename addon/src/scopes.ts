@@ -1,6 +1,7 @@
 // Building blocks of slot contexts, so a field means the same in every slot that has it.
 // Every slot's code gets `user`; slots about a project `projectName`; slots about entities
 // `entities` (EntityRef). The shape is described once in the generated AGENTS.md.
+import type { SidebarGroupId } from './sidebarGroups'
 
 /** The signed-in user, as addons see it: in every slot's context (`user`) and from `useUser`. */
 export interface AddonUser {
@@ -211,6 +212,15 @@ export interface PageMeta {
    * be the page's own: one AYON or another page already uses is not shown.
    */
   viewType?: string
+  /**
+   * The sidebar item the page is a tab of: a group an addon declares (`sidebarGroups` in its
+   * manifest), its own or another addon's, or one of AYON's: `overview` (Overview in a project, My
+   * work on Home) and `schedule` (Schedule in a project). A group's tabs are its addon's pages in
+   * manifest order, then other addons' in the order they load. Without a group, or with one no
+   * addon declares, the page gets an item of its own: its title, the `extension` icon, in the
+   * sidebar's last section.
+   */
+  group?: SidebarGroupId
 }
 
 /** Description of a `project.page` contribution: a page, and what the host adds around it. */

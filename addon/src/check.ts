@@ -14,6 +14,19 @@ export type {
   SkippedContribution,
   SkippedDeclaration,
 } from './validate'
+export {
+  BUILT_IN_SIDEBAR_GROUPS,
+  checkSidebarGroups,
+  formatSkippedSidebarGroup,
+  sidebarGroupOwner,
+  unresolvedSidebarGroup,
+} from './sidebarGroups'
+export type {
+  DeclaredSidebarGroup,
+  SidebarGroup,
+  SidebarGroupCheck,
+  SkippedSidebarGroup,
+} from './sidebarGroups'
 export { EXPOSURE, EXPOSURE_RANGE } from './exposure'
 export { SLOTS } from './slots'
 export type { SlotDeclaration, SlotDefinition, SlotExample } from './slots'

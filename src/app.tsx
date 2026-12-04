@@ -31,6 +31,7 @@ import Favicon from '@components/Favicon/Favicon'
 import { ConfirmDialog } from 'primereact/confirmdialog'
 import { toast } from 'react-toastify'
 import TrialBanner from '@components/TrialBanner/TrialBanner'
+import { NavArrangementHost } from '@containers/Navigation/NavArrangement'
 
 // context
 import {
@@ -96,6 +97,7 @@ import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompletePro
 import { goToFrame, openViewer } from '@state/viewer'
 import { onCommentImageOpen } from '@state/context'
 import AppRoutes from './containers/AppRoutes'
+import { NavRail } from '@containers/Navigation'
 import type { DetailsPanelProviderProps } from '@shared/context'
 import { ImportDialogProvider } from '@containers/ImportDialog/context/ImportDialogProvider'
 import ImportDialog from '@containers/ImportDialog/ImportDialog'
@@ -288,7 +290,6 @@ const App = () => {
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
                                                     <ShareDialog />
                                                     <ViewerDialog />
                                                     <ConfirmDialog />
@@ -296,7 +297,17 @@ const App = () => {
                                                     <FileUploadPreviewContainer />
                                                     <ReleaseInstallerDialog />
                                                     <CompleteProfilePrompt />
-                                                    <AppRoutes />
+                                                    <NavArrangementHost>
+                                                      <div className="app-body">
+                                                        <NavRail />
+                                                        <div className="app-main">
+                                                          <Header />
+                                                          <div className="app-page">
+                                                            <AppRoutes />
+                                                          </div>
+                                                        </div>
+                                                      </div>
+                                                    </NavArrangementHost>
                                                     <DetailsPanelFloating />
                                                     <PowerpackDialog />
                                                     <AppRemoteLoader />
