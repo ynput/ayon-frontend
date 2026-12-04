@@ -82,7 +82,8 @@ const ReviewablesList: FC<ReviewablesListProps> = ({
   // are we currently looking at review? (is it selected in the viewer)
   const reviewableIds = viewer?.reviewableIds || []
   const userName = user.name
-  const currentIsUser = user.data?.isUser
+  // not user.data.isUser: only the web UI's own user store sets it, addons such as Review pass the user from the API
+  const canDeleteAnyReviewable = !!(user.data?.isAdmin || user.data?.isManager)
 
   // either null or the reviewable id we are editing
   const [editActivityId, setEditActivityId] = useState<null | string>(null)
@@ -245,7 +246,7 @@ const ReviewablesList: FC<ReviewablesListProps> = ({
       },
     ]
 
-    if (userName === reviewable.author.name || !currentIsUser) {
+    if (userName === reviewable.author.name || canDeleteAnyReviewable) {
       items.push({
         label: 'Delete',
         icon: 'delete',
