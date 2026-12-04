@@ -14,6 +14,7 @@ import ViewerSidebarProviders from './ViewerSidebarProviders'
 import { ViewerCloseContext } from './ViewerCloseContextInstance'
 import useViewerPlayerPlugins, { type UseViewerPlayerPlugins } from './useViewerPlayerPlugins'
 import { isPlayable, versionClip } from './viewerClips'
+import useViewerEngines from './useViewerEngines'
 import * as Styled from './Viewer.styled'
 
 // shared
@@ -158,13 +159,18 @@ const ViewerBody = ({
     if (lastVersion) dispatch(updateSelection({ versionIds: [lastVersion.id] }))
   }, [isTimeline, selectedVersion, isFetchingReviewables, versionsAndReviewables, dispatch])
 
+  // addons' viewers for other formats (PDF, audio, text, ...)
+  const viewers = useViewerEngines()
+
   // no reviewable picked (or not one of the version's): show the first playable one
   useEffect(() => {
-    if (!selectedVersion || isFetchingReviewables) return
-    const playable = selectedVersion.reviewables?.filter(isPlayable) ?? []
+    if (!selectedVersion || isFetchingReviewables || viewers.isLoading) return
+    const playable =
+      selectedVersion.reviewables?.filter((reviewable) => isPlayable(reviewable, viewers.engines)) ??
+      []
     if (playable.some((r) => r.fileId === reviewableIds[0])) return
     if (playable[0]) dispatch(updateSelection({ reviewableIds: [playable[0].fileId] }))
-  }, [selectedVersion, reviewableIds, isFetchingReviewables, dispatch])
+  }, [selectedVersion, reviewableIds, isFetchingReviewables, viewers.isLoading, viewers.engines, dispatch])
 
   // ---- several versions: a timeline ----
   const { data: timelineData = [], isFetching: isFetchingTimeline } = useGetViewerReviewablesQuery(
@@ -198,6 +204,7 @@ const ViewerBody = ({
         0,
         reviewableIds[0],
         detailsById.get(selectedVersion.id) ?? details[0],
+        viewers.engines,
       )
       return clip ? [clip] : []
     }
@@ -210,7 +217,14 @@ const ViewerBody = ({
       const version = versions.get(id)
       const clip =
         version &&
-        versionClip(projectName, version, slot, timelineReviewables[id], detailsById.get(id))
+        versionClip(
+          projectName,
+          version,
+          slot,
+          timelineReviewables[id],
+          detailsById.get(id),
+          viewers.engines,
+        )
       return clip ? [clip] : []
     })
   }, [
@@ -223,6 +237,7 @@ const ViewerBody = ({
     isFetchingTimeline,
     versionIds,
     timelineReviewables,
+    viewers.engines,
   ])
   useEffect(() => {
     shownClips.current = clips
@@ -443,7 +458,7 @@ const ViewerBody = ({
   const isFetching = isTimeline ? isFetchingTimeline : isFetchingReviewables
   const noVersions = !isTimeline && !versionsAndReviewables.length && !isFetchingReviewables
 
-  if (clips.length && !isLoadingDetails) {
+  if (clips.length && !isLoadingDetails && !viewers.isLoading) {
     return (
       <Styled.Container ref={containerRef}>
         <ViewerCloseContext.Provider value={onClose}>
@@ -461,6 +476,7 @@ const ViewerBody = ({
               headerStart={headerStart}
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
               onCurrentClipChange={handleCurrentClipChange}
+              engines={viewers.engines}
             />
           </Styled.ThemeScope>
         </ViewerCloseContext.Provider>

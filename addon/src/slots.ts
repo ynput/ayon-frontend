@@ -16,6 +16,11 @@ import type {
   ViewsScope,
 } from './scopes'
 import { isReservedShortcut, parseShortcut } from './shortcuts'
+import type {
+  PlayerViewerComponentProps,
+  PlayerViewerEngine,
+  PlayerViewerMeta,
+} from './playerViewer'
 
 // The slots: places in the AYON web UI that addons contribute to.
 // SlotMap is the single source of truth. Each entry has the slot's version, the description the
@@ -295,6 +300,22 @@ export interface SlotMap {
     meta: AppServiceMeta
     context: AppServiceContext
     pieces: { component: Loader<ComponentType<SlotProps<'app.service'>>> }
+  }
+  /**
+   * A viewer for a file format, in AYON's player: the version viewer and Review. The player picks
+   * one per reviewable by its content type (`mimetypes`) or extension (`extensions`). Set exactly
+   * one piece: `engine` draws the file as frames the player plays, annotates, compares and syncs
+   * like a video (PDF pages, an audio waveform); `component` draws it in its own view (text, a 3D
+   * viewer), one frame long: comments and sync work, annotations and comparison don't. It loads
+   * when a clip with a matching file is first shown.
+   */
+  'player.viewer': {
+    version: 1
+    meta: PlayerViewerMeta
+    context: Record<string, never>
+    pieces:
+      | { engine: Loader<PlayerViewerEngine>; component?: never }
+      | { component: Loader<ComponentType<PlayerViewerComponentProps>>; engine?: never }
   }
 }
 
@@ -1281,6 +1302,28 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     check: checkShortcut,
   },
   'app.service': { version: 1, required: [], pieces: ['component'] },
+  'player.viewer': {
+    version: 1,
+    required: ['label'],
+    pieces: [],
+    // `engine` (frames) or `component` (its own view): exactly one
+    optionalPieces: ['engine', 'component'],
+    optional: { when: /^(prefer|fallback)$/ },
+    check: (item) => {
+      const pieces = ['engine', 'component'].filter((piece) => item[piece] !== undefined)
+      if (pieces.length !== 1)
+        return `set exactly one of engine, component (it has ${pieces.join(', ') || 'none'})`
+      const list = (field: string) =>
+        item[field] === undefined ||
+        (Array.isArray(item[field]) &&
+          (item[field] as unknown[]).every((value) => typeof value === 'string'))
+      if (!list('mimetypes')) return 'mimetypes must be a list of content types'
+      if (!list('extensions')) return 'extensions must be a list of file extensions'
+      if (!(item.mimetypes as string[] | undefined)?.length && !(item.extensions as string[] | undefined)?.length)
+        return 'set mimetypes or extensions: the files it shows'
+      return undefined
+    },
+  },
   'userDetails.section': {
     version: 1,
     required: ['title'],

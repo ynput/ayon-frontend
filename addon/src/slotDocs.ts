@@ -93,6 +93,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "a key pressed in a cell of the project tables or the slicer, project list, lists and versions tables",
     loads: 'key press',
   },
+  'player.viewer': {
+    helper: 'playerViewer',
+    where: "AYON's player (version viewer, Review): shows the file formats it lists",
+    loads: 'first shown',
+  },
   'app.service': {
     helper: 'appService',
     where: "nowhere: code with no UI, mounted once while AYON is open",

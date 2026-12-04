@@ -127,6 +127,14 @@ export { useSlot } from './useSlot'
 export { EXPOSURE } from './exposure'
 export { useContributions } from './registry'
 export type { ContributionsResult } from './registry'
+export type {
+  PlayerFrameSource,
+  PlayerFrameSourceInfo,
+  PlayerViewerComponentProps,
+  PlayerViewerEngine,
+  PlayerViewerFile,
+  PlayerViewerMeta,
+} from './playerViewer'
 export { ContributionView, ContributionErrorBoundary } from './ContributionView'
 export type { ContributionViewProps } from './ContributionView'
 export { activateContribution, prefetchPiece, runContribution } from './pieces'

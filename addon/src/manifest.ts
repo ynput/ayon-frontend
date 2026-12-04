@@ -30,4 +30,5 @@ export {
   tableShortcut,
   userDetailsMenuItem,
   userDetailsSection,
+  playerViewer,
 } from './slotHelpers'

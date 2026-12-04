@@ -97,6 +97,13 @@ export const tableShortcut = (shortcut: ContributionFields<'table.shortcut'>) =>
 export const appService = (service: ContributionFields<'app.service'>) =>
   contribute('app.service', service)
 
+/**
+ * A viewer for a file format in AYON's player (version viewer, Review): `engine` (frames) or
+ * `component` (its own view), for the `mimetypes` or `extensions` it lists.
+ */
+export const playerViewer = (viewer: ContributionFields<'player.viewer'>) =>
+  contribute('player.viewer', viewer)
+
 /** A section in the user details panel (Settings → Users), for the selected users. */
 export const userDetailsSection = (section: ContributionFields<'userDetails.section'>) =>
   contribute('userDetails.section', section)

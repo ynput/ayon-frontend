@@ -40,6 +40,8 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'addonSettings.tab': { label: 'Example tab', icon, component: exampleView },
   'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
+  // matches no real file: a viewer only shows in the player, for its formats
+  'player.viewer': { label: 'Example viewer', extensions: ['ayon-example'], component: exampleView },
 }
 
 /** What a slot's example is filled in from: the parts of its definition or declaration it needs. */
