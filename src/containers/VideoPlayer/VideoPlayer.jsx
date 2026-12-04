@@ -14,6 +14,7 @@ import useVideoPlayback from './hooks/useVideoPlayback'
 import useVideoSeeking from './hooks/useVideoSeeking'
 import useVideoSourceTransition from './hooks/useVideoSourceTransition'
 import useVideoDimensions from './hooks/useVideoDimensions'
+import { frameToTime } from './utils/frameTime'
 
 import './utils/videoFrameCallbackPolyfill'
 
@@ -185,7 +186,8 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
       setIsPlaying(false)
     }
     if (videoRef.current?.duration < currentTime) {
-      const lastFrameTime = Math.max(0, videoRef.current.duration - 1 / frameRate)
+      const lastFrame = Math.max(0, Math.round(videoRef.current.duration * frameRate) - 1)
+      const lastFrameTime = frameToTime(lastFrame, frameRate)
       setCurrentTime(lastFrameTime)
       initialPosition.current = lastFrameTime
     }
