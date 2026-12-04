@@ -250,6 +250,9 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     return <span style={resolveActiveOpacity}>{taskType}</span>
   }
 
+  // every hook runs before the early return below, or React fails with error #300
+  const tableData = useTableLoadingData(tasksData, isFetching, 6)
+
   if (isError) {
     toast.error(`Unable to load tasks.`)
     return <>Error</>
@@ -270,8 +273,6 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     // remove paring
     dispatch(setPairing([]))
   }
-
-  const tableData = useTableLoadingData(tasksData, isFetching, 6)
 
   const noTasks = !isFetching && tasksData.length === 0
   // rows only indent for the expander when tasks are grouped (same name in several folders)
