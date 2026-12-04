@@ -36,6 +36,16 @@ export class SearchFilterBar {
     await this.page.keyboard.press('Enter')
   }
 
+  /** keeps the typed text as the value, where Enter would pick the first option it matches */
+  async addTypedText(scope: string, field: string, text: string) {
+    await this.open()
+    await this.option(scope).click()
+    await this.option(field).click()
+    await this.root.locator('input:focus').fill(text)
+    // FLAG: the typed text row is only named by the text itself, which the options can contain too
+    await this.root.locator('li#search').click()
+  }
+
   // FLAG: filter chips have no role or accessible name, so they are found by their CSS class.
   // A full bar shows chips as icons only, without the label: their tooltip still names it.
   chip(label: string): Locator {

@@ -60,6 +60,49 @@ test.describe('overview filters', () => {
     ])
   })
 
+  test('typed text in an enum filter matches the labels of its items', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, priority] of [
+      ['anim', 'urgent'],
+      ['comp', 'low'],
+    ]) {
+      await api.createTask(projectName, {
+        folderId: folder.id,
+        name,
+        taskType: 'Animation',
+        attrib: { priority },
+      })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    await overview.filters.addTypedText('Task', 'Priority', 'rush')
+
+    await overview.expand('sh010')
+    await expect(overview.row('anim')).toBeVisible()
+    await expect(overview.row('comp')).toBeHidden()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+    await expect
+      .poll(savedFilter(api, projectName))
+      .toEqual([{ key: 'task_attrib.priority', value: ['urgent'], operator: 'in' }])
+
+    await page.reload()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+  })
+
   test('removing a filter shows all rows again', async ({ page, api, projectName }) => {
     await createShot(api, projectName, [
       ['anim', 'Animation', 'In progress'],
