@@ -65,6 +65,11 @@ const sanitizeServiceName = (name) => {
   return sanitized
 }
 
+// The settings variant goes to services in two variables: ayon_api reads
+// AYON_DEFAULT_SETTINGS_VARIANT, the AYON launcher uses staging only with AYON_USE_STAGING=1
+const VARIANT_ENV_KEY = 'AYON_DEFAULT_SETTINGS_VARIANT'
+const STAGING_ENV_KEY = 'AYON_USE_STAGING'
+
 // Environment variables and ports defined in addon package.py
 // (docker-compose style: environment as a dict or a list of KEY=VALUE)
 const getServiceDefaults = (serviceDef) => {
@@ -90,7 +95,11 @@ const ServiceDialog = ({ onHide, editService = null }) => {
   const [selectedVersion, setSelectedVersion] = useState(null)
   const [selectedService, setSelectedService] = useState(null)
   const [selectedHost, setSelectedHost] = useState(null)
-  const [settingsVariant, setSettingsVariant] = useState('production')
+  // from the service being edited, once: the effect below runs again while addons load
+  const [settingsVariant, setSettingsVariant] = useState(() => {
+    const env = editService?.data?.env || {}
+    return env[STAGING_ENV_KEY] === '1' ? 'staging' : env[VARIANT_ENV_KEY] || 'production'
+  })
   const [storages, setStorages] = useState('')
   const [ports, setPorts] = useState('')
   const [envVars, setEnvVars] = useState('')
@@ -116,10 +125,6 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         setSelectedVersion(editService.addonVersion)
         setSelectedService(editService.service)
       }
-
-      // Set settings variant if available
-      const variant = editService.data?.env?.AYON_DEFAULT_SETTINGS_VARIANT
-      if (variant) setSettingsVariant(variant)
 
       // Set storages if available
       const volumes = editService.data?.volumes
@@ -230,9 +235,14 @@ const ServiceDialog = ({ onHide, editService = null }) => {
       }, {})
     }
 
-    // after parsing env vars so the variant is not overwritten by them
+    // after parsing env vars so the selected variant replaces the one in them
+    delete serviceConfig.env[VARIANT_ENV_KEY]
+    delete serviceConfig.env[STAGING_ENV_KEY]
     if (settingsVariant !== 'production') {
-      serviceConfig.env.AYON_DEFAULT_SETTINGS_VARIANT = settingsVariant
+      serviceConfig.env[VARIANT_ENV_KEY] = settingsVariant
+    }
+    if (settingsVariant === 'staging') {
+      serviceConfig.env[STAGING_ENV_KEY] = '1'
     }
 
     serviceConfig.registryAuth = useRegistryAuth
