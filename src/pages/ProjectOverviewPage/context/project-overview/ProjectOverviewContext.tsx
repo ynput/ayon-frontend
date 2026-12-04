@@ -271,6 +271,10 @@ export const ProjectOverviewProvider = ({
     key: '',
     ids: [],
   })
+  // forget them once the filters change, so going back to the same filters doesn't bring them back
+  if (createdFolders.ids.length && createdFolders.key !== createdUnderKey) {
+    setCreatedFolders({ key: createdUnderKey, ids: [] })
+  }
   const keepFolderIds = createdFolders.key === createdUnderKey ? createdFolders.ids : undefined
   const onEntitiesCreated = useCallback(
     (ops: OperationResponseModel[]) => {

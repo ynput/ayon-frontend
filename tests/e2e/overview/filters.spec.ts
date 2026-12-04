@@ -110,6 +110,13 @@ test.describe('overview filters', () => {
     await expect(overview.row('newchild')).toBeVisible()
     await expect(overview.row('newset')).toBeVisible()
     await expect(overview.row('props')).toBeHidden()
+
+    // once the filters change, they are filtered like any other folder, also after going back
+    await overview.addFilter('Task', 'Task Type', 'Animation')
+    await expect(overview.row('newset')).toBeHidden()
+    await overview.removeFilter('Task Type')
+    await expect(overview.row('sh010')).toBeVisible()
+    await expect(overview.row('newset')).toBeHidden()
   })
 
   test('selecting a folder in the hierarchy sidebar shows only its content', async ({
