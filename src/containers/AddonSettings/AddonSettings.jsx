@@ -1002,24 +1002,26 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
         <Section className={showHelp && 'settings-help-visible'}>
-          <SettingsListHeader
-            addonsData={selectedAddons || []}
-            searchTreeData={searchTree}
-            addonSchemas={addonSchemas || {}}
-            showHelp={showHelp}
-            setShowHelp={setShowHelp}
-            projectName={projectName}
-            searchCallback={(searchText, filterKeys) => {
-              if (searchText === undefined) {
-                setSearchText('')
-                setFilterKeys([])
-                return
-              }
+          {!!selectedAddons.length && (
+            <SettingsListHeader
+              addonsData={selectedAddons}
+              searchTreeData={searchTree}
+              addonSchemas={addonSchemas || {}}
+              showHelp={showHelp}
+              setShowHelp={setShowHelp}
+              projectName={projectName}
+              searchCallback={(searchText, filterKeys) => {
+                if (searchText === undefined) {
+                  setSearchText('')
+                  setFilterKeys([])
+                  return
+                }
 
-              setSearchText(searchText)
-              setFilterKeys(filterKeys)
-            }}
-          />
+                setSearchText(searchText)
+                setFilterKeys(filterKeys)
+              }}
+            />
+          )}
           <AddonSettingsSections sections={addonSlots.sections} context={slotContext} />
           <Section style={{ position: 'relative' }}>
             {showSites && !ayonClient.settings.sites.length ? (
