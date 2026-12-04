@@ -85,13 +85,16 @@ test.describe('addon settings', () => {
     await addonRow(firstTitle).click()
     await expect(search).toBeVisible()
 
-    // staging without the selected addon empties the selection, which hides the header again
+    // staging without the selected addon empties the selection, which hides the header again;
+    // it is served from the production list, so the test needs no staging bundle
     const { addons } = await api.get('/api/addons')
     const firstName = addons.find((a: any) => a.title === firstTitle).name
     await page.route(
       (url) => url.pathname === '/api/settings' && url.searchParams.get('variant') === 'staging',
       async (route) => {
-        const response = await route.fetch()
+        const url = new URL(route.request().url())
+        url.searchParams.set('variant', 'production')
+        const response = await route.fetch({ url: url.toString() })
         const data = await response.json()
         data.addons = data.addons.filter((a: any) => a.name !== firstName)
         await route.fulfill({ response, json: data })
