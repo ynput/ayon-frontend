@@ -93,6 +93,12 @@ export const SimpleFormDialog = ({
       footer={footer}
       style={{ minHeight: 500, minWidth: 600 }}
       enableBackdropClose={false}
+      // keys stay in the dialog, as they do in its form: the page behind it has shortcuts of its
+      // own (create, close the details panel). With onKeyDown set, Escape is ours to handle.
+      onKeyDown={(e) => {
+        e.stopPropagation()
+        if (e.key === 'Escape') onClose()
+      }}
     >
       <SimpleForm
         fields={fields}
