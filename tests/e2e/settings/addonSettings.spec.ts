@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures'
 import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
+import { SettingsEditor } from '../pages/SettingsEditor'
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -74,5 +75,29 @@ test.describe('addon settings', () => {
     const changesBox = (await changes.boundingBox())!
     const revertBox = (await revert.boundingBox())!
     expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
+  })
+
+  test('the help toggle shows and hides the descriptions in section headers', async ({ page }) => {
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const core = list
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+    test.skip(!(await core.count()), 'the production bundle needs the core addon')
+    await core.click()
+
+    const editor = new SettingsEditor(page)
+    const publish = editor.section('root_publish')
+    await editor.expandSection(publish)
+    const description = editor.nestedSectionDescriptions(publish).first()
+    await expect(description).toBeAttached()
+    await expect(description).toBeHidden()
+
+    await editor.helpToggle().click()
+    await expect(description).toBeVisible()
+
+    await editor.helpToggle().click()
+    await expect(description).toBeHidden()
   })
 })

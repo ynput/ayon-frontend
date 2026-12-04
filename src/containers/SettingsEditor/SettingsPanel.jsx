@@ -154,7 +154,7 @@ const SettingsPanel = ({
       {enabledToggler}
       <h4>{title}</h4>
       <div style={{ flex: 1 }}></div>
-      <small>{description}</small>
+      <small className="form-object-field-summary">{description}</small>
     </>
   )
 

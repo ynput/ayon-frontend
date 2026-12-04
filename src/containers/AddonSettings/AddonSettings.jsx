@@ -1001,7 +1001,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         </Section>
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
-        <Section className={showHelp && 'settings-help-visible'}>
+        <Section className={showHelp ? 'settings-help-visible' : 'settings-help-hidden'}>
           <SettingsListHeader
             addonsData={selectedAddons || []}
             searchTreeData={searchTree}
