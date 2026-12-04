@@ -25,8 +25,6 @@ interface UseProjectOverviewStatsParams {
   selectedTaskIds: string[]
   showHierarchy: boolean
   isFlatFolderView?: boolean
-  // hierarchy: selected folders are scope roots, only their descendants are rows
-  excludeSelectedFolders?: boolean
 }
 
 export const useProjectOverviewStats = ({
@@ -38,7 +36,6 @@ export const useProjectOverviewStats = ({
   selectedTaskIds,
   showHierarchy,
   isFlatFolderView = false,
-  excludeSelectedFolders = true,
 }: UseProjectOverviewStatsParams) => {
   const { projectName } = useProjectContext()
   const { attribFields } = useProjectDataContext()
@@ -114,7 +111,6 @@ export const useProjectOverviewStats = ({
   // The task list has no folder rows, there the folders of the filtered tasks are counted.
   const isHierarchy = showHierarchy && !isFlatFolderView
   const hasFolderRows = showHierarchy || isFlatFolderView
-  const scopeToDescendants = isHierarchy && excludeSelectedFolders
   const folderStatsArgs: GetFolderColumnStatsQueryVariables = {
     projectName,
     filter: folderFilter || undefined,
@@ -123,9 +119,7 @@ export const useProjectOverviewStats = ({
       ? { globalSearch: taskSearch || undefined }
       : { search: folderSearch || undefined, taskSearch: taskSearch || undefined }),
     includeParents: isHierarchy || undefined,
-    [scopeToDescendants ? 'parentIds' : 'ids']: selectedFolderIdsWithoutChildren.length
-      ? selectedFolderIdsWithoutChildren
-      : undefined,
+    ids: selectedFolderIdsWithoutChildren.length ? selectedFolderIdsWithoutChildren : undefined,
     targets: folderTargets,
     includeFolderChildren: true,
     hideEmptyFolders: isFlatFolderView && groupByConfig?.showEmpty === false ? true : undefined,

@@ -276,7 +276,7 @@ export const ProjectOverviewProvider = ({
     projectName,
   })
 
-  const { selectedFolders, folderScope, listPanelSelected } = useSelectedFolders({
+  const { selectedFolders, folderScope } = useSelectedFolders({
     slices: sliceSelections,
     entityListFolderIds: entityIds.folderIds,
     getChildFolderIds,
@@ -407,7 +407,6 @@ export const ProjectOverviewProvider = ({
     selectedTaskIds,
     showHierarchy,
     isFlatFolderView,
-    excludeSelectedFolders: !listPanelSelected,
   })
 
   // DATA FETCHING
@@ -428,8 +427,6 @@ export const ProjectOverviewProvider = ({
   } = useFetchOverviewData({
     projectName,
     selectedFolders,
-    // hierarchy ids are scope roots (excluded from rows); list ids are results
-    excludeSelectedFolders: !listPanelSelected,
     taskIds: selectedTaskIds,
     taskFilters: {
       filter: combinedTaskFilter.filter as any,
