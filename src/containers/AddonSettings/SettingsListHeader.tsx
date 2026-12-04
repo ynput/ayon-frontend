@@ -5,6 +5,7 @@ import SearchDropdown from '@components/SearchDropdown/SearchDropdown'
 import { SearchField } from '@components/SearchInput/SearchInput.styled'
 import { Button, Icon, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import { useEffect, useState } from 'react'
+import { escapeRegExp } from 'lodash'
 import styled from 'styled-components'
 import { $Any } from '@types'
 import { generateResultsAndFilterIds } from './searchTools'
@@ -58,15 +59,16 @@ const SettingsListHeader = ({
 
   useEffect(() => {}, [filterKeys])
 
-  const filter = () => {
-    if (search === '') {
+  const filter = (searchText = search) => {
+    if (searchText === '') {
       setFilterKeys({})
       return []
     }
 
-    const regexp = RegExp(search, 'i')
+    // plain text search: characters such as ( or + are not regular expression syntax
+    const regexp = RegExp(escapeRegExp(searchText), 'i')
 
-    setFilterKeys({})
+    const newFilterKeys: { [key: string]: string[] } = {}
     for (const addon of addonsData) {
       // console.log('addon: ', addon)
       if (addonSchemas === undefined || addonSchemas[addon.name] === undefined) {
@@ -76,13 +78,9 @@ const SettingsListHeader = ({
       const keyResults = sh.forValue(hydratedObject, regexp)
 
       const filterKeys = generateResultsAndFilterIds(keyResults)
-      setFilterKeys((prev) => {
-        if (prev[addon.name] === undefined) {
-          prev[addon.name] = []
-        }
-        return { ...prev, [addon.name]: [...prev[addon.name], ...filterKeys] }
-      })
+      newFilterKeys[addon.name] = [...(newFilterKeys[addon.name] || []), ...filterKeys]
     }
+    setFilterKeys(newFilterKeys)
 
     return []
   }
@@ -105,7 +103,7 @@ const SettingsListHeader = ({
           onClose={() => {}}
           filter={(newSearch) => {
             setSearch(newSearch)
-            return filter()
+            return filter(newSearch)
           }}
         />
       </SettingsSearchField>
