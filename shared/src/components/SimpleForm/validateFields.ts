@@ -40,8 +40,8 @@ export const getFieldError = (
 
 /**
  * Errors of the fields as the user sees them now, rule patches applied. A field the user can't
- * edit (hidden or disabled, statically or by a rule, the same test as FormField) is not checked:
- * its value comes from the form or a rule, and an error there could never be fixed.
+ * edit (hidden, disabled or read only, statically or by a rule, the same test as FormField) is not
+ * checked: its value comes from the form or a rule, and an error there could never be fixed.
  */
 export const getFieldErrors = (
   fields: SimpleFormField[],
@@ -52,7 +52,7 @@ export const getFieldErrors = (
   for (const field of fields) {
     const effective = { ...field, ...patches[field.name] } as SimpleFormField
     if (effective.type === 'hidden' || effective.hidden) continue
-    if (effective.disabled) continue
+    if (effective.disabled || effective.read_only) continue
     const error = getFieldError(effective, values[field.name])
     if (error) errors[field.name] = error
   }
