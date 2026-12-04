@@ -19,6 +19,16 @@ export class SettingsEditor {
     return this.page.locator(`.panel[data-fieldid="${schemaId}"]`)
   }
 
+  /** The descriptions in the headers of the sections nested in a section */
+  nestedSectionDescriptions(section: Locator) {
+    return section.locator('.panel-content .panel-header small').filter({ hasText: /\S/ })
+  }
+
+  // FLAG: the help toggle is named "help" like the app header's help menu, it is found by its tooltip
+  helpToggle() {
+    return this.page.locator('[data-tooltip="Show help descriptions"]')
+  }
+
   /** Opens a section by its toggler, unless it is open already */
   async expandSection(section: Locator) {
     await expect(section).toHaveAttribute('data-expanded', /^(true|false)$/)
