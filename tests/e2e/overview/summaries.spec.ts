@@ -150,7 +150,7 @@ test.describe('overview summary matches the table', () => {
     await openWithView(api, overview, projectName)
     await overview.toggleSidebarFolder('shots')
     await expectSummaryToMatchTable(overview, {
-      folders: ['sq010', 'sh010', 'sh020', 'sh030', 'sq020', 'sh040'],
+      folders: ['shots', 'sq010', 'sh010', 'sh020', 'sh030', 'sq020', 'sh040'],
       tasks: 4,
     })
   })
@@ -160,7 +160,7 @@ test.describe('overview summary matches the table', () => {
     await openWithView(api, overview, projectName, { conditions: [taskStatus('In progress')] })
     await overview.toggleSidebarFolder('shots')
     await expectSummaryToMatchTable(overview, {
-      folders: ['sq010', 'sh010', 'sq020', 'sh040'],
+      folders: ['shots', 'sq010', 'sh010', 'sq020', 'sh040'],
       tasks: 2,
     })
   })
@@ -173,7 +173,7 @@ test.describe('overview summary matches the table', () => {
     const overview = new OverviewPage(page)
     await openWithView(api, overview, projectName, { conditions: [folderName('sh010', 'hero')] })
     await overview.toggleSidebarFolder('shots')
-    await expectSummaryToMatchTable(overview, { folders: ['sq010', 'sh010'], tasks: 2 })
+    await expectSummaryToMatchTable(overview, { folders: ['shots', 'sq010', 'sh010'], tasks: 2 })
   })
 
   test('flat folders view', async ({ page, api, projectName }) => {
