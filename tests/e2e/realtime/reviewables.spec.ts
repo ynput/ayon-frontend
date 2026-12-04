@@ -40,7 +40,7 @@ test('a reviewable another user uploads appears in my open Files tab without rel
     const live = new LiveUpdates(session.page)
     const viewerFiles = await openReviewables(session.page, projectName)
     await expect(viewerFiles.card(existing.fileId)).toBeVisible()
-    await live.expectSubscribed('reviewable.process', projectName)
+    await live.expectSubscribed('activity.created', projectName)
 
     const media = MEDIA.stillImage
     const newReviewable = viewerFiles.section.getByText(media.fileName, { exact: true })
