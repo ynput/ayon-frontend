@@ -152,7 +152,7 @@ test.describe('overview live updates', () => {
     },
   )
 
-  test('tasks created elsewhere show on sync only when they match the active filter', async ({
+  test('tasks created elsewhere are not streamed into a filtered list, and syncing shows the matching ones', async ({
     page,
     api,
     projectName,
@@ -180,8 +180,8 @@ test.describe('overview live updates', () => {
     await api.updateTask(projectName, task.id, { label: 'Final grade' })
 
     await expect(overview.nameCell('Final grade')).toBeVisible(LIVE_UPDATE)
-    await expect(overview.nameCell('roto')).toBeHidden()
     await expect(overview.nameCell('paint')).toBeHidden()
+    await expect(overview.nameCell('roto')).toBeHidden()
     const sync = syncButton(overview.table)
     await expectSyncHighlighted(sync, /new task/)
 
