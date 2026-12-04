@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 
 // Third-party libraries
 import { ExpandedState } from '@tanstack/react-table'
-import { OverviewSettings } from '@shared/api'
+import { OverviewSettings, type OperationResponseModel } from '@shared/api'
 
 // Shared components and hooks
 import { useSessionStorage, useGetEntityGroups } from '@shared/hooks'
@@ -258,6 +258,34 @@ export const ProjectOverviewProvider = ({
     sliceFilters: slicerFolderFilters,
   })
 
+  // Folders the user creates stay visible while the filters they were created under are applied,
+  // even if no task in them matches yet
+  const createdUnderKey = JSON.stringify([
+    projectName,
+    combinedTaskFilter.filterString,
+    combinedTaskFilter.search,
+    combinedFolderFilter.filterString,
+    combinedFolderFilter.search,
+  ])
+  const [createdFolders, setCreatedFolders] = useState<{ key: string; ids: string[] }>({
+    key: '',
+    ids: [],
+  })
+  const keepFolderIds = createdFolders.key === createdUnderKey ? createdFolders.ids : undefined
+  const onEntitiesCreated = useCallback(
+    (ops: OperationResponseModel[]) => {
+      const ids = ops.flatMap((op) =>
+        op.entityType === 'folder' && op.entityId ? [op.entityId] : [],
+      )
+      if (!ids.length) return
+      setCreatedFolders((prev) => ({
+        key: createdUnderKey,
+        ids: prev.key === createdUnderKey ? [...prev.ids, ...ids] : ids,
+      }))
+    },
+    [createdUnderKey],
+  )
+
   // Use the shared hook to handle filter logic (for backward compatibility)
   const queryFiltersResult = useQueryFilters({
     queryFilters,
@@ -441,6 +469,7 @@ export const ProjectOverviewProvider = ({
       filterString: combinedFolderFilter.filterString,
       search: combinedFolderFilter.search,
     },
+    keepFolderIds,
     expanded,
     sorting: sorting,
     groupBy: viewGroupByObj,
@@ -495,6 +524,7 @@ export const ProjectOverviewProvider = ({
         folderStatsError,
         taskStatsError,
         taskGroups,
+        onEntitiesCreated,
         // Separate task and folder filters
         taskFilters: {
           filter: combinedTaskFilter.filter,

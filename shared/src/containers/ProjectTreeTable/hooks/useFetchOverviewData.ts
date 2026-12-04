@@ -43,6 +43,7 @@ import { hasUnqueriedFolders } from '@shared/api/queries/overview/queriedFolders
 // how long a folder must stay rendered in the viewport before its tasks are fetched.
 // prevents firing a request per folder while the user is quickly scrolling past them.
 const VISIBLE_FOLDERS_DEBOUNCE_MS = 300
+const NO_FOLDER_IDS: string[] = []
 
 type QueryFilterParams = {
   filter: QueryFilter | undefined
@@ -73,6 +74,8 @@ type Params = {
   taskIds?: string[] // specific task IDs to filter by (from entity list slicer)
   taskFilters: QueryFilterParams // filters for tasks
   folderFilters: QueryFilterParams // filters for folders
+  // folders shown even when the filters leave them out, e.g. folders the user just created
+  keepFolderIds?: string[]
   sorting: SortingState
   groupBy: TableGroupBy | undefined
   taskGroups: EntityGroup[]
@@ -116,6 +119,7 @@ export const useFetchOverviewData = ({
   taskIds, // specific task IDs from entity list slicer
   taskFilters,
   folderFilters,
+  keepFolderIds = NO_FOLDER_IDS,
   sorting,
   groupBy,
   taskGroups = [],
@@ -356,6 +360,9 @@ export const useFetchOverviewData = ({
       for (const folderId of foldersByTaskFilter) {
         relevantFolderIds.add(folderId)
       }
+      for (const folderId of keepFolderIds) {
+        relevantFolderIds.add(folderId)
+      }
 
       // Create a map of folders by ID for parentId lookups
       const foldersByIdMap = new Map<string, (typeof folders)[0]>()
@@ -427,6 +434,7 @@ export const useFetchOverviewData = ({
   }, [
     folders,
     foldersByTaskFilter,
+    keepFolderIds,
     isUninitialized,
     selectedFolders,
     excludeSelectedFolders,

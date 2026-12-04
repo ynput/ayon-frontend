@@ -98,6 +98,7 @@ const ProjectOverviewPage: FC = () => {
     onSyncData,
     movingEntities,
     closeMoveDialog,
+    onEntitiesCreated,
   } = useProjectOverviewContext()
 
   const slicerCountsSource = useCallback<GetSlicerCountsSource>(
@@ -251,7 +252,7 @@ const ProjectOverviewPage: FC = () => {
           <Section wrap direction="column" style={{ height: '100%' }}>
             <OverviewExportSource />
             <Toolbar>
-              <ProjectNewEntityHost showButton />
+              <ProjectNewEntityHost showButton onNewEntities={onEntitiesCreated} />
               <OverviewActions />
               <SearchFilterWrapper
                 queryFilters={displayFilters}

@@ -1,4 +1,4 @@
-import type { EntityGroup } from '@shared/api'
+import type { EntityGroup, OperationResponseModel } from '@shared/api'
 import type { FieldStats } from '@shared/api'
 import type { OnSyncDataCallback } from '@shared/context'
 import type { FolderNodeMap, TaskNodeMap, TasksByFolderMap } from './table'
@@ -58,6 +58,9 @@ export interface ProjectOverviewContextType {
 
   // Grouping data
   taskGroups: EntityGroup[]
+
+  // keeps folders created by the user visible until the filters change
+  onEntitiesCreated?: (ops: OperationResponseModel[]) => void
 
   // Query Filters - separate filters for tasks and folders
   taskFilters: QueryFilterParams

@@ -9,13 +9,14 @@ import { NewEntity, type NewEntityProps } from '@shared/containers/NewEntity'
 import { useNewEntityContext } from '@shared/containers/NewEntity'
 import { parseCellId } from '@shared/containers/ProjectTreeTable/utils/cellUtils'
 
-export const ProjectNewEntityHost = (props: NewEntityProps) => {
+export const ProjectNewEntityHost = ({ onNewEntities, ...props }: NewEntityProps) => {
   const projectTableContext = useOptionalProjectTableContext()
   const selectionContext = useOptionalSelectionCellsContext()
   const { parentFolderIds } = useNewEntityContext()
 
   const handleNewEntities = useMemo(
     () => (ops: OperationResponseModel[], stayOpen: boolean, createdInFolderIds: string[]) => {
+      onNewEntities?.(ops, stayOpen, createdInFolderIds)
       if (!projectTableContext || !selectionContext) return
 
       // explicit parents (context menu) or the folders resolved from the selection (toolbar "Create")
@@ -54,7 +55,7 @@ export const ProjectNewEntityHost = (props: NewEntityProps) => {
         }
       }
     },
-    [parentFolderIds, projectTableContext, selectionContext],
+    [onNewEntities, parentFolderIds, projectTableContext, selectionContext],
   )
 
   return <NewEntity {...props} onNewEntities={handleNewEntities} />
