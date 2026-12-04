@@ -82,7 +82,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   const [localFeaturedVersionOrder, setLocalFeaturedVersionOrder] = useState<string[] | null>(null)
   const [localShowEmptyGroups, setLocalShowEmptyGroups] = useState<boolean | null>(null)
   const [localLatestPerFolder, setLocalLatestPerFolder] = useState<boolean | null>(null)
-  const [localSorting, setLocalSorting] = useState<SortingState | null>(null)
 
   // Get view update helper
   const { updateViewSettings } = useViewUpdateHelper()
@@ -140,9 +139,23 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     [versionsSettings],
   )
 
+  // Columns, grouping and grid are kept locally after an update. Drop them when the
+  // saved value changes, so a reset or another view replaces them (own updates patch the
+  // cache with the same value). Per field, so one update does not clear the others.
+  const serverColumnsKey = JSON.stringify(serverColumns)
+  useEffect(() => {
+    setLocalColumns(null)
+  }, [serverColumnsKey])
+
+  useEffect(() => {
+    setLocalViewGroupBy(null)
+  }, [serverViewGroupBy])
+
+  useEffect(() => {
+    setLocalShowGrid(null)
+  }, [serverShowGrid])
+
   // Sync local state with server when viewSettings change
-  // Note: Excluded localColumns, localSorting, localShowGrid, and localViewGroupBy
-  // because we manage them ourselves for immediate updates
   useEffect(() => {
     setLocalFilters(null)
     setLocalGridHeight(null)
@@ -204,10 +217,8 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     () => (localLatestPerFolder !== null ? localLatestPerFolder : serverLatestPerFolder),
     [localLatestPerFolder, serverLatestPerFolder],
   )
-  const sorting = useMemo(
-    () => (localSorting !== null ? localSorting : serverSorting),
-    [localSorting, serverSorting],
-  )
+  // Sort updates patch the cached view right away, so the saved sorting is always current
+  const sorting = serverSorting
   const columns = useMemo(() => localColumns || serverColumns, [localColumns, serverColumns])
 
   // Filter update handler
@@ -301,11 +312,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
 
       // Always sync local columns state
       setLocalColumns(tableSettings)
-
-      // Keep the API sorting state in sync with the table sorting state.
-      if (tableSettings.sorting !== undefined) {
-        setLocalSorting(tableSettings.sorting)
-      }
 
       // Persist only the fields that changed to server
       // Skip groupBy if it was already persisted by onUpdateViewGroupBy above
