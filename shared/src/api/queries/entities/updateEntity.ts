@@ -1,7 +1,7 @@
 import api from './getEntity'
 import { toast } from 'react-toastify'
 import { dashboardQueries, getKanbanTasks } from '../userDashboard'
-import { patchOverviewFolders, patchOverviewTasks } from '../overview'
+import { patchListItems, patchOverviewFolders, patchOverviewTasks } from '../overview'
 import { patchDetailsPanel } from './patchDetailsPanel'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { getRequestErrorString } from '@shared/util'
@@ -413,6 +413,13 @@ const updateEntity = api.injectEndpoints({
               )
             }
           }
+
+          // patch the lists page items of these entities, lists hold every entity type
+          patchListItems(
+            operations.map((o) => ({ type: 'update', entityId: o.id, entityType, data: o.data })),
+            { state, dispatch },
+            overviewPatches,
+          )
 
           // check if any of the requests failed and invalidate the tasks cache again to refetch
           const results = await Promise.allSettled(promises)
