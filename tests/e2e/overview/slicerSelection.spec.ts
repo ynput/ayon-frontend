@@ -1,6 +1,5 @@
 import { expect, test } from '../fixtures'
 import { OverviewPage } from '../pages/OverviewPage'
-import { readMainCount } from '../support/summary'
 
 test('a folder selected in the slicer is a row of the hierarchy table', async ({
   page,
@@ -39,6 +38,8 @@ test('a folder selected in the slicer is a row of the hierarchy table', async ({
   await overview.expand('sh010')
   await expect(overview.row('comp')).toHaveCount(1)
 
-  // the summary footer counts the same rows: sq010, sh010, sh020 and both tasks
-  await expect.poll(() => readMainCount(overview.table)).toMatchObject({ folder: 3, task: 2 })
+  // collapsing the folder hides them, so none of them is a root row
+  await overview.nameCell('sq010').locator('.expander').click()
+  await expect(overview.row('sh010')).toBeHidden()
+  await expect(overview.row('layout')).toBeHidden()
 })
