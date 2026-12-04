@@ -133,13 +133,13 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
     }
   }
 
-  const handleAddonAutoSave = async (addon: string, version: string | null) => {
+  const handleAddonAutoSave = async (addonNames: string[], version: string | null) => {
     try {
       await updateBundle({
         bundleName: bundle.name,
-        bundlePatchModel: { addons: { [addon]: version as string } },
+        bundlePatchModel: { addons: Object.fromEntries(addonNames.map((a) => [a, version])) },
       }).unwrap()
-      toast.success(`Bundle addon updated ${addon}: ${version}`)
+      toast.success(`Bundle addon updated ${addonNames.join(', ')}: ${version}`)
     } catch (error) {
       toast.error((error as any)?.data?.detail || 'Failed to update bundle addon')
     }
