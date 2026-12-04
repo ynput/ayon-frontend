@@ -1,6 +1,7 @@
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { goToFrame, goToPosition } from '@state/viewer'
 import { useEffect } from 'react'
+import { frameToTime } from '../utils/frameTime'
 
 type Props = {
   setCurrentTime: (frame: number) => void
@@ -20,7 +21,7 @@ const useGoToFrame = ({ setCurrentTime, frameRate, duration, videoElement }: Pro
 
     let time: number
     if (frame !== null) {
-      time = frame / frameRate
+      time = frameToTime(frame, frameRate)
       dispatch(goToFrame(null))
     } else if (position !== null) {
       time = position * duration

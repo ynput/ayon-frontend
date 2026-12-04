@@ -169,6 +169,29 @@ test.describe('viewer', () => {
     await expect.poll(async () => (await viewer.videoState()).paused).toBe(false)
   })
 
+  test('the last frame of a short video with B-frames can be reached', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const {
+      versions: [v1],
+    } = await seedReviewVersions(api, projectName, [[{ media: MEDIA.bframesVideo }]])
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.openInViewer('renderMain - v001')
+    const viewer = new ViewerPage(page)
+    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.bframesVideo)
+    await viewer.pause()
+
+    await viewer.control('skip_next').click()
+    await viewer.expectFrame(MEDIA.bframesVideo.frames!)
+    await page.keyboard.press('ArrowLeft')
+    await viewer.expectFrame(MEDIA.bframesVideo.frames! - 1)
+    await page.keyboard.press('ArrowLeft')
+    await viewer.expectFrame(MEDIA.bframesVideo.frames! - 2)
+  })
+
   // FLAG (app bug): Shift+A / Shift+D (go to start / end) also switch version; useReviewShortcuts ignores Shift
   // fixed in ynput/ayon-frontend#2406, switch back to test() once it is merged
   test.fixme(

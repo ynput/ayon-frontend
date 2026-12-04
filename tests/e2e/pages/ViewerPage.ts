@@ -122,7 +122,7 @@ export class ViewerPage {
   }
 
   // FLAG: the player buttons are icon-only, their accessible names are the icon ligatures
-  control(icon: 'play_arrow' | 'pause' | 'skip_previous') {
+  control(icon: 'play_arrow' | 'pause' | 'skip_previous' | 'skip_next') {
     return this.root.locator('.controls-row').getByRole('button', { name: icon, exact: true })
   }
 

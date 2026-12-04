@@ -1,4 +1,5 @@
 import { useRef, Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react'
+import { frameToTime } from '../utils/frameTime'
 
 interface UseVideoSeekingDeps {
   setIsPlaying: Dispatch<SetStateAction<boolean>>
@@ -33,8 +34,8 @@ const useVideoSeeking = (
   }
 
   const seekToFrame = (newFrame: number) => {
-    const newTime = newFrame / frameRate
-    seekToTime(newTime)
+    // the trackbar passes fractional frames: the frame under the pointer is the one it shows
+    seekToTime(frameToTime(Math.floor(newFrame), frameRate))
   }
 
   const seekPreferredInitialPosition = (): boolean => {
@@ -82,7 +83,7 @@ const useVideoSeeking = (
     }
     const rawTime = videoRef.current?.currentTime
     if (rawTime == null) return
-    initialPosition.current = Math.round(rawTime * frameRate) / frameRate
+    initialPosition.current = frameToTime(Math.round(rawTime * frameRate), frameRate)
     seekToTime(initialPosition.current)
     setTimeout(() => {
       if (videoRef.current?.paused) {
