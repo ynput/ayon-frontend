@@ -428,6 +428,14 @@ const updateEntity = api.injectEndpoints({
           const someError = results.some(
             (result) => result.status === 'rejected' || !!result.value.error,
           )
+
+          // reload those list items for what the patch can't know (inherited or own values)
+          dispatch(
+            gqlApi.util.invalidateTags(
+              operations.map((o) => ({ type: 'entityListItem', id: o.id })),
+            ),
+          )
+
           if (someError) {
             dispatch(
               api.util.invalidateTags(operations.map((o) => ({ type: 'kanBanTask', id: o.id }))),
