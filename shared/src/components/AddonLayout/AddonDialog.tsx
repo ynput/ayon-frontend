@@ -1,6 +1,6 @@
 // The host's dialog around a contribution's `dialog` piece: AYON's Dialog with the title and size
 // from the description, the piece inside. Rendered only by AddonDialogOutlet (addonDialogStore).
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ContributionView } from '@ynput/ayon-addon'
 import type { AnyContribution, Contribution, SlotMap, SlotName } from '@ynput/ayon-addon'
 import { reportContributionError } from '@ynput/ayon-addon/host'
@@ -44,6 +44,21 @@ export const AddonDialog = <S extends SlotName>({
   const focusDialog = useCallback(() => {
     if (!showHeader) dialogRef.current?.focus()
   }, [showHeader])
+  // what had focus when it opened (the table cell a shortcut was pressed in) gets it back on
+  // close, so the keyboard carries on there; not when something else took focus meanwhile
+  const [opener] = useState(() => document.activeElement)
+  useEffect(
+    () => () => {
+      const active = document.activeElement
+      if (
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        (!active || active === document.body)
+      )
+        opener.focus()
+    },
+    [opener],
+  )
   return (
     <Styled.AddonDialog
       ref={dialogRef}
