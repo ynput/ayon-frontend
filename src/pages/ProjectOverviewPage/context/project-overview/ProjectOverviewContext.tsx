@@ -267,27 +267,29 @@ export const ProjectOverviewProvider = ({
     combinedFolderFilter.filterString,
     combinedFolderFilter.search,
   ])
-  const [createdFolders, setCreatedFolders] = useState<{ key: string; ids: string[] }>({
-    key: '',
-    ids: [],
+  const [createdFolders, setCreatedFolders] = useState({
+    key: createdUnderKey,
+    generation: 0,
+    ids: [] as string[],
   })
-  // forget them once the filters change, so going back to the same filters doesn't bring them back
-  if (createdFolders.ids.length && createdFolders.key !== createdUnderKey) {
-    setCreatedFolders({ key: createdUnderKey, ids: [] })
+  // a new generation starts when the filters change: folders created, or still being created, under
+  // the previous ones are forgotten, so going back to the same filters doesn't bring them back
+  if (createdFolders.key !== createdUnderKey) {
+    setCreatedFolders({ key: createdUnderKey, generation: createdFolders.generation + 1, ids: [] })
   }
   const keepFolderIds = createdFolders.key === createdUnderKey ? createdFolders.ids : undefined
+  const { generation } = createdFolders
   const onEntitiesCreated = useCallback(
     (ops: OperationResponseModel[]) => {
       const ids = ops.flatMap((op) =>
         op.entityType === 'folder' && op.entityId ? [op.entityId] : [],
       )
       if (!ids.length) return
-      setCreatedFolders((prev) => ({
-        key: createdUnderKey,
-        ids: prev.key === createdUnderKey ? [...prev.ids, ...ids] : ids,
-      }))
+      setCreatedFolders((prev) =>
+        prev.generation === generation ? { ...prev, ids: [...prev.ids, ...ids] } : prev,
+      )
     },
-    [createdUnderKey],
+    [generation],
   )
 
   // Use the shared hook to handle filter logic (for backward compatibility)
