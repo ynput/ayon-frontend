@@ -40,6 +40,7 @@ test('a value that is no longer an option is listed and can be removed', async (
   await expect(retired).toBeVisible()
   await retired.click()
   await expect(retired).toBeHidden()
+  await expect(editor.dropdownButton(TASK_TYPES)).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('.options')).toBeHidden()
   await expect(editor.dropdownButton(TASK_TYPES)).not.toContainText('Retired')

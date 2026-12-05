@@ -300,7 +300,10 @@ const SelectWidget = (props: $Any) => {
   // a removed invalid value leaves the open list and takes the focus with it, so give it back to the field
   const setSelection = (selection: string[]) => {
     if (invalidValues.some((invalid) => !selection.includes(invalid))) {
-      setTimeout(() => dropdownRef.current?.getElement()?.querySelector('button')?.focus())
+      setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return
+        dropdownRef.current?.getElement()?.querySelector('button')?.focus()
+      })
     }
     setValue(selection)
   }
