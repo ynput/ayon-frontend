@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Button, Dropdown, DropdownProps } from '@ynput/ayon-react-components'
+import { Ref, useMemo, useState } from 'react'
+import { Button, Dropdown, DropdownProps, DropdownRef } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import OrderSelectionDialog from './OrderSelectionDialog'
 
@@ -37,6 +37,7 @@ export interface OrderedListWidgetProps {
   placeholder?: string
   disabled?: boolean
   dropdownProps?: Partial<DropdownProps>
+  dropdownRef?: Ref<DropdownRef>
 }
 
 const OrderedListWidget = ({
@@ -46,6 +47,7 @@ const OrderedListWidget = ({
   placeholder = 'Select applications',
   disabled,
   dropdownProps,
+  dropdownRef,
 }: OrderedListWidgetProps) => {
   const [isOpen, setIsOpen] = useState(false)
 
@@ -86,6 +88,7 @@ const OrderedListWidget = ({
     <Container data-tooltip="">
       <Row>
         <StyledDropdown
+          ref={dropdownRef}
           widthExpand
           options={orderedOptions}
           value={value}
@@ -109,9 +112,7 @@ const OrderedListWidget = ({
 
       {options.length === 0 && <SectionLabel>No options available</SectionLabel>}
 
-      {isOpen && (
-        <OrderSelectionDialog value={value} options={options} onSubmit={onDialogSubmit} />
-      )}
+      {isOpen && <OrderSelectionDialog value={value} options={options} onSubmit={onDialogSubmit} />}
     </Container>
   )
 }
