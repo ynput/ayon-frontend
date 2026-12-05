@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
 import { toast } from 'react-toastify'
-import { Button, Section, Toolbar, InputText } from '@ynput/ayon-react-components'
+import { Button, Section, Toolbar } from '@ynput/ayon-react-components'
+import SearchInput from '@components/SearchInput'
 // Comps
 import SetPasswordDialog from './SetPasswordDialog'
 import RenameUserDialog from './RenameUserDialog'
@@ -28,7 +29,9 @@ import DeleteUserDialog from './DeleteUserDialog'
 import InviteUserDialog from './InviteUserDialog'
 import LicensesDialog from '@components/LicensesDialog/LicensesDialog'
 import { useQueryParam } from 'use-query-params'
-import ImportDialogButton from '@containers/ImportDialog/ImportDialogButton'
+import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
+import { TableExportButton } from '@shared/containers/TableExport'
+import UsersExportSource from './UsersExportSource'
 
 // what to show in the access column
 const formatAccessGroups = (rowData) => {
@@ -56,6 +59,11 @@ const formatAccessGroups = (rowData) => {
 
   return { ...rowData, accessGroups: res, accessGroupList: Object.keys(res) }
 }
+
+// stable fallback, so memos that depend on the user list don't rerun every render while loading
+const EMPTY_USERS = []
+
+const SEARCHABLE_FIELDS = ['name', 'attrib.fullName', 'attrib.email', 'accessGroupList', 'hasPassword']
 
 const UsersSettings = () => {
   // QUERY PARAMS STATE
@@ -85,6 +93,7 @@ const UsersSettings = () => {
   const [showInviteUser, setShowInviteUser] = useState(false)
   const [showSetPassword, setShowSetPassword] = useState(false)
   const [showLicenses, setShowLicenses] = useQueryParam('licenses', false)
+  const { openForContext: openImportDialog } = useImportDialogContext()
 
   // get user name from redux
   const selfName = useSelector((state) => state.user.name)
@@ -92,9 +101,11 @@ const UsersSettings = () => {
   const isSelfSelected = selectedUsers.includes(selfName)
 
   // RTK QUERY HOOKS
-  let { data: userList = [], isLoading, isError, isFetching } = useGetUsersQuery({ selfName })
+  let { data: userList = EMPTY_USERS, isLoading, isError, isFetching } = useGetUsersQuery({
+    selfName,
+  })
   if (isError || !Array.isArray(userList)) {
-    userList = []
+    userList = EMPTY_USERS
     toast.error('Unable to load users')
   }
 
@@ -155,26 +166,27 @@ const UsersSettings = () => {
     setShowNewServiceUser(true)
   }
 
+  // A to Z, the users query returns them the other way round. The table and its export both start
+  // from this order, so rows a column sort leaves tied stay in the same order in both
   let userListWithAccessGroups = useMemo(
-    () => userList.map((user) => formatAccessGroups(user)),
+    () =>
+      userList
+        .map((user) => formatAccessGroups(user))
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
     [userList],
   )
 
-  const searchableFields = [
-    'name',
-    'attrib.fullName',
-    'attrib.email',
-    'accessGroupList',
-    'hasPassword',
-  ]
-
   const [search, setSearch, filteredData] = useSearchFilter(
-    searchableFields,
+    SEARCHABLE_FIELDS,
     userListWithAccessGroups,
     'users',
   )
 
-  const selectedUserList = userList.filter((user) => selectedUsers.includes(user.name))
+  // keep the same array between renders: the detail panel rebuilds its form whenever it changes
+  const selectedUserList = useMemo(() => {
+    const selected = new Set(selectedUsers)
+    return userList.filter((user) => selected.has(user.name))
+  }, [userList, selectedUsers])
 
   const levels = useMemo(() => {
     let levels = []
@@ -230,16 +242,16 @@ const UsersSettings = () => {
           <Toolbar>
             <Button
               onClick={openNewUser}
-              label="Add New User"
+              label="Add new user"
               icon="person_add"
               variant="filled"
               data-shortcut="n"
             />
-            <Button onClick={openNewServiceUser} label="Add Service User" icon="person_add" />
+            <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
             <form style={{ flex: 1 }} autoComplete="off" onSubmit={(e) => e.preventDefault()}>
-              <InputText
+              <SearchInput
                 style={{ width: '100%', minWidth: 150 }}
-                placeholder="Filter users..."
+                placeholder="Filter users"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 autoComplete="search-users"
@@ -248,11 +260,16 @@ const UsersSettings = () => {
             <UsersOverview users={userList} />
             <Button
               onClick={() => setShowInviteUser(true)}
-              label="Send Invite"
+              label="Send invite"
               icon="mail"
               disabled={!selectedUsers.length}
             />
-            <ImportDialogButton importContext="user" />
+            <TableExportButton onImport={() => openImportDialog('user')} />
+            <UsersExportSource
+              users={userListWithAccessGroups}
+              tableUsers={filteredData}
+              selectedUsers={selectedUsers}
+            />
             <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
           </Toolbar>
           <Splitter

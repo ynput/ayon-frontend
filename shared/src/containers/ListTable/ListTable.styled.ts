@@ -1,6 +1,9 @@
 import styled from 'styled-components'
 import { Button } from '@ynput/ayon-react-components'
 
+export const DATA_ROW_HEIGHT = 32
+export const DATA_HEADER_HEIGHT = 32
+
 export const TR = styled.tr`
   display: flex;
   position: absolute;
@@ -12,35 +15,44 @@ export const TR = styled.tr`
   border-radius: var(--border-radius-m);
   overflow: hidden;
 
-  /* ROW COLOR */
+  /* ROW COLOR: each row is a card for one project, white on light, one light step above the panel on dark */
+  --list-row-bg: light-dark(
+    var(--md-sys-color-surface-container-lowest),
+    var(--color-table-row-high)
+  );
+  --list-row-bg-hover: light-dark(
+    var(--md-sys-color-surface-container-lowest-hover),
+    var(--md-sys-color-surface-container)
+  );
+
   .inner-td {
-    background-color: var(--md-sys-color-surface-container);
-    border-top: 2px solid var(--md-sys-color-surface-container);
-    border-bottom: 2px solid var(--md-sys-color-surface-container);
+    background-color: var(--list-row-bg);
+    border-top: 2px solid var(--list-row-bg);
+    border-bottom: 2px solid var(--list-row-bg);
   }
 
   td:first-child .inner-td {
-    border-left: 2px solid var(--md-sys-color-surface-container);
+    border-left: 2px solid var(--list-row-bg);
   }
 
   td:last-child .inner-td {
-    border-right: 2px solid var(--md-sys-color-surface-container);
+    border-right: 2px solid var(--list-row-bg);
   }
 
   &:hover,
   &[data-context-menu-target] {
     .inner-td {
-      background-color: var(--md-sys-color-surface-container-hover);
-      border-top-color: var(--md-sys-color-surface-container-hover);
-      border-bottom-color: var(--md-sys-color-surface-container-hover);
+      background-color: var(--list-row-bg-hover);
+      border-top-color: var(--list-row-bg-hover);
+      border-bottom-color: var(--list-row-bg-hover);
     }
 
     td:first-child .inner-td {
-      border-left-color: var(--md-sys-color-surface-container-hover);
+      border-left-color: var(--list-row-bg-hover);
     }
 
     td:last-child .inner-td {
-      border-right-color: var(--md-sys-color-surface-container-hover);
+      border-right-color: var(--list-row-bg-hover);
     }
   }
 
@@ -220,6 +232,57 @@ export const TableContainer = styled.div`
   tbody {
     position: relative;
     display: grid;
+  }
+
+  &.data {
+    padding: 0;
+
+    table {
+      min-width: max-content;
+    }
+
+    thead {
+      min-height: ${DATA_HEADER_HEIGHT}px;
+      background-color: var(--md-sys-color-surface-container);
+      border-bottom: 1px solid var(--md-sys-color-outline-variant);
+    }
+
+    th,
+    td {
+      flex-shrink: 0;
+    }
+
+    th {
+      height: ${DATA_HEADER_HEIGHT - 1}px;
+    }
+
+    .resize-handle:not(.resizing) {
+      background-color: var(--md-sys-color-outline-variant);
+    }
+
+    .table-list-row {
+      height: ${DATA_ROW_HEIGHT}px;
+      border-radius: 0;
+
+      td .inner-td {
+        left: 0 !important;
+        gap: var(--base-gap-small);
+        border: 0;
+        border-radius: 0;
+        background-color: transparent;
+      }
+
+      &:hover td .inner-td,
+      &[data-context-menu-target] td .inner-td {
+        background-color: var(--md-sys-color-surface-container-hover);
+      }
+
+      &.selected td .inner-td {
+        border: 0;
+        background-color: var(--md-sys-color-primary-container);
+        color: var(--md-sys-color-on-primary-container);
+      }
+    }
   }
 `
 

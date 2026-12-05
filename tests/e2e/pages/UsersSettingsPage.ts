@@ -1,17 +1,74 @@
 import { expect, Page } from '@playwright/test'
-import { dialog, formRow, menuItem, switchBody, toast } from '@ynput/ayon-e2e'
+import { dialog, formRow, menuItem, runPrefix, switchBody, toast } from '@ynput/ayon-e2e'
+import { ImportDialog } from './ImportDialog'
 
 /** /settings/users */
 export class UsersSettingsPage {
   constructor(readonly page: Page) {}
 
-  async goto() {
+  /**
+   * Opens the page filtered to the users this run created. The table only renders the rows in
+   * view, so on a server with many users the others are not in the page.
+   */
+  async goto({ filter = runPrefix() }: { filter?: string } = {}) {
     await this.page.goto('/settings/users')
-    await expect(this.page.getByPlaceholder('Filter users...')).toBeVisible({ timeout: 30_000 })
+    await expect(this.page.getByPlaceholder('Filter users')).toBeVisible({ timeout: 30_000 })
+    if (filter) await this.filter(filter)
+  }
+
+  get table() {
+    return this.page
+      .getByRole('table')
+      .filter({ has: this.page.getByRole('columnheader', { name: 'Username' }) })
+  }
+
+  async sort(header: string, direction: string) {
+    const column = this.table.getByRole('columnheader', { name: header, exact: true })
+    await column.getByText(header, { exact: true }).click()
+    await expect(column).toHaveAttribute('aria-sort', direction)
+  }
+
+  async columnNames() {
+    return this.table.getByRole('columnheader').allTextContents()
+  }
+
+  async reorderColumn(source: string, target: string) {
+    await this.table
+      .getByRole('columnheader', { name: source, exact: true })
+      .dragTo(this.table.getByRole('columnheader', { name: target, exact: true }))
+  }
+
+  async visibleNames() {
+    return this.table.locator('tbody tr td:first-child').allInnerTexts()
+  }
+
+  /** Import / Export > Import: the import wizard for users (admins only) */
+  async openImport() {
+    await this.page.getByTestId('table-import-export').click()
+    await this.page.getByTestId('import-file').click()
+    const wizard = new ImportDialog(this.page, /^Import users/)
+    await expect(wizard.root).toBeVisible()
+    return wizard
+  }
+
+  /** Runs a one-user CSV through the wizard up to its preview, which must update that user, then closes it */
+  async previewImport(name: string, buffer: Buffer) {
+    const wizard = await this.openImport()
+    await wizard.upload({ name, mimeType: 'text/csv', buffer }, { rows: 1 })
+    await wizard.continueToValues()
+    await wizard.continueToPreview({ updated: 1, errors: 0 })
+    await wizard.dismiss()
+  }
+
+  /** The cell of user `name` in the column `header` */
+  async cell(name: string, header: string) {
+    const index = (await this.columnNames()).indexOf(header)
+    expect(index, `the users table has no "${header}" column`).toBeGreaterThanOrEqual(0)
+    return this.row(name).getByRole('cell').nth(index)
   }
 
   async filter(text: string) {
-    await this.page.getByPlaceholder('Filter users...').fill(text)
+    await this.page.getByPlaceholder('Filter users').fill(text)
   }
 
   row(name: string) {

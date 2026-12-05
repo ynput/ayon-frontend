@@ -197,11 +197,13 @@ const CommentInput: FC<CommentInputProps> = ({
   const hostFormatFrame = commentFrameLink?.formatFrame
   const formatFrame =
     hostFormatFrame ?? ((frame: number) => formatVersionFrame(frame, annotationFrameStart))
-  // typed frames are shown with the version offset, store them relative again
+  // typed frames are shown with the version offset, store them relative again.
+  // The offset can put the first media frame at zero or below, so accept signed frames here
+  // and let toStoredFrameRange reject anything before the first stored frame.
   const parseFrameInput = (value: string) =>
     hostFormatFrame
       ? parseFrameRange(value)
-      : toStoredFrameRange(parseFrameRange(value), annotationFrameStart)
+      : toStoredFrameRange(parseFrameRange(value, { signed: true }), annotationFrameStart)
   const frameLinkLabel = frameLink
     ? frameLink.endFrame > frameLink.startFrame
       ? `${formatFrame(frameLink.startFrame)}-${formatFrame(frameLink.endFrame)}`
@@ -339,7 +341,7 @@ const CommentInput: FC<CommentInputProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   const hasText = !!editorValue.trim()
-const isEmpty =
+  const isEmpty =
     !hasText &&
     !files.length &&
     !filesUploading.length &&
@@ -891,7 +893,6 @@ const isEmpty =
               onAnnotationClick={goToAnnotation}
               style={{
                 borderBottom: '1px solid var(--md-sys-color-outline-variant)',
-                height: '100%',
               }}
               isEditing
               pt={{
@@ -938,7 +939,7 @@ const isEmpty =
                 bordered={false}
                 autoFocus={autoFocus}
                 minHeight={isEditing ? 40 : 88}
-                maxHeight={259}
+                maxHeight={400}
               />
             </>
           ) : (
@@ -1040,7 +1041,6 @@ const isEmpty =
           </Styled.Dropzone>
         </Styled.Comment>
 
-        <Styled.VersionReviewButtonsSpacer />
         {versionReviewButtons}
       </Styled.AutoHeight>
     </>

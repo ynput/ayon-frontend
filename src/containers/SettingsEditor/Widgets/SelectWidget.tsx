@@ -3,6 +3,7 @@ import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-co
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
+import type { EnumItem } from '@shared/api/generated/attributes'
 import styled from 'styled-components'
 import OrderedListWidget from './OrderedListWidget'
 import { isEqual } from 'lodash'
@@ -183,15 +184,11 @@ const SelectWidget = (props: $Any) => {
     widget === 'sortable_multiselect' ||
     (props.multiple && /applications_profiles_\d+_applications$/.test(props.id))
 
-
   const enumResolverName = props.schema && props.schema['x-enum-resolver']
   const enumResolverSettings = props.schema && props.schema['x-enum-resolver-settings']
 
   const enumResolverData = useMemo(
-    () =>
-      enumResolverName
-        ? { enumResolver: enumResolverName, enumResolverSettings }
-        : undefined,
+    () => (enumResolverName ? { enumResolver: enumResolverName, enumResolverSettings } : undefined),
     [enumResolverName, enumResolverSettings],
   )
 
@@ -211,8 +208,9 @@ const SelectWidget = (props: $Any) => {
     skip: !enumResolverName || (requiresProjectScope && !headerProjectName),
   })
 
-  const enumOptionsError = isEnumOptionsError ? getEnumErrorText(enumOptionsErrorMessage) : undefined
-
+  const enumOptionsError = isEnumOptionsError
+    ? getEnumErrorText(enumOptionsErrorMessage)
+    : undefined
 
   const getDefaultValue = () => props.schema['default'] || (props.multiple ? [] : '')
   const isMissing = props.value === null || props.value === undefined
@@ -245,16 +243,19 @@ const SelectWidget = (props: $Any) => {
     }, 100)
   }, [value])
 
+  // Resolver enums are fetched; static and function enums send their items in the schema.
+  // Older servers send only enumLabels, so fall back to the plain enum values then.
+  const schemaEnumItems: EnumItem[] | undefined = props.schema?.enumItems
   let options: { label: string; value: $Any; icon?: string; color?: string }[]
-  if (enumResolverName) {
-    // Backend-resolved options carry their own labels; enumLabels only applies to static enums.
+  if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
+    const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    options = getSelectableEnumItems(resolvedEnumOptions, selectedValues).map((opt) => ({
+    options = getSelectableEnumItems(enumItems, selectedValues).map((opt) => ({
       label: opt.label,
       value: opt.value,
       icon: getEnumItemIcon(opt.icon),
-      color: opt.color,
+      color: opt.color ?? undefined,
     }))
   } else {
     const enumLabels = props.schema?.enumLabels || {}
@@ -270,8 +271,13 @@ const SelectWidget = (props: $Any) => {
   // otherwise the library's own material-symbols item rendering is used as-is.
   const hasImageIcon = options.some((opt) => isEnumIconImage(opt.icon))
   const itemTemplate = hasImageIcon
-    ? (option: $Any, isActive: boolean, isSelected: boolean, index: number, mixedSelected: string[]) =>
-        enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
+    ? (
+        option: $Any,
+        isActive: boolean,
+        isSelected: boolean,
+        index: number,
+        mixedSelected: string[],
+      ) => enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
     : undefined
 
   const onFocus = (e: $Any) => {
@@ -300,6 +306,15 @@ const SelectWidget = (props: $Any) => {
   } else {
     renderableValue = [value]
   }
+
+  // every value of a multiselect, for when they don't fit (in the order the dropdown shows them)
+  const valueTooltip =
+    props.multiple && Array.isArray(value) && value.length > 1
+      ? options
+          .filter((opt) => value.includes(opt.value))
+          .map((opt) => opt.label)
+          .join(', ')
+      : undefined
 
   const placeholder = enumOptionsError
     ? 'Could not load options'
@@ -353,7 +368,9 @@ const SelectWidget = (props: $Any) => {
           ? () => setValue(options.map((opt) => opt.value))
           : undefined
       }
-      valueIconMode="all"
+      // without icons the values are one comma separated text, cut with an ellipsis
+      valueIconMode={options.some((opt) => opt.icon) ? 'all' : undefined}
+      data-tooltip={valueTooltip}
     />
   )
 }

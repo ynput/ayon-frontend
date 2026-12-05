@@ -38,6 +38,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "a tab in the details panel, for the entity types listed",
     loads: 'first shown',
   },
+  'listDetails.tab': {
+    helper: 'listDetailsTab',
+    where: "a tab in a list's details panel (Lists, Reviews) and in a review session's sidebar, for the list types listed",
+    loads: 'first shown',
+  },
   'detailsPanel.menuItem': {
     helper: 'detailsPanelMenuItem',
     where: "an item in the details panel's more menu",
@@ -58,15 +63,25 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "an item in the project list's right-click menu and/or more dropdown",
     loads: 'menu open / click',
   },
+  'lists.menuItem': {
+    helper: 'listsMenuItem',
+    where: "an item in the lists panel's right-click menu and/or more dropdown, for its list types",
+    loads: 'menu open / click',
+  },
   'slicer.menuItem': {
     helper: 'slicerMenuItem',
-    where: "an item in the slicer's right-click menu and/or panel dropdown",
+    where: "an item in the slicer's right-click menu and/or panel more dropdown",
     loads: 'menu open / click',
   },
   'projectTable.toolbarItem': {
     helper: 'projectTableToolbarItem',
     where: "an item in the project tables' toolbar, before Customize",
     loads: 'first click (component: with the page)',
+  },
+  'projectTable.columnMenuItem': {
+    helper: 'projectTableColumnMenuItem',
+    where: "an item in a project table column header's more menu, after Group by",
+    loads: 'menu open / click',
   },
   'projectTable.customizeSection': {
     helper: 'projectTableCustomizeSection',
@@ -90,12 +105,32 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
   },
   'userDetails.menuItem': {
     helper: 'userDetailsMenuItem',
-    where: "an item in the user details panel's more menu (Settings → Users)",
+    where:
+      "an item in the user details panel's more menu (Settings → Users) and/or the users table's right-click menu",
     loads: 'menu open / click',
   },
   'profile.section': {
     helper: 'profileSection',
-    where: "a section on the signed-in user's profile page (Account → Profile), below AYON's forms",
+    where:
+      "a section on the signed-in user's profile page (Account → Profile), next to AYON's profile form (below it on narrow screens)",
     loads: 'first shown',
+  },
+  'addonSettings.section': {
+    helper: 'addonSettingsSection',
+    where:
+      'a section above the settings in the settings editor (Studio settings, Project settings)',
+    loads: 'first shown',
+  },
+  'addonSettings.tab': {
+    helper: 'addonSettingsTab',
+    where:
+      "a tab in the settings editor's side panel (Studio settings, Project settings), after its Changes tab",
+    loads: 'first shown',
+  },
+  'bundles.section': {
+    helper: 'bundlesSection',
+    where:
+      'a section on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
+    loads: 'with the page',
   },
 }

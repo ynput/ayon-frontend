@@ -8,6 +8,15 @@ import { menuItemsAt } from '../../addon/src/menus'
 import { matchesShortcut, parseShortcut } from '../../addon/src/shortcuts'
 import { useSlot } from '../../addon/src/useSlot'
 import { SlotReactContext } from '../../addon/src/SlotContextInstance'
+import {
+  detailsPanelMenuItem,
+  entityMenuItem,
+  listDetailsTab,
+  listsMenuItem,
+  projectListMenuItem,
+  slicerMenuItem,
+} from '../../addon/src/slotHelpers'
+import { SLOTS } from '../../addon/src/slots'
 
 const addon = { name: 'my-addon', version: '1.0.0', remote: 'my_addon' }
 const loader = () => Promise.resolve({ default: () => null })
@@ -49,7 +58,7 @@ test('a contribution to an unknown slot is skipped and named', () => {
   expect(contributions.map((c) => c.key)).toEqual(['my-addon.budget'])
   expect(skipped).toHaveLength(1)
   expect(formatSkipped(skipped[0])).toBe(
-    '[addon my-addon] skipped contribution "later" for slot "future.slot": this AYON version has no such slot',
+    '[addon my-addon] skipped contribution "later" for slot "future.slot": this AYON version has no such slot, and no addon in the bundle declares it (it would be addon "future")',
   )
 })
 
@@ -72,7 +81,7 @@ test('invalid ids, missing fields and pieces, and duplicates are skipped', () =>
   expect(skipped.map((s) => [s.id, s.reason.split(':')[0]])).toEqual([
     ['has-dash', 'invalid id "has-dash"'],
     ['noTitle', 'missing title'],
-    ['noComponent', "component must be a loader"],
+    ['noComponent', 'component must be a loader'],
     ['badWhen', 'when must be a loader'],
     ['ok', 'duplicate id in slot "test.page"'],
   ])
@@ -112,7 +121,14 @@ test('menu items are placed at the top or bottom and sorted by order', () => {
   const { skipped } = checkManifest(addon, {
     contributes: [
       { slot: 'entityMenuItem', id: 'ok', label: 'A', icon: 'link', run: loader, position: 'top' },
-      { slot: 'entityMenuItem', id: 'bad', label: 'B', icon: 'link', run: loader, position: 'first' },
+      {
+        slot: 'entityMenuItem',
+        id: 'bad',
+        label: 'B',
+        icon: 'link',
+        run: loader,
+        position: 'first',
+      },
     ],
   })
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([['bad', 'invalid position "first"']])
@@ -156,7 +172,10 @@ test('a popover may have its button drawn by a component, nothing else goes with
   })
   expect(contributions.map((c) => c.id)).toEqual(['popover', 'ownButton', 'toolbar'])
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
-    ['withDialog', 'set exactly one of to, run, dialog, menu, popover, component (it has dialog, popover)'],
+    [
+      'withDialog',
+      'set exactly one of to, run, dialog, menu, popover, component (it has dialog, popover)',
+    ],
     [
       'ownButtonAndMenu',
       'set exactly one of to, run, dialog, menu, popover, component (it has menu, popover, component)',
@@ -231,6 +250,119 @@ test('profile sections need a title and check powerFeature', () => {
   )
 })
 
+test('settings sections and tabs need a component and check powerFeature', () => {
+  const section = { slot: 'addonSettings.section', component: loader }
+  const tab = { slot: 'addonSettings.tab', label: 'History', icon: 'history', component: loader }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...section, id: 'section' },
+      { ...section, id: 'noComponent', component: undefined },
+      { ...tab, id: 'tab', powerFeature: true },
+      { ...tab, id: 'noLabel', label: undefined },
+      { ...tab, id: 'badPower', powerFeature: 'yes' },
+    ],
+  })
+  expect(contributions.map((c) => c.key)).toEqual(['my-addon.section', 'my-addon.tab'])
+  expect(skipped.map((s) => s.id)).toEqual(['noComponent', 'noLabel', 'badPower'])
+})
+
+test('bundles histories need a component and check powerFeature', () => {
+  const history = { slot: 'bundles.section', component: loader }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...history, id: 'history' },
+      { ...history, id: 'power', powerFeature: true },
+      { ...history, id: 'noComponent', component: undefined },
+      { ...history, id: 'badPower', powerFeature: 'yes' },
+    ],
+  })
+  expect(contributions.map((c) => c.key)).toEqual(['my-addon.history', 'my-addon.power'])
+  expect(skipped.map((s) => s.id)).toEqual(['noComponent', 'badPower'])
+})
+
+test('list details tabs need a label, an icon and a component', () => {
+  const tab = { slot: 'listDetails.tab', label: 'Time', icon: 'schedule', component: loader }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...tab, id: 'time' },
+      { ...tab, id: 'noLabel', label: undefined },
+      { ...tab, id: 'noIcon', icon: undefined },
+      { ...tab, id: 'noComponent', component: undefined },
+    ],
+  })
+  expect(contributions.map((c) => c.key)).toEqual(['my-addon.time'])
+  expect(skipped.map((s) => s.id)).toEqual(['noLabel', 'noIcon', 'noComponent'])
+})
+
+test('list details tabs for some list types need version 2, which the helper stamps', () => {
+  const fields = { label: 'Time', icon: 'schedule', component: loader }
+  const reviews = listDetailsTab({ ...fields, id: 'reviews', entityListTypes: ['review-session'] })
+  const all = listDetailsTab({ ...fields, id: 'all' })
+  expect(reviews).toMatchObject({ slot: 'listDetails.tab', slotVersion: 2 })
+  expect(all).not.toHaveProperty('slotVersion')
+
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      reviews,
+      all,
+      { ...reviews, id: 'newer', slotVersion: 3 },
+      { ...reviews, id: 'badTypes', entityListTypes: 'review-session' },
+    ],
+  })
+  expect(contributions.map((c) => c.key)).toEqual(['my-addon.reviews', 'my-addon.all'])
+  expect(skipped.map((s) => s.id)).toEqual(['newer', 'badTypes'])
+  expect(skipped.find((s) => s.id === 'badTypes')?.reason).toBe(
+    'entityListTypes must be a list of list types',
+  )
+})
+
+test('menu items run code or open a dialog, which needs version 2 (the helpers stamp it)', () => {
+  const fields = { label: 'Links', icon: 'hub' }
+  const opens = entityMenuItem({ ...fields, id: 'opens', dialog: loader })
+  const runs = entityMenuItem({ ...fields, id: 'runs', run: loader })
+  expect(opens).toMatchObject({ slot: 'entityMenuItem', slotVersion: 2 })
+  expect(runs).not.toHaveProperty('slotVersion')
+  expect(detailsPanelMenuItem({ ...fields, id: 'panel', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+  expect(slicerMenuItem({ ...fields, id: 'slicer', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+  expect(projectListMenuItem({ ...fields, id: 'projects', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+  expect(listsMenuItem({ ...fields, id: 'lists', dialog: loader })).toMatchObject({
+    slotVersion: 2,
+  })
+
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      opens,
+      runs,
+      listsMenuItem({ ...fields, id: 'listDialog', pinned: true, dialog: loader }),
+      { slot: 'slicer.menuItem', ...fields, id: 'both', run: loader, dialog: loader },
+      { slot: 'projectList.menuItem', ...fields, id: 'neither' },
+      { slot: 'detailsPanel.menuItem', ...fields, id: 'none' },
+      { ...opens, id: 'big', dialogSize: 'huge' },
+      { ...opens, id: 'headerless', dialogHeader: 'no' },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['opens', 'runs', 'listDialog'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['both', 'set exactly one of run, dialog (it has run, dialog)'],
+    ['neither', 'set exactly one of run, dialog (it has none)'],
+    ['none', 'set exactly one of run, dialog (it has none)'],
+    ['big', 'invalid dialogSize "huge"'],
+    ['headerless', 'dialogHeader must be true or false'],
+  ])
+
+  // an AYON from before the dialog skips the item and says to update
+  const before = { ...SLOTS, entityMenuItem: { ...SLOTS.entityMenuItem, version: 1 } }
+  expect(checkManifest(addon, { contributes: [opens] }, before).skipped[0].reason).toBe(
+    'it was built for version 2 of the slot, but this AYON version has version 1: update AYON',
+  )
+})
+
 test("table shortcuts have one action and keys that parse and aren't the table's own", () => {
   const shortcut = { slot: 'table.shortcut', label: 'Copy row', run: loader }
   const { contributions, skipped } = checkManifest(addon, {
@@ -293,6 +425,28 @@ test('a details panel item is pinned with true or false', () => {
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([['yes', 'pinned must be true or false']])
 })
 
+test('a project list, lists or slicer item is pinned with true or false, a lists item for list types', () => {
+  const projects = { slot: 'projectList.menuItem', label: 'Export', icon: 'download', run: loader }
+  const lists = { slot: 'lists.menuItem', label: 'Export', icon: 'download', run: loader }
+  const slicer = { slot: 'slicer.menuItem', label: 'Export', icon: 'download', run: loader }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...projects, id: 'pinned', pinned: true },
+      { ...projects, id: 'yes', pinned: 'yes' },
+      { ...lists, id: 'reviews', pinned: false, entityListTypes: ['review-session'] },
+      { ...lists, id: 'oneType', entityListTypes: 'generic' },
+      { ...slicer, id: 'slicerPinned', pinned: true },
+      { ...slicer, id: 'slicerOne', pinned: 1 },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['pinned', 'reviews', 'slicerPinned'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['yes', 'pinned must be true or false'],
+    ['oneType', 'entityListTypes must be a list of list types'],
+    ['slicerOne', 'pinned must be true or false'],
+  ])
+})
+
 test('a table column sits in a named submenu or at the top level', () => {
   const column = { slot: 'tableColumn', label: 'Due in', cell: loader }
   const { contributions, skipped } = checkManifest(addon, {
@@ -331,7 +485,8 @@ test('a table column lists tag types or { type, id } tags, and has values to ref
     ],
   })
   expect(contributions.map((c) => c.id)).toEqual(['types', 'ids'])
-  const badTags = "providesTags must be a list of tag types or { type, id } tags, e.g. ['myaddonItem']"
+  const badTags =
+    "providesTags must be a list of tag types or { type, id } tags, e.g. ['myaddonItem']"
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
     ['one', badTags],
     ['blank', badTags],

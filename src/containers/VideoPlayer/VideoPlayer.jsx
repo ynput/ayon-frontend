@@ -323,6 +323,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
           seekToFrame={seekToFrame}
           frameCount={frameCount}
           currentFrame={currentFrame}
+          getCurrentFrame={() => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)}
           setMuted={handleMuteToggle}
           {...{ showOverlay, setShowOverlay, loop, setLoop, muted }}
         />
@@ -330,7 +331,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
       {loadError && (
         <EmptyPlaceholder
           icon="hide_image"
-          message={'Unable to load video.'}
+          message="Unable to load video"
           error={loadError?.code !== 4 && loadError?.message}
         />
       )}

@@ -2,6 +2,7 @@ import { dialog } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { OverviewPage } from '../pages/OverviewPage'
+import { holdFolderTasks } from '../support/holdFolderTasks'
 
 const createShot = async (api: AyonApi, projectName: string, tasks: string[]) => {
   const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
@@ -99,19 +100,31 @@ test.describe('overview cell editing', () => {
       .toEqual({ fps: 48, own: false })
   })
 
-  test('delete a task', async ({ page, api, projectName }) => {
+  test('delete a task while another folder is loading', async ({ page, api, projectName }) => {
     const { folder, tasks } = await createShot(api, projectName, ['keep', 'remove'])
+    const other = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+    await api.createTask(projectName, { folderId: other.id, name: 'light', taskType: 'Generic' })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
     await overview.expand('sh010')
+    await expect(overview.row('remove')).toBeVisible()
+    const pending = await holdFolderTasks(page, other.id)
+    await overview.expand('sh020')
+    await pending.responseCaptured
 
-    await overview.deleteRow('remove')
+    try {
+      await overview.deleteRow('remove')
 
+      await expect
+        .poll(async () => (await api.listTasks(projectName, folder.id)).map((t) => t.id))
+        .toEqual([tasks[0].id])
+    } finally {
+      pending.release()
+    }
+
+    await expect(overview.row('light')).toBeVisible()
     await expect(overview.row('remove')).toBeHidden()
     await expect(overview.row('keep')).toBeVisible()
-    await expect
-      .poll(async () => (await api.listTasks(projectName, folder.id)).map((t) => t.id))
-      .toEqual([tasks[0].id])
   })
 })
 
@@ -159,6 +172,8 @@ test.describe('overview tag and date cells', () => {
     // a new tag is created in the "Add tag" dialog, where it also gets a colour
     await search.press('Enter')
     await dialog(page, 'Add tag').getByRole('button', { name: 'Add' }).click()
+    // the dropdown selects the new tag a moment after the dialog closes: Escape before that keeps the old tags
+    await expect(page.locator('.options [data-value="adhoc"] .selected')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.options')).toBeHidden()
 
@@ -283,11 +298,103 @@ test.describe('overview tag and date cells', () => {
     await overview.goto(projectName)
     await overview.expand('sh010')
 
-    await overview.setDateCell('anim', 'attrib_startDate', '2026-11-15')
+    const cell = overview.cell('anim', 'attrib_startDate')
+    // Escape and a click elsewhere close the calendar and keep the date
+    await cell.dblclick()
+    await expect(overview.dateCalendar).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(overview.dateCalendar).toBeHidden()
+    await cell.dblclick()
+    await expect(overview.dateCalendar).toBeVisible()
+    await overview.nameCell('anim').click()
+    await expect(overview.dateCalendar).toBeHidden()
+    await expect(cell).toHaveText('')
 
-    await expect(overview.cell('anim', 'attrib_startDate')).toHaveText('15-11-2026')
+    await overview.setDateCell('anim', 'attrib_startDate', '2026-11-15')
+    await expect(cell).toHaveText('15 Nov 2026')
+    // the keyboard goes on from the cell
+    await expect(cell).toBeFocused()
+
+    // a date typed in the cell; one not understood, or none, stays to be fixed
+    await cell.dblclick()
+    const input = cell.locator('input')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue('15 Nov 2026')
+    await page.keyboard.type('nope')
+    await page.keyboard.press('Enter')
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    // a date can't be cleared here
+    await input.fill('')
+    await page.keyboard.press('Enter')
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    // ArrowDown goes into the calendar on the day typed, Enter picks it
+    await input.fill('16/11/2026')
+    await page.keyboard.press('ArrowDown')
+    const keyboardDay = overview.dateCalendar.locator('.react-datepicker__day[tabindex="0"]')
+    await expect(keyboardDay).toBeFocused()
+    await expect(keyboardDay).toHaveText('16')
+    await page.keyboard.press('Enter')
+    await expect(overview.dateCalendar).toBeHidden()
+    await expect(cell).toHaveText('16 Nov 2026')
+
+    await cell.dblclick()
+    await input.fill('18/11/2026')
+    await page.keyboard.press('Enter')
+    await expect(overview.dateCalendar).toBeHidden()
+    await expect(cell).toHaveText('18 Nov 2026')
     await expect
       .poll(async () => Date.parse((await api.getTask(projectName, tasks[0].id)).attrib.startDate))
-      .toBe(Date.parse('2026-11-15T00:00:00Z'))
+      .toBe(Date.parse('2026-11-18T00:00:00Z'))
+  })
+})
+
+test.describe('overview description cell', () => {
+  const editDescription = async (overview: OverviewPage, label: string, text: string) => {
+    await overview.cell(label, 'attrib_description').dblclick()
+    const editor = overview.page.locator('.links-widget-popup [contenteditable="true"]')
+    await expect(editor).toBeFocused()
+    await overview.page.keyboard.type(text)
+    return editor
+  }
+
+  test('clicking away saves the description, Escape discards it', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { tasks } = await createShot(api, projectName, ['anim', 'comp'])
+    await api.setWorkingViewColumns('overview', projectName, [
+      'name',
+      'status',
+      'attrib_description',
+    ])
+    const description = async (index: number) =>
+      (await api.getTask(projectName, tasks[index].id)).attrib.description ?? ''
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+
+    const editor = await editDescription(overview, 'anim', 'Saved on click away')
+    await overview.cell('comp', 'name').click()
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('anim', 'attrib_description')).toContainText('Saved on click away')
+    await expect.poll(() => description(0)).toBe('Saved on click away')
+
+    // a click that opens another cell's editor saves too
+    await editDescription(overview, 'comp', 'Saved on opening a status')
+    await overview.cell('anim', 'status').locator('.edit-trigger').click()
+
+    await expect(page.locator('.options')).toBeVisible()
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.options')).toBeHidden()
+
+    await editDescription(overview, 'comp', ' discarded')
+    await page.keyboard.press('Escape')
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('comp', 'attrib_description')).not.toContainText('discarded')
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
   })
 })

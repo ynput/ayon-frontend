@@ -11,12 +11,14 @@ import { useCallback } from 'react'
 import { toast } from 'react-toastify'
 import { useProjectFoldersContext } from '@shared/context'
 import { OpenMoveDialog } from '@shared/containers/MoveEntityDialog'
+import type { ProjectTableState } from '@ynput/ayon-addon'
 
 type OverviewContextMenuProps = {
   openMoveDialog: OpenMoveDialog
+  tableState?: ProjectTableState
 }
 
-const useOverviewContextMenu = ({ openMoveDialog }: OverviewContextMenuProps) => {
+const useOverviewContextMenu = ({ openMoveDialog, tableState }: OverviewContextMenuProps) => {
   //   groupBy
   const { updateGroupBy } = useColumnSettingsContext()
   // lists data; absent in an addon's EntityTable, which has a menu of its own
@@ -24,8 +26,8 @@ const useOverviewContextMenu = ({ openMoveDialog }: OverviewContextMenuProps) =>
 
   const { folders } = useProjectFoldersContext()
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
-  const addonTopItems = useAddonEntityMenuItems('overview', 'top')
-  const addonItems = useAddonEntityMenuItems('overview')
+  const addonTopItems = useAddonEntityMenuItems('overview', 'top', tableState)
+  const addonItems = useAddonEntityMenuItems('overview', 'bottom', tableState)
 
   // right click on a group header to un group the tasks
   const unGroupTasksItem: ContextMenuItemConstructor = useCallback(
@@ -53,7 +55,7 @@ const useOverviewContextMenu = ({ openMoveDialog }: OverviewContextMenuProps) =>
 
   const uploadVersionItem: ContextMenuItemConstructor = (_e, cell) => ({
     id: 'upload-version',
-    label: 'Upload Version',
+    label: 'Upload version',
     icon: 'upload',
     command: () => handleVersionUpload(cell),
   })
@@ -127,20 +129,24 @@ const useOverviewContextMenu = ({ openMoveDialog }: OverviewContextMenuProps) =>
     }
   }
 
-  // inject in custom add to list context menu items
+  // sections: clipboard, view, edit, lists and files, create; addon items and Delete get their own
   const contextMenuItems: ContextMenuItemConstructors = [
     addonTopItems,
     'copy-paste',
+    'separator',
     'show-details',
-    'rename',
     'open-viewer',
     'expand-collapse',
-    ...(menuItemsAddToList ? [menuItemsAddToList()] : []),
     unGroupTasksItem,
+    'separator',
+    'rename',
     'inherit',
+    moveItem,
+    'separator',
+    ...(menuItemsAddToList ? [menuItemsAddToList()] : []),
     'export',
     uploadVersionItem,
-    moveItem,
+    'separator',
     'create-folder',
     'create-task',
     addonItems,

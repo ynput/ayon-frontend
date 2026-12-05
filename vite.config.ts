@@ -90,6 +90,11 @@ export default ({ mode }) => {
           target: SERVER_URL,
           changeOrigin: true,
         },
+        // documents applications discover the server's authorization server by
+        '/.well-known': {
+          target: SERVER_URL,
+          changeOrigin: true,
+        },
       },
     },
     plugins: [
@@ -206,6 +211,10 @@ export default ({ mode }) => {
         {
           find: '@ynput/ayon-frontend-shared/context',
           replacement: fileURLToPath(new URL('./shared/src/context', import.meta.url)),
+        },
+        {
+          find: '@ynput/ayon-frontend-shared/hooks',
+          replacement: fileURLToPath(new URL('./shared/src/hooks', import.meta.url)),
         },
       ],
       // @ynput/ayon-player asks for a newer styled-components, which yarn installs nested —

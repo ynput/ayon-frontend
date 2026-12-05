@@ -1,6 +1,19 @@
 import { expect, test } from '../fixtures'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
+import { holdFolderTasks } from '../support/holdFolderTasks'
+
+// Root folders come in no fixed order: the branch's rows in order, with the other root folder before
+// or after them
+const expectBranchRows = (overview: OverviewPage, branch: string[], otherRoot: string) =>
+  expect
+    .poll(async () => {
+      const cells = await overview.nameCells().allTextContents()
+      const shows = (names: string[]) =>
+        names.length === cells.length && names.every((name, i) => cells[i].trim().endsWith(name))
+      return shows([...branch, otherRoot]) || shows([otherRoot, ...branch]) || cells
+    })
+    .toBe(true)
 
 test.describe('overview context menu', () => {
   test('create a child folder from a folder row', async ({ page, api, projectName }) => {
@@ -83,7 +96,7 @@ test.describe('overview context menu', () => {
       .toBe(target.id)
   })
 
-  test('move a task to another folder', async ({ page, api, projectName }) => {
+  test('move a task while its destination folder is loading', async ({ page, api, projectName }) => {
     const source = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     const target = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
     const task = await api.createTask(projectName, {
@@ -91,17 +104,28 @@ test.describe('overview context menu', () => {
       name: 'comp',
       taskType: 'Compositing',
     })
+    await api.createTask(projectName, { folderId: target.id, name: 'light', taskType: 'Generic' })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
     await overview.expand('sh010')
+    await expect(overview.row('comp')).toBeVisible()
+    const pending = await holdFolderTasks(page, target.id)
+    await overview.expand('sh020')
+    await pending.responseCaptured
 
-    await overview.rowMenu('comp', 'Move')
-    await overview.moveTo('sh020')
+    try {
+      await overview.rowMenu('comp', 'Move')
+      await overview.moveTo('sh020')
 
-    await expect
-      .poll(async () => (await api.getTask(projectName, task.id)).folderId)
-      .toBe(target.id)
-    await expect(overview.nameCells()).toHaveText([/sh010$/, /sh020$/, /comp$/])
+      await expect
+        .poll(async () => (await api.getTask(projectName, task.id)).folderId)
+        .toBe(target.id)
+    } finally {
+      pending.release()
+    }
+
+    await expect(overview.row('light')).toBeVisible()
+    await expectBranchRows(overview, ['sh020', 'comp', 'light'], 'sh010')
   })
 
   test('find the target folder by searching for all words of any comma separated part', async ({
@@ -154,11 +178,11 @@ test.describe('overview context menu', () => {
 
     await overview.rowMenu('sq010', 'Expand children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /sh010$/, /anim$/, /assets$/])
+    await expectBranchRows(overview, ['sq010', 'sh010', 'anim'], 'assets')
 
     await overview.rowMenu('sq010', 'Collapse children')
 
-    await expect(overview.nameCells()).toHaveText([/sq010$/, /assets$/])
+    await expectBranchRows(overview, ['sq010'], 'assets')
   })
 
   test('rename a task from its row', async ({ page, api, projectName }) => {

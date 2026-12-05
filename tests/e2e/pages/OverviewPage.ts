@@ -1,6 +1,7 @@
 import { expect, Locator, Page } from '@playwright/test'
 import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { DetailsPanel } from './DetailsPanel'
+import { ImportDialog, ImportFile } from './ImportDialog'
 import { SearchFilterBar } from './SearchFilterBar'
 
 /**
@@ -96,7 +97,7 @@ export class OverviewPage {
     await createDialog.getByLabel('Label', { exact: true }).fill(label)
   }
 
-  private async pickCreateDialogType(type: string) {
+  async pickCreateDialogType(type: string) {
     // the dialog opens the type dropdown by itself shortly after it appears (NewEntity handleShow)
     const option = this.page.locator(`.options [data-value="${type}"]`)
     await option.waitFor({ timeout: 2_000 }).catch(async () => {
@@ -176,13 +177,19 @@ export class OverviewPage {
     await confirmDeleteEntities(this.page, label)
   }
 
-  async clickCell(label: string, columnId: string, { shift = false } = {}) {
+  /** `shift` selects the range from the last selected cell, `add` adds the cell to the selection */
+  async clickCell(label: string, columnId: string, { shift = false, add = false } = {}) {
     // click the left edge: the chevron on the right of enum cells opens their dropdown straight away
     await this.cell(label, columnId).click({
       position: { x: 4, y: 4 },
-      modifiers: shift ? ['Shift'] : [],
+      modifiers: shift ? ['Shift'] : add ? ['ControlOrMeta'] : [],
     })
     await expect(this.cell(label, columnId)).toHaveClass(/selected/)
+  }
+
+  /** Clear the selected cells with the Delete key: attributes go back to the inherited value */
+  async clearSelectedCells() {
+    await this.page.keyboard.press('Delete')
   }
 
   async pickForSelectedCells(value: string) {
@@ -203,15 +210,39 @@ export class OverviewPage {
     await expect(this.table.locator('td.editing')).toHaveCount(0)
   }
 
-  // FLAG: the native date picker takes Enter while open, so the date is committed by clicking another cell
+  /** the calendar a date cell opens to edit its date */
+  get dateCalendar() {
+    return this.page.getByRole('dialog', { name: 'Choose a date' })
+  }
+
+  /** picks a day (`YYYY-MM-DD`) in the open date calendar, going month by month to it */
+  async pickCalendarDay(date: string) {
+    const calendar = this.dateCalendar
+    const [year, month, day] = date.split('-').map(Number)
+    const header = calendar.locator('.react-datepicker__current-month')
+    for (let step = 0; step < 36; step++) {
+      const shown = new Date(`1 ${await header.textContent()}`)
+      const diff = (year - shown.getFullYear()) * 12 + (month - 1 - shown.getMonth())
+      if (diff === 0) break
+      await calendar
+        .getByRole('button', { name: diff > 0 ? 'Next Month' : 'Previous Month' })
+        .click()
+    }
+    const target = new Date(year, month - 1).toLocaleString('en-US', {
+      month: 'long',
+      year: 'numeric',
+    })
+    await expect(header).toHaveText(target)
+    await calendar
+      .locator('.react-datepicker__day:not(.react-datepicker__day--outside-month)')
+      .getByText(String(day), { exact: true })
+      .click()
+    await expect(calendar).toBeHidden()
+  }
+
   async setDateCell(label: string, columnId: string, date: string) {
-    const cell = this.cell(label, columnId)
-    await cell.dblclick()
-    const input = cell.locator('input[type="date"]')
-    await expect(input).toBeFocused()
-    await input.fill(date)
-    await this.nameCell(label).click()
-    await expect(input).toBeHidden()
+    await this.cell(label, columnId).dblclick()
+    await this.pickCalendarDay(date)
   }
 
   async undo() {
@@ -399,10 +430,6 @@ export class OverviewPage {
     await this.filters.add(scope, field, value)
   }
 
-  filterChip(label: string) {
-    return this.filters.chip(label)
-  }
-
   async removeFilter(label: string) {
     await this.filters.remove(label)
   }
@@ -415,29 +442,18 @@ export class OverviewPage {
     await this.sidebar().getByText(label, { exact: true }).click()
   }
 
-  importDialog() {
-    return dialog(this.page, /^Import folders and tasks/)
-  }
-
-  // FLAG: the CSV file input is hidden behind the "Choose .csv file" button, so it is set directly
-  async importCsv(filePath: string, { created }: { created: number }) {
+  /** Import / Export > Import: the import wizard for folders and tasks */
+  async openImport() {
     await this.page.getByTestId('table-import-export').click()
     await this.page.getByTestId('import-file').click()
-    const wizard = this.importDialog()
-    await expect(wizard).toBeVisible()
-    await wizard.locator('input[type="file"]').setInputFiles(filePath)
-    await expect(wizard.getByText(/\d+ rows found/)).toBeVisible()
-    await wizard.getByRole('button', { name: 'Next', exact: true }).click()
-    await expect(wizard.getByRole('columnheader', { name: 'File column' })).toBeVisible()
-    await wizard.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(wizard.getByRole('columnheader', { name: 'Mapped Value' })).toBeVisible()
-    await wizard.getByRole('button', { name: 'Continue', exact: true }).click()
-    await expect(wizard.getByText(`Creating: ${created}`)).toBeVisible()
-    await wizard.getByRole('button', { name: 'Import data', exact: true }).click()
-    await expect(wizard.getByText('Import finished')).toBeVisible({ timeout: 30_000 })
-    await expect(wizard.getByText(`Created: ${created}`)).toBeVisible()
-    await wizard.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(wizard).toBeHidden()
+    const wizard = new ImportDialog(this.page, /^Import folders and tasks/)
+    await expect(wizard.root).toBeVisible()
+    return wizard
+  }
+
+  async importCsv(file: ImportFile, { created }: { created: number }) {
+    const wizard = await this.openImport()
+    await wizard.importWithDefaults(file, { created })
   }
 }
 
