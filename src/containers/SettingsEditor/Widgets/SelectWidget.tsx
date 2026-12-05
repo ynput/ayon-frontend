@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import type { DropdownRef } from '@ynput/ayon-react-components'
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
@@ -182,6 +183,7 @@ const Switchbox = ({ options, value, onSelectionChange, message }: $Any) => {
 const SelectWidget = (props: $Any) => {
   const { originalValue, path } = parseContext(props)
   const [value, setValue] = useState<string[] | string | null>(null)
+  const dropdownRef = useRef<DropdownRef>(null)
 
   const widget = props.schema?.widget
   // TODO: remove ID check once backend addon adds widget="sortable_multiselect" to schema
@@ -295,6 +297,14 @@ const SelectWidget = (props: $Any) => {
     enumOptionsError ||
     (invalidValues.length ? `No longer an option: ${invalidValues.join(', ')}` : undefined)
 
+  // a removed invalid value leaves the open list and takes the focus with it, so give it back to the field
+  const setSelection = (selection: string[]) => {
+    if (invalidValues.some((invalid) => !selection.includes(invalid))) {
+      setTimeout(() => dropdownRef.current?.getElement()?.querySelector('button')?.focus())
+    }
+    setValue(selection)
+  }
+
   // Only pay for the custom item template when an option actually has an image icon;
   // otherwise the library's own material-symbols item rendering is used as-is.
   const hasImageIcon = options.some((opt) => isEnumIconImage(opt.icon))
@@ -359,7 +369,8 @@ const SelectWidget = (props: $Any) => {
       <OrderedListWidget
         value={(value as string[]) || []}
         options={options}
-        onChange={setValue as (value: string[]) => void}
+        onChange={setSelection}
+        dropdownRef={dropdownRef}
         placeholder={placeholder}
         disabled={disabled}
         dropdownProps={{ error: toDropdownErrorText(optionsError), itemTemplate, valueIconMode }}
@@ -380,11 +391,12 @@ const SelectWidget = (props: $Any) => {
 
   return (
     <StyledDropdown
+      ref={dropdownRef}
       widthExpand
       options={options}
       value={renderableValue}
       // @ts-ignore
-      onSelectionChange={props.multiple ? setValue : (e) => setValue(e[0])}
+      onSelectionChange={props.multiple ? setSelection : (e) => setValue(e[0])}
       onBlur={props.onBlur}
       onFocus={onFocus}
       placeholder={placeholder}

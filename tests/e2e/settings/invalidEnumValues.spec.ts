@@ -40,8 +40,7 @@ test('a value that is no longer an option is listed and can be removed', async (
   await expect(retired).toBeVisible()
   await retired.click()
   await expect(retired).toBeHidden()
-  // the removed option leaves the list and takes the focus with it, so Escape does not reach the dropdown
-  await editor.dropdownButton(TASK_TYPES).click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.options')).toBeHidden()
   await expect(editor.dropdownButton(TASK_TYPES)).not.toContainText('Retired')
 
