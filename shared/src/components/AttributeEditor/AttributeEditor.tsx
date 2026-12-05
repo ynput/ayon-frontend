@@ -150,6 +150,8 @@ export interface AttributeEditorProps {
   onHide: () => void
   onEdit: (attribute: AttributeForm) => void
   onDelete?: () => void
+  /** label of the submit button for a new attribute, e.g. when submitting only adds it to an unsaved list */
+  createLabel?: string
 }
 
 export const AttributeEditor: FC<AttributeEditorProps> = ({
@@ -162,6 +164,7 @@ export const AttributeEditor: FC<AttributeEditorProps> = ({
   onHide,
   onEdit,
   onDelete,
+  createLabel = 'Create attribute',
 }) => {
   const resolvedDefaultData = defaultData
     ? {
@@ -250,7 +253,7 @@ export const AttributeEditor: FC<AttributeEditorProps> = ({
       )}
       <Spacer />
       <SaveButton
-        label={isNew ? 'Create attribute' : 'Save attribute'}
+        label={isNew ? createLabel : 'Save attribute'}
         icon={'check'}
         disabled={!!internalError || !formData}
         active={!internalError && !!formData}
