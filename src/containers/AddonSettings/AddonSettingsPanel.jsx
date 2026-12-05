@@ -140,6 +140,12 @@ const AddonSettingsPanel = ({
     })
   }
 
+  // Without data the form reports its schema defaults as a change (before the settings load, and
+  // while they reload after a save). That is not an edit and must not replace the loaded settings.
+  const onEditorChange = (data) => {
+    if (localData) onChange(data)
+  }
+
   const editor = useMemo(() => {
     // if (schemaLoading || settingsLoading || overridesLoading) return <>Loading...</>
     // if (!(schema && localData && overrides)) return <>Waiting for data...</>
@@ -150,7 +156,7 @@ const AddonSettingsPanel = ({
         formData={localData}
         changedKeys={changedKeys}
         overrides={overrides}
-        onChange={onChange}
+        onChange={onEditorChange}
         onSetChangedKeys={onSetChangedKeys}
         onSetBreadcrumbs={onSetBreadcrumbs}
         breadcrumbs={breadcrumbs}
