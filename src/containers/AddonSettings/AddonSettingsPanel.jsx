@@ -180,11 +180,15 @@ const AddonSettingsPanel = ({
   //   return `Loading... ${projectName}`
   // }
 
-  // without data the form shows schema defaults, which are not the settings
-  const visibility =
-    schemaLoading || settingsLoading || overridesLoading || !localData ? 'hidden' : 'visible'
+  // Without data the form shows schema defaults, which are not the settings. Its fields set their
+  // own visibility, so the wrapper is transparent and inert rather than hidden.
+  const ready = !schemaLoading && !settingsLoading && !overridesLoading && !!localData
 
-  return <div style={{ flexGrow: 0, visibility }}>{editor}</div>
+  return (
+    <div style={{ flexGrow: 0, opacity: ready ? undefined : 0 }} inert={ready ? undefined : ''}>
+      {editor}
+    </div>
+  )
 }
 
 export default AddonSettingsPanel
