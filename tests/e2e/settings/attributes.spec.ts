@@ -10,6 +10,8 @@ test.describe('attribute library: unsaved changes', () => {
     )
     const library = new AttributesPage(page)
     await library.goto()
+    // the loaded list replaces local rows: wait for it before adding one
+    await expect(library.row('resolutionWidth')).toBeVisible()
 
     await page.getByRole('button', { name: 'Add attribute' }).click()
     await dialog(page, 'New attribute').getByRole('textbox').first().fill('Unsaved check')
