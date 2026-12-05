@@ -237,7 +237,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
 
       const single = topLevel.length === 1 ? topLevel[0] : undefined
 
-      setPendingDelete({
+      const next: PendingDelete = {
         payload: {
           entityLabel,
           childrenDetails,
@@ -266,7 +266,10 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
           options?.onSuccess?.()
           return 'recovered'
         },
-      })
+      }
+      // never replace an open confirmation: a request that resolves late (e.g. a follow-up
+      // after another delete) would take over its dialog and the values typed into it
+      setPendingDelete((prev) => prev ?? next)
     },
     [operations, fetchFolderDeleteInfo, fetchProjectPermissions, confirmForce],
   )
