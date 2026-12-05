@@ -46,7 +46,9 @@ test.describe('delete the last version of a product', () => {
     await versionConfirm.getByTestId('delete-confirm-submit').click()
 
     const productConfirm = dialog(page, 'product "renderMain"')
-    await expect(productConfirm).toContainText('Product "renderMain" has no versions left')
+    await expect(productConfirm).toContainText(
+      'Product "renderMain" in "sh010" has no versions left',
+    )
     await productConfirm.getByTestId('delete-confirm-name-input').fill('renderMain')
     await productConfirm.getByTestId('delete-confirm-submit').click()
 
@@ -92,7 +94,9 @@ test.describe('delete the last version of a product', () => {
     await versionsConfirm.getByTestId('delete-confirm-submit').click()
 
     const productConfirm = dialog(page, 'product "renderSingle"')
-    await expect(productConfirm).toContainText('Product "renderSingle" has no versions left')
+    await expect(productConfirm).toContainText(
+      'Product "renderSingle" in "sh010" has no versions left',
+    )
     await productConfirm.getByTestId('delete-confirm-name-input').fill('renderSingle')
     await productConfirm.getByTestId('delete-confirm-submit').click()
 

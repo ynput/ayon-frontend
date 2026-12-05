@@ -68,27 +68,32 @@ export const useVPContextMenu = (callbacks?: {
   // once the versions are gone, offer to delete their products that have no version left.
   // Asked from the server: the page can show only some of a product's versions
   const offerEmptyProductsDelete = useCallback(
-    async (products: Map<string, string>) => {
+    async (products: Map<string, { name: string; folder?: string }>) => {
       const emptyProducts = await Promise.all(
-        [...products].map(async ([id, name]) => {
+        [...products].map(async ([id, { name, folder }]) => {
           try {
             const res = await getProductVersions({ projectName, productId: id }).unwrap()
             const product = res.project.product
-            return product && product.versionList.length === 0 ? { id, name } : null
+            return product && product.versionList.length === 0 ? { id, name, folder } : null
           } catch {
             return null
           }
         }),
       )
-      const entities = emptyProducts
-        .filter((p): p is { id: string; name: string } => !!p)
-        .map((p): DeletableEntity => ({ ...p, entityType: 'product', projectName }))
-      if (entities.length === 0) return
+      const empty = emptyProducts.filter((p) => !!p)
+      if (empty.length === 0) return
 
+      // product names repeat across folders: name the folder too
+      const names = empty
+        .map((p) => (p.folder ? `"${p.name}" in "${p.folder}"` : `"${p.name}"`))
+        .join(', ')
       const message =
-        entities.length === 1
-          ? `Product "${entities[0].name}" has no versions left. Do you want to delete the product too? This action cannot be undone.`
-          : `${entities.length} products have no versions left. Do you want to delete these products too? This action cannot be undone.`
+        empty.length === 1
+          ? `Product ${names} has no versions left. Do you want to delete the product too? This action cannot be undone.`
+          : `Products ${names} have no versions left. Do you want to delete these products too? This action cannot be undone.`
+      const entities = empty.map(
+        ({ id, name }): DeletableEntity => ({ id, name, entityType: 'product', projectName }),
+      )
       deleteEntities(entities, { message })
     },
     [deleteEntities, getProductVersions, projectName],
@@ -106,11 +111,15 @@ export const useVPContextMenu = (callbacks?: {
         }),
       )
       // products of the deleted versions, by id
-      const products = new Map<string, string>()
+      const products = new Map<string, { name: string; folder?: string }>()
       for (const id of versionIds) {
         const entity = entitiesMap.get(id)
         if (entity?.entityType === 'version' && entity.product?.id) {
-          products.set(entity.product.id, entity.product.name)
+          const folder = entity.product.folder
+          products.set(entity.product.id, {
+            name: entity.product.name,
+            folder: folder?.label || folder?.name,
+          })
         }
       }
       deleteEntities(entities, { onSuccess: () => void offerEmptyProductsDelete(products) })
