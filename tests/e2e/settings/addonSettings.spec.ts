@@ -18,25 +18,26 @@ test.describe('addon settings', () => {
     }))
 
     // the schema answers after the settings and their overrides
-    const others = Promise.all(
-      ['settings', 'overrides'].map(async (part) => {
-        const path = `/api/addons/core/${version}/${part}/${projectName}`
-        const response = await page.waitForResponse((r) => new URL(r.url()).pathname === path)
-        await response.finished()
-      }),
-    )
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
     await page.route(`**/api/addons/core/${version}/schema/${projectName}*`, async (route) => {
       const response = await route.fetch()
-      await others
+      await released
       await route.fulfill({ response })
     })
+    const answered = async (part: string) => {
+      const path = `/api/addons/core/${version}/${part}/${projectName}`
+      const response = await page.waitForResponse((r) => new URL(r.url()).pathname === path)
+      await response.finished()
+    }
 
     await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
-    const list = page.locator('.addon-list-table')
-    await list
+    const core = page
+      .locator('.addon-list-table')
       .getByRole('row')
       .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
-      .click()
+    await Promise.all([answered('settings'), answered('overrides'), core.click()])
+    release()
     const editor = new SettingsEditor(page)
     await editor.expandSection(editor.section('root'))
     const interval = editor.field('root_update_check_interval').getByRole('spinbutton')

@@ -180,7 +180,9 @@ const AddonSettingsPanel = ({
   //   return `Loading... ${projectName}`
   // }
 
-  const visibility = schemaLoading || settingsLoading || overridesLoading ? 'hidden' : 'visible'
+  // without data the form shows schema defaults, which are not the settings
+  const visibility =
+    schemaLoading || settingsLoading || overridesLoading || !localData ? 'hidden' : 'visible'
 
   return <div style={{ flexGrow: 0, visibility }}>{editor}</div>
 }
