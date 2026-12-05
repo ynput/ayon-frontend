@@ -7,6 +7,12 @@ import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from '../review/seed'
 import { confirmDialog, menuItem } from '@ynput/ayon-e2e'
 
+// FLAG: a project's products page without a working view of its own takes the studio's default view,
+// which can be the grid: each test starts from AYON's default table
+test.beforeEach(async ({ api, projectName }) => {
+  await api.setWorkingViewSettings('versions', projectName, {})
+})
+
 test.describe('version reviewables', () => {
   test('upload a video to a version from the viewer', async ({ page, api, projectName }) => {
     const {
@@ -54,7 +60,7 @@ test.describe('version reviewables', () => {
     await expect(files.card(playable.fileId)).toContainText('main')
     await expect(files.card(playable.fileId)).toContainText(MEDIA.navyVideo.fileName)
     await expect(files.card(unsupported.fileId)).toContainText(MEDIA.unsupportedVideo.fileName)
-    await expect(files.card(unsupported.fileId)).toContainText('Unsupported - conversion required')
+    await expect(files.card(unsupported.fileId).locator('.message')).toHaveText('Unsupported')
     await expect(files.cards).toHaveCount(2)
   })
 

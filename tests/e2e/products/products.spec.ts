@@ -4,6 +4,12 @@ import { addToList } from '../pages/ListsPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { menuItem } from '@ynput/ayon-e2e'
 
+// FLAG: a project's products page without a working view of its own takes the studio's default view,
+// which can be the grid: each test starts from AYON's default table
+test.beforeEach(async ({ api, projectName }) => {
+  await api.setWorkingViewSettings('versions', projectName, {})
+})
+
 test.describe('products', () => {
   test('published versions are listed with their product', async ({ page, api, projectName }) => {
     const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
@@ -23,7 +29,7 @@ test.describe('products', () => {
 
     await page.goto(`/projects/${projectName}/products`)
 
-    // the default view of a new project lists every version as a row
+    // AYON's default view lists every version as a row
     await expect(page.getByRole('row').filter({ hasText: 'renderMain - v002' })).toBeVisible({
       timeout: 30_000,
     })
