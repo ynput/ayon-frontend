@@ -15,9 +15,22 @@ test.describe('login', () => {
     await expect(page).toHaveURL(/\/dashboard\/tasks/)
     await expect(login.userMenuButton).toBeVisible()
 
+    // the media cookie is SameSite=Lax, and Secure only over https (CDP shows if it was set)
+    const cdp = await page.context().newCDPSession(page)
+    const sessionCookie = async () =>
+      (await cdp.send('Network.getCookies')).cookies.find((cookie) => cookie.name === 'accessToken')
+    const cookie = await sessionCookie()
+    expect(cookie?.value).toBeTruthy()
+    expect(cookie?.sameSite).toBe('Lax')
+    expect(cookie?.secure).toBe(new URL(page.url()).protocol === 'https:')
+    // same-origin requests without the Authorization header still sign in with it
+    const status = await page.evaluate(async () => (await fetch('/api/users/me')).status)
+    expect(status).toBe(200)
+
     await login.signOut()
     await expect(page).toHaveURL(/\/login/)
     await expect(login.usernameInput).toBeVisible()
+    expect(await sessionCookie()).toBeUndefined()
 
     // the session is really gone, not just hidden
     await page.goto('/dashboard/tasks')
