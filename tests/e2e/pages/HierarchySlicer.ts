@@ -24,7 +24,9 @@ export class HierarchySlicer {
   }
 
   async select(label: string) {
-    await this.cell(label).click()
+    await this.cell(label).evaluate((cell: HTMLElement) => {
+      if (!cell.classList.contains('selected')) cell.click()
+    })
     await expect(this.cell(label)).toHaveClass(/selected/)
   }
 
