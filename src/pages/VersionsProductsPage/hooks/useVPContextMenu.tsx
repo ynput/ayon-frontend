@@ -16,6 +16,7 @@ import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useVersionUploadContext } from '@shared/components'
 import { versionNodeToEditorVersionNode } from '../util'
 import { useProjectContext, useDeleteEntitiesContext, type DeletableEntity } from '@shared/context'
+import { useLazyGetProductVersionsQuery } from '@shared/api'
 
 // prefer the cell selection; fall back to checkbox/row selection only when no body cells
 // are selected, then the clicked cell — so a stray row-selection isn't swept in alongside
@@ -62,6 +63,37 @@ export const useVPContextMenu = (callbacks?: {
   const { deleteEntities } = useDeleteEntitiesContext()
   const { onOpenVersionUpload } = useVersionUploadContext()
 
+  const [getProductVersions] = useLazyGetProductVersionsQuery()
+
+  // once the versions are gone, offer to delete their products that have no version left.
+  // Asked from the server: the page can show only some of a product's versions
+  const offerEmptyProductsDelete = useCallback(
+    async (products: Map<string, string>) => {
+      const emptyProducts = await Promise.all(
+        [...products].map(async ([id, name]) => {
+          try {
+            const res = await getProductVersions({ projectName, productId: id }).unwrap()
+            const product = res.project.product
+            return product && product.versionList.length === 0 ? { id, name } : null
+          } catch {
+            return null
+          }
+        }),
+      )
+      const entities = emptyProducts
+        .filter((p): p is { id: string; name: string } => !!p)
+        .map((p): DeletableEntity => ({ ...p, entityType: 'product', projectName }))
+      if (entities.length === 0) return
+
+      const message =
+        entities.length === 1
+          ? `Product "${entities[0].name}" has no versions left. Do you want to delete the product too? This action cannot be undone.`
+          : `${entities.length} products have no versions left. Do you want to delete these products too? This action cannot be undone.`
+      deleteEntities(entities, { message })
+    },
+    [deleteEntities, getProductVersions, projectName],
+  )
+
   // Shared delete version handler — delegates to the standardized delete flow
   const handleDeleteVersion = useCallback(
     (versionIds: string[], versionNames: string[]) => {
@@ -73,9 +105,17 @@ export const useVPContextMenu = (callbacks?: {
           projectName,
         }),
       )
-      deleteEntities(entities)
+      // products of the deleted versions, by id
+      const products = new Map<string, string>()
+      for (const id of versionIds) {
+        const entity = entitiesMap.get(id)
+        if (entity?.entityType === 'version' && entity.product?.id) {
+          products.set(entity.product.id, entity.product.name)
+        }
+      }
+      deleteEntities(entities, { onSuccess: () => void offerEmptyProductsDelete(products) })
     },
-    [deleteEntities, projectName],
+    [deleteEntities, entitiesMap, offerEmptyProductsDelete, projectName],
   )
 
   // Shared delete product handler — delegates to the standardized delete flow

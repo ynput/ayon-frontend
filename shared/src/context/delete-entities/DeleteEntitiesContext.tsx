@@ -44,6 +44,8 @@ export interface DeletableEntity {
 
 export interface DeleteEntitiesOptions {
   onSuccess?: () => void
+  // replaces the default "Are you sure…" line of the confirmation
+  message?: string
 }
 
 export interface DeleteEntitiesContextValue {
@@ -241,6 +243,7 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
           childrenDetails,
           expectedCounts: buildExpectedCounts(topLevel, folderInfo),
           expectedName: single && (single.label || single.name || single.id),
+          message: options?.message,
         },
         accept: runDelete,
         recover: async (error: any): Promise<RecoverResult> => {
