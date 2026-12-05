@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { toast } from '@ynput/ayon-e2e'
 import { SettingsEditor } from '../pages/SettingsEditor'
+import { requireAddon } from '../support/addons'
 
 const PROFILES = 'root_tools_Workfiles_last_workfile_on_startup'
 const TASK_TYPES = `${PROFILES}_0_task_types`
@@ -10,9 +11,7 @@ test('a value that is no longer an option is listed and can be removed', async (
   api,
   projectName,
 }) => {
-  const { addons } = await api.get('/api/addons')
-  const coreVersion = addons.find((a: any) => a.name === 'core')?.productionVersion
-  test.skip(!coreVersion, 'the production bundle needs the core addon')
+  const coreVersion = await requireAddon(api, 'core')
   const settingsUrl = `/api/addons/core/${coreVersion}/settings/${projectName}`
   const taskType = (await api.getProject(projectName)).taskTypes[0].name
 
@@ -37,7 +36,8 @@ test('a value that is no longer an option is listed and can be removed', async (
 
   await editor.dropdownButton(TASK_TYPES).click()
   const retired = page.locator('.options li.option').filter({ hasText: 'Retired' })
-  await expect(retired).toBeVisible()
+  // the error icon (a material symbol ligature) marks it as no longer an option
+  await expect(retired).toContainText('error')
   await retired.click()
   await expect(retired).toBeHidden()
   await expect(editor.dropdownButton(TASK_TYPES)).toBeFocused()
