@@ -41,4 +41,24 @@ test.describe('attribute library: unsaved changes', () => {
     await prompt.getByRole('button', { name: 'Leave' }).click()
     await expect(page).toHaveURL(/\/settings\/bundles(\?|$)/)
   })
+
+  test('saving an attribute without changes leaves the page free to go', async ({ page }) => {
+    await page.route('**/api/attributes', (route) =>
+      route.request().method() === 'GET' ? route.fallback() : route.abort(),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await library.row('resolutionWidth').dblclick()
+    const editor = page
+      .locator('.dialog')
+      .filter({ has: page.getByRole('button', { name: /Save attribute$/ }) })
+    await editor.getByRole('button', { name: /Save attribute$/ }).click()
+    await expect(editor).toBeHidden()
+
+    await expect(library.row('resolutionWidth')).not.toHaveClass(/\bchanged\b/)
+    await page.getByRole('link', { name: 'Bundles', exact: true }).click()
+    await expect(page).toHaveURL(/\/settings\/bundles(\?|$)/)
+    await expect(confirmDialog(page)).toBeHidden()
+  })
 })

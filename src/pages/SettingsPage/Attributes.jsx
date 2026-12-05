@@ -102,7 +102,9 @@ const Attributes = () => {
       })
   }
 
-  const onEdit = (attribute) => {
+  const onEdit = (edited) => {
+    // the editor gets the table's row, without its sort helper it matches the saved attribute
+    const attribute = omit(edited, ['scopeLength'])
     const index = attributes.findIndex((v) => v.name === attribute.name)
     let newAttributes = [...attributes]
     if (index === -1) {
