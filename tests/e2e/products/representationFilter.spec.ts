@@ -27,6 +27,12 @@ const publish = async (api: AyonApi, projectName: string) => {
 const savedFilter = (api: AyonApi, projectName: string) => async () =>
   (await api.getWorkingViewSettings('versions', projectName))?.filter?.conditions ?? []
 
+// FLAG: a project's products page without a working view of its own takes the studio's default view,
+// which can be the grid: each test starts from AYON's default table
+test.beforeEach(async ({ api, projectName }) => {
+  await api.setWorkingViewSettings('versions', projectName, {})
+})
+
 test.describe('products representation filter', () => {
   test('filter versions by representation name', async ({ page, api, projectName }) => {
     await publish(api, projectName)
