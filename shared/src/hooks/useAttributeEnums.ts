@@ -6,7 +6,7 @@ import {
   useListEnumsQuery,
 } from '@shared/api'
 import type { EnumOptionsArgs } from '@shared/api'
-import { getEnumErrorText, hasEnumResolver, normalizeEnumItems } from '@shared/util/attributeEnum'
+import { getEnumErrorText, hasEnumResolver } from '@shared/util/attributeEnum'
 import type { EnumAttributeLike, ResolvedEnumAttribute } from './useAttributeEnumOptions'
 
 // Which attributes need their options now: a column that scrolled into view, the selected slice, all of them
@@ -81,7 +81,7 @@ export const useAttributeEnums = <T extends EnumAttributeLike>(
         enumError: state.error ? getEnumErrorText(state.error) : undefined,
         data: {
           ...attribute.data,
-          enum: normalizeEnumItems(state.items, attribute.data?.enumResolver),
+          enum: state.items,
         },
       }
     })

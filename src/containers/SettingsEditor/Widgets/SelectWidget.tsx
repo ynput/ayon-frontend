@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import { Dropdown, InputSwitch } from '@ynput/ayon-react-components'
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
@@ -10,11 +10,14 @@ import { isEqual } from 'lodash'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumErrorText,
-  getEnumIconVisual,
-  getEnumOptionVisual,
   getSelectableEnumItems,
   toDropdownErrorText,
 } from '@shared/util/attributeEnum'
+import {
+  EnumDropdownItem,
+  toEnumDropdownOption,
+  type EnumDropdownOption,
+} from '@components/EnumDropdownItem'
 
 const StyledDropdown = styled(Dropdown)`
   max-width: 800px;
@@ -23,49 +26,7 @@ const StyledDropdown = styled(Dropdown)`
   }
 `
 
-const EnumOptionImage = styled.img`
-  width: 16px;
-  height: 16px;
-  object-fit: cover;
-
-  &.circle {
-    border-radius: 50%;
-  }
-`
-
-type SelectOption = {
-  label: string
-  value: $Any
-  icon?: string
-  color?: string
-  img?: { src: string; shape: 'square' | 'circle' }
-}
-
-// `icon` holds the image url too, for the library's value template; the menu draws `img` itself
-const enumItemTemplate = (
-  option: $Any,
-  isActive: boolean,
-  isSelected: boolean,
-  _index: number,
-  mixedSelected: string[],
-  multiSelect?: boolean,
-) => {
-  const img: SelectOption['img'] = option.img
-  return (
-    <DefaultItemTemplate
-      option={img ? { ...option, icon: undefined } : option}
-      dataKey="value"
-      labelKey="label"
-      selected={isSelected ? [option.value] : []}
-      mixedSelected={mixedSelected}
-      value={isActive ? [option.value] : []}
-      multiSelect={multiSelect}
-      startContent={
-        img ? <EnumOptionImage src={img.src} alt="" className={img.shape} /> : undefined
-      }
-    />
-  )
-}
+type SelectOption = EnumDropdownOption
 
 const SwitchboxContainer = styled.div`
   display: flex;
@@ -263,17 +224,7 @@ const SelectWidget = (props: $Any) => {
     // icon/color are rendered natively by Dropdown's default item/value templates.
     const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    options = getSelectableEnumItems(enumItems, selectedValues).map((opt) => {
-      const visual = getEnumIconVisual(opt.icon)
-      const { icon, img, color } = getEnumOptionVisual(opt)
-      return {
-        label: opt.label,
-        value: opt.value,
-        icon: icon ?? img,
-        color,
-        img: visual?.kind === 'image' ? visual : undefined,
-      }
-    })
+    options = getSelectableEnumItems(enumItems, selectedValues).map(toEnumDropdownOption)
   } else {
     const enumLabels = props.schema?.enumLabels || {}
     options = []
@@ -292,9 +243,17 @@ const SelectWidget = (props: $Any) => {
         option: $Any,
         isActive: boolean,
         isSelected: boolean,
-        index: number,
+        _index: number,
         mixedSelected: string[],
-      ) => enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
+      ) => (
+        <EnumDropdownItem
+          option={option}
+          isActive={isActive}
+          isSelected={isSelected}
+          mixedSelected={mixedSelected}
+          multiSelect={props.multiple}
+        />
+      )
     : undefined
 
   const onFocus = (e: $Any) => {

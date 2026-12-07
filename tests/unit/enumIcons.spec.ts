@@ -1,9 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  getEnumIconVisual,
-  getEnumOptionVisual,
-  normalizeEnumItems,
-} from '../../shared/src/util/attributeEnum'
+import { getEnumIconVisual, getEnumOptionVisual } from '../../shared/src/util/attributeEnum'
 import { getTableFieldOptions } from '../../shared/src/containers/ProjectTreeTable/utils/getTableFieldOptions'
 
 test.describe('enum icon visual', () => {
@@ -63,28 +59,11 @@ test.describe('enum icon visual', () => {
   })
 })
 
-test.describe('normalizeEnumItems', () => {
-  const items = [
-    {
-      value: 'alice',
-      label: 'Alice',
-      icon: { type: 'url' as const, url: '/api/users/alice/avatar' },
-    },
-    { value: 'team:fx', label: 'FX', icon: { type: 'material-symbols' as const, name: 'group' } },
-    { value: 'none', label: 'None' },
-  ]
-
-  test('users resolver images are circles, teams keep their icon', () => {
-    const [alice, team, none] = normalizeEnumItems(items, 'users')
-    expect(getEnumIconVisual(alice.icon)).toMatchObject({ kind: 'image', shape: 'circle' })
-    expect(getEnumIconVisual(team.icon)).toMatchObject({ kind: 'icon', name: 'group' })
-    expect(none.icon).toBeUndefined()
-  })
-
-  test('other resolvers keep the items as they are', () => {
-    expect(normalizeEnumItems(items, 'projects')).toBe(items)
-    expect(normalizeEnumItems(items)).toBe(items)
-  })
+test('the backend shape decides the crop, square when not set', () => {
+  const url = '/api/users/alice/avatar'
+  expect(getEnumIconVisual({ type: 'url', url, shape: 'circle' })).toMatchObject({ shape: 'circle' })
+  expect(getEnumIconVisual({ type: 'url', url, shape: 'square' })).toMatchObject({ shape: 'square' })
+  expect(getEnumIconVisual({ type: 'url', url })).toMatchObject({ shape: 'square' })
 })
 
 test('assignee options carry a circle avatar image', () => {

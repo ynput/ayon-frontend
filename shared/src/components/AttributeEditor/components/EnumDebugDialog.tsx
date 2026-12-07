@@ -15,7 +15,6 @@ import {
   getEnumIconVisual,
   getSelectableEnumItems,
   isEnumContextParam,
-  normalizeEnumItems,
 } from '@shared/util/attributeEnum'
 import type { EnumContextParam } from '@shared/util/attributeEnum'
 import { EnumItemIcon } from './EnumItemRow'
@@ -191,8 +190,8 @@ export const EnumDebugDialog: FC<EnumDebugDialogProps> = ({ resolver, settings, 
   })
 
   const items = useMemo(
-    () => normalizeEnumItems(getSelectableEnumItems(data?.items || []), resolver.name),
-    [data, resolver.name],
+    () => getSelectableEnumItems(data?.items || []),
+    [data],
   )
 
   const isError = isRequestError || !!data?.error

@@ -27,9 +27,6 @@ export const sortKeysDeep = (value: unknown): unknown => {
 // Addon icons arrive as templates ("{addon_url}/icons/x.png") that only /api/actions expands
 const isUnresolvedTemplate = (icon?: string | null) => !!icon && icon.includes('{')
 
-// FE only: `shape` is set where the source is known to be people (users resolver, assignees)
-export type EnumIconModel = IconModel & { shape?: 'circle' }
-
 export type EnumIconVisual =
   | { kind: 'image'; src: string; shape: 'square' | 'circle' }
   | { kind: 'icon'; name: string; color?: string }
@@ -44,13 +41,14 @@ export const getEnumIconVisual = (icon: EnumItem['icon']): EnumIconVisual | unde
     if (!isImageUrl(icon)) return { kind: 'icon', name: icon }
     return { kind: 'image', src: icon, shape: 'square' }
   }
-  const model = icon as EnumIconModel
+  const model = icon as IconModel
   if (model.type !== 'url') {
     return model.name
       ? { kind: 'icon', name: model.name, color: model.color ?? undefined }
       : undefined
   }
   if (!model.url || isUnresolvedTemplate(model.url)) return undefined
+  // the source sets the shape: circle for people, square otherwise
   return { kind: 'image', src: model.url, shape: model.shape === 'circle' ? 'circle' : 'square' }
 }
 
@@ -67,24 +65,12 @@ export const getEnumOptionVisual = (item: {
   }
 }
 
-export const userAvatarIcon = (name: string): EnumIconModel => ({
+// assignee options are built here, not by a resolver
+export const userAvatarIcon = (name: string): IconModel => ({
   type: 'url',
   url: `/api/users/${encodeURIComponent(name)}/avatar`,
   shape: 'circle',
 })
-
-export const normalizeEnumItems = <T extends { icon?: EnumItem['icon'] }>(
-  items: T[],
-  resolver?: string | null,
-): T[] => {
-  // users resolver images are avatars
-  if (resolver !== 'users') return items
-  return items.map((item) =>
-    item.icon && typeof item.icon === 'object' && item.icon.type === 'url'
-      ? { ...item, icon: { ...item.icon, shape: 'circle' } as EnumIconModel }
-      : item,
-  )
-}
 
 export const getEnumErrorText = (message?: string): string =>
   message ? `Could not load options: ${message}` : 'Could not load options'

@@ -7,7 +7,8 @@ import {
   InputSwitch,
 } from '@ynput/ayon-react-components'
 import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
-import { hasEnumOptions, getSelectableEnumItems, getEnumOptionVisual } from '@shared/util'
+import { hasEnumOptions, getSelectableEnumItems } from '@shared/util'
+import { EnumDropdownItem, toEnumDropdownOption } from '@components/EnumDropdownItem'
 import { DividerSmallStyled } from './UserAttribForm.styled'
 
 const UserAttribForm = ({
@@ -68,16 +69,28 @@ const UserAttribForm = ({
         )
       } else if (hasEnumOptions(data)) {
         const value = (data.type === 'list_of_strings' ? formData[name] : [formData[name]]) || []
+        const multiSelect = data.type === 'list_of_strings'
+        const options = getSelectableEnumItems(data.enum || [], value).map(toEnumDropdownOption)
         widget = (
           <Dropdown
             widthExpand
             value={value}
-            // the Dropdown takes a string icon: a material name, or an image url
-            options={getSelectableEnumItems(data.enum || [], value).map((item) => {
-              const { icon, img } = getEnumOptionVisual(item)
-              return { ...item, icon: icon ?? img }
-            })}
-            multiSelect={data.type === 'list_of_strings'}
+            options={options}
+            multiSelect={multiSelect}
+            // images draw in their shape (round avatars) only through the item template
+            itemTemplate={
+              options.some((o) => o.img)
+                ? (option, isActive, isSelected, _index, mixedSelected) => (
+                    <EnumDropdownItem
+                      option={option}
+                      isActive={isActive}
+                      isSelected={isSelected}
+                      mixedSelected={mixedSelected}
+                      multiSelect={multiSelect}
+                    />
+                  )
+                : undefined
+            }
             onChange={(v) =>
               setFormData((fd) => {
                 const nv = data.type === 'list_of_strings' ? v : v[0]
