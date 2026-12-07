@@ -26,8 +26,7 @@ export type ViewPreset = {
   id: string
   label: string
   icon?: string
-  // worked out when picked, where they depend on the project's data
-  settings: Record<string, unknown> | (() => Promise<Record<string, unknown>>)
+  settings: Record<string, unknown>
 }
 
 // View ID constants

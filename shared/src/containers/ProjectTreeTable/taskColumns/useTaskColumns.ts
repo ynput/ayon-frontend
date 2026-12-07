@@ -21,7 +21,7 @@ const MIN_WIDTH = 80
  */
 export const useTaskColumns = (enabled: boolean) => {
   const { taskTypes = [] } = useProjectContext()
-  const defaultWidths = useTaskColumnsContext()?.defaultWidths
+  const { defaultWidths, typesInScope } = useTaskColumnsContext() || {}
 
   // by content: the project info is a new object after every refetch
   const typesKey = JSON.stringify(taskTypes.map(({ name, icon, color }) => [name, icon, color]))
@@ -44,9 +44,14 @@ export const useTaskColumns = (enabled: boolean) => {
     })
   }, [typesKey])
 
+  // A column without tasks in scope is left out of the table only. The view keeps it as chosen
+  // (its visibility, width and place), and the column settings still list it.
   const columns = useMemo(() => {
     if (!enabled || !cells.length) return NO_COLUMNS
-    return cells.map(
+    const inScope = typesInScope
+      ? cells.filter(({ taskType }) => typesInScope.has(taskType.name))
+      : cells
+    return inScope.map(
       ({ id, taskType, cell }): TreeTableExtraColumn => ({
         column: {
           id,
@@ -63,7 +68,7 @@ export const useTaskColumns = (enabled: boolean) => {
         },
       }),
     )
-  }, [cells, enabled, defaultWidths])
+  }, [cells, enabled, defaultWidths, typesInScope])
 
   const settingsColumns = useMemo(
     () =>

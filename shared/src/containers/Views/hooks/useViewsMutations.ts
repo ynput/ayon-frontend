@@ -166,8 +166,7 @@ export const useViewsMutations = ({
 
         // a preset is the template itself: no base view is looked up
         if (preset) {
-          templateSettings =
-            typeof preset.settings === 'function' ? await preset.settings() : preset.settings
+          templateSettings = preset.settings
           baseViewSource = 'preset'
         }
         // Check if project base view exists and has settings

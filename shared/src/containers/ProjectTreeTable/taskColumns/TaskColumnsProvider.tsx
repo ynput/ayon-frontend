@@ -56,6 +56,8 @@ interface TaskColumnsProviderProps {
   taskSearch?: string
   isAllExpanded: boolean
   onAllExpandedChange: (expanded: boolean) => void
+  /** only these task types' columns are in the table (the others have no task in scope) */
+  typesInScope?: Set<string>
   children: ReactNode
 }
 
@@ -91,6 +93,7 @@ export const TaskColumnsProvider = ({
   taskSearch,
   isAllExpanded,
   onAllExpandedChange,
+  typesInScope,
   children,
 }: TaskColumnsProviderProps) => {
   const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>()
@@ -502,6 +505,7 @@ export const TaskColumnsProvider = ({
       isAllExpanded,
       toggleAllExpanded,
       defaultWidths,
+      typesInScope,
       statuses,
       priorities,
       users,
@@ -514,6 +518,7 @@ export const TaskColumnsProvider = ({
       editTasks,
     }),
     [
+      typesInScope,
       isActive,
       getTasks,
       isRowExpanded,

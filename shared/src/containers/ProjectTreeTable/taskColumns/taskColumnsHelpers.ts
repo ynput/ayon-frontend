@@ -33,19 +33,34 @@ export const isTaskRowExpandable = (row: TableRow) =>
 
 /**
  * View settings of the Task progress layout: every folder with tasks as a row, its name and a
- * task column per given task type.
+ * task column per given task type, the columns without tasks in scope left out.
  *
  * @param hiddenColumns the columns the page shows unless a view says otherwise
  */
 export const getTaskProgressViewSettings = (taskTypes: string[], hiddenColumns: string[]) => ({
   showHierarchy: false,
   groupBy: 'folder',
+  dynamicTaskColumns: true,
   columns: [
     { name: 'name', visible: true, pinned: true },
     ...taskTypes.map((name) => ({ name: getTaskColumnId(name), visible: true })),
     ...hiddenColumns.filter((name) => name !== 'name').map((name) => ({ name, visible: false })),
   ],
 })
+
+/**
+ * The task types with tasks in scope, from task counts by type (`useGroupCounts`). None while
+ * the first counts load, so the unused types don't show for a moment. Undefined when the counts
+ * can't be had: every shown column stays.
+ */
+export const getTaskTypesInScope = (
+  counts: Map<string, { count: number }> | undefined,
+  complete: boolean,
+  isLoading: boolean,
+): Set<string> | undefined => {
+  if (!counts) return complete || isLoading ? new Set() : undefined
+  return new Set([...counts].filter(([, { count }]) => count > 0).map(([type]) => type))
+}
 
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 

@@ -16,6 +16,11 @@ export interface TaskColumnsContextValue {
   toggleAllExpanded: () => void
   /** column widths until the user sets one, by column id */
   defaultWidths: Record<string, number>
+  /**
+   * The task types with tasks in the rows in scope, when the view leaves out the columns of the
+   * others (`dynamicTaskColumns`). Undefined: every shown column is there.
+   */
+  typesInScope?: Set<string>
   /** what the cards' pickers offer */
   statuses: Status[]
   priorities: EnumItem[]

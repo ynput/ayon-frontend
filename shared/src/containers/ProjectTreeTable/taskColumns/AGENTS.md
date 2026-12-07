@@ -57,6 +57,19 @@ other `ProjectTreeTable` pages can adopt it.
   rows still come first. **Space** plays the cell's task, not the row's folder (`useKeyboardNavigation`
   asks `getCellTask`: the card pressed last in the cell, else its first). On a task row the key still
   plays the row's task.
+- **Columns that follow the rows** (the view's `dynamicTaskColumns`, "Hide empty task columns" in the
+  Customize panel): a shown task column is left out of the table while no task in scope (the slicer's
+  selection, the filter, the search) is of its type, as on the old Task progress page. Which types
+  have tasks comes from the page's task stats by type (`useGroupCounts`, the same arguments as the
+  footer's so they share a cache entry, not licence-gated), handed to the provider as
+  `typesInScope`. It is worked out, never saved: the view keeps every chosen column with its width
+  and place, so a selection makes no draft and a column comes back where it was. Only the table's
+  `columns` drop it (`useTaskColumns`); the column settings and the provider's tasks cache still go
+  by the view's columns, or every selection would start a new cache. The counts are asked again
+  after edits made here (`scheduleStatsRefetch`), not on other users' changes: a type's first task
+  made elsewhere brings its column on the next load, as with the footer's totals. While the first
+  counts load no task column shows (else the unused types flash in); if they can't be had, every
+  chosen one does.
 - **Default width**: one card times the most common number of tasks of the type per folder, worked out
   once from the first folders loaded and then left, so a column does not change width while scrolling.
 - **The cell is read-only to the table** (`readonly` class, no `editable`): no cell editor on double click
@@ -73,8 +86,9 @@ other `ProjectTreeTable` pages can adopt it.
 - **The "Task progress" entry in the Overview's views menu** is a view preset, not a saved view
   (`ViewPreset` in `Views/types.ts`, built in `src/hoc/useViewPresets.ts`). Views are database rows and
   none ships with the server, so picking the entry loads its settings into the user's working view: flat
-  folder view, the folder name and a task column per task type that has tasks (asked for at that moment),
-  the page's default columns hidden. It shows with or without saved views.
+  folder view, the folder name and a task column per task type with `dynamicTaskColumns` on (so only the
+  types with tasks in scope show), the page's default columns hidden. It shows with or without saved
+  views.
 
 ## Not there yet
 
