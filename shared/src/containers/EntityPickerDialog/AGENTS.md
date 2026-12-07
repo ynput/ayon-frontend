@@ -36,11 +36,12 @@ Two hooks keep the selection right. They are effects that run in this order, and
   The result mapping lives in core so other features (mentions) can reuse it. The endpoint returns 501 without a
   search index; that shows as the table error.
 - While there is a query, one flat table of the target type replaces the columns. The columns are hidden, not
-  unmounted, so they keep their scroll. A row picked there is kept in `searchPicks` while it stays selected. When the
+  unmounted, so they keep their scroll. A row picked there is kept by `useSearchPicks` while it stays selected. When the
   query is cleared (the clear button, or the first Escape), the picks are shown like an initial selection: parent
   folder (and product for versions) selected, the tree expanded and the last pick scrolled into view. Multi-select
   merges the parents. With the bar, scrolling to a row doesn't take the focus from it (`focusScrolledRow`).
-- The query, its debounce and the gate live in `useProjectSearch`; it calls `onClear` when a shown search is cleared.
+- The query, its debounce, the gate and the results table live in `useProjectSearch`. Picks, `searchedIds`, revealing and
+  the clear-reveals wrapper of `setQuery` live in `useSearchPicks`.
 - The version in the URL comes from the bundle (`getBundleAddonVersion`), not from the remote modules: a dev override
   reports `x.y.z+dev`, which the REST route doesn't know.
 - Not realtime: one request per debounced query, short cache.

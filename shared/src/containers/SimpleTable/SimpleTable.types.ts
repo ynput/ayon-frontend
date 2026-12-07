@@ -89,7 +89,7 @@ export interface SimpleTableProps extends Omit<React.HTMLAttributes<HTMLDivEleme
   imgPosition?: 'start' | 'end'
   onScrollBottom?: () => void // callback fired when scrolled to the bottom of the table
   scrollToRowId?: string // scrolled into view and focused once, when the row first shows
-  focusScrolledRow?: boolean // default true; false keeps the focus where it is (e.g. a search field)
+  focusScrolledRow?: boolean // default true; false keeps the current focus
   onRename?: (id: string, row: Row<SimpleTableRow>) => void
   renamingId?: string | null
   renameInitialValue?: string

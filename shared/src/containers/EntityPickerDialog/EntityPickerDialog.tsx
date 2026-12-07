@@ -2,15 +2,11 @@
 // Each entity type has it's own table
 
 import { RowSelectionState } from '@tanstack/react-table'
-import { FC, useMemo, useState } from 'react'
-import {
-  buildEntityPickerTableData,
-  entityHierarchies,
-  getExpandedFoldersFromIds,
-  type EntityAnatomy,
-} from './util'
+import { FC, useState } from 'react'
+import { entityHierarchies } from './util'
 import EntityTypeTable from './components/EntityTypeTable'
 import { useProjectSearch } from './hooks/useProjectSearch'
+import { useSearchPicks } from './hooks/useSearchPicks'
 import { SimpleSearchField } from '@shared/components/SimpleSearchField'
 import { SimpleTableProvider } from '@shared/containers/SimpleTable/context/simple-table'
 import { Button, Dialog, DialogProps, SwitchButton } from '@ynput/ayon-react-components'
@@ -25,7 +21,6 @@ import {
   ProjectContextProvider,
   ProjectFoldersContextProvider,
   useOptionalProjectContext,
-  useProjectContext,
   useOptionalProjectFoldersContext,
 } from '@shared/context'
 
@@ -34,8 +29,8 @@ const COL_MAX_WIDTH = 600
 const Toolbar = styled.div`
   display: flex;
   align-items: center;
-  gap: var(--base-gap-large);
-  margin-bottom: var(--base-gap-large);
+  gap: var(--base-gap-medium);
+  margin-bottom: var(--base-gap-medium);
 
   .switch {
     margin-left: auto;
@@ -49,6 +44,10 @@ const TablesContainer = styled.div`
   height: 100%;
   overflow: hidden;
   flex: 1;
+
+  &.hidden {
+    display: none;
+  }
 
   table {
     height: 100%;
@@ -172,7 +171,6 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     }))
   }
 
-  const project = useProjectContext()
   // Get the complete hierarchy for the target entity type!
   const entityHierarchy = entityHierarchies[entityType]
 
@@ -180,44 +178,9 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   const [reviewablesOnlyEnabled, setReviewablesOnlyEnabled] = useState(defaultReviewablesOnly)
   const reviewablesOnly = canFilterReviewables && reviewablesOnlyEnabled
 
-  const projectSearch = useProjectSearch({
-    projectName,
-    entityType,
-    reviewablesOnly,
-    onClear: () => revealSearchPicks(),
-  })
+  const projectSearch = useProjectSearch({ projectName, entityType, reviewablesOnly })
   const isProjectSearching = projectSearch.isActive
-  // search results only know hasReviewables for versions
-  const filterSearchByReviewables = reviewablesOnly && entityType === 'version'
   const searchResults = projectSearch.data
-
-  const searchAnatomies = useMemo(
-    () =>
-      ({
-        folder: project?.folderTypes,
-        task: project?.taskTypes,
-        product: project?.productTypes,
-      })[entityType as 'folder' | 'task' | 'product'] as EntityAnatomy[] | undefined,
-    [project, entityType],
-  )
-  // picks made in search results, kept after the query is cleared
-  const [searchPicks, setSearchPicks] = useState<Record<string, SearchEntityLink>>({})
-  // the picks and their products count as loaded: the product can be on a page not loaded yet
-  const searchedIds = useMemo(
-    () =>
-      Object.values(searchPicks)
-        // deselected, or hidden by the reviewables switch, so no longer kept
-        .filter((pick) => rowSelection[entityType]?.[pick.id])
-        .filter((pick) => !filterSearchByReviewables || pick.hasReviewables)
-        .flatMap((pick) => (pick.productId ? [pick.id, pick.productId] : [pick.id])),
-    [searchPicks, rowSelection, entityType, filterSearchByReviewables],
-  )
-  // rows to bring into view in each column once the picks are revealed
-  const [revealedIds, setRevealedIds] = useState<Partial<Record<PickerEntityType, string>>>({})
-  const searchTable = useMemo(
-    () => buildEntityPickerTableData(searchResults, projectName, searchAnatomies),
-    [searchResults, projectName, searchAnatomies],
-  )
 
   // convert row selection into a list of ids for each entity type to make it easier to work with
   const entitySelection = Object.fromEntries(
@@ -269,7 +232,20 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     foldersData: entityData.folder,
   })
 
-  // the hidden tables don't change the selection while search results replace them
+  const searchPicks = useSearchPicks({
+    entityType,
+    isMultiSelect,
+    rowSelection,
+    setEntityRowSelection,
+    searchResults,
+    isSearching: isProjectSearching,
+    setQuery: projectSearch.setQuery,
+    folders: entityData.folder.data as FolderListItem[],
+    setExpanded,
+    resetColumnSearch: () => setSearch(EMPTY_SEARCH),
+  })
+
+  // the hidden tables don't change the selection while searching
   usePreserveChildSelectionByName({
     entityHierarchy,
     entityData,
@@ -284,7 +260,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     rowSelection,
     setEntityRowSelection,
     initialSelection,
-    searchedIds,
+    searchedIds: searchPicks.searchedIds,
     paused: isProjectSearching,
   })
 
@@ -330,70 +306,23 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
 
   // the ids, and the picked entities from the loaded data
   const submit = (ids: string[]) => {
-    const loaded = [
-      ...entityData[entityType].data,
-      ...searchResults,
-      ...Object.values(searchPicks),
-    ]
+    const loaded = [...entityData[entityType].data, ...searchResults, ...searchPicks.picks]
     onSubmit(
       ids,
       ids.map((id) => loaded.find((entity) => entity.id === id)),
     )
   }
 
-  const handleSearchSelection = (selection: RowSelectionState) => {
-    setEntityRowSelection(selection, entityType)
-    const picked = searchResults.filter((result) => selection[result.id])
-    setSearchPicks((prev) => ({ ...prev, ...Object.fromEntries(picked.map((p) => [p.id, p])) }))
-  }
-
-  // leaving search: open the hierarchy at the picks
-  const revealSearchPicks = () => {
-    const picks = Object.keys(rowSelection[entityType] || {})
-      .filter((id) => rowSelection[entityType][id] && searchPicks[id])
-      .map((id) => searchPicks[id])
-    if (!picks.length) return
-
-    const toSelection = (ids: (string | undefined)[]) =>
-      Object.fromEntries(ids.filter(Boolean).map((id) => [id, true])) as RowSelectionState
-    // multi-select keeps what was already picked in the tables
-    const withParents = (prev: RowSelectionState | undefined, ids: (string | undefined)[]) =>
-      isMultiSelect ? { ...prev, ...toSelection(ids) } : toSelection(ids)
-    const folderIds = picks.map((p) => p.folderId)
-    const productIds = picks.map((p) => p.productId)
-
-    if (entityType !== 'folder') {
-      setEntityRowSelection(withParents(rowSelection.folder, folderIds), 'folder')
-      if (entityType === 'version' && productIds.some(Boolean)) {
-        setEntityRowSelection(withParents(rowSelection.product, productIds), 'product')
-      }
-    }
-    const last = picks[picks.length - 1]
-    setRevealedIds({
-      folder: entityType === 'folder' ? last.id : last.folderId,
-      product: last.productId,
-      [entityType]: last.id,
-    })
-
-    // column filters could hide the picks
-    setSearch(EMPTY_SEARCH)
-
-    const revealIds = entityType === 'folder' ? picks.map((p) => p.id) : folderIds
-    const folders = entityData.folder.data as FolderListItem[]
-    setExpanded((prev) =>
-      prev === true
-        ? prev
-        : { ...prev, ...getExpandedFoldersFromIds(revealIds.filter(Boolean) as string[], folders) },
-    )
-  }
-
   const toggleReviewablesOnly = () => {
     const enabling = !reviewablesOnlyEnabled
     setReviewablesOnlyEnabled(enabling)
-    // hidden-row cleanup is paused while searching, so drop search picks without reviewables here
+    // hidden-row cleanup is paused while searching
     if (!enabling || entityType !== 'version') return
     const selection = rowSelection[entityType] || {}
-    const dropped = Object.keys(selection).filter((id) => searchPicks[id]?.hasReviewables === false)
+    const known = [...entityData.version.data, ...searchPicks.picks]
+    const dropped = Object.keys(selection).filter((id) =>
+      known.some((entity) => entity.id === id && entity.hasReviewables === false),
+    )
     if (!dropped.length) return
     setEntityRowSelection(
       Object.fromEntries(Object.entries(selection).filter(([id]) => !dropped.includes(id))),
@@ -414,7 +343,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   }
 
   const selectedCount = entitySelection[entityType]?.length || 0
-  // picks can be hidden by the query, so the count shows what is submitted
+  // picks can be hidden by the query
   const submitLabel =
     isMultiSelect && selectedCount
       ? `Select ${selectedCount} ${entityType}${selectedCount === 1 ? '' : 's'}`
@@ -450,7 +379,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
           {projectSearch.enabled && (
             <SimpleSearchField
               value={projectSearch.query}
-              onChange={projectSearch.setQuery}
+              onChange={searchPicks.setQuery}
               placeholder={`Search ${entityType}s...`}
               autoFocus
             />
@@ -470,12 +399,12 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
         <TablesContainer>
           <SimpleTableProvider
             rowSelection={rowSelection[entityType] || {}}
-            onRowSelectionChange={handleSearchSelection}
+            onRowSelectionChange={searchPicks.onSelect}
           >
             <EntityTypeTable
               entityType={entityType}
               projectName={projectName}
-              tableData={processTableDataWithDisabled(searchTable)}
+              tableData={processTableDataWithDisabled(projectSearch.table)}
               isLoading={projectSearch.isLoading}
               error={projectSearch.error}
               isMultiSelect={!!isMultiSelect}
@@ -484,8 +413,8 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
           </SimpleTableProvider>
         </TablesContainer>
       )}
-      {/* hidden, not unmounted, while searching: the columns keep their scroll and focus */}
-      <TablesContainer style={isProjectSearching ? { display: 'none' } : undefined}>
+      {/* hidden, not unmounted: the columns keep their scroll */}
+      <TablesContainer className={isProjectSearching ? 'hidden' : undefined}>
         {entityHierarchy.map((tableEntityType) => (
           <SimpleTableProvider
             rowSelection={rowSelection[tableEntityType] || {}}
@@ -508,9 +437,10 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               onScrollBottom={() => handleFetchNextPage(tableEntityType)}
               // bring a preselected or revealed row into view, it can be far down a long list
               scrollToRowId={
-                revealedIds[tableEntityType] ?? Object.keys(initSelectionState[tableEntityType])[0]
+                searchPicks.revealedIds[tableEntityType] ??
+                Object.keys(initSelectionState[tableEntityType])[0]
               }
-              // with the search bar, the focus stays in it
+              // keep the focus in the search bar
               focusScrolledRow={!projectSearch.enabled}
             />
           </SimpleTableProvider>

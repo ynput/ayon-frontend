@@ -8,7 +8,7 @@ interface UsePreserveChildSelectionByNameProps {
   entityData: EntityPickerDataReturn
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
-  paused?: boolean // the tables are replaced by search results; changes count once it resumes
+  paused?: boolean // while search results replace the columns
 }
 
 interface PreserveState {
@@ -40,7 +40,7 @@ export const usePreserveChildSelectionByName = ({
   // MUST be declared before Effect 2 so it reads the *previous* render's selectedNames values
   useEffect(() => {
     const state = stateRef.current
-    // compared against the keys from before the pause when it resumes; old matches would overwrite search picks
+    // resume compares to pre-search keys, so drop stale matches
     if (paused) {
       state.pendingNameMatches = {}
       return

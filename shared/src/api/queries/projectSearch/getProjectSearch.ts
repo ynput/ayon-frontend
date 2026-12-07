@@ -1,8 +1,12 @@
 import api from '@shared/api/base'
 import type { SearchEntityLink } from '../links/getLinks'
 
-export const PROJECT_SEARCH_ENTITY_TYPES: readonly string[] = ['folder', 'task', 'product', 'version']
-export const PROJECT_SEARCH_MIN_VERSION = '1.8.4'
+export const PROJECT_SEARCH_ENTITY_TYPES = ['folder', 'task', 'product', 'version'] as const
+export type ProjectSearchEntityType = (typeof PROJECT_SEARCH_ENTITY_TYPES)[number]
+export const isProjectSearchEntityType = (type: string): type is ProjectSearchEntityType =>
+  (PROJECT_SEARCH_ENTITY_TYPES as readonly string[]).includes(type)
+// first release with the search endpoint and reviewables_only
+export const PROJECT_SEARCH_MIN_VERSION = '1.9.1'
 const PROJECT_SEARCH_LIMIT = 50
 
 export type ProjectSearchResult = {
@@ -18,7 +22,7 @@ export type GetProjectSearchArgs = {
   projectName: string
   addonVersion: string
   q: string
-  entityTypes: string[]
+  entityTypes: ProjectSearchEntityType[]
   reviewablesOnly?: boolean // versions without reviewables are left out before the limit
 }
 
@@ -74,7 +78,9 @@ const projectSearchApi = api.injectEndpoints({
         entityTypes.forEach((type) => params.append('entity_types', type))
         if (reviewablesOnly) params.set('reviewables_only', 'true')
         return {
-          url: `/api/addons/powerpack/${addonVersion}/projects/${encodeURIComponent(projectName)}/search?${params}`,
+          url: `/api/addons/powerpack/${addonVersion}/projects/${encodeURIComponent(
+            projectName,
+          )}/search?${params}`,
         }
       },
       transformResponse: (response: { results: ProjectSearchResult[] }) =>
