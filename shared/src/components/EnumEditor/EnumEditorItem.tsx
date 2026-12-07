@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { kebabCase } from 'lodash'
 
-import { DropdownRef, Icon } from '@ynput/ayon-react-components'
+import {
+  ColorPicker,
+  ColorPickerProps,
+  DropdownRef,
+  Icon,
+} from '@ynput/ayon-react-components'
 
 import * as Styled from './EnumEditor.styled'
 import type { AttributeData } from './EnumEditor'
@@ -11,7 +16,10 @@ type DivPt = Partial<React.HTMLAttributes<HTMLDivElement>>
 
 type TextInputPt = Partial<React.ComponentProps<typeof Styled.InputText>>
 type IconInputPt = Partial<React.ComponentProps<typeof Styled.IconSelect>>
-type ColorInputPt = Partial<React.InputHTMLAttributes<HTMLInputElement>>
+type ColorInputPt = Partial<ColorPickerProps>
+
+// five suggested colours spread around the wheel, then the custom one
+const ENUM_COLORS = ['#ff2450', '#ffc83d', '#7bd35f', '#3ec7ff', '#a97bff']
 
 export interface EnumEditorFieldPt<TInput> {
   wrapper?: DivPt
@@ -59,7 +67,6 @@ const EnumEditorItem = ({
   const { label, value, icon, color, isNewAttribute } = item
   const labelRef = useRef<HTMLInputElement>(null)
   const valueRef = useRef<HTMLInputElement>(null)
-  const colorPickerRef = useRef<HTMLInputElement>(null)
   const iconSelectRef = useRef<DropdownRef>(null)
 
   useEffect(() => {
@@ -196,24 +203,15 @@ const EnumEditorItem = ({
         <Styled.Label {...pt?.color?.label}>Color</Styled.Label>
 
         <Styled.PlaceholderWrapper style={{ position: 'relative' }}>
-          <Styled.ColorPicker
-            className={color ? 'active' : ''}
-            style={{ backgroundColor: color || undefined }}
-            onClick={() => colorPickerRef.current?.click()}
-          >
-            {!color ? 'Pick a color...' : ''}
-            <input
-              type="color"
-              ref={colorPickerRef}
-              value={color || '#000000'}
-              {...pt?.color?.input}
-              className={clsx(pt?.color?.input?.className)}
-              onChange={(event) => {
-                onChange && onChange(['color'], [event?.target.value.toString()])
-                onCommit && onCommit(['color'], [event?.target.value.toString()])
-              }}
-            />
-          </Styled.ColorPicker>
+          <ColorPicker
+            colors={ENUM_COLORS}
+            value={color || undefined}
+            {...pt?.color?.input}
+            onChange={(value) => {
+              onChange && onChange(['color'], [value])
+              onCommit && onCommit(['color'], [value])
+            }}
+          />
           {color && (
             <Styled.Button
               icon="close"
