@@ -62,7 +62,6 @@ test.describe('enum icon visual', () => {
 test('the backend shape decides the crop, square when not set', () => {
   const url = '/api/users/alice/avatar'
   expect(getEnumIconVisual({ type: 'url', url, shape: 'circle' })).toMatchObject({ shape: 'circle' })
-  expect(getEnumIconVisual({ type: 'url', url, shape: 'square' })).toMatchObject({ shape: 'square' })
   expect(getEnumIconVisual({ type: 'url', url })).toMatchObject({ shape: 'square' })
 })
 

@@ -26,8 +26,8 @@ export type IconModel = {
   color?: string | null
   /** The URL of the icon (for type url) */
   url?: string | null
-  /** How to crop the image (for type url). Square when not set, circle for people */
-  shape?: ('square' | 'circle') | null
+  /** Set to circle for people (avatars), for type url. Not set: plain image */
+  shape?: 'circle' | null
 }
 export type EnumItem = {
   value: string | number | number | boolean
