@@ -11,13 +11,9 @@ import type { SimpleFormValueDict } from '@shared/components/SimpleForm'
 import { useListEnumsQuery } from '@shared/api'
 import type { AttributeData, EnumResolverInfo, SimpleFormField } from '@shared/api'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
-import {
-  getEnumContextParams,
-  getEnumIconVisual,
-  getSelectableEnumItems,
-} from '@shared/util/attributeEnum'
+import { getEnumContextParams, getSelectableEnumItems } from '@shared/util/attributeEnum'
 import type { EnumContextParam } from '@shared/util/attributeEnum'
-import { EnumItemIcon } from './EnumItemRow'
+import { EnumItemChip } from './EnumItemRow'
 import { EnumItemRow } from './EnumItemRow.styled'
 import { EnumDebugDialog } from './EnumDebugDialog'
 
@@ -146,14 +142,12 @@ const EnumResolverPreview: FC<EnumResolverPreviewProps> = ({
 
   const remaining = options.length - PREVIEW_LIMIT
   const preview = options.slice(0, PREVIEW_LIMIT)
-  const hasIcons = preview.some((option) => !!getEnumIconVisual(option.icon))
 
   return (
     <Preview>
       {preview.map((option) => (
         <EnumItemRow key={String(option.value)}>
-          <EnumItemIcon icon={option.icon} color={option.color} reserveSpace={hasIcons} />
-          <span className="label">{option.label}</span>
+          <EnumItemChip item={option} />
         </EnumItemRow>
       ))}
       {remaining > 0 && (

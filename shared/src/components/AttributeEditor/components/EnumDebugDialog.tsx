@@ -12,12 +12,11 @@ import type { EnumItem, EnumResolverInfo, EnumResolverParams } from '@shared/api
 import { useGlobalContext } from '@shared/context'
 import {
   getEnumErrorText,
-  getEnumIconVisual,
   getSelectableEnumItems,
   isEnumContextParam,
 } from '@shared/util/attributeEnum'
 import type { EnumContextParam } from '@shared/util/attributeEnum'
-import { EnumItemIcon } from './EnumItemRow'
+import { EnumItemChip } from './EnumItemRow'
 import { EnumItemRow } from './EnumItemRow.styled'
 
 const SKELETON_ROWS = 8
@@ -189,10 +188,7 @@ export const EnumDebugDialog: FC<EnumDebugDialogProps> = ({ resolver, settings, 
     params,
   })
 
-  const items = useMemo(
-    () => getSelectableEnumItems(data?.items || []),
-    [data],
-  )
+  const items = useMemo(() => getSelectableEnumItems(data?.items || []), [data])
 
   const isError = isRequestError || !!data?.error
   const query = search.trim()
@@ -206,7 +202,6 @@ export const EnumDebugDialog: FC<EnumDebugDialogProps> = ({ resolver, settings, 
         : items,
     [items, query],
   )
-  const hasIcons = filteredItems.some((item) => !!getEnumIconVisual(item.icon))
 
   // The dialog is portaled, but React still bubbles keys to the attribute dialog behind it
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -265,8 +260,7 @@ export const EnumDebugDialog: FC<EnumDebugDialogProps> = ({ resolver, settings, 
 
     return filteredItems.map((item) => (
       <ItemRow key={String(item.value)} title={item.description}>
-        <EnumItemIcon icon={item.icon} color={item.color} reserveSpace={hasIcons} />
-        <span className="label">{item.label}</span>
+        <EnumItemChip item={item} />
         <span className="value">{String(item.value)}</span>
       </ItemRow>
     ))
