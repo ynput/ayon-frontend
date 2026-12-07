@@ -50,10 +50,16 @@ export type SimpleSearchFieldProps = {
   value: string
   onChange: (v: string) => void
   placeholder?: string
+  autoFocus?: boolean
 }
 
 // A basic search field with a placeholder and a clear button which only appears when text is entered
-export function SimpleSearchField({ value, onChange, placeholder }: SimpleSearchFieldProps) {
+export function SimpleSearchField({
+  value,
+  onChange,
+  placeholder,
+  autoFocus,
+}: SimpleSearchFieldProps) {
   const inputRef = useRef<HTMLInputElement | null>(null)
 
   return (
@@ -70,13 +76,17 @@ export function SimpleSearchField({ value, onChange, placeholder }: SimpleSearch
         onChange={(e: ChangeEvent<HTMLInputElement>) => {
           onChange(e.target.value)
         }}
-        onKeyUp={(e) => {
-          if (e.key === 'Escape') {
+        onKeyDown={(e) => {
+          // the first Escape clears the search, the next one reaches a dialog around it
+          if (e.key === 'Escape' && value) {
+            e.preventDefault()
+            e.stopPropagation()
             onChange('')
-            inputRef.current?.blur()
           }
         }}
         placeholder={placeholder}
+        autoFocus={autoFocus}
+        autoComplete="off"
       />
       {value && (
         <CloseButton

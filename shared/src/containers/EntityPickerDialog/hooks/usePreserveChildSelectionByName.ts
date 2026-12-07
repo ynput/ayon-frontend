@@ -8,6 +8,7 @@ interface UsePreserveChildSelectionByNameProps {
   entityData: EntityPickerDataReturn
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
+  paused?: boolean // the tables are replaced by search results; changes count once it resumes
 }
 
 interface PreserveState {
@@ -17,8 +18,8 @@ interface PreserveState {
   pendingNameMatches: Partial<Record<PickerEntityType, Set<string>>>
   // Skip detection on the next render (after an auto-select caused the selection change)
   skipDetection: boolean
-  // Previous parent selection keys to detect changes
-  prevParentKeys: Record<string, string>
+  // Previous selection keys of every type, to detect changes
+  prevKeys: Record<string, string>
 }
 
 export const usePreserveChildSelectionByName = ({
@@ -26,23 +27,25 @@ export const usePreserveChildSelectionByName = ({
   entityData,
   rowSelection,
   setEntityRowSelection,
+  paused,
 }: UsePreserveChildSelectionByNameProps) => {
   const stateRef = useRef<PreserveState>({
     selectedNames: {},
     pendingNameMatches: {},
     skipDetection: false,
-    prevParentKeys: {},
+    prevKeys: {},
   })
 
   // Effect 1 — Detect parent selection changes and copy selectedNames → pendingNameMatches
   // MUST be declared before Effect 2 so it reads the *previous* render's selectedNames values
   useEffect(() => {
+    // compared against the keys from before the pause when it resumes
+    if (paused) return
     const state = stateRef.current
 
-    // Compute selection keys for all parent types once per effect run
+    // Compute selection keys for all types once per effect run
     const currentKeys: Record<string, string> = {}
-    for (let i = 0; i < entityHierarchy.length - 1; i++) {
-      const type = entityHierarchy[i]
+    for (const type of entityHierarchy) {
       const selection = rowSelection[type] || {}
       currentKeys[type] = Object.keys(selection)
         .filter((id) => selection[id])
@@ -51,14 +54,14 @@ export const usePreserveChildSelectionByName = ({
     }
 
     if (state.skipDetection) {
-      state.prevParentKeys = currentKeys
+      state.prevKeys = currentKeys
       state.skipDetection = false
       return
     }
 
     for (let i = 0; i < entityHierarchy.length - 1; i++) {
       const parentType = entityHierarchy[i]
-      const prevKey = state.prevParentKeys[parentType]
+      const prevKey = state.prevKeys[parentType]
 
       if (prevKey !== undefined && prevKey !== currentKeys[parentType]) {
         const parentDeselected = currentKeys[parentType] === ''
@@ -73,6 +76,8 @@ export const usePreserveChildSelectionByName = ({
           // Parent switched — capture names for every descendant level
           for (let j = i + 1; j < entityHierarchy.length; j++) {
             const childType = entityHierarchy[j]
+            // a child set together with its parent was chosen, not left over
+            if (state.prevKeys[childType] !== currentKeys[childType]) continue
             const names = state.selectedNames[childType]
             if (names?.length) {
               state.pendingNameMatches[childType] = new Set(names)
@@ -83,8 +88,8 @@ export const usePreserveChildSelectionByName = ({
       }
     }
 
-    state.prevParentKeys = currentKeys
-  }, [entityHierarchy, rowSelection])
+    state.prevKeys = currentKeys
+  }, [entityHierarchy, rowSelection, paused])
 
   // Effect 2 — Continuously track the names of selected entities (runs AFTER Effect 1)
   useEffect(() => {
