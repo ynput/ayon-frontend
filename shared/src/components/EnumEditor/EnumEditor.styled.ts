@@ -129,12 +129,6 @@ export const ActionWrapper = styled.div`
   gap: 4px;
 `
 
-export const LabelColor = styled.div`
-  border-radius: 4px;
-  width: 14px;
-  height: 14px;
-`
-
 export const IconSelect = styled(BaseIconSelect)`
   flex-grow: 1;
   width: 100%;
