@@ -19,7 +19,7 @@ export const EnumItemRow = styled.div`
     height: 20px;
     object-fit: cover;
 
-    &.round {
+    &.circle {
       border-radius: 50%;
     }
   }

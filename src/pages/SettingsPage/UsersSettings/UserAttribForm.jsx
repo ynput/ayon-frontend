@@ -7,7 +7,7 @@ import {
   InputSwitch,
 } from '@ynput/ayon-react-components'
 import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
-import { hasEnumOptions, getSelectableEnumItems } from '@shared/util'
+import { hasEnumOptions, getSelectableEnumItems, getEnumOptionVisual } from '@shared/util'
 import { DividerSmallStyled } from './UserAttribForm.styled'
 
 const UserAttribForm = ({
@@ -72,7 +72,11 @@ const UserAttribForm = ({
           <Dropdown
             widthExpand
             value={value}
-            options={getSelectableEnumItems(data.enum || [], value)}
+            // the Dropdown takes a string icon: a material name, or an image url
+            options={getSelectableEnumItems(data.enum || [], value).map((item) => {
+              const { icon, img } = getEnumOptionVisual(item)
+              return { ...item, icon: icon ?? img }
+            })}
             multiSelect={data.type === 'list_of_strings'}
             onChange={(v) =>
               setFormData((fd) => {

@@ -1,6 +1,6 @@
 import {
   hasEnumOptions,
-  getEnumIconVisual,
+  getEnumOptionVisual,
   getAttributeIcon,
   getEntityTypeIcon,
   getSelectableEnumItems,
@@ -1183,15 +1183,15 @@ const getAttributeOptions = (
     const usedValues = (values || []).flatMap((value) => (Array.isArray(value) ? value : [value]))
     getSelectableEnumItems(enums, usedValues as (string | number | boolean)[]).forEach(
       (enumItem) => {
-        const visual = getEnumIconVisual(enumItem.icon)
+        const { icon, img, color } = getEnumOptionVisual(enumItem)
         enumOptions.push({
           id: enumItem.value.toString(),
           type: type,
           label: enumItem.label,
           values: [],
-          icon: visual?.kind === 'icon' ? visual.name : null,
-          img: visual?.kind === 'image' ? visual.src : undefined,
-          color: enumItem.color ?? (visual?.kind === 'icon' ? visual.color : undefined),
+          icon: icon ?? null,
+          img,
+          color,
           pt: {
             style: { color: 'inherit' },
           },

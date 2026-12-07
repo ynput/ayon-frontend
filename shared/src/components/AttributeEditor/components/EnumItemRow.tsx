@@ -12,8 +12,7 @@ interface EnumItemIconProps {
 
 export const EnumItemIcon: FC<EnumItemIconProps> = ({ icon, color, reserveSpace }) => {
   const visual = getEnumIconVisual(icon)
-  if (visual?.kind === 'image')
-    return <img src={visual.src} alt="" className={visual.round ? 'round' : undefined} />
+  if (visual?.kind === 'image') return <img src={visual.src} alt="" className={visual.shape} />
   if (visual) return <Icon icon={visual.name} style={{ color: color ?? visual.color }} />
   return reserveSpace ? <span className="icon-slot" /> : null
 }

@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
 import {
-  getEnumIconName,
   getEnumIconVisual,
+  getEnumOptionVisual,
   normalizeEnumItems,
-  userAvatarIcon,
 } from '../../shared/src/util/attributeEnum'
 import { getTableFieldOptions } from '../../shared/src/containers/ProjectTreeTable/utils/getTableFieldOptions'
 
@@ -18,34 +17,22 @@ test.describe('enum icon visual', () => {
     expect(getEnumIconVisual({ type: 'url', url: 'thumb.png' })).toEqual({
       kind: 'image',
       src: 'thumb.png',
-      round: false,
+      shape: 'square',
     })
     // a material name that looks like a path stays an icon
-    expect(getEnumIconVisual({ type: 'material-symbols', name: '/star' })).toEqual({
+    expect(getEnumIconVisual({ type: 'material-symbols', name: '/star' })).toMatchObject({
       kind: 'icon',
       name: '/star',
-      color: undefined,
     })
   })
 
-  test('url images are square unless the source marks them as people', () => {
-    const thumbnail = { type: 'url' as const, url: '/api/projects/p/thumbnail' }
-    expect(getEnumIconVisual(thumbnail)).toMatchObject({ round: false })
-    // "avatar" in a url alone doesn't make it round
-    expect(getEnumIconVisual({ type: 'url', url: '/api/users/x/avatar' })).toMatchObject({
-      round: false,
-    })
-    expect(getEnumIconVisual(userAvatarIcon('x'))).toMatchObject({ kind: 'image', round: true })
-  })
-
-  test('plain strings are icon names, url strings fall back to images', () => {
+  test('plain strings are icon names, url strings fall back to square images', () => {
     expect(getEnumIconVisual('star')).toEqual({ kind: 'icon', name: 'star' })
-    expect(getEnumIconVisual('https://example.com/a.png')).toEqual({
+    expect(getEnumIconVisual('/api/users/x/avatar')).toEqual({
       kind: 'image',
-      src: 'https://example.com/a.png',
-      round: false,
+      src: '/api/users/x/avatar',
+      shape: 'square',
     })
-    expect(getEnumIconVisual('/api/users/x/avatar')).toMatchObject({ kind: 'image', round: true })
   })
 
   test('missing and unresolved icons draw nothing', () => {
@@ -58,10 +45,21 @@ test.describe('enum icon visual', () => {
     expect(getEnumIconVisual({ type: 'material-symbols', name: null })).toBeUndefined()
   })
 
-  test('string-only props get the icon name, images give none', () => {
-    expect(getEnumIconName('star')).toBe('star')
-    expect(getEnumIconName({ type: 'material-symbols', name: 'group' })).toBe('group')
-    expect(getEnumIconName({ type: 'url', url: '/a.png' })).toBeUndefined()
+  test('option props split icon names and image urls, item color wins', () => {
+    expect(
+      getEnumOptionVisual({ icon: { type: 'material-symbols', name: 'star', color: '#f00' } }),
+    ).toEqual({ icon: 'star', img: undefined, color: '#f00' })
+    expect(
+      getEnumOptionVisual({
+        icon: { type: 'material-symbols', name: 'star', color: '#f00' },
+        color: '#0f0',
+      }),
+    ).toMatchObject({ color: '#0f0' })
+    expect(getEnumOptionVisual({ icon: { type: 'url', url: '/a.png' } })).toEqual({
+      icon: undefined,
+      img: '/a.png',
+      color: undefined,
+    })
   })
 })
 
@@ -76,10 +74,10 @@ test.describe('normalizeEnumItems', () => {
     { value: 'none', label: 'None' },
   ]
 
-  test('users resolver images are round, teams keep their icon', () => {
+  test('users resolver images are circles, teams keep their icon', () => {
     const [alice, team, none] = normalizeEnumItems(items, 'users')
-    expect(getEnumIconVisual(alice.icon)).toMatchObject({ kind: 'image', round: true })
-    expect(getEnumIconVisual(team.icon)).toEqual({ kind: 'icon', name: 'group', color: undefined })
+    expect(getEnumIconVisual(alice.icon)).toMatchObject({ kind: 'image', shape: 'circle' })
+    expect(getEnumIconVisual(team.icon)).toMatchObject({ kind: 'icon', name: 'group' })
     expect(none.icon).toBeUndefined()
   })
 
@@ -89,7 +87,7 @@ test.describe('normalizeEnumItems', () => {
   })
 })
 
-test('assignee options carry a round avatar image', () => {
+test('assignee options carry a circle avatar image', () => {
   const [option] = getTableFieldOptions({
     users: [{ name: 'jo hn', fullName: 'John' }],
     statuses: [],
@@ -102,6 +100,6 @@ test('assignee options carry a round avatar image', () => {
   expect(getEnumIconVisual(option.icon)).toEqual({
     kind: 'image',
     src: '/api/users/jo%20hn/avatar',
-    round: true,
+    shape: 'circle',
   })
 })

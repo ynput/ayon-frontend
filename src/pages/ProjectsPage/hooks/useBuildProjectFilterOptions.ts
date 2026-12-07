@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useGetAttributeListQuery } from '@shared/api'
 import { usePowerpack } from '@shared/context'
-import { getAttributeIcon, getEnumIconName } from '@shared/util'
+import { getAttributeIcon, getEnumOptionVisual } from '@shared/util'
 import { generateDateOptions } from '@shared/components/SearchFilter/filterDates'
 
 // Minimal option shape matching what SearchFilter expects
@@ -22,7 +22,13 @@ export type ProjectFilterOption = {
   icon?: string | null
   inverted?: boolean
   operator?: 'AND' | 'OR'
-  values?: { id: string; label: string; icon?: string | null; color?: string | null }[]
+  values?: {
+    id: string
+    label: string
+    icon?: string | null
+    img?: string
+    color?: string | null
+  }[]
   allowsCustomValues?: boolean
   allowHasValue?: boolean
   allowNoValue?: boolean
@@ -87,12 +93,16 @@ export const useBuildProjectFilterOptions = (): ProjectFilterOption[] => {
 
       let values: ProjectFilterOption['values'] = []
       if (isEnum && attr.data.enum) {
-        values = attr.data.enum.map((e) => ({
-          id: String(e.value),
-          label: String(e.label ?? e.value),
-          icon: getEnumIconName(e.icon) ?? null,
-          color: e.color ?? null,
-        }))
+        values = attr.data.enum.map((e) => {
+          const { icon, img, color } = getEnumOptionVisual(e)
+          return {
+            id: String(e.value),
+            label: String(e.label ?? e.value),
+            icon: icon ?? null,
+            img,
+            color: color ?? null,
+          }
+        })
       } else if (attr.data.type === 'boolean') {
         values = [
           { id: 'true', label: 'True', icon: 'check_box' },

@@ -11,6 +11,7 @@ import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumErrorText,
   getEnumIconVisual,
+  getEnumOptionVisual,
   getSelectableEnumItems,
   toDropdownErrorText,
 } from '@shared/util/attributeEnum'
@@ -27,7 +28,7 @@ const EnumOptionImage = styled.img`
   height: 16px;
   object-fit: cover;
 
-  &.round {
+  &.circle {
     border-radius: 50%;
   }
 `
@@ -37,10 +38,10 @@ type SelectOption = {
   value: $Any
   icon?: string
   color?: string
-  img?: { src: string; round: boolean }
+  img?: { src: string; shape: 'square' | 'circle' }
 }
 
-// The library's default item template renders `option.icon` as a material symbol, so images go in `img`
+// `icon` holds the image url too, for the library's value template; the menu draws `img` itself
 const enumItemTemplate = (
   option: $Any,
   isActive: boolean,
@@ -52,7 +53,7 @@ const enumItemTemplate = (
   const img: SelectOption['img'] = option.img
   return (
     <DefaultItemTemplate
-      option={option}
+      option={img ? { ...option, icon: undefined } : option}
       dataKey="value"
       labelKey="label"
       selected={isSelected ? [option.value] : []}
@@ -60,9 +61,7 @@ const enumItemTemplate = (
       value={isActive ? [option.value] : []}
       multiSelect={multiSelect}
       startContent={
-        img ? (
-          <EnumOptionImage src={img.src} alt="" className={img.round ? 'round' : undefined} />
-        ) : undefined
+        img ? <EnumOptionImage src={img.src} alt="" className={img.shape} /> : undefined
       }
     />
   )
@@ -266,11 +265,12 @@ const SelectWidget = (props: $Any) => {
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
     options = getSelectableEnumItems(enumItems, selectedValues).map((opt) => {
       const visual = getEnumIconVisual(opt.icon)
+      const { icon, img, color } = getEnumOptionVisual(opt)
       return {
         label: opt.label,
         value: opt.value,
-        icon: visual?.kind === 'icon' ? visual.name : undefined,
-        color: opt.color ?? (visual?.kind === 'icon' ? visual.color : undefined),
+        icon: icon ?? img,
+        color,
         img: visual?.kind === 'image' ? visual : undefined,
       }
     })

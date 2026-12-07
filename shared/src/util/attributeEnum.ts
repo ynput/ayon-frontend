@@ -31,7 +31,7 @@ const isUnresolvedTemplate = (icon?: string | null) => !!icon && icon.includes('
 export type EnumIconModel = IconModel & { shape?: 'circle' }
 
 export type EnumIconVisual =
-  | { kind: 'image'; src: string; round: boolean }
+  | { kind: 'image'; src: string; shape: 'square' | 'circle' }
   | { kind: 'icon'; name: string; color?: string }
 
 const isImageUrl = (icon: string) => /^(\/|\.\/|\.\.\/|https?:\/\/)/.test(icon)
@@ -42,7 +42,7 @@ export const getEnumIconVisual = (icon: EnumItem['icon']): EnumIconVisual | unde
     if (isUnresolvedTemplate(icon)) return undefined
     // fallback for plain strings: icon names, unless one is an image url
     if (!isImageUrl(icon)) return { kind: 'icon', name: icon }
-    return { kind: 'image', src: icon, round: icon.includes('avatar') }
+    return { kind: 'image', src: icon, shape: 'square' }
   }
   const model = icon as EnumIconModel
   if (model.type !== 'url') {
@@ -51,13 +51,20 @@ export const getEnumIconVisual = (icon: EnumItem['icon']): EnumIconVisual | unde
       : undefined
   }
   if (!model.url || isUnresolvedTemplate(model.url)) return undefined
-  return { kind: 'image', src: model.url, round: model.shape === 'circle' }
+  return { kind: 'image', src: model.url, shape: model.shape === 'circle' ? 'circle' : 'square' }
 }
 
-// For string-only props (icon names); images have no name
-export const getEnumIconName = (icon: EnumItem['icon']): string | undefined => {
-  const visual = getEnumIconVisual(icon)
-  return visual?.kind === 'icon' ? visual.name : undefined
+// Props for option lists that take an icon name and an image url separately
+export const getEnumOptionVisual = (item: {
+  icon?: EnumItem['icon']
+  color?: string | null
+}): { icon?: string; img?: string; color?: string } => {
+  const visual = getEnumIconVisual(item.icon)
+  return {
+    icon: visual?.kind === 'icon' ? visual.name : undefined,
+    img: visual?.kind === 'image' ? visual.src : undefined,
+    color: item.color ?? (visual?.kind === 'icon' ? visual.color : undefined),
+  }
 }
 
 export const userAvatarIcon = (name: string): EnumIconModel => ({
@@ -66,14 +73,12 @@ export const userAvatarIcon = (name: string): EnumIconModel => ({
   shape: 'circle',
 })
 
-// users resolver images are avatars
-const AVATAR_RESOLVERS = ['users']
-
 export const normalizeEnumItems = <T extends { icon?: EnumItem['icon'] }>(
   items: T[],
   resolver?: string | null,
 ): T[] => {
-  if (!resolver || !AVATAR_RESOLVERS.includes(resolver)) return items
+  // users resolver images are avatars
+  if (resolver !== 'users') return items
   return items.map((item) =>
     item.icon && typeof item.icon === 'object' && item.icon.type === 'url'
       ? { ...item, icon: { ...item.icon, shape: 'circle' } as EnumIconModel }

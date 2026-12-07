@@ -30,10 +30,8 @@ const useProjectAnatomySlices = ({ scopes, useExtraSlices }: Props) => {
     )
     return formatAttribute(attribute).map((row) => {
       const visual = visuals.get(row.id)
-      if (visual?.kind === 'image') {
-        const imgShape = visual.round ? ('circle' as const) : ('square' as const)
-        return { ...row, icon: undefined, img: visual.src, imgShape }
-      }
+      if (visual?.kind === 'image')
+        return { ...row, icon: undefined, img: visual.src, imgShape: visual.shape }
       if (visual) return { ...row, icon: visual.name, iconColor: row.iconColor ?? visual.color }
       return { ...row, icon: undefined }
     })

@@ -250,7 +250,7 @@ export const EnumCellValue = ({
               {visual?.kind === 'image' ? (
                 <StyledImg
                   src={visual.src}
-                  className={clsx({ avatar: visual.round }, imgClassName)}
+                  className={clsx({ avatar: visual.shape === 'circle' }, imgClassName)}
                   style={imgStyle}
                   data-tooltip={option.label}
                   {...imgRest}
@@ -263,7 +263,7 @@ export const EnumCellValue = ({
                       ? pill.color
                       : iconOnlyColor || themeColor
                       ? option.color ?? visual.color
-                      : undefined,
+                      : visual.color,
                     // filled on a pill, as in the table, the header and the feed
                     ...(pill && { fontVariationSettings: "'FILL' 1" }),
                     ...iconStyle,
