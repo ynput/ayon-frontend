@@ -18,8 +18,9 @@ type TextInputPt = Partial<React.ComponentProps<typeof Styled.InputText>>
 type IconInputPt = Partial<React.ComponentProps<typeof Styled.IconSelect>>
 type ColorInputPt = Partial<ColorPickerProps>
 
-// five suggested colours spread around the wheel, then the custom one
-const ENUM_COLORS = ['#ff2450', '#ffc83d', '#7bd35f', '#3ec7ff', '#a97bff']
+// five suggested colours spread around the wheel, softened for the dark UI and of even
+// brightness so no option shouts; then the custom one
+const ENUM_COLORS = ['#ef6f6c', '#f2b84b', '#6cc58a', '#5aa9f0', '#a68af2']
 
 export interface EnumEditorFieldPt<TInput> {
   wrapper?: DivPt
