@@ -131,6 +131,8 @@ export interface AttributeEditorFormProps {
    */
   onCommit?: (value: AttributeForm) => void
   autoFocus?: boolean
+  /** the field type picked in the form: a select with no options yet is still a select */
+  onTypeChange?: (uiType: UIAttributeType) => void
 }
 
 export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
@@ -145,19 +147,21 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
   children,
   onCommit,
   autoFocus = true,
+  onTypeChange,
 }) => {
   const [uiType, setUiType] = useState<UIAttributeType>(() =>
     backendToUiType(formData.data?.type, formData.data?.enum, formData.data?.enumResolver),
   )
   const isDecimal = formData.data?.type === 'float'
 
-  // another definition was loaded into the form
+  // another definition was loaded into the form (a new one's name changes as its title is typed)
+  const definitionKey = isNew ? null : formData.name
   useEffect(() => {
     setUiType(
       backendToUiType(formData.data?.type, formData.data?.enum, formData.data?.enumResolver),
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData.name, isNew])
+  }, [definitionKey])
 
   // commit after the state update a discrete change made has rendered
   const pendingCommit = useRef(false)
@@ -172,13 +176,26 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
   // edits that come in bursts (enum items): commit once they settle
   const latest = useRef(formData)
   latest.current = formData
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
   const commitTimer = useRef<ReturnType<typeof setTimeout>>()
+  const flushCommit = () => {
+    clearTimeout(commitTimer.current)
+    commitTimer.current = undefined
+    onCommitRef.current?.(latest.current)
+  }
   const commitSoon = () => {
     if (!onCommit) return
     clearTimeout(commitTimer.current)
-    commitTimer.current = setTimeout(() => onCommit(latest.current), 800)
+    commitTimer.current = setTimeout(flushCommit, 800)
   }
-  useEffect(() => () => clearTimeout(commitTimer.current), [])
+  // another definition is selected before they settle: commit them anyway
+  useEffect(
+    () => () => {
+      if (commitTimer.current) flushCommit()
+    },
+    [],
+  )
 
   const setTopLevelData = <K extends keyof Omit<AttributeForm, 'data'>>(
     key: K,
@@ -194,8 +211,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
     const target = e.target as HTMLElement
     if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA') return
     if (target.getAttribute('type') === 'checkbox') return
-    clearTimeout(commitTimer.current)
-    onCommit(latest.current)
+    flushCommit()
   }
 
   let dataFields: (keyof AttributeData)[] = []
@@ -236,6 +252,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
         enumValues={value}
         enumResolver={formData.data?.enumResolver}
         enumResolverSettings={formData.data?.enumResolverSettings}
+        allowResolverSettings={!excludes.includes('enumResolverSettings')}
         onChangeEnum={(v) => {
           onChange(v)
           commitSoon()
@@ -279,6 +296,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
   const handleUiTypeChange = (v: string[]) => {
     const newUiType = v[0] as UIAttributeType
     setUiType(newUiType)
+    onTypeChange?.(newUiType)
     setFormData((d) => {
       const data: AttributeData = {
         ...d.data,
@@ -427,7 +445,12 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
           if (['gt', 'lt'].includes(field)) return null
           fieldComp = (
             <MinMaxField
-              value={{ ge: formData.data.ge ?? undefined, le: formData.data.le ?? undefined }}
+              value={{
+                ge: formData.data.ge ?? undefined,
+                gt: formData.data.gt ?? undefined,
+                le: formData.data.le ?? undefined,
+                lt: formData.data.lt ?? undefined,
+              }}
               isMin={field === 'ge'}
               isFloat={formData.data?.type === 'float'}
               onChange={(v) => {

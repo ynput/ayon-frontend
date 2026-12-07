@@ -172,6 +172,8 @@ export interface EnumSourceFieldProps {
   onChangeEnum: (value: NormalizedData[] | undefined) => void
   onChangeResolver: (name: string | undefined) => void
   onChangeResolverSettings: (settings: Record<string, any> | undefined) => void
+  /** false: the host does not store resolver settings, so resolvers run with their defaults */
+  allowResolverSettings?: boolean
 }
 
 export const EnumSourceField: FC<EnumSourceFieldProps> = ({
@@ -181,6 +183,7 @@ export const EnumSourceField: FC<EnumSourceFieldProps> = ({
   onChangeEnum,
   onChangeResolver,
   onChangeResolverSettings,
+  allowResolverSettings = true,
 }) => {
   const { data: resolvers = [], isLoading, isError } = useListEnumsQuery()
   const [isDebugOpen, setIsDebugOpen] = useState(false)
@@ -196,7 +199,7 @@ export const EnumSourceField: FC<EnumSourceFieldProps> = ({
 
   const selectedSource = enumResolver || CUSTOM_ENUM_SOURCE
   const selectedResolver = resolvers.find((resolver) => resolver.name === enumResolver)
-  const settingsFields = selectedResolver?.settingsForm || EMPTY_FIELDS
+  const settingsFields = (allowResolverSettings && selectedResolver?.settingsForm) || EMPTY_FIELDS
   const settings = (enumResolverSettings as SimpleFormValueDict) || {}
   const contextMessage = getEnumContextParams(selectedResolver?.acceptedParams)
     .map((name) => CONTEXT_PARAM_MESSAGES[name])
