@@ -70,6 +70,14 @@ export type PickerEntityType =
   | 'workfile'
 export type PickerSelection = Record<PickerEntityType, RowSelectionState>
 export type PickerSearch = Record<PickerEntityType, string | undefined>
+const EMPTY_SEARCH: PickerSearch = {
+  folder: undefined,
+  task: undefined,
+  product: undefined,
+  version: undefined,
+  representation: undefined,
+  workfile: undefined,
+}
 /** a picked entity as the picker loaded it, `undefined` when it isn't loaded (a later page) */
 export type PickedEntity = SearchEntityLink | FolderListItem | undefined
 
@@ -154,14 +162,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     }))
   }
 
-  const [search, setSearch] = useState<PickerSearch>({
-    folder: undefined,
-    task: undefined,
-    product: undefined,
-    version: undefined,
-    representation: undefined,
-    workfile: undefined,
-  })
+  const [search, setSearch] = useState<PickerSearch>(EMPTY_SEARCH)
 
   // helper function to set the search for each entity type
   const setEntitySearch = (searchValue: string | undefined, entityType: PickerEntityType) => {
@@ -374,12 +375,29 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
       [entityType]: last.id,
     })
 
+    // column filters could hide the picks
+    setSearch(EMPTY_SEARCH)
+
     const revealIds = entityType === 'folder' ? picks.map((p) => p.id) : folderIds
     const folders = entityData.folder.data as FolderListItem[]
     setExpanded((prev) =>
       prev === true
         ? prev
         : { ...prev, ...getExpandedFoldersFromIds(revealIds.filter(Boolean) as string[], folders) },
+    )
+  }
+
+  const toggleReviewablesOnly = () => {
+    const enabling = !reviewablesOnlyEnabled
+    setReviewablesOnlyEnabled(enabling)
+    // hidden-row cleanup is paused while searching, so drop search picks without reviewables here
+    if (!enabling || entityType !== 'version') return
+    const selection = rowSelection[entityType] || {}
+    const dropped = Object.keys(selection).filter((id) => searchPicks[id]?.hasReviewables === false)
+    if (!dropped.length) return
+    setEntityRowSelection(
+      Object.fromEntries(Object.entries(selection).filter(([id]) => !dropped.includes(id))),
+      entityType,
     )
   }
 
@@ -442,7 +460,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               className="switch"
               label="Show reviewables only"
               value={reviewablesOnlyEnabled}
-              onClick={() => setReviewablesOnlyEnabled(!reviewablesOnlyEnabled)}
+              onClick={toggleReviewablesOnly}
               style={{ width: 'fit-content' }}
             />
           )}

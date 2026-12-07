@@ -39,9 +39,12 @@ export const usePreserveChildSelectionByName = ({
   // Effect 1 — Detect parent selection changes and copy selectedNames → pendingNameMatches
   // MUST be declared before Effect 2 so it reads the *previous* render's selectedNames values
   useEffect(() => {
-    // compared against the keys from before the pause when it resumes
-    if (paused) return
     const state = stateRef.current
+    // compared against the keys from before the pause when it resumes; old matches would overwrite search picks
+    if (paused) {
+      state.pendingNameMatches = {}
+      return
+    }
 
     // Compute selection keys for all types once per effect run
     const currentKeys: Record<string, string> = {}
@@ -107,6 +110,7 @@ export const usePreserveChildSelectionByName = ({
 
   // Effect 3 — When child data finishes loading and there are pending names, auto-select matches
   useEffect(() => {
+    if (paused) return
     const state = stateRef.current
     // Track types processed in THIS run so child types wait for the next render
     // (the parent's state update hasn't propagated yet, so child data is still stale)
@@ -151,5 +155,5 @@ export const usePreserveChildSelectionByName = ({
       state.skipDetection = true
       setEntityRowSelection(newSelection, type)
     }
-  }, [entityHierarchy, entityData, setEntityRowSelection])
+  }, [entityHierarchy, entityData, setEntityRowSelection, paused])
 }
