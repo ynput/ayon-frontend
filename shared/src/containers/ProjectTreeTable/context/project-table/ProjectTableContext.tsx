@@ -138,6 +138,9 @@ export interface ProjectTableContextType {
   // lists not shown in the list columns, e.g. the list being viewed
   hiddenListIds?: string[]
 
+  // double-clicking a folder in the Folder column: the page opens it (e.g. on another page)
+  onOpenFolder?: ProjectTableProviderProps['onOpenFolder']
+
   // router hooks
   useParams?: typeof useParams
   useNavigate?: typeof useNavigate
@@ -255,6 +258,8 @@ export interface ProjectTableProviderProps {
   // views
   onResetView?: () => void
   hiddenListIds?: string[]
+  // without it, double-clicking a folder in the Folder column opens its details
+  onOpenFolder?: (folderId: string, event: React.MouseEvent) => void
   // no row can be edited
   readOnly?: boolean
   // router hooks
@@ -314,6 +319,7 @@ export const ProjectTableProvider = ({
   // views
   onResetView,
   hiddenListIds,
+  onOpenFolder,
   readOnly,
   useParams,
   useNavigate,
@@ -552,6 +558,7 @@ export const ProjectTableProvider = ({
         // views
         onResetView,
         hiddenListIds,
+        onOpenFolder,
         // router hooks
         useParams,
         useNavigate,

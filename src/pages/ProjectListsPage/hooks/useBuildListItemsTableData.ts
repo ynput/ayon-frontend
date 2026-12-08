@@ -229,7 +229,7 @@ const extractFolder = (item: EntityListItemWithLinks, entityType: string): strin
   }
 }
 
-const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
+export const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
   switch (entityType) {
     case 'folder':
       return item.folderId || ''

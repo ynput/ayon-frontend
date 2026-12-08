@@ -1066,7 +1066,7 @@ const buildTreeTableColumns = ({
 
         return (
           <EntityWidget
-            rowId={folder.id}
+            rowId={row.id}
             className="folder"
             columnId={column.id}
             value={folder.label || folder.name}
@@ -1101,7 +1101,7 @@ const buildTreeTableColumns = ({
 
         return (
           <EntityWidget
-            rowId={task.id}
+            rowId={row.id}
             className="task_entity"
             columnId={column.id}
             value={task.label || task.name}
