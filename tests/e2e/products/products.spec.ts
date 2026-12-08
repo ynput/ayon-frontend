@@ -154,4 +154,30 @@ test.describe('versions', () => {
       .toBe('Warmer grade for the client')
     await expect(comment).toContainText('Published from Nuke')
   })
+
+  test('a link written between other words in a text attribute opens in a new tab', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const url = 'https://example.com/review/42'
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const render = await api.createProduct(projectName, { folderId: shot.id, name: 'renderMain' })
+    await api.createVersion(projectName, {
+      productId: render.id,
+      version: 1,
+      attrib: { comment: `Notes: ${url} from the review` },
+    })
+    await api.setWorkingViewColumns('versions', projectName, ['name', 'attrib_comment'])
+    await page.context().route(`${url}**`, (route) => route.fulfill({ body: 'review notes' }))
+
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    const link = products.cell('renderMain - v001', 'attrib_comment').getByRole('link')
+
+    await expect(link).toBeVisible()
+    await expect(link).toHaveAttribute('target', '_blank')
+    const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click()])
+    await expect(tab).toHaveURL(url)
+  })
 })
