@@ -2,7 +2,7 @@
 // the folder selected, with its details open
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useProjectContext, useURIContext } from '@shared/context'
+import { useProjectContext } from '@shared/context'
 import type { CommandEvent } from '@shared/containers/ContextMenu'
 import type { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable'
 import type { EntityListItemWithLinks } from './useGetListItemsData'
@@ -21,7 +21,6 @@ const getFolderUrl = (projectName: string, folderId: string, page: FolderPage) =
 const useOpenListItemFolder = () => {
   const { projectName } = useProjectContext()
   const navigate = useNavigate()
-  const { setUri } = useURIContext()
 
   const openFolder = useCallback(
     (folderId: string, page: FolderPage, newTab: boolean) => {
@@ -30,11 +29,9 @@ const useOpenListItemFolder = () => {
         window.open(url, '_blank')
         return
       }
-      // the page opens the uri's entity (the one in the details panel here) over the link's
-      setUri('')
       navigate(url)
     },
-    [projectName, navigate, setUri],
+    [projectName, navigate],
   )
 
   const openFolderMenuItems: ContextMenuItemConstructor = (_e, cell) => {
