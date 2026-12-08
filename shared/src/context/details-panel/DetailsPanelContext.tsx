@@ -270,8 +270,9 @@ export const DetailsPanelProvider: React.FC<DetailsPanelProviderProps> = ({
   const type = searchParams.get('type')
   const id = searchParams.get('id')
   const activity = searchParams.get('activity')
-  // the params the app opened with: a uri handed over with them (breadcrumbs "go to URI") wins over them
-  const [openedWithParams] = useState(() => `${project}/${type}/${id}`)
+  // the page the app opened on: a uri handed over with its params (breadcrumbs "go to URI") wins over them
+  const locationKey = forwardedProps.useLocation().key
+  const [openedOnKey] = useState(locationKey)
 
   // on first load or URL param change, check if there is a uri or URL params and open details panel if present
   useEffect(() => {
@@ -280,8 +281,8 @@ export const DetailsPanelProvider: React.FC<DetailsPanelProviderProps> = ({
 
     // the uri is the panel's copy of the entity it shows. URL params for another entity (navigateToEntity)
     // win over it: clear it first, or the old entity's uri would reopen it before the new one loads.
-    // Params that changed since the app opened come from a link, also when the panel shows a selection
-    const fromLink = `${project}/${type}/${id}` !== openedWithParams
+    // Params after a navigation come from a link, also when the panel shows a selection
+    const fromLink = locationKey !== openedOnKey
     const urlEntityChanged =
       !!project && !!type && !!id && (fromLink || (!!entities && entities.entities[0]?.id !== id))
     if (urlEntityChanged) setUri('')
