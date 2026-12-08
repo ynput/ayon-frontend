@@ -32,6 +32,7 @@ import {
 import { useGetBundleAddon, useLocalStorage } from '@shared/hooks'
 import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSession'
 import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
+import { useViewerPowerPackPlugins } from './useViewerPowerPackPlugins'
 
 interface ViewerProps {
   onClose?: () => void
@@ -76,10 +77,7 @@ const versionOptions = (versions: GetReviewablesResponse[]) =>
 const byVersionNumber = (a: GetReviewablesResponse, b: GetReviewablesResponse) =>
   parseInt(a.version, 10) - parseInt(b.version, 10)
 
-const ViewerBody = ({
-  onClose,
-  reviewPlugins,
-}: ViewerProps & { reviewPlugins: PlayerPlugins | null }) => {
+const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins | null }) => {
   const {
     productId,
     taskId,
@@ -96,7 +94,7 @@ const ViewerBody = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   // several versions (e.g. rows selected in a table) play one after another on a timeline
-  const isTimeline = versionIds.length > 1
+  const isTimeline = useMemo(() => versionIds.length > 1, [versionIds.length])
 
   // ---- one target (product, task or folder): its versions, one at a time ----
   const { data: allVersionsAndReviewables = [], isFetching: isFetchingReviewables } =
@@ -325,10 +323,15 @@ const ViewerBody = ({
     [project, projectName, user],
   )
 
-  const plugins: PlayerPlugins = useMemo(
-    () => ({ ...reviewPlugins, Sidebar: sidebarPlugin }),
-    [reviewPlugins],
-  )
+  const allPlugins: PlayerPlugins = useMemo(() => {
+    const config = { ...plugins, Sidebar: sidebarPlugin }
+
+    if (!isTimeline) {
+      delete config.SessionTimeline
+    }
+
+    return config
+  }, [plugins, isTimeline])
 
   // the clips' versions in an unsaved review session, like "Open in review" in the tables
   const { getBundleAddonVersion } = useGetBundleAddon()
@@ -376,6 +379,7 @@ const ViewerBody = ({
           widthExpand
           activateKeys={['Enter']}
           data-tooltip="Product"
+          data-tooltip-position="bottom"
         />
       ) : (
         currentClip && <span className="name">{currentClip.context.productName}</span>
@@ -394,18 +398,19 @@ const ViewerBody = ({
             widthExpand
             activateKeys={['Enter']}
             data-tooltip="Version"
+            data-tooltip-position="bottom"
           />
         </>
       )}
     </Styled.HeaderStart>
   )
 
-  const clipAside = !reviewPlugins?.Annotations && <AnnotationsPlaceholder />
+  const clipAside = !plugins?.Annotations && <AnnotationsPlaceholder />
 
   // the details panel has the close button while it is shown
   const renderHeaderEnd = (showClose: boolean) => (
     <Styled.HeaderEnd>
-      {!reviewPlugins?.Comparison && (
+      {!plugins?.Comparison && (
         <Button
           variant="surface"
           icon="compare"
@@ -416,7 +421,7 @@ const ViewerBody = ({
           <Icon icon="bolt" />
         </Button>
       )}
-      {isTimeline && !reviewPlugins?.SessionTimeline && (
+      {isTimeline && !plugins?.SessionTimeline && (
         <Button
           variant="surface"
           icon="view_timeline"
@@ -432,6 +437,7 @@ const ViewerBody = ({
           variant="surface"
           icon="subscriptions"
           data-tooltip="Open these versions in a new review session"
+          data-tooltip-position="bottom"
           onClick={handleCreateReview}
         >
           Create review
@@ -456,8 +462,8 @@ const ViewerBody = ({
               context={playerContext}
               user={user as any}
               theatreContainerRef={containerRef}
-              plugins={plugins}
-              isSubscribed={!!reviewPlugins}
+              plugins={allPlugins}
+              isSubscribed={!!plugins}
               onChangeReviewable={handleReviewableChange}
               initial={initial}
               onChangeView={setSavedView}
@@ -527,14 +533,17 @@ const ViewerWithPlugins = ({
   useReviewPlugins,
 }: ViewerProps & { useReviewPlugins: UseViewerPlayerPlugins }) => {
   const review = useReviewPlugins()
+  const powerpack = useViewerPowerPackPlugins()
+  console.log('plugins', review, powerpack)
   // the player's plugin set can't change once it is mounted: a licence change (site info
   // refetched) mounts a new one
-  if (review.isLoading) return null
+  if (review.isLoading || powerpack.isLoading) return null
+
   return (
     <ViewerBody
       key={review.plugins ? 'review' : 'none'}
       onClose={onClose}
-      reviewPlugins={review.plugins}
+      plugins={review.plugins ?? powerpack.plugins ?? null}
     />
   )
 }
