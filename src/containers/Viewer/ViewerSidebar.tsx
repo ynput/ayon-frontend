@@ -1,8 +1,10 @@
+import { useContext } from 'react'
 import { usePlayerContext } from '@ynput/ayon-player'
 import type { SidebarProps } from '@ynput/ayon-player/plugins'
 import { useThemePreference } from '@hooks/useAppTheme'
 import { resolveTheme } from '@helpers/theme'
 import ViewerDetails from './ViewerDetails'
+import { ViewerCloseContext } from './ViewerCloseContextInstance'
 import * as Styled from './Viewer.styled'
 
 // The viewer's details panel, as the player's Sidebar plugin. It follows the current clip's
@@ -11,13 +13,19 @@ import * as Styled from './Viewer.styled'
 const ViewerSidebar = ({ clipStore, allAnnotations }: SidebarProps) => {
   const { projectName = '' } = usePlayerContext()
   const versionId = clipStore.clips[clipStore.currentClip]?.context.versionId
+  const onClose = useContext(ViewerCloseContext)
 
   // the player around it is dark (Viewer.tsx); the details panel follows the app's theme
   const theme = resolveTheme(useThemePreference())
 
   return (
     <Styled.ThemeScope data-theme={theme}>
-      <ViewerDetails projectName={projectName} versionId={versionId} annotations={allAnnotations} />
+      <ViewerDetails
+        projectName={projectName}
+        versionId={versionId}
+        annotations={allAnnotations}
+        onClose={onClose}
+      />
     </Styled.ThemeScope>
   )
 }
