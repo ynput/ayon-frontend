@@ -25,6 +25,8 @@ export interface SlicerViewSettings {
   collapsedSliceTypes?: SliceType[]
   // keyed by slice type, so each dimension keeps its own sort
   sliceSorts?: Record<SliceType, SliceSort>
+  // the folder attribute the hierarchy shows the set folders of (e.g. the shots in the cut)
+  hierarchyFilter?: string
 }
 
 export interface SliceSort {

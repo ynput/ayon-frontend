@@ -26,9 +26,13 @@ import { SimpleTableProvider } from '@shared/containers/SimpleTable/context/simp
 import { OnSliceTypeChange, useSlicerContext } from '../context/slicer'
 import styled from 'styled-components'
 import { SyncButton } from '@shared/components/SyncButton/SyncButton'
-import { useProjectFoldersContext, usePowerpack } from '@shared/context'
+import { useGlobalContext, useProjectFoldersContext, usePowerpack } from '@shared/context'
 import { buildSortMenuItem } from '@shared/components/Menu'
-import { getSliceSortOptions } from '../util/sliceSort'
+import {
+  filterHierarchyRows,
+  getHierarchyFilterAttributes,
+  getSliceSortOptions,
+} from '../util/sliceSort'
 import type { OpenMoveDialog } from '@shared/containers/MoveEntityDialog/types'
 import SlicerPanelSummary from './SlicerPanelSummary'
 import { getSearchMatchedRowIds } from '@shared/util'
@@ -159,6 +163,8 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     page,
     getSliceSort,
     setSliceSort,
+    hierarchyFilter,
+    setHierarchyFilter,
     projectName,
     setSearchMatchesByPanel,
   } = useSlicerContext()
@@ -228,6 +234,30 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
   })
 
   const isHierarchy = sliceType === 'hierarchy'
+
+  // the hierarchy can be filtered and sorted by a folder attribute (e.g. the shots in the cut, in
+  // cut order)
+  const { attributes } = useGlobalContext()
+  const folderAttributes = useMemo(
+    () => attributes.filter((attribute) => attribute.scope?.includes('folder')),
+    [attributes],
+  )
+  const filterAttributes = useMemo(
+    () => getHierarchyFilterAttributes(folderAttributes),
+    [folderAttributes],
+  )
+  // a stored attribute that no longer exists would hide every folder
+  const filterAttribute = isHierarchy
+    ? filterAttributes.find((attribute) => attribute.name === hierarchyFilter)
+    : undefined
+  const filterLabel = filterAttribute?.data.title || filterAttribute?.name
+  // selected folders stay in the tree, so the selection never hides
+  const tableData = useMemo(() => {
+    if (!filterAttribute) return sliceTableData
+    const selectedIds = new Set(Object.keys(rowSelection).filter((id) => rowSelection[id]))
+    return filterHierarchyRows(sliceTableData, filterAttribute.name, selectedIds)
+  }, [filterAttribute, sliceTableData, rowSelection])
+
   const isCollapsed = !!canCollapse && collapsedPanels.includes(panel.id)
   const sliceOption = sliceOptions.find((option) => option.value === sliceType)
   const sliceTypeLabel = sliceOption?.label || sliceType
@@ -410,9 +440,37 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           },
         ]
       : []),
+    ...(isHierarchy && filterAttributes.length
+      ? [
+          {
+            id: 'hierarchy-filter',
+            label: 'Show folders',
+            icon: 'filter_alt',
+            // on, it is a highlighted header button that opens these options
+            isPinned: !!filterAttribute,
+            active: !!filterAttribute,
+            buttonProps: { tooltip: `Showing folders with ${filterLabel}` },
+            items: [
+              {
+                id: 'hierarchy-filter-all',
+                label: 'All folders',
+                selected: !filterAttribute,
+                onClick: () => setHierarchyFilter(undefined),
+              },
+              { id: 'divider' },
+              ...filterAttributes.map((attribute) => ({
+                id: `hierarchy-filter-${attribute.name}`,
+                label: `With ${attribute.data.title || attribute.name}`,
+                selected: filterAttribute?.name === attribute.name,
+                onClick: () => setHierarchyFilter(attribute.name),
+              })),
+            ],
+          },
+        ]
+      : []),
     buildSortMenuItem({
       id: 'sort',
-      options: getSliceSortOptions(sliceType),
+      options: getSliceSortOptions(sliceType, folderAttributes),
       sort: getSliceSort(sliceType),
       onChange: (sort) => setSliceSort(sliceType, sort),
     }),
@@ -507,7 +565,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           }}
         >
           <SimpleTable
-            data={sliceTableData}
+            data={tableData}
             isExpandable={isExpandable}
             isLoading={isLoadingSliceTableData || isViewSyncPending}
             forceUpdateTable={sliceType}
