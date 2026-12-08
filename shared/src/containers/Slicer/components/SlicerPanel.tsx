@@ -241,9 +241,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
   // the attributes the user can read (the folder list leaves out the others' values)
   const { attributes } = useGlobalContext()
   const projectData = useContext(ProjectDataContext)
-  const readableAttributes = projectData?.attribFields?.length
-    ? projectData.attribFields
-    : attributes
+  const readableAttributes = projectData ? projectData.attribFields : attributes
   const folderAttributes = useMemo(
     () => readableAttributes.filter((attribute) => attribute.scope?.includes('folder')),
     [readableAttributes],
