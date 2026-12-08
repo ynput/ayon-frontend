@@ -5,7 +5,10 @@ import { useNavigate } from 'react-router-dom'
 import { useProjectContext } from '@shared/context'
 import { ENTITY_LINK_STATE } from '@shared/util'
 import type { CommandEvent } from '@shared/containers/ContextMenu'
-import type { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable'
+import {
+  useDetailsPanelEntityContext,
+  type ContextMenuItemConstructor,
+} from '@shared/containers/ProjectTreeTable'
 import type { EntityListItemWithLinks } from './useGetListItemsData'
 import { extractFolderId } from './useBuildListItemsTableData'
 
@@ -22,6 +25,7 @@ const getFolderUrl = (projectName: string, folderId: string, page: FolderPage) =
 const useOpenListItemFolder = () => {
   const { projectName } = useProjectContext()
   const navigate = useNavigate()
+  const { clearSelectedEntity } = useDetailsPanelEntityContext()
 
   const openFolder = useCallback(
     (folderId: string, page: FolderPage, newTab: boolean) => {
@@ -30,9 +34,11 @@ const useOpenListItemFolder = () => {
         window.open(url, '_blank')
         return
       }
+      // an entity picked here (a click on a shot name) would open on the target page instead
+      clearSelectedEntity()
       navigate(url, { state: ENTITY_LINK_STATE })
     },
-    [projectName, navigate],
+    [projectName, navigate, clearSelectedEntity],
   )
 
   const openFolderMenuItems: ContextMenuItemConstructor = (_e, cell) => {
