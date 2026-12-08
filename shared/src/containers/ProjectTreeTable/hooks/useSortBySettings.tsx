@@ -17,10 +17,12 @@ export const useSortBySettings = (columns: SortColumn[] = []) => {
   const { attribFields, scopes } = useProjectTableContext()
 
   const options: SettingsPanelItem[] = [
-    ...getSortableColumnOptions(scopes, columns).map((option): SettingsPanelItem => ({
-      value: option.id,
-      label: option.label,
-    })),
+    ...getSortableColumnOptions(scopes, columns).map(
+      (option): SettingsPanelItem => ({
+        value: option.id,
+        label: option.label,
+      }),
+    ),
     ...attribFields
       .filter(
         (field) => field.scope?.some((s) => scopes.includes(s)) && !isMultiSelectAttribute(field),
@@ -35,7 +37,8 @@ export const useSortBySettings = (columns: SortColumn[] = []) => {
     ...columns
       .filter((column) => {
         if (!getFolderAttribSortKey(column.value)) return false
-        const field = attribFields.find((f) => f.name === parseScopedColumnId(column.value).field)
+        const name = parseScopedColumnId(column.value).field
+        const field = attribFields.find((f) => f.name === name && f.scope?.includes('folder'))
         return !!field && !isMultiSelectAttribute(field)
       })
       .map((column) => ({
