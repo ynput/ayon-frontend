@@ -21,6 +21,7 @@ fragment ListItemFragment on BaseNode {
       label
       path
       folderType
+      allAttrib
     }
     subtasks {
       ...SubTaskFragment
@@ -80,6 +81,7 @@ fragment ListItemFragment on BaseNode {
         label
         path
         folderType
+        allAttrib
       }
     }
     task {
