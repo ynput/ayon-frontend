@@ -28,14 +28,34 @@ const colorMap = {
 
 const modeMap = {
   draw: {
-    icon: 'brush',
+    icon: 'edit',
     label: 'Draw',
+    shortcut: 'P',
+  },
+  brush: {
+    icon: 'brush',
+    label: 'Brush',
     shortcut: 'B',
+  },
+  shape: {
+    icon: 'category',
+    label: 'Shape',
+    shortcut: 'U',
+  },
+  text: {
+    icon: 'text_fields',
+    label: 'Text',
+    shortcut: 'T',
   },
   erase: {
     icon: 'ink_eraser',
     label: 'Erase',
     shortcut: 'E',
+  },
+  laser: {
+    icon: 'assistant_navigation',
+    label: 'Laser pointer',
+    shortcut: 'Z',
   },
 }
 

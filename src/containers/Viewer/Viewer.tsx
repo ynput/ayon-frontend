@@ -31,6 +31,7 @@ import {
 } from '@shared/context'
 import { useGetBundleAddon, useLocalStorage } from '@shared/hooks'
 import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSession'
+import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
 
 interface ViewerProps {
   onClose?: () => void
@@ -399,6 +400,8 @@ const ViewerBody = ({
     </Styled.HeaderStart>
   )
 
+  const clipAside = !reviewPlugins?.Annotations && <AnnotationsPlaceholder />
+
   // the details panel has the close button while it is shown
   const renderHeaderEnd = (showClose: boolean) => (
     <Styled.HeaderEnd>
@@ -460,6 +463,7 @@ const ViewerBody = ({
               onChangeView={setSavedView}
               headerStart={headerStart}
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
+              clipAside={clipAside}
               onCurrentClipChange={handleCurrentClipChange}
             />
           </Styled.ThemeScope>
