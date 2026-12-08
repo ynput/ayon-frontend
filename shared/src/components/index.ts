@@ -93,6 +93,8 @@ export * from './EntityIcon'
 export * from './ReviewablesSelector'
 export * from './ColumnHeaderMenuUI'
 export * from './ColumnHeaderMenuUI.styled'
+export * from './SimpleSearchField'
+export * from './HelpDialog'
 
 // re-export prime-react ConfirmDialog
 export * from 'primereact/confirmdialog'

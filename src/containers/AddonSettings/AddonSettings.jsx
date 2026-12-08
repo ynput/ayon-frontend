@@ -137,6 +137,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [loadedBundleName, setLoadedBundleName] = useState('????')
 
   const [addonSchemas, setAddonSchemas] = useState({})
+  // keys of the addons whose settings the editor has loaded
+  const [loadedKeys, setLoadedKeys] = useState(() => new Set())
 
   const [showCopySettings, setShowCopySettings] = useState(false)
   const [showRawEdit, setShowRawEdit] = useState(false)
@@ -273,6 +275,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const onSettingsLoad = useCallback(
     (addon, siteId, data) => {
       const key = `${addon.name}|${addon.version}|${addon.variant}|${siteId}|${projectKey}`
+      setLoadedKeys((loaded) => (loaded.has(key) ? loaded : new Set(loaded).add(key)))
       setOriginalData((currentData) =>
         currentData[key] === data ? currentData : { ...currentData, [key]: data },
       )
@@ -760,6 +763,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     ),
   )
   const changedPaths = useMemo(() => JSON.parse(changedPathsJson), [changedPathsJson])
+  const settingsLoading = shownAddons.some(
+    (addon) => !loadedKeys.has(`${addon.name}|${addon.version}|${addon.variant}|_|${projectKey}`),
+  )
   const slotContext = useMemo(
     () => ({
       ...slotActions,
@@ -768,9 +774,19 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       schemas: addonSchemas,
       selected: selectedSetting,
       hasChanges: canCommit,
+      isLoading: settingsLoading,
       changedPaths,
     }),
-    [slotActions, slotAddons, projectName, addonSchemas, selectedSetting, canCommit, changedPaths],
+    [
+      slotActions,
+      slotAddons,
+      projectName,
+      addonSchemas,
+      selectedSetting,
+      canCommit,
+      settingsLoading,
+      changedPaths,
+    ],
   )
 
   const changesTable = (

@@ -1,16 +1,18 @@
 import { FC } from 'react'
 import { Icon } from '@ynput/ayon-react-components'
 
-import { isEnumIconImage } from '@shared/util/attributeEnum'
+import type { EnumItem } from '@shared/api'
+import { getEnumIconVisual } from '@shared/util/attributeEnum'
 
 interface EnumItemIconProps {
-  icon?: string
-  color?: string
+  icon?: EnumItem['icon']
+  color?: string | null
   reserveSpace?: boolean
 }
 
 export const EnumItemIcon: FC<EnumItemIconProps> = ({ icon, color, reserveSpace }) => {
-  if (isEnumIconImage(icon)) return <img src={icon} alt="" />
-  if (icon) return <Icon icon={icon} style={{ color }} />
+  const visual = getEnumIconVisual(icon)
+  if (visual?.kind === 'image') return <img src={visual.src} alt="" className={visual.shape} />
+  if (visual) return <Icon icon={visual.name} style={{ color: color ?? visual.color }} />
   return reserveSpace ? <span className="icon-slot" /> : null
 }

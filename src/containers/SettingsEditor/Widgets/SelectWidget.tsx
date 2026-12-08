@@ -1,7 +1,6 @@
 import { useMemo, useCallback, useRef, useState } from 'react'
 import {
   Button,
-  DefaultItemTemplate,
   DefaultValueTemplate,
   Dropdown,
   DropdownRef,
@@ -19,11 +18,14 @@ import { isEqual } from 'lodash'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumErrorText,
-  getEnumItemIcon,
   getSelectableEnumItems,
-  isEnumIconImage,
   toDropdownErrorText,
 } from '@shared/util/attributeEnum'
+import {
+  EnumDropdownItem,
+  toEnumDropdownOption,
+  type EnumDropdownOption,
+} from '@components/EnumDropdownItem'
 
 const StyledDropdown = styled(Dropdown)`
   max-width: 800px;
@@ -32,37 +34,7 @@ const StyledDropdown = styled(Dropdown)`
   }
 `
 
-const EnumOptionImage = styled.img`
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  object-fit: cover;
-`
-
-// The library's default item template renders `option.icon` through its material-symbols
-// <Icon>, which can't display an IconModel{type: 'url'} icon - render those as <img> instead.
-const enumItemTemplate = (
-  option: $Any,
-  isActive: boolean,
-  isSelected: boolean,
-  _index: number,
-  mixedSelected: string[],
-  multiSelect?: boolean,
-) => {
-  const isImage = isEnumIconImage(option.icon)
-  return (
-    <DefaultItemTemplate
-      option={isImage ? { ...option, icon: undefined } : option}
-      dataKey="value"
-      labelKey="label"
-      selected={isSelected ? [option.value] : []}
-      mixedSelected={mixedSelected}
-      value={isActive ? [option.value] : []}
-      multiSelect={multiSelect}
-      startContent={isImage ? <EnumOptionImage src={option.icon} alt="" /> : undefined}
-    />
-  )
-}
+type SelectOption = EnumDropdownOption
 
 // Resolver enums are fetched; static and function enums send their items in the schema.
 // Older servers send only enumLabels, so fall back to the plain enum values then.
@@ -72,18 +44,13 @@ const buildSelectOptions = ({
   value,
   schema,
   enumOptions,
-}: $Any): { label: string; value: $Any; icon?: string; color?: string }[] => {
+}: $Any): SelectOption[] => {
   const schemaEnumItems: EnumItem[] | undefined = schema?.enumItems
   if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
-    const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
+    const enumItems: EnumItem[] = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    return getSelectableEnumItems(enumItems, selectedValues).map((option: $Any) => ({
-      label: option.label,
-      value: option.value,
-      icon: getEnumItemIcon(option.icon),
-      color: option.color ?? undefined,
-    }))
+    return getSelectableEnumItems(enumItems, selectedValues).map(toEnumDropdownOption)
   }
 
   const enumLabels = schema?.enumLabels || {}
@@ -310,15 +277,23 @@ const SelectWidget = (props: $Any) => {
 
   // Only pay for the custom item template when an option actually has an image icon;
   // otherwise the library's own material-symbols item rendering is used as-is.
-  const hasImageIcon = options.some((opt) => isEnumIconImage(opt.icon))
+  const hasImageIcon = options.some((opt) => opt.img)
   const itemTemplate = hasImageIcon
     ? (
         option: $Any,
         isActive: boolean,
         isSelected: boolean,
-        index: number,
+        _index: number,
         mixedSelected: string[],
-      ) => enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
+      ) => (
+        <EnumDropdownItem
+          option={option}
+          isActive={isActive}
+          isSelected={isSelected}
+          mixedSelected={mixedSelected}
+          multiSelect={props.multiple}
+        />
+      )
     : undefined
 
   const onFocus = (e: $Any) => {
