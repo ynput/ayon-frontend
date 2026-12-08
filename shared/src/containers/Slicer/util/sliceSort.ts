@@ -19,7 +19,7 @@ const ANATOMY = ['status', 'type', 'taskType', 'folderType']
 
 // the hierarchy can also order sibling folders by a folder attribute (attrib.<name>), e.g. a cut order
 const ATTRIB_SORT_PREFIX = 'attrib.'
-const SORTABLE_ATTRIBUTE_TYPES = ['integer', 'float', 'string', 'datetime']
+const SORTABLE_ATTRIBUTE_TYPES = ['integer', 'float', 'string']
 const isHierarchyAttribSort = (sliceType: SliceType, by: unknown): by is string =>
   sliceType === 'hierarchy' && typeof by === 'string' && by.startsWith(ATTRIB_SORT_PREFIX)
 
@@ -87,6 +87,8 @@ const isEmptyValue = (value: unknown) =>
 // folders without a value go last in both directions, ties by name
 const sortByAttribute = (rows: SimpleTableRow[], name: string, desc: boolean) => {
   const direction = desc ? -1 : 1
+  const byName = (a: SimpleTableRow, b: SimpleTableRow) =>
+    nameCollator.compare(getRowName(a), getRowName(b))
   const withValue = rows.filter((row) => !isEmptyValue(getRowAttrib(row, name)))
   const withoutValue = rows.filter((row) => isEmptyValue(getRowAttrib(row, name)))
   withValue.sort((a, b) => {
@@ -96,9 +98,9 @@ const sortByAttribute = (rows: SimpleTableRow[], name: string, desc: boolean) =>
       typeof valueA === 'number' && typeof valueB === 'number'
         ? valueA - valueB
         : nameCollator.compare(String(valueA), String(valueB))
-    return compared * direction || nameCollator.compare(getRowName(a), getRowName(b))
+    return compared * direction || byName(a, b)
   })
-  return [...withValue, ...withoutValue]
+  return [...withValue, ...withoutValue.sort(byName)]
 }
 
 const sortSiblings = (

@@ -83,3 +83,18 @@ test('the hierarchy filter keeps selected folders', () => {
   expect(ids(filtered)).toEqual(['sq010', 'sq020', 'sq030'])
   expect(ids(filtered[2].subRows)).toEqual(['sq030sh010'])
 })
+
+test('hierarchy folders without the attribute value sort by name in both directions', () => {
+  const rows = [
+    row('shot10', 'shot10'),
+    row('shot2', 'shot2'),
+    row('shot5', 'shot5', [], { cutOrder: 5 }),
+  ]
+  for (const desc of [false, true]) {
+    expect(ids(sortSliceRows(rows, 'hierarchy', { by: 'attrib.cutOrder', desc }))).toEqual([
+      'shot5',
+      'shot2',
+      'shot10',
+    ])
+  }
+})

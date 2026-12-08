@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo } from 'react'
+import { FC, useCallback, useContext, useEffect, useMemo } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { MenuItemPosition, MenuKind } from '@ynput/ayon-addon'
@@ -27,6 +27,7 @@ import { OnSliceTypeChange, useSlicerContext } from '../context/slicer'
 import styled from 'styled-components'
 import { SyncButton } from '@shared/components/SyncButton/SyncButton'
 import { useGlobalContext, useProjectFoldersContext, usePowerpack } from '@shared/context'
+import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
 import { buildSortMenuItem } from '@shared/components/Menu'
 import {
   filterHierarchyRows,
@@ -237,10 +238,15 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
 
   // the hierarchy can be filtered and sorted by a folder attribute (e.g. the shots in the cut, in
   // cut order)
+  // the attributes the user can read (the folder list leaves out the others' values)
   const { attributes } = useGlobalContext()
+  const projectData = useContext(ProjectDataContext)
+  const readableAttributes = projectData?.attribFields?.length
+    ? projectData.attribFields
+    : attributes
   const folderAttributes = useMemo(
-    () => attributes.filter((attribute) => attribute.scope?.includes('folder')),
-    [attributes],
+    () => readableAttributes.filter((attribute) => attribute.scope?.includes('folder')),
+    [readableAttributes],
   )
   const filterAttributes = useMemo(
     () => getHierarchyFilterAttributes(folderAttributes),
@@ -252,11 +258,12 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     : undefined
   const filterLabel = filterAttribute?.data.title || filterAttribute?.name
   // selected folders stay in the tree, so the selection never hides
+  const filterName = filterAttribute?.name
   const tableData = useMemo(() => {
-    if (!filterAttribute) return sliceTableData
+    if (!filterName) return sliceTableData
     const selectedIds = new Set(Object.keys(rowSelection).filter((id) => rowSelection[id]))
-    return filterHierarchyRows(sliceTableData, filterAttribute.name, selectedIds)
-  }, [filterAttribute, sliceTableData, rowSelection])
+    return filterHierarchyRows(sliceTableData, filterName, selectedIds)
+  }, [filterName, sliceTableData, rowSelection])
 
   const isCollapsed = !!canCollapse && collapsedPanels.includes(panel.id)
   const sliceOption = sliceOptions.find((option) => option.value === sliceType)
