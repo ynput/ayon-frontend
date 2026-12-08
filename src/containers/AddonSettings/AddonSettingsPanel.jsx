@@ -105,12 +105,15 @@ const AddonSettingsPanel = ({
   const breadcrumbs = useMemo(() => {
     if (!currentSelection) return null
     if (currentSelection.addonString !== `${addon.name}@${addon.version}`) return null
-    return currentSelection.path
+    // a copy: every selection is a new array, so the editor can scroll to the same setting again
+    return currentSelection.path && [...currentSelection.path]
   }, [currentSelection])
 
   const { setUri } = useURIContext()
 
   useEffect(() => {
+    // with several addons open, only the one the selection is in names it in the uri
+    if (currentSelection?.path && !breadcrumbs) return
     let uri = `ayon+settings://${addon.name}`
     //if (addon.version) uri += `:${addon.version}`
     if (currentSelection?.path) uri += `/${currentSelection.path.join('/')}`
@@ -120,7 +123,7 @@ const AddonSettingsPanel = ({
     const query = params.toString()
     if (query) uri += `?${query}`
     setUri(uri)
-  }, [currentSelection, addon.name, addon.version])
+  }, [currentSelection, breadcrumbs, addon.name, addon.version])
 
   useEffect(() => {
     return () => {

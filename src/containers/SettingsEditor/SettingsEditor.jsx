@@ -160,7 +160,8 @@ const SettingsEditor = ({
       if (rect.top > wrapperRect.top && rect.top < wrapperRect.bottom) return
       el.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
-  }, [currentId])
+    // the breadcrumbs are a new array on every focus, so picking the same setting again scrolls back to it
+  }, [currentId, totallyRealBreadcrumbs])
 
   if (!schema) {
     // TODO: maybe a spinner or something?

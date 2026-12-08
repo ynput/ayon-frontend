@@ -132,6 +132,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [changedKeys, setChangedKeys] = useState({})
   const [unpinnedKeys, setUnpinnedKeys] = useState({})
   const [currentSelection, setCurrentSelection] = useState(null)
+  const [focusRequest, setFocusRequest] = useState(null)
   const [selectedSites, setSelectedSites] = useState([])
 
   const siteId = showSites ? selectedSites[0] || '_' : undefined
@@ -184,6 +185,18 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       path,
       fieldId,
     })
+  }
+
+  // from the changes panel: the change may belong to an addon that is not open, the list selects it first
+  const onFocusChange = (target) => {
+    // a changed group opens too: a section opens by itself only for a setting below it
+    const panelId = ['root', ...target.path].join('_')
+    const expanded = readSessionStorage('expanded-settings-keys', [])
+    if (!expanded.includes(panelId))
+      writeSessionStorage('expanded-settings-keys', [...expanded, panelId])
+
+    if (selectedAddons.some((addon) => addon.name === target.addonName)) onAddonFocus(target)
+    else setFocusRequest({ ...target })
   }
 
   const devBundles = useMemo(() => {
@@ -809,7 +822,12 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   )
 
   const changesTable = (
-    <SettingsChangesTable changes={changedKeys} unpins={unpinnedKeys} onRevert={onRevertChange} />
+    <SettingsChangesTable
+      changes={changedKeys}
+      unpins={unpinnedKeys}
+      onRevert={onRevertChange}
+      onFocus={onFocusChange}
+    />
   )
 
   const addonListHeader = useMemo(() => {
@@ -984,6 +1002,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             projectBundleName={selectedBundle.projectBundleName}
             variant={selectedBundle.variant}
             onAddonFocus={onAddonFocus}
+            focusRequest={focusRequest}
             changedAddonKeys={Object.keys(changedKeys || {})}
             projectName={projectName}
             siteSettings={showSites}
