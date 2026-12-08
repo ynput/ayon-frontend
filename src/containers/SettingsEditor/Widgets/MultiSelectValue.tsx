@@ -1,10 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { Icon } from '@ynput/ayon-react-components'
-import { isEnumIconImage } from '@shared/util/attributeEnum'
+import type { EnumDropdownOption } from '@components/EnumDropdownItem/enumDropdownOption'
 import * as Styled from './MultiSelectValue.styled'
 
-export type MultiSelectValueItem = { value: string; label: string; icon?: string }
+export type MultiSelectValueItem = {
+  value: string
+  label: string
+  icon?: string
+  img?: EnumDropdownOption['img']
+}
 
 type Fit = {
   /** values shown, from the first */
@@ -128,12 +133,11 @@ export const MultiSelectValue = ({ items }: { items: MultiSelectValueItem[] }) =
           )}
           style={index === 0 && cut ? { maxWidth: fit.clipWidth } : undefined}
         >
-          {item.icon &&
-            (isEnumIconImage(item.icon) ? (
-              <Styled.ItemImage src={item.icon} alt="" />
-            ) : (
-              <Icon icon={item.icon} />
-            ))}
+          {item.img ? (
+            <Styled.ItemImage src={item.img.src} alt="" className={item.img.shape} />
+          ) : (
+            item.icon && <Icon icon={item.icon} />
+          )}
           <span>{item.label}</span>
         </Styled.Item>
       ))}

@@ -44,8 +44,11 @@ export const Sizer = styled.span`
 export const ItemImage = styled.img`
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   object-fit: cover;
+
+  &.circle {
+    border-radius: 50%;
+  }
 `
 
 // tabular digits at a width set by the count of values, so the room it takes doesn't change
