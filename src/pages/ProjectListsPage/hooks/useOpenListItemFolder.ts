@@ -3,6 +3,7 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProjectContext } from '@shared/context'
+import { ENTITY_LINK_STATE } from '@shared/util'
 import type { CommandEvent } from '@shared/containers/ContextMenu'
 import type { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable'
 import type { EntityListItemWithLinks } from './useGetListItemsData'
@@ -29,7 +30,7 @@ const useOpenListItemFolder = () => {
         window.open(url, '_blank')
         return
       }
-      navigate(url)
+      navigate(url, { state: ENTITY_LINK_STATE })
     },
     [projectName, navigate],
   )
