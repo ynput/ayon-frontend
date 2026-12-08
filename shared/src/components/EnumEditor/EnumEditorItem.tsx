@@ -1,12 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { kebabCase } from 'lodash'
 
-import {
-  ColorPicker,
-  ColorPickerProps,
-  DropdownRef,
-  Icon,
-} from '@ynput/ayon-react-components'
+import { ColorPicker, ColorPickerProps, DropdownRef } from '@ynput/ayon-react-components'
 
 import * as Styled from './EnumEditor.styled'
 import type { AttributeData } from './EnumEditor'

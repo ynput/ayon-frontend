@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
