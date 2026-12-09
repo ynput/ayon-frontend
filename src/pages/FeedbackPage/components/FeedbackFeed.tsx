@@ -20,6 +20,7 @@ interface EntityRunProps {
   comments: FeedbackComment[]
   projectInfo: any
   showProject: boolean
+  thumbnailHash: string
   selectedId: string | null
   onSelect: (id: string) => void
 }
@@ -30,6 +31,7 @@ const EntityRun = ({
   comments,
   projectInfo,
   showProject,
+  thumbnailHash,
   selectedId,
   onSelect,
 }: EntityRunProps) => {
@@ -53,6 +55,7 @@ const EntityRun = ({
             projectName={projectName}
             entityType={entityType}
             entityId={entityId}
+            thumbnailHash={thumbnailHash}
             icon={getEntityTypeIcon(entityType)}
             showBorder={false}
           />
@@ -89,6 +92,7 @@ interface FeedbackFeedProps {
   onOpenViewer: (comment: FeedbackComment) => void
   projectsInfo: Record<string, any>
   showProject: boolean
+  thumbnailHash: string
   hasNextPage: boolean
   isFetchingNextPage: boolean
   fetchNextPage: () => void
@@ -102,6 +106,7 @@ const FeedbackFeed = ({
   onOpenViewer,
   projectsInfo,
   showProject,
+  thumbnailHash,
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
@@ -151,6 +156,7 @@ const FeedbackFeed = ({
               comments={run}
               projectInfo={projectsInfo[run[0].projectName]}
               showProject={showProject}
+              thumbnailHash={thumbnailHash}
               selectedId={selectedId}
               onSelect={onSelect}
             />

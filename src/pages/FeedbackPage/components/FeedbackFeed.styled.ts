@@ -58,9 +58,9 @@ export const EntityHeader = styled.div`
 `
 
 export const EntityThumbnail = styled(Thumbnail)`
-  width: 32px;
-  min-width: 32px;
-  height: 24px;
+  width: 48px;
+  min-width: 48px;
+  height: 27px;
   margin: 0;
   border-radius: var(--border-radius-m);
 

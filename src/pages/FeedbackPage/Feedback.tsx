@@ -53,6 +53,9 @@ const Feedback = ({ projectNames, isStudio = false, sliceArgs, isLoading }: Feed
     () => getWindowRange(window, range, refreshedAt),
     [window, range, refreshedAt],
   )
+  // the comments do not carry their entity's thumbnail hash, and the thumbnail shows only with
+  // one: the server reads it as a cache key, so the thumbnails are as new as the last refresh
+  const thumbnailHash = String(refreshedAt.getTime())
 
   const args = useMemo<FeedbackCommentsArgs>(
     () => ({
@@ -192,6 +195,7 @@ const Feedback = ({ projectNames, isStudio = false, sliceArgs, isLoading }: Feed
                   onOpenViewer={handleOpenViewer}
                   categoryColors={categoryColors}
                   showProject={isStudio}
+                  thumbnailHash={thumbnailHash}
                   columnVisibility={settings.columnVisibility}
                   onColumnVisibilityChange={(value) => onUpdate({ columnVisibility: value })}
                   columnSizing={settings.columnSizing}
@@ -207,6 +211,7 @@ const Feedback = ({ projectNames, isStudio = false, sliceArgs, isLoading }: Feed
                   onOpenViewer={handleOpenViewer}
                   projectsInfo={projectsInfo}
                   showProject={isStudio}
+                  thumbnailHash={thumbnailHash}
                   {...pagingProps}
                 />
               ))}

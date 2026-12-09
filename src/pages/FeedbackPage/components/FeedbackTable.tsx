@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, KeyboardEvent } from 'react'
 import type { ColumnDef, ExpandedState, SortingState } from '@tanstack/react-table'
-import RemoveMarkdown from 'remove-markdown'
 import { Icon } from '@ynput/ayon-react-components'
 import { ListTable } from '@shared/containers'
 import {
@@ -8,6 +7,7 @@ import {
   type ListTableGroupRow,
 } from '@shared/containers/ListTable/utils/buildGroupedData'
 import UserImage from '@shared/components/UserImage'
+import { markdownToPlainText } from '@shared/components/MarkdownEditor'
 import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
 import { formatDateTime, getEntityTypeIcon } from '@shared/util'
 import type { FeedbackComment } from '@/services/feedback/getFeedbackComments'
@@ -28,11 +28,12 @@ const isComment = (row: Row): row is FeedbackComment => 'activityId' in row
 const buildColumns = (
   showProject: boolean,
   categoryColors: Record<string, string>,
+  thumbnailHash: string,
 ): ColumnDef<Row>[] => [
   {
     id: 'entity',
     header: 'Entity',
-    size: 260,
+    size: 220,
     accessorFn: (row) => (isComment(row) ? getCommentPath(row).join(' / ') : ''),
     cell: ({ row }) => {
       const comment = row.original
@@ -43,6 +44,7 @@ const buildColumns = (
             projectName={comment.projectName}
             entityType={comment.entityType}
             entityId={comment.entityId}
+            thumbnailHash={thumbnailHash}
             icon={getEntityTypeIcon(comment.entityType)}
             showBorder={false}
           />
@@ -54,15 +56,15 @@ const buildColumns = (
   {
     id: 'body',
     header: 'Comment',
-    size: 320,
+    size: 240,
     meta: { listTableGrow: true },
-    accessorFn: (row) => (isComment(row) ? RemoveMarkdown(row.body || '') : ''),
+    accessorFn: (row) => (isComment(row) ? markdownToPlainText(row.body || '') : ''),
     cell: ({ getValue }) => <span className="ellipsis">{getValue() as string}</span>,
   },
   {
     id: 'author',
     header: 'Author',
-    size: 160,
+    size: 150,
     accessorFn: (row) => (isComment(row) ? getAuthorLabel(row) : ''),
     cell: ({ row }) => {
       const comment = row.original
@@ -76,9 +78,24 @@ const buildColumns = (
     },
   },
   {
+    id: 'createdAt',
+    header: 'Posted',
+    size: 110,
+    accessorFn: (row) => (isComment(row) ? row.createdAt : ''),
+    cell: ({ getValue }) => {
+      const createdAt = getValue() as string
+      if (!createdAt) return null
+      return (
+        <span className="ellipsis" title={formatDateTime(createdAt)}>
+          {getFuzzyDate(new Date(createdAt))}
+        </span>
+      )
+    },
+  },
+  {
     id: 'category',
     header: 'Category',
-    size: 130,
+    size: 120,
     accessorFn: (row) => (isComment(row) ? getCategoryName(row) ?? '' : ''),
     cell: ({ getValue }) => {
       const category = getValue() as string
@@ -94,7 +111,7 @@ const buildColumns = (
   {
     id: 'files',
     header: 'Files',
-    size: 70,
+    size: 60,
     accessorFn: (row) => (isComment(row) ? row.files?.length ?? 0 : 0),
     cell: ({ getValue }) => {
       const count = getValue() as number
@@ -120,21 +137,6 @@ const buildColumns = (
         },
       ]
     : []),
-  {
-    id: 'createdAt',
-    header: 'Posted',
-    size: 130,
-    accessorFn: (row) => (isComment(row) ? row.createdAt : ''),
-    cell: ({ getValue }) => {
-      const createdAt = getValue() as string
-      if (!createdAt) return null
-      return (
-        <span className="ellipsis" title={formatDateTime(createdAt)}>
-          {getFuzzyDate(new Date(createdAt))}
-        </span>
-      )
-    },
-  },
 ]
 
 // ListTable hides columns that have no default
@@ -154,6 +156,7 @@ interface FeedbackTableProps {
   onOpenViewer: (comment: FeedbackComment) => void
   categoryColors: Record<string, string>
   showProject: boolean
+  thumbnailHash: string
   columnVisibility: FeedbackViewSettings['columnVisibility']
   onColumnVisibilityChange: (value: FeedbackViewSettings['columnVisibility']) => void
   columnSizing: FeedbackViewSettings['columnSizing']
@@ -171,6 +174,7 @@ const FeedbackTable = ({
   onOpenViewer,
   categoryColors,
   showProject,
+  thumbnailHash,
   columnVisibility,
   onColumnVisibilityChange,
   columnSizing,
@@ -180,8 +184,8 @@ const FeedbackTable = ({
   fetchNextPage,
 }: FeedbackTableProps) => {
   const columns = useMemo(
-    () => buildColumns(showProject, categoryColors),
-    [showProject, categoryColors],
+    () => buildColumns(showProject, categoryColors, thumbnailHash),
+    [showProject, categoryColors, thumbnailHash],
   )
   const defaultColumnVisibility = useMemo(() => getDefaultColumnVisibility(columns), [columns])
 

@@ -28,8 +28,8 @@ export const Wrapper = styled.div`
 `
 
 export const EntityThumbnail = styled(Thumbnail)`
-  width: 24px;
-  min-width: 24px;
+  width: 32px;
+  min-width: 32px;
   height: 18px;
   margin: 0;
   border-radius: var(--border-radius-m);
