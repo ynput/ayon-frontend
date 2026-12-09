@@ -8,8 +8,8 @@ import {
 } from '@shared/containers/ListTable/utils/buildGroupedData'
 import UserImage from '@shared/components/UserImage'
 import { markdownToPlainText } from '@shared/components/MarkdownEditor'
-import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
-import { formatDateTime, getEntityTypeIcon } from '@shared/util'
+import ActivityDate from '@shared/containers/Feed/components/ActivityDate'
+import { getEntityTypeIcon } from '@shared/util'
 import type { FeedbackComment } from '@/services/feedback/getFeedbackComments'
 import type { FeedbackViewSettings } from '../hooks/useFeedbackViewSettings'
 import {
@@ -85,11 +85,8 @@ const buildColumns = (
     cell: ({ getValue }) => {
       const createdAt = getValue() as string
       if (!createdAt) return null
-      return (
-        <span className="ellipsis" title={formatDateTime(createdAt)}>
-          {getFuzzyDate(new Date(createdAt))}
-        </span>
-      )
+      // as the feed says it ("Yesterday"), the exact time on hover
+      return <ActivityDate date={createdAt} exactTooltip style={{ marginLeft: 0 }} />
     },
   },
   {
