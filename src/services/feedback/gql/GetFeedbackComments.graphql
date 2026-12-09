@@ -1,0 +1,48 @@
+query GetFeedbackComments(
+  $projectName: String!
+  $folderIds: [String!]
+  $entityStatuses: [String!]
+  $taskTypes: [String!]
+  $productTypes: [String!]
+  $authors: [String!]
+  $filter: String
+  $last: Int
+  $cursor: String
+) {
+  project(name: $projectName) {
+    activities(
+      activityTypes: ["comment"]
+      referenceTypes: ["origin"]
+      folderIds: $folderIds
+      entityStatuses: $entityStatuses
+      taskTypes: $taskTypes
+      productTypes: $productTypes
+      authors: $authors
+      filter: $filter
+      last: $last
+      before: $cursor
+    ) {
+      pageInfo {
+        hasPreviousPage
+        endCursor
+      }
+      edges {
+        node {
+          ...ActivityFragment
+          projectName
+          entityType
+          origin {
+            subtype
+          }
+          parents {
+            id
+            type
+            subtype
+            name
+            label
+          }
+        }
+      }
+    }
+  }
+}
