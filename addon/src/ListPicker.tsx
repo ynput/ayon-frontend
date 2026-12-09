@@ -1,14 +1,12 @@
 import { getHost } from './hostBridge'
 import { Missing } from './layout'
+import type { EntityListRef } from './scopes'
 
 /** What `ListPicker` shows: lists (`generic`) and review sessions (`review-session`). */
 export type PickableEntityListType = 'generic' | 'review-session'
 
 /** An entity list as `ListPicker` returns it: a list or a review session of the project. */
-export interface EntityListRef {
-  /** the list's id (a uuid without dashes) */
-  id: string
-  projectName: string
+export interface PickedEntityList extends EntityListRef {
   label: string
   /** `generic` for a list, `review-session` for a review session */
   entityListType: string
@@ -30,7 +28,7 @@ export interface ListPickerProps {
   /**
    * The picked lists. The picker stays open until you stop rendering it: close it here.
    */
-  onSubmit: (lists: EntityListRef[]) => void
+  onSubmit: (lists: PickedEntityList[]) => void
   /** the user closed the picker without picking (its close button, Cancel or Escape) */
   onClose: () => void
 }
