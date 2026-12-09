@@ -3,7 +3,7 @@ import { SplitterPanel } from 'primereact/splitter'
 import { Button, Dropdown } from '@ynput/ayon-react-components'
 import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import { useGetProjectsCategoriesQuery, useGetProjectsInfoQuery } from '@shared/api'
-import { useDetailsPanelContext } from '@shared/context'
+import { useDetailsPanelContext, useScopedDetailsPanel } from '@shared/context'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 import Shortcuts from '@containers/Shortcuts'
 import { useAppDispatch } from '@state/store'
@@ -42,6 +42,7 @@ interface FeedbackProps {
 const Feedback = ({ projectNames, isStudio = false, sliceArgs, isLoading }: FeedbackProps) => {
   const dispatch = useAppDispatch()
   const { setHighlightedActivities } = useDetailsPanelContext()
+  const { setTab: setDetailsTab } = useScopedDetailsPanel('feedback')
   const settings = useFeedbackViewSettings()
   const { filter, window, range, groupBy, viewMode, onUpdate, isLoadingViews } = settings
 
@@ -99,8 +100,10 @@ const Feedback = ({ projectNames, isStudio = false, sliceArgs, isLoading }: Feed
     (id: string | null) => {
       setSelectedId(id)
       setHighlightedActivities(id ? [id] : [])
+      // the highlighted comment is in the Activity tab
+      if (id) setDetailsTab('feed')
     },
-    [setHighlightedActivities],
+    [setHighlightedActivities, setDetailsTab],
   )
 
   const handleOpenViewer = useCallback(

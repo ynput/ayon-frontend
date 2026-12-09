@@ -14,7 +14,8 @@ const useFeedbackComments = (args: FeedbackCommentsArgs, { skip }: { skip: boole
     skip: skip || !args.projectNames.length,
     refetchOnMountOrArgChange: true,
   })
-  const pages = query.data?.pages
+  // not data: a skipped query (no projects selected) keeps the last projects' pages there
+  const pages = query.currentData?.pages
 
   const comments = useMemo<FeedbackComment[]>(() => {
     if (!pages) return []
