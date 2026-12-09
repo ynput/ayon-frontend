@@ -86,7 +86,13 @@ const buildColumns = (
       const createdAt = getValue() as string
       if (!createdAt) return null
       // as the feed says it ("Yesterday"), the exact time on hover
-      return <ActivityDate date={createdAt} exactTooltip style={{ marginLeft: 0 }} />
+      return (
+        <ActivityDate
+          date={createdAt}
+          exactTooltip
+          style={{ marginLeft: 0, font: 'inherit', color: 'inherit' }}
+        />
+      )
     },
   },
   {
