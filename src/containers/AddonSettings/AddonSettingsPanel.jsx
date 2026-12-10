@@ -24,6 +24,7 @@ const AddonSettingsPanel = ({
   onSelect = () => {},
   updateAddonSchema = () => {},
   currentSelection = null,
+  scrollRequest,
   context,
 }) => {
   const dispatch = useDispatch()
@@ -105,12 +106,16 @@ const AddonSettingsPanel = ({
   const breadcrumbs = useMemo(() => {
     if (!currentSelection) return null
     if (currentSelection.addonString !== `${addon.name}@${addon.version}`) return null
+    // with several sites open, only the panel of the selected site takes the selection
+    if (currentSelection.siteId && currentSelection.siteId !== siteId) return null
     return currentSelection.path
-  }, [currentSelection])
+  }, [currentSelection, siteId])
 
   const { setUri } = useURIContext()
 
   useEffect(() => {
+    // with several addons open, only the one the selection is in names it in the uri
+    if (currentSelection?.path && !breadcrumbs) return
     let uri = `ayon+settings://${addon.name}`
     //if (addon.version) uri += `:${addon.version}`
     if (currentSelection?.path) uri += `/${currentSelection.path.join('/')}`
@@ -120,7 +125,7 @@ const AddonSettingsPanel = ({
     const query = params.toString()
     if (query) uri += `?${query}`
     setUri(uri)
-  }, [currentSelection, addon.name, addon.version])
+  }, [currentSelection, breadcrumbs, addon.name, addon.version])
 
   useEffect(() => {
     return () => {
@@ -160,6 +165,7 @@ const AddonSettingsPanel = ({
         onSetChangedKeys={onSetChangedKeys}
         onSetBreadcrumbs={onSetBreadcrumbs}
         breadcrumbs={breadcrumbs}
+        scrollRequest={scrollRequest}
         level={settingsLevel}
         context={context}
       />
@@ -169,6 +175,7 @@ const AddonSettingsPanel = ({
     localData,
     overrides,
     breadcrumbs,
+    scrollRequest,
     schemaLoading,
     settingsLoading,
     overridesLoading,
