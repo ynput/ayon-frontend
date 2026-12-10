@@ -1,166 +1,139 @@
-import { FullScreen } from 'react-full-screen'
 import styled from 'styled-components'
+import { Dropdown } from '@ynput/ayon-react-components'
 
+// the player fills the dialog and is the theatre/fullscreen target
 export const Container = styled.div`
-  display: grid;
-  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
   height: 100%;
   width: 100%;
-  gap: var(--base-gap-small);
-  &:not(.minimized) {
-    grid-template-columns: 1fr auto auto;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .close {
-    width: fit-content;
-  }
-  .details {
-    width: fit-content;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface-container-lowest);
+`
 
-    &.active {
-      background-color: var(--md-sys-color-surface-container-highest-hover);
-    }
+// The host content in the player header, the clip on screen: folder / product / version, with the
+// pickers. It looks like the comparison picker beside it when comparing (Review's), and like it,
+// the names shorten when the header is narrow.
+export const HeaderStart = styled.div`
+  display: flex;
+  align-items: center;
+  gap: var(--padding-s);
+  min-width: 0;
+  height: 32px;
+  padding: 2px var(--padding-s);
+  border-radius: var(--border-radius-m);
+  background-color: var(--md-sys-color-surface-container-high);
+  white-space: nowrap;
+
+  & > * {
+    flex-shrink: 0;
   }
 
-  /* Layout when minimized - 3 columns with toolbar */
-  &.minimized {
-    display: flex;
-    flex-direction: column;
+  .name {
+    flex-shrink: 1;
+    min-width: 2.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-    .related-tasks,
-    .trackbar-row,
-    .controls-row {
+  /* the player's header */
+  @container clip-header (max-width: 1100px) {
+    img {
       display: none;
     }
   }
-
-  /* when there is related panel, details panel height full */
-  &:has(.related-tasks) {
-    .viewer-details-panel {
-      grid-row: span 2;
-    }
-  }
 `
 
-export const MinimizedToolbar = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-
-  /* When minimized (no PathDisplay), push ButtonGroup to the right */
-  &.minimized {
-    justify-content: flex-end;
-  }
-`
-
-export const PathDisplay = styled.div`
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface);
-  background-color: var(--md-sys-color-surface-container);
-  border-radius: var(--border-radius-m);
-  padding: var(--padding-s) var(--padding-m);
-`
-export const ButtonGroup = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--base-gap-small);
-  justify-self: end;
-  align-self: flex-end;
-
-  /* When standalone (not minimized), position at top-right */
-  &.standalone {
-    justify-self: end;
-  }
-`
-
-export const PlayerToolbar = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  grid-column: span 2;
-  gap: var(--base-gap-small);
-
-  .product-dropdown {
-    width: unset;
-
-    background-color: var(--md-sys-color-surface-container-highest);
-
-    &:hover {
-      background-color: var(--md-sys-color-surface-container-highest-hover);
-    }
-  }
-`
-
-// with data-theme="dark": the media, player controls and annotation tools stay dark in the light theme
-export const DarkTheme = styled.div`
+// a data-theme scope without a box: the player (media, controls, annotation tools) stays dark in
+// the light theme, and its details panel goes back to the app's theme
+export const ThemeScope = styled.div`
   display: contents;
   color: var(--md-sys-color-on-surface);
 `
 
-export const FullScreenWrapper = styled(FullScreen)`
-  position: relative;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background-color: var(--md-sys-color-surface-container);
-  z-index: 1000;
-  overflow: hidden;
-`
+export const HeaderDropdown = styled(Dropdown)`
+  flex-shrink: 1;
+  min-width: 3.5rem;
+  height: 24px;
 
-export const Image = styled.img`
-  width: 100%;
-  height: 100%;
-  display: block;
-`
+  & button {
+    background-color: var(--md-sys-color-surface-container-low);
 
-export const ViewerDetailsPanelWrapper = styled.div`
-  height: 100%;
-  max-height: 100%;
-  max-width: clamp(460px, 25vw, 600px);
-  min-width: clamp(460px, 25vw, 600px);
-  position: relative;
-  z-index: 1300;
-`
-
-export const EmptyPlaceholderWrapper = styled.div`
-  padding-top: '160px';
-  height: '100%';
-  width: '100%';
-  max-width: '400px';
-  display: 'flex';
-  justify-content: 'center';
-  align-items: 'center';
-`
-
-export const RightToolBar = styled.div`
-  display: flex;
-  flex-direction: column;
-  z-index: 1100;
-
-  /* annotation tools on the left, reviewables in their own full height column on the right */
-  &.row {
-    flex-flow: row-reverse nowrap;
-    align-items: flex-end;
-    gap: var(--base-gap-small);
-    & > :first-child {
-      align-self: stretch;
+    & > div {
+      border-color: var(--md-sys-color-surface-container-low);
+      transition: none;
     }
   }
 
-  &.hidden {
-    display: none;
+  &:hover button {
+    background-color: var(--md-sys-color-surface-container);
+
+    & > div {
+      border-color: var(--md-sys-color-surface-container);
+    }
+  }
+
+  /* version names are short: the folder and product shorten instead */
+  &.version {
+    flex-shrink: 0;
   }
 `
 
-export const AnnotationTools = styled.div`
-  position: relative;
-  flex-shrink: 0;
-`
-export const RightContainer = styled.div`
+export const HeaderEnd = styled.div`
   display: flex;
+  align-items: center;
+  gap: var(--base-gap-small);
+  /* at the right end: Review's compare plugin puts it after its selector, aligned to the start */
+  margin-left: auto;
+`
+
+// shown instead of the player when there is nothing it can play
+export const EmptyHeader = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--padding-s);
+`
+
+export const EmptyBody = styled.div`
+  flex: 1;
+  display: flex;
+  min-height: 0;
+`
+
+export const EmptySidebar = styled.div`
+  width: 25%;
+  min-width: 320px;
+  padding: 0 var(--padding-s) var(--padding-s) 0;
+`
+
+export const Empty = styled.div`
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--padding-m);
+`
+
+export const Message = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--base-gap-large);
+  height: 100%;
+  text-align: center;
+
+  h2 {
+    margin: 0;
+  }
+`
+
+export const Sidebar = styled.div`
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 `
