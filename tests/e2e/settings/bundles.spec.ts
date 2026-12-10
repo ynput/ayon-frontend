@@ -178,12 +178,12 @@ test.describe('bundles', () => {
     await page.goto(`/settings/bundles?bundle=${name}`)
     const versionSelect = addonRow(page, addon.title).locator('.dropdown')
     await versionSelect.click()
-    await page.locator('.options li').filter({ hasText: version }).first().click()
+    await page.locator('.options li').getByText(version, { exact: true }).click()
 
     await expect(toast(page, `Bundle addon updated ${addon.name}: ${version}`)).toBeVisible()
     expect((await api.getBundle(name))?.addons[addon.name]).toBe(version)
     await page.reload()
-    await expect(versionSelect).toContainText(version)
+    await expect(versionSelect.getByText(version, { exact: true })).toBeVisible()
   })
 
   test('edit the description of a saved bundle', async ({ page, api }) => {
