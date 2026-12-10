@@ -232,7 +232,8 @@ const Attributes = () => {
             />
           </Toolbar>
           <Splitter
-            style={{ width: '100%', height: '100%' }}
+            // flex, not height 100%: the toolbar takes room above, a full height splitter overflows
+            style={{ width: '100%', flex: 1, minHeight: 0 }}
             layout="horizontal"
             stateKey="attributes-panels"
             stateStorage="local"
@@ -324,7 +325,11 @@ const Attributes = () => {
             </SplitterPanel>
             <SplitterPanel
               size={35}
-              style={{ minWidth: 400, display: selectedAttribute ? 'block' : 'none' }}
+              style={{
+                minWidth: 400,
+                overflow: 'hidden',
+                display: selectedAttribute ? 'block' : 'none',
+              }}
             >
               {selectedAttribute && (
                 <DetailPanel as="aside" aria-label="Attribute editor">
