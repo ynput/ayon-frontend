@@ -9,6 +9,7 @@ import { useViewsContext } from '@shared/containers/Views/context/ViewsContextIn
 import { useViewUpdateHelper } from '@shared/containers/Views/utils/viewUpdateHelper'
 import { useProjectFoldersContext } from '@shared/context/project-folders/ProjectFoldersContextInstance'
 import { usePowerpack } from '@shared/context'
+import { useSlicerSplitEnabled } from './slicerSplit'
 
 const selectedIds = (selection: Record<string, boolean>) =>
   Object.keys(selection).filter((id) => selection[id])
@@ -80,14 +81,17 @@ export const useProjectPageSlotContext = (
   // already in the cache: ProjectContextProvider runs the same query
   const { data: project } = useGetProjectQuery({ projectName })
   // ProjectPage keeps a slicer per page (SlicerProvider page={module}); the page places it
-  const { rowSelection, sliceType, slices, getPanelSelection } = useSlicerContext()
-  // panels 2+ are a power feature: without a license only the first one renders, so only it
-  // counts. Until the license is known, a saved split would first reach the page partly.
+  const { page, rowSelection, sliceType, slices, getPanelSelection } = useSlicerContext()
+  // panels 2+ render only on a <Slicer enableSplit> with a license (a power feature), so only
+  // they count; a saved split on a page without enableSplit stays hidden and out of the filter.
+  // Until the license is known, a saved split would first reach the page partly.
+  // (unknown until the page's <Slicer> mounts: then the saved panels count)
+  const splitEnabled = useSlicerSplitEnabled(page) !== false
   const { powerLicense, isLoading: isLoadingLicense } = usePowerpack()
-  const isLoadingPanels = slices.length > 1 && isLoadingLicense
+  const isLoadingPanels = splitEnabled && slices.length > 1 && isLoadingLicense
   // keyed by content: getPanelSelection changes with every slicer write (a folder expanded too)
   const panelsKey = JSON.stringify(
-    (powerLicense ? slices : slices.slice(0, 1)).map((panel) => [
+    (splitEnabled && powerLicense ? slices : slices.slice(0, 1)).map((panel) => [
       panel.sliceType,
       selectedIds(getPanelSelection(panel.id)),
     ]),
