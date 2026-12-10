@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures'
+import { DetailsPanel } from '../pages/DetailsPanel'
 import { addToList, ListsPage } from '../pages/ListsPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
@@ -108,6 +109,29 @@ test.describe('list items', () => {
         ),
       )
       .toEqual(['In progress', 'In progress', 'Not ready'])
+  })
+
+  test('an attribute edited in the details panel shows in the table', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { anim } = await seedTaskList(api, projectName)
+    await api.setWorkingViewColumns('lists', projectName, ['name', 'attrib_fps'])
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    await lists.openList('Client picks')
+    await expect(lists.itemCell('anim', 'attrib_fps')).toHaveText('25')
+
+    await lists.itemNameCell('anim').dblclick()
+    const panel = new DetailsPanel(page)
+    await panel.expectOpenFor('anim')
+    await panel.openTab('details')
+    await panel.setAttribute('FPS', '48')
+
+    await expect(lists.itemCell('anim', 'attrib_fps')).toHaveText('48')
+    await expect(lists.itemCell('comp', 'attrib_fps')).toHaveText('25')
+    await expect.poll(async () => (await api.getTask(projectName, anim.id)).attrib.fps).toBe(48)
   })
 
   test('add versions to a version list from the products page', async ({

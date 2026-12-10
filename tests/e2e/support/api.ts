@@ -72,6 +72,27 @@ export class AyonApi extends BaseApi {
     return res.ok()
   }
 
+  // ---------------------------------------------------------------------------
+  // sites
+  // ---------------------------------------------------------------------------
+
+  /** Registers a site for this client's user, the way the launcher does on /api/info */
+  async registerSite(id: string, platform: 'windows' | 'linux' | 'darwin') {
+    const res = await this.request.get('/api/info', {
+      headers: {
+        'x-ayon-site-id': id,
+        'x-ayon-platform': platform,
+        'x-ayon-hostname': id,
+        'x-ayon-version': '1.0.0',
+      },
+    })
+    await this.check('GET', '/api/info', res)
+  }
+
+  async deleteSite(id: string) {
+    await this.delete(`/api/system/sites/${id}`)
+  }
+
   async uploadReviewable(
     project: string,
     versionId: string,
@@ -507,6 +528,48 @@ export class AyonApi extends BaseApi {
       throw new ApiError('DELETE', `/api/anatomy/presets/${name}`, res.status(), await res.text())
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // bundles
+  // ---------------------------------------------------------------------------
+
+  async listBundles(): Promise<Bundle[]> {
+    const res = await this.get('/api/bundles', { archived: true })
+    return res.bundles
+  }
+
+  async getBundle(name: string): Promise<Bundle | undefined> {
+    return (await this.listBundles()).find((b) => b.name === name)
+  }
+
+  /** Whether the server would accept a bundle with these addons and launcher */
+  async isBundleValid(bundle: Partial<Bundle>): Promise<boolean> {
+    const res = await this.post('/api/bundles/check', { name: 'check', ...bundle })
+    return res.success
+  }
+
+  async createBundle(bundle: Partial<Bundle> & { name: string }) {
+    await this.post('/api/bundles', bundle)
+  }
+
+  async deleteBundle(name: string) {
+    const res = await this.request.delete(`/api/bundles/${name}`)
+    if (!res.ok() && res.status() !== 404) {
+      throw new ApiError('DELETE', `/api/bundles/${name}`, res.status(), await res.text())
+    }
+  }
+}
+
+export type Bundle = {
+  name: string
+  addons: Record<string, string>
+  installerVersion?: string | null
+  description?: string | null
+  isProduction?: boolean
+  isStaging?: boolean
+  isDev?: boolean
+  isProject?: boolean
+  isArchived?: boolean
 }
 
 /** A REST client acting as another user (e.g. one the test created), with the frontend's endpoints */

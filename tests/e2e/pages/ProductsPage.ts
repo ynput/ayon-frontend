@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test'
-import { menuItem } from '@ynput/ayon-e2e'
+import { menuItem, toast } from '@ynput/ayon-e2e'
 import { SearchFilterBar } from './SearchFilterBar'
 
 export class ProductsPage {
@@ -38,5 +38,38 @@ export class ProductsPage {
 
   async openDetails(name: string) {
     await this.cell(name, 'name').dblclick()
+  }
+
+  // FLAG: header names change on hover (their icon buttons appear), so headers are found by data-column-id
+  columnHeader(columnId: string) {
+    return this.table.locator(`th[data-column-id="${columnId}"]`)
+  }
+
+  async columnMenu(columnId: string, item: string) {
+    const header = this.columnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'more_horiz', exact: true }).click()
+    await menuItem(this.page, item).click()
+  }
+
+  async groupBy(label: string) {
+    await this.page.getByRole('button', { name: /^Group by/ }).click()
+    await this.page.locator('.options').getByText(label, { exact: true }).click()
+  }
+
+  groupRows() {
+    return this.table.locator('tr.group-row')
+  }
+
+  /** Views menu > Working view > "Reset to Default", to AYON's defaults (no project or studio default view) */
+  async resetWorkingView() {
+    // FLAG: the views button is an icon next to the page tab, not a button
+    await this.page.locator('.icon', { hasText: /^view_quilt$/ }).first().click()
+    await this.page
+      .locator('li', { hasText: 'Working' })
+      .getByRole('button', { name: 'restart_alt', exact: true })
+      .click()
+    await expect(toast(this.page, 'View reset to default settings')).toBeVisible()
+    await this.page.keyboard.press('Escape')
   }
 }
