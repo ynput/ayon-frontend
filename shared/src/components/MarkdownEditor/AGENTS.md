@@ -24,6 +24,7 @@ Stored markdown is read by the feed renderer, the table cells, the backend (chec
 | Content | Markdown | Code |
 | --- | --- | --- |
 | Mention | `[label](type:id)`. Only spaces in the id are encoded (`%20`), e.g. `[Sons of thunder](team:Sons%20of%20thunder)`. Legacy `[label](@type:id)` is also read. | `MENTION` in `markdown/transformers.ts`, `nodes/MentionNode.ts` |
+| Pending mention | A pasted or dropped entity not found yet is written as the link it came from: `[url](url)`. | `MENTION`, `MentionNode.getPendingURL`, `registerPendingMentions` in `plugins/MentionsPlugin.tsx` |
 | Mention types | `user team task version folder representation workfile product` | `MENTION_REF_TYPES` in `types.ts` |
 | Image or video block | A standalone image line, with the mime type as its title: `![clip.mp4](/api/projects/p/files/id "video/mp4")`. An image inside a line of text stays text. Media still uploading is not written. | `MEDIA`, `nodes/MediaNode.tsx` |
 | YouTube embed | The url on its own line, imported only. A pasted or typed url becomes an embed through `YouTubePlugin`. | `YOUTUBE`, `nodes/YouTubeNode.tsx` |
@@ -82,7 +83,7 @@ Every place that reads the markdown needs to know about it:
 | Plugin | Does |
 | --- | --- |
 | `KeyboardPlugin` | Mod+Enter submits. With `submitOnEnter`, Enter submits except in lists and code. Shift+Enter makes a new paragraph line. Escape calls `onEscape`. |
-| `MentionsPlugin` | `@` users and teams, `@@` versions, `@@@` tasks, from a `MentionSource`. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons. |
+| `MentionsPlugin` | `@` users, teams, folders, tasks and versions from a `MentionSource`, with a project search and type filters. Pasted or dropped entity links become mentions. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons. |
 | `MentionEventsPlugin` | `onMentionClick` and `onMentionHover`, delegated from the root. |
 | `SlashCommandPlugin` | The `/` menu: headings, lists, blocks, insert (video, media, attachment), mentions, and custom `commands` (shown first). |
 | `EmojiPlugin` | The `:` picker. Usage is stored in frontend preferences (`emoji/useEmojiUsage.ts`). |
@@ -117,7 +118,7 @@ Lexical runs command handlers from the highest priority down, until one returns 
   - `BEFORE_EDITOR` (-8): `KeyboardPlugin` calls `onEscape`.
   - `EDITOR`: `RichTextExtension` **blurs the editor**. That is why `onEscape` must run at `BEFORE_EDITOR`: lower than the menus, higher than the blur.
 - **Paste:**
-  - `NORMAL`: `YouTubePlugin` (registered first), then `LinkPastePlugin`.
+  - `NORMAL`: `YouTubePlugin` (registered first), then `LinkPastePlugin`, then `MentionsPlugin` (a single link to an entity of this server becomes a mention).
   - `LOW`: `ClipboardPlugin` handles plain-text mentions and files.
   - `EDITOR`: rich text paste. Lexical and HTML pastes are left to rich text; `MentionNode.importDOM` parses mentions from HTML.
 
@@ -127,8 +128,8 @@ Hosts that listen for keys themselves (table cells, dialogs) must let the editor
 
 ### Mentions
 
-- A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `getError`, `config`, `limit` and `renderOptionImage`.
-- In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions. It uses the same option builders and sorting as the feed. Version mentions show an error on folders.
+- A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `search`, `browse`, `resolve`, `config`, `limit` and `renderOptionImage`.
+- In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions. It uses the same option builders and sorting as the feed. `useProjectMentions` gives it the project `search` and the `lookup` for picked and pasted entities.
 - **Memoize the source.** A new object resets the highlighted option.
 - Guests get no mentions (`mentions={undefined}`).
 - Hover tooltips in the app use `useReferenceTooltip` with `ActivityReferenceTooltip`. The tooltip stays open while moving between references (`[data-mention-value], .reference`), so keep those attributes on any mention markup.
