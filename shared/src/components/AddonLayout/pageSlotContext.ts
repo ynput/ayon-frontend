@@ -8,6 +8,10 @@ import { useSlicerContext } from '@shared/containers/Slicer'
 import { useViewsContext } from '@shared/containers/Views/context/ViewsContextInstance'
 import { useViewUpdateHelper } from '@shared/containers/Views/utils/viewUpdateHelper'
 import { useProjectFoldersContext } from '@shared/context/project-folders/ProjectFoldersContextInstance'
+import { usePowerpack } from '@shared/context'
+
+const selectedIds = (selection: Record<string, boolean>) =>
+  Object.keys(selection).filter((id) => selection[id])
 
 // the page keeps no local copy of the settings, so there is no local state to set or revert
 const noLocalState = () => undefined
@@ -76,13 +80,29 @@ export const useProjectPageSlotContext = (
   // already in the cache: ProjectContextProvider runs the same query
   const { data: project } = useGetProjectQuery({ projectName })
   // ProjectPage keeps a slicer per page (SlicerProvider page={module}); the page places it
-  const { rowSelection, sliceType } = useSlicerContext()
+  const { rowSelection, sliceType, slices, getPanelSelection } = useSlicerContext()
+  // panels 2+ are a power feature: without a license only the first one renders, so only it
+  // counts. Until the license is known, a saved split would first reach the page partly.
+  const { powerLicense, isLoading: isLoadingLicense } = usePowerpack()
+  const isLoadingPanels = slices.length > 1 && isLoadingLicense
+  // keyed by content: getPanelSelection changes with every slicer write (a folder expanded too)
+  const panelsKey = JSON.stringify(
+    (powerLicense ? slices : slices.slice(0, 1)).map((panel) => [
+      panel.sliceType,
+      selectedIds(getPanelSelection(panel.id)),
+    ]),
+  )
   const slicer = useMemo(
     () => ({
       sliceType,
-      selection: Object.keys(rowSelection).filter((id) => rowSelection[id]),
+      selection: selectedIds(rowSelection),
+      panels: (JSON.parse(panelsKey) as [string, string[]][]).map(([type, selection]) => ({
+        sliceType: type,
+        selection,
+      })),
+      isLoadingPanels,
     }),
-    [sliceType, rowSelection],
+    [sliceType, rowSelection, panelsKey, isLoadingPanels],
   )
   const projectFolders = useProjectFolders()
   const views = usePageViews()
