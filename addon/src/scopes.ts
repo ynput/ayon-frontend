@@ -113,6 +113,21 @@ export interface SlicerSelection {
   sliceType: string
   /** ids of the selected rows: folder ids for `hierarchy`, the values for the others */
   selection: string[]
+  /**
+   * Every panel of the slicer (`<Slicer enableSplit>` lets the user add more), the first one is
+   * `sliceType` and `selection`. Only the panels the user's license shows; filter by all of them
+   * (AND). Not set by an older AYON frontend.
+   */
+  panels?: SlicerPanel[]
+  /** the host still resolves which panels apply (the license): wait before the first fetch */
+  isLoadingPanels?: boolean
+}
+
+/** One panel of the project page's slicer. */
+export interface SlicerPanel {
+  sliceType: string
+  /** ids of the selected rows, as in `SlicerSelection.selection` */
+  selection: string[]
 }
 
 /** Slots on a project page, which always has the host's slicer state (selection, per page). */

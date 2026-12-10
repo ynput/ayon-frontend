@@ -8,6 +8,8 @@ import type { ProjectPageLayoutProps, SlicerProps } from '@ynput/ayon-addon'
 import { Slicer } from '@shared/containers/Slicer/components/Slicer'
 import { defaultSliceOptions } from '@shared/containers/Slicer/hooks/useTableDataBySlice'
 import useSlicerSplitter from '@shared/containers/Slicer/hooks/useSlicerSplitter'
+import { useSlicerContext } from '@shared/containers/Slicer'
+import { useRegisterSlicerSplit } from './slicerSplit'
 
 // panel sizes are shared with the built-in pages (useSlicerSplitter), the selection is per page
 // (SlicerProvider page={module} in ProjectPage)
@@ -31,7 +33,10 @@ export const ProjectPageLayoutHost = ({ sidebar, children }: ProjectPageLayoutPr
   )
 }
 
-export const SlicerHost = ({ fields }: SlicerProps) => {
+export const SlicerHost = ({ fields, enableSplit }: SlicerProps) => {
+  // the page context lists the extra panels only while they render (useProjectPageSlotContext)
+  const { page } = useSlicerContext()
+  useRegisterSlicerSplit(page, !!enableSplit)
   const fieldsKey = fields.join(',')
   const sliceFields = useMemo(
     () => defaultSliceOptions.filter((field) => fields.includes(field.value)),
@@ -42,7 +47,11 @@ export const SlicerHost = ({ fields }: SlicerProps) => {
 
   return (
     <Section wrap style={{ height: '100%' }}>
-      <Slicer sliceFields={sliceFields} pinnedSliceType="hierarchy" />
+      <Slicer
+        sliceFields={sliceFields}
+        pinnedSliceType={enableSplit ? undefined : 'hierarchy'}
+        enableSplit={enableSplit}
+      />
     </Section>
   )
 }
