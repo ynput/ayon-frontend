@@ -5,31 +5,28 @@ import { equiv, getDefaultValue, parseContext, updateChangedKeys } from '../help
 import { $Any } from '@types'
 import {
   Button,
-  IconSelect,
   InputColor,
   InputNumber,
   InputText,
   InputTextarea,
 } from '@ynput/ayon-react-components'
+import { IconWidget } from './IconWidget'
 
-import {CodeEditorWrapper} from '../SettingsEditor.styled'
+import { CodeEditorWrapper } from '../SettingsEditor.styled'
+import { checkNumber, getNumberLimits, getNumberStep } from './TextWidgetHelpers'
 
 type PermissionWidgetProps = {
   value: number
   setValue: (value: number) => void
 }
 
-
 const SettingsCodeEditor = (props: $Any) => {
   return (
     <CodeEditorWrapper>
-      <CodeEditor
-        {...props}
-      />
+      <CodeEditor {...props} />
     </CodeEditorWrapper>
   )
 }
-
 
 const PermissionWidget: React.FC<PermissionWidgetProps> = ({ value, setValue }) => {
   return (
@@ -69,22 +66,14 @@ export const TextWidget = (props: $Any) => {
     setValue(props.value)
   }, [props.value])
 
-  const checkNumber = (o: $Any, v: $Any, t: $Any) => {
-    // no value, return original
-    if (v === '') return o || 0
-    // type is integer
-    if (t === 'integer') {
-      const parsed = parseInt(v)
-      return isNaN(parsed) ? 0 : parsed
-    } else return v
-  }
-
   const onChangeCommit = (type?: $Any) => {
     let commitValue = value
     // if number is blank set to 0
     if (['integer', 'number'].includes(type))
-      commitValue = checkNumber(originalValue, commitValue, type)
+      commitValue = checkNumber(originalValue, commitValue, type, getNumberLimits(props.schema))
 
+    // show the clamped value: when it equals the stored one nothing re-syncs the input
+    if (commitValue !== value) setValue(commitValue)
     if (commitValue === props.value) return
     const isChanged = commitValue !== originalValue
     props.onChange(commitValue)
@@ -106,7 +95,7 @@ export const TextWidget = (props: $Any) => {
   let opts: $Any = {
     placeholder: props.schema?.placeholder || '',
     disabled:
-    props.schema.readonly ||
+      props.schema.readonly ||
       props.schema.disabled ||
       (props.schema.fixedValue && props.schema.fixedValue === value),
   }
@@ -129,6 +118,10 @@ export const TextWidget = (props: $Any) => {
     } else {
       Input = InputNumber
       opts.value = value !== null && value !== undefined ? value : getDefaultValue(props)
+      const { min, max } = getNumberLimits(props.schema)
+      opts.min = min
+      opts.max = max
+      opts.step = getNumberStep(props.schema)
       // Not valid props - causing flooing of console
       // opts.showButtons = true
       // opts.useGrouping = false
@@ -156,7 +149,7 @@ export const TextWidget = (props: $Any) => {
       props.onChange(e.target.value)
     }
   } else if (props.schema.widget === 'icon') {
-    Input = IconSelect
+    Input = IconWidget
 
     opts.value = value ? [value] : []
     opts.onChange = (e: $Any) => {
@@ -170,17 +163,14 @@ export const TextWidget = (props: $Any) => {
       onChange(e.target.value)
     }
   } else if (props.schema.widget === 'textarea' && props.schema.syntax) {
-    
     Input = SettingsCodeEditor
-    opts.wrap = "false"
+    opts.wrap = 'false'
     opts.value = value || ''
     opts.language = props.schema.syntax || 'plaintext'
     opts.onBlur = onChangeCommit
     opts.onChange = (e: $Any) => {
       onChange(e.target.value)
     }
-
-
   } else if (props.schema.widget === 'textarea') {
     //
     // Textarea
@@ -222,7 +212,7 @@ export const TextWidget = (props: $Any) => {
     if (e.keyCode === 13) {
       e.preventDefault()
       e.stopPropagation()
-      onChangeCommit()
+      onChangeCommit(props.schema.type)
     }
   }
 

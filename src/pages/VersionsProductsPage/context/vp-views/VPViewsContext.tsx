@@ -73,16 +73,12 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
 
   // Local state for immediate updates
   const [localFilters, setLocalFilters] = useState<QueryFilter | null>(null)
-  const [localColumns, setLocalColumns] = useState<ColumnsConfig | null>(null)
-  const [localViewGroupBy, setLocalViewGroupBy] = useState<string | undefined | null>(null)
-  const [localShowGrid, setLocalShowGrid] = useState<boolean | null>(null)
   const [localGridHeight, setLocalGridHeight] = useState<number | null>(null)
   const [localGridHeightImmediate, setLocalGridHeightImmediate] = useState<number | null>(null)
   const [localRowHeight, setLocalRowHeight] = useState<number | null>(null)
   const [localFeaturedVersionOrder, setLocalFeaturedVersionOrder] = useState<string[] | null>(null)
   const [localShowEmptyGroups, setLocalShowEmptyGroups] = useState<boolean | null>(null)
   const [localLatestPerFolder, setLocalLatestPerFolder] = useState<boolean | null>(null)
-  const [localSorting, setLocalSorting] = useState<SortingState | null>(null)
 
   // Get view update helper
   const { updateViewSettings } = useViewUpdateHelper()
@@ -141,8 +137,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   )
 
   // Sync local state with server when viewSettings change
-  // Note: Excluded localColumns, localSorting, localShowGrid, and localViewGroupBy
-  // because we manage them ourselves for immediate updates
   useEffect(() => {
     setLocalFilters(null)
     setLocalGridHeight(null)
@@ -166,18 +160,15 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     [localFilters, serverFilters],
   )
   const slicerType = serverSlicerType
-  const viewGroupBy = useMemo(() => {
-    const result = localViewGroupBy !== null ? localViewGroupBy : serverViewGroupBy
-    return result
-  }, [localViewGroupBy, serverViewGroupBy])
+  // Columns, grouping, grid and sorting are read straight from the saved view: every update
+  // patches the cached view right away, so it is already the optimistic state, and a reset
+  // or another view shows without any local copy to clear.
+  const viewGroupBy = serverViewGroupBy
   // Compute showProducts and groupBy from viewGroupBy
   const showProducts = viewGroupBy === 'hierarchy'
   const groupBy = viewGroupBy !== 'hierarchy' ? viewGroupBy : undefined
 
-  const showGrid = useMemo(
-    () => (localShowGrid !== null ? localShowGrid : serverShowGrid),
-    [localShowGrid, serverShowGrid],
-  )
+  const showGrid = serverShowGrid
   const gridHeight = useMemo(
     () =>
       localGridHeightImmediate !== null
@@ -204,11 +195,8 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     () => (localLatestPerFolder !== null ? localLatestPerFolder : serverLatestPerFolder),
     [localLatestPerFolder, serverLatestPerFolder],
   )
-  const sorting = useMemo(
-    () => (localSorting !== null ? localSorting : serverSorting),
-    [localSorting, serverSorting],
-  )
-  const columns = useMemo(() => localColumns || serverColumns, [localColumns, serverColumns])
+  const sorting = serverSorting
+  const columns = serverColumns
 
   // Filter update handler
   const onUpdateFilters = useCallback(
@@ -238,27 +226,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
         newViewGroupBy === 'hierarchy'
           ? { showProducts: true, groupBy: undefined }
           : { showProducts: false, groupBy: newViewGroupBy }
-
-      setLocalViewGroupBy(newViewGroupBy)
-
-      // Update localColumns groupBy to match the new grouping (preserving sort direction)
-      setLocalColumns((prevColumns) => {
-        if (!prevColumns) return prevColumns
-        if (newViewGroupBy && newViewGroupBy !== 'hierarchy') {
-          return {
-            ...prevColumns,
-            groupBy: {
-              id: newViewGroupBy,
-              desc: prevColumns.groupBy?.desc ?? false,
-            },
-          }
-        } else {
-          return {
-            ...prevColumns,
-            groupBy: undefined,
-          }
-        }
-      })
 
       await updateViewSettings(serverSettings, () => {}, newViewGroupBy, {
         errorMessage: 'Failed to update group by setting',
@@ -299,14 +266,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
         }
       }
 
-      // Always sync local columns state
-      setLocalColumns(tableSettings)
-
-      // Keep the API sorting state in sync with the table sorting state.
-      if (tableSettings.sorting !== undefined) {
-        setLocalSorting(tableSettings.sorting)
-      }
-
       // Persist only the fields that changed to server
       // Skip groupBy if it was already persisted by onUpdateViewGroupBy above
       const persistSettings: Record<string, any> = {
@@ -318,7 +277,7 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
       if (settings.groupSortByDesc !== undefined && !groupByHandledByViewGroupBy) {
         persistSettings.groupSortByDesc = settings.groupSortByDesc
       }
-      // columns carry the summary footer choices (calc/scope/format) so they save with the view
+      // columns carry the summary footer choices (calc/scope/format/hidden items) so they save with the view
       if (settings.columns !== undefined) persistSettings.columns = settings.columns
       if (settings.showEmptyGroups !== undefined)
         persistSettings.showEmptyGroups = settings.showEmptyGroups
@@ -357,8 +316,6 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   // Show grid update handler
   const onUpdateShowGrid = useCallback(
     async (newShowGrid: boolean) => {
-      setLocalShowGrid(newShowGrid)
-      // Persist to server without resetting local state (preserve user's preference)
       await updateViewSettings({ showGrid: newShowGrid }, () => {}, newShowGrid, {
         errorMessage: 'Failed to update grid view setting',
       })

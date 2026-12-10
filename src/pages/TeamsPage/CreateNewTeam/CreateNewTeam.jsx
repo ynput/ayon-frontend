@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AssigneeSelect,
   Button,
@@ -9,7 +9,8 @@ import {
   SaveButton,
   Spacer,
 } from '@ynput/ayon-react-components'
-import { parseAndFormatName } from '@shared/util'
+import SearchInput from '@components/SearchInput'
+import { getCreateAnotherTooltip, getDialogKeyDown, parseAndFormatName } from '@shared/util'
 import UserListTeams from '../UserListTeams'
 import useSearchFilter from '@hooks/useSearchFilter'
 import * as Styled from './CreateNewTeam.styled'
@@ -30,6 +31,7 @@ const CreateNewTeam = ({
   const rolesOptions = useMemo(() => rolesList.map((role) => ({ name: role })), [rolesList])
   const [nameForm, setNameForm] = useState('')
   const [rolesForm, setRolesForm] = useState([])
+  const nameRef = useRef(null)
 
   const [search, setSearch, searchedUsers] = useSearchFilter(
     ['name', 'attrib.fullName'],
@@ -99,10 +101,10 @@ const CreateNewTeam = ({
     return newTeam
   }
 
-  const handleSubmit = (closeDialog = true) => {
+  // closeDialog = false (Shift+Enter): create it and keep the dialog open for the next team
+  const handleSubmit = async (closeDialog = true) => {
     // first check team name is valid
     if (!nameForm) return
-    const formatted = parseAndFormatName(nameForm)
 
     let newTeam
 
@@ -112,8 +114,12 @@ const CreateNewTeam = ({
       newTeam = createNewTeam()
     }
 
-    // update
-    if (newTeam && closeDialog) onCreate(newTeam)
+    if (!newTeam) return
+    const created = await onCreate(newTeam, { keepOpen: !closeDialog })
+    if (created && !closeDialog) {
+      setNameForm('')
+      nameRef.current?.focus()
+    }
   }
 
   //   clears the form
@@ -123,29 +129,18 @@ const CreateNewTeam = ({
     setRolesForm([])
   }
 
-  const handleKeyDown = (e) => {
-    // submit form on cmd/ctrl+enter
-    // submit form on shift+enter but don't close dialog
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault()
-      handleSubmit()
-    }
-    if (e.key === 'Enter' && e.shiftKey) {
-      e.preventDefault()
-      handleSubmit(false)
-    }
-    // if escape key close dialog
-    if (e.key === 'Escape') {
-      onClose()
-    }
-  }
+  const handleKeyDown = getDialogKeyDown(() => handleSubmit(), {
+    onClose,
+    disabled: !nameForm || isUpdating,
+    onContinue: () => handleSubmit(false),
+  })
 
   return (
     <Styled.StyledDialog
       onClose={onClose}
       style={{ height: '700px' }}
       isOpen
-      header={'Create New Team'}
+      header={'Create new team'}
       size="full"
       onKeyDown={handleKeyDown}
       footer={
@@ -160,23 +155,23 @@ const CreateNewTeam = ({
             disabled={!nameForm}
           />
           <SaveButton
-            onClick={handleSubmit}
-            label="Create New Team"
+            onClick={() => handleSubmit()}
+            label="Create new team"
             style={{ flex: 1 }}
             active={!!nameForm}
             saving={isUpdating}
+            {...getCreateAnotherTooltip()}
           />
         </>
       }
     >
       <Styled.Container direction="row">
         <Styled.Column>
-          <InputText
+          <SearchInput
             style={{ width: '100%' }}
-            placeholder="Filter users..."
+            placeholder="Filter users"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            autoComplete="off"
           />
           <UserListTeams
             selectedProjects={[projectName]}
@@ -193,10 +188,15 @@ const CreateNewTeam = ({
         <Styled.Column>
           <FormLayout>
             {subTitle && <h3>{subTitle}</h3>}
-            <FormRow label="Team Name">
-              <InputText value={nameForm} onChange={(e) => setNameForm(e.target.value)} autoFocus />
+            <FormRow label="Team name">
+              <InputText
+                ref={nameRef}
+                value={nameForm}
+                onChange={(e) => setNameForm(e.target.value)}
+                autoFocus
+              />
             </FormRow>
-            <FormRow label="Team Members">
+            <FormRow label="Team members">
               <AssigneeSelect
                 value={selectedUsers}
                 options={usersOptions}
@@ -212,7 +212,7 @@ const CreateNewTeam = ({
               />
             </FormRow>
 
-            <FormRow label="Member Roles">
+            <FormRow label="Member roles">
               <Dropdown
                 value={rolesForm}
                 options={rolesOptions}
@@ -224,7 +224,7 @@ const CreateNewTeam = ({
                 editable
                 multiSelect
                 widthExpand
-                placeholder={'Add Members Roles...'}
+                placeholder={'Add member roles'}
                 disabled={selectedUsers.length === 0}
               />
             </FormRow>

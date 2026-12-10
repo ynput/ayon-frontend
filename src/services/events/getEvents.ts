@@ -1,5 +1,6 @@
 import api from '@shared/api'
 import { createRealtimeBatcher, PubSub } from '@shared/util'
+import { HIDDEN_TAB_INCOMPLETE_TAG } from '@shared/util/hiddenTab'
 import type { EventFilters, EventItem } from '@pages/EventsPage/types'
 import {
   buildGqlVariables,
@@ -25,11 +26,11 @@ const EVENT_FIELDS = `
 
 const EVENTS_QUERY = `
 query EventsPage(
-  $last: Int, $before: String, $includeLogs: Boolean!, $topics: [String!], $projects: [String!],
+  $ids: [String!], $last: Int, $before: String, $includeLogs: Boolean!, $topics: [String!], $projects: [String!],
   $users: [String!], $statuses: [String!], $newerThan: String, $olderThan: String, $filter: String
 ) {
   events(
-    last: $last, before: $before, includeLogs: $includeLogs, topics: $topics, projects: $projects,
+    ids: $ids, last: $last, before: $before, includeLogs: $includeLogs, topics: $topics, projects: $projects,
     users: $users, statuses: $statuses, newerThan: $newerThan, olderThan: $olderThan, filter: $filter
   ) {
     edges { cursor node { ${EVENT_FIELDS} } }
@@ -190,6 +191,8 @@ const eventsApi = api.injectEndpoints({
         }
       },
       keepUnusedDataFor: 60,
+      // lists every event: refetch when a hidden tab caught up on only the latest of them
+      providesTags: [HIDDEN_TAB_INCOMPLETE_TAG],
       async onCacheEntryAdded(filters, { updateCachedData, cacheDataLoaded, cacheEntryRemoved }) {
         let token: string | undefined
         const batcher = createRealtimeBatcher(

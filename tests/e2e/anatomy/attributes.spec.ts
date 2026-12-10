@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { dialog, formRow, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
@@ -60,28 +60,45 @@ test.describe('project anatomy: attributes and roots', () => {
     ).toBeVisible()
   })
 
-  // FLAG (backend bug): saving project attributes leaves the cached folder list (attrib=true) stale
-  // fixed in ynput/ayon-backend#1169, switch back to test() once it is merged
-  test.fixme(
-    'folders inherit a project attribute changed in the anatomy',
-    async ({ page, api, projectName }) => {
-      const { folder } = await seedShot(api, projectName)
-      const manager = new ProjectsManagerPage(page)
+  test('folders at every level inherit a project attribute changed in the anatomy', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { folder } = await seedShot(api, projectName)
+    const child = await api.createFolder(projectName, { name: 'fg', parentId: folder.id })
+    const overridden = await api.createFolder(projectName, {
+      name: 'bg',
+      parentId: folder.id,
+      attrib: { resolutionWidth: 1280 },
+    })
+    const manager = new ProjectsManagerPage(page)
 
-      await setResolutionWidth(manager, projectName, 4096)
+    await setResolutionWidth(manager, projectName, 4096)
 
-      await expect
-        .poll(async () => (await api.getFolder(projectName, folder.id)).attrib.resolutionWidth)
-        .toBe(4096)
-      const list = await api.get(`/api/projects/${projectName}/folders`, { attrib: true })
-      expect(list.folders[0].attrib.resolutionWidth).toBe(4096)
-      const overview = await openOverviewWithWidth(page, api, projectName)
-      await expect(overview.cell('sh010', 'attrib_resolutionWidth')).toHaveText('4096')
+    await expect
+      .poll(async () =>
+        (
+          await Promise.all(
+            [folder, child, overridden].map((f) => api.getFolder(projectName, f.id)),
+          )
+        ).map((f) => f.attrib.resolutionWidth),
+      )
+      .toEqual([4096, 4096, 1280])
+    const list = await api.get(`/api/projects/${projectName}/folders`, { attrib: true })
+    expect(
+      Object.fromEntries(list.folders.map((f: any) => [f.name, f.attrib.resolutionWidth])),
+    ).toEqual({ sh010: 4096, fg: 4096, bg: 1280 })
+    const overview = await openOverviewWithWidth(page, api, projectName)
+    for (const name of ['sh010', 'fg']) {
+      await expect(overview.cell(name, 'attrib_resolutionWidth')).toHaveText('4096')
       await expect(
-        overview.cell('sh010', 'attrib_resolutionWidth').locator('.inherited'),
+        overview.cell(name, 'attrib_resolutionWidth').locator('.inherited'),
       ).toBeVisible()
-    },
-  )
+    }
+    await expect(overview.cell('bg', 'attrib_resolutionWidth')).toHaveText('1280')
+    await expect(overview.cell('bg', 'attrib_resolutionWidth').locator('.inherited')).toHaveCount(0)
+  })
 
   test('a folder created in the overview starts with the project attribute values', async ({
     page,
@@ -143,8 +160,7 @@ test.describe('project anatomy: attributes and roots', () => {
     await products.goto(projectName)
     await products.openDetails('plate - v001')
     const panel = new DetailsPanel(page)
-    // FLAG: the "Version files" tab is an icon-only button named after its icon
-    await panel.root.getByRole('button', { name: 'order_play', exact: true }).click()
+    await panel.openTab('files')
     await panel.root.getByRole('row', { name: /exr/ }).click({ button: 'right' })
     await menuItem(page, 'Copy path').hover()
     await menuItem(page, 'Copy Linux path').click()
@@ -179,5 +195,32 @@ test.describe('attribute library', () => {
     await editor.getByRole('button', { name: 'close', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
+  })
+
+  test('a new attribute saves only the settings of its final type', async ({ page }) => {
+    const saved = new Promise<any[]>((resolve) =>
+      page.route('**/api/attributes', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        resolve(route.request().postDataJSON().attributes)
+        await route.fulfill({ status: 204 })
+      }),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await page.getByRole('button', { name: 'Add attribute' }).click()
+    await dialog(page, 'New attribute').getByRole('textbox').first().fill('Shot length')
+    const editor = dialog(page, 'Shot length')
+
+    await formRow(editor, 'MaxLength').getByRole('textbox').fill('10')
+    await formRow(editor, 'Type').getByRole('button').first().click()
+    await page.locator('.options [data-value="number"]').click()
+    await expect(formRow(editor, 'MaxLength')).toBeHidden()
+    await editor.getByRole('button', { name: 'Create attribute' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    const attribute = (await saved).find((a) => a.name === 'shotLength')
+    expect(attribute.data.type).toBe('integer')
+    expect(attribute.data).not.toHaveProperty('maxLength')
+    await expect(toast(page, 'Attribute set saved')).toBeVisible()
   })
 })

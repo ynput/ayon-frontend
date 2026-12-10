@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'react-toastify'
-import {
-  FormRow,
-  Section,
-  Panel,
-  LockedInput,
-  SaveButton,
-  InputText,
-  InputSwitch,
-} from '@ynput/ayon-react-components'
+import { FormRow, Section, Panel, SaveButton, InputSwitch } from '@ynput/ayon-react-components'
 import { useUpdateUserMutation, useSetFrontendPreferencesMutation } from '@shared/api'
 import Avatar from '@components/Avatar/Avatar'
 import styled from 'styled-components'
@@ -25,7 +17,9 @@ import { useContributions } from '@ynput/ayon-addon'
 import { AddonProfileSections } from '@shared/components'
 import { PersonalApiKeysPreview } from './PersonalApiKeysPreview'
 import clsx from 'clsx'
-import { AvatarName } from './ProfilePage.styled'
+import { AvatarName, ReadOnlyInput } from './ProfilePage.styled'
+import { EditableLockedInput } from '../SettingsPage/UsersSettings/userDetail.styled'
+import { DividerSmallStyled } from '../SettingsPage/UsersSettings/UserAttribForm.styled'
 
 const FormsStyled = styled.section`
   flex: 1;
@@ -34,14 +28,34 @@ const FormsStyled = styled.section`
   gap: var(--base-gap-small);
   display: flex;
   flex-direction: column;
-  max-width: 600px;
-
-  & > *:last-child {
-    /* flex: 1; */
-  }
+  align-items: center;
+  width: 100%;
 
   .label {
     min-width: 170px;
+  }
+
+  .profile-card-header {
+    display: flex;
+    align-items: center;
+    gap: var(--base-gap-small);
+    min-height: var(--base-input-size);
+  }
+`
+
+// one column: AYON's profile form, then each addon section, every one in its own bordered card
+const ColumnStyled = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: var(--base-gap-large);
+  width: 100%;
+  max-width: 720px;
+  padding-bottom: 16px;
+
+  && > * {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--border-radius-l);
+    padding: 16px;
   }
 `
 
@@ -240,74 +254,86 @@ const ProfilePage = ({ user = {}, isLoading }) => {
 
   return (
     <main>
-      <Section style={{ paddingTop: 16 }}>
+      <Section
+        style={{
+          paddingTop: 16,
+          backgroundColor: 'var(--panel-background)',
+          borderRadius: 'var(--border-radius-m)',
+        }}
+      >
         <FormsStyled>
           <Avatar user={user} />
           <AvatarName className={clsx({ loading: !userName || isLoading }, 'shimmer-lightest')}>
             <span className={Type.headlineMedium}>{userName ? userName : 'User FullName'}</span>
           </AvatarName>
-          <Panel style={{ background: 'none' }}>
-            <FormRow label="Username" key="Username">
-              <InputText value={name} disabled />
-            </FormRow>
-            <UserAttribForm
-              formData={formData}
-              setFormData={setFormData}
-              attributes={attributes}
-              showAvatarUrl={false}
-            />
-
-            {!user?.data?.disablePasswordLogin && (
-              <FormRow label="Password" key="Password">
-                <LockedInput
-                  label="Password"
-                  value={password}
-                  type="password"
-                  onEdit={() => setShowSetPassword(true)}
+          <ColumnStyled>
+            <Panel>
+              {/* saves this card only: addon sections save their own data */}
+              <header className="profile-card-header">
+                <b>Profile</b>
+                <SaveButton
+                  onClick={handleSaveAll}
+                  label="Save profile"
+                  active={changesMade || preferenceChanges}
+                  saving={isUpdatingUser || isUpdatingPreferences}
+                  style={{ marginLeft: 'auto' }}
                 />
+              </header>
+              <FormRow label="Username" key="Username">
+                <ReadOnlyInput value={name} readOnly />
               </FormRow>
-            )}
+              <UserAttribForm
+                formData={formData}
+                setFormData={setFormData}
+                attributes={attributes}
+                showAvatarUrl={false}
+              />
 
-            <FormRow label="Desktop Notifications" key="notifications">
-              <div data-tooltip={notificationsTooltip} style={{ width: 'fit-content' }}>
-                <InputSwitch
-                  checked={preferencesData.notifications}
-                  id={'notifications'}
-                  onChange={handleChangePreferences}
-                  disabled={isUpdatingPreferences || isLoading || notificationsDisabled}
-                />
-              </div>
-            </FormRow>
+              {!user?.data?.disablePasswordLogin && (
+                <FormRow label="Password" key="Password">
+                  <EditableLockedInput
+                    label="Password"
+                    value={password}
+                    type="password"
+                    onEdit={() => setShowSetPassword(true)}
+                  />
+                </FormRow>
+              )}
 
-            <FormRow label="Notification Sound" key="notificationSound">
-              <div
-                data-tooltip="Get a little chime sound on new important notifications"
-                style={{ width: 'fit-content' }}
-              >
-                <InputSwitch
-                  checked={preferencesData.notificationSound}
-                  id={'notificationSound'}
-                  onChange={handleChangePreferences}
-                  disabled={isUpdatingPreferences || isLoading}
-                />
-              </div>
-            </FormRow>
+              <DividerSmallStyled />
+              <FormRow label="Desktop notifications" key="notifications">
+                <div data-tooltip={notificationsTooltip} style={{ width: 'fit-content' }}>
+                  <InputSwitch
+                    checked={preferencesData.notifications}
+                    id={'notifications'}
+                    onChange={handleChangePreferences}
+                    disabled={isUpdatingPreferences || isLoading || notificationsDisabled}
+                  />
+                </div>
+              </FormRow>
 
-            <SaveButton
-              onClick={handleSaveAll}
-              label="Save profile"
-              active={changesMade || preferenceChanges}
-              saving={isUpdatingUser || isUpdatingPreferences}
-              style={{ padding: '6px 18px', marginLeft: 'auto' }}
-            />
-          </Panel>
-          {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
-          <AddonProfileSections />
-          {!isLoadingLicense &&
-            !user?.data?.isGuest &&
-            (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
-              <PersonalApiKeysPreview needsUpdate={powerLicense} />
-            )}
+              <FormRow label="Notification sound" key="notificationSound">
+                <div
+                  data-tooltip="Get a little chime sound on new important notifications"
+                  style={{ width: 'fit-content' }}
+                >
+                  <InputSwitch
+                    checked={preferencesData.notificationSound}
+                    id={'notificationSound'}
+                    onChange={handleChangePreferences}
+                    disabled={isUpdatingPreferences || isLoading}
+                  />
+                </div>
+              </FormRow>
+            </Panel>
+            {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
+            <AddonProfileSections />
+            {!isLoadingLicense &&
+              !user?.data?.isGuest &&
+              (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
+                <PersonalApiKeysPreview needsUpdate={powerLicense} />
+              )}
+          </ColumnStyled>
         </FormsStyled>
       </Section>
       {showSetPassword && (

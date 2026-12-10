@@ -26,7 +26,7 @@ test.describe('overview filters', () => {
 
     await overview.addFilter('Task', 'Status', 'In progress')
 
-    await expect(overview.filterChip('Task Status')).toContainText('In progress')
+    await overview.filters.expectChip('Task Status', 'In progress')
     await expect(overview.row('props')).toBeHidden()
     await overview.expand('sh010')
     await expect(overview.row('anim')).toBeVisible()
@@ -50,7 +50,7 @@ test.describe('overview filters', () => {
 
     await overview.addFilter('Task', 'Task Type', 'Compositing')
 
-    await expect(overview.filterChip('Task Type')).toContainText('Compositing')
+    await overview.filters.expectChip('Task Type', 'Compositing')
     await expect(overview.row('comp')).toBeVisible()
     await expect(overview.row('anim')).toBeHidden()
     await expect(overview.row('fx')).toBeHidden()
@@ -58,6 +58,68 @@ test.describe('overview filters', () => {
       { key: 'task_status', value: ['In progress'], operator: 'in' },
       { key: 'task_taskType', value: ['Compositing'], operator: 'in' },
     ])
+  })
+
+  test('typed text in an enum filter matches the labels of its items', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, priority] of [
+      ['anim', 'urgent'],
+      ['comp', 'low'],
+    ]) {
+      await api.createTask(projectName, {
+        folderId: folder.id,
+        name,
+        taskType: 'Animation',
+        attrib: { priority },
+      })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    await overview.filters.addTypedText('Task', 'Priority', 'rush')
+
+    await overview.expand('sh010')
+    await expect(overview.row('anim')).toBeVisible()
+    await expect(overview.row('comp')).toBeHidden()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+    await expect
+      .poll(savedFilter(api, projectName))
+      .toEqual([{ key: 'task_attrib.priority', value: ['urgent'], operator: 'in' }])
+
+    await page.reload()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+  })
+
+  test('an enum item is listed when its stored value is typed', async ({ page, projectName }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    const values = await overview.filters.typeValue('Task', 'Priority', 'urgent')
+
+    await expect(values.filter({ hasText: 'Rush job' })).toBeVisible()
+    await expect(values.filter({ hasText: 'Low' })).toHaveCount(0)
   })
 
   test('removing a filter shows all rows again', async ({ page, api, projectName }) => {
@@ -73,7 +135,7 @@ test.describe('overview filters', () => {
     })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
-    await expect(overview.filterChip('Task Status')).toContainText('In progress')
+    await overview.filters.expectChip('Task Status', 'In progress')
     await expect(overview.row('props')).toBeHidden()
 
     await overview.removeFilter('Task Status')

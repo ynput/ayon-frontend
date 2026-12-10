@@ -41,7 +41,7 @@ type BundlesAddonListProps = {
   diffAddonVersions?: string[]
   isDev?: boolean
   onDevChange?: (addonNames: string[], payload: { value: any; key: 'enabled' | 'path' }) => void
-  onAddonAutoUpdate?: (addon: string, version: string | null) => void
+  onAddonAutoUpdate?: (addonNames: string[], version: string | null) => void
   handleSort?: (e: DataTableSortEvent) => void
   sortField?: string | null
   sortOrder?: 0 | 1 | -1 | null | undefined
@@ -62,6 +62,7 @@ const StyledDataTable = styled(DataTable as unknown as React.FC<any>)`
       }
     }
 
+    th,
     td {
       display: flex;
       align-items: center;
@@ -183,8 +184,11 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
         : [addonName]
     }
 
-    const onSetVersion = (addonName: string, version: string | null, isServer: boolean) => {
-      const versionsToSet = getTargetAddons(addonName)
+    const onSetVersion = (addonName: string, version: string | null) => {
+      // saved bundles only change server addons, the rest keep their version
+      const versionsToSet = getTargetAddons(addonName).filter(
+        (name) => !readOnly || allAddons.find((a) => a.name === name)?.addonType === 'server',
+      )
 
       setFormData((prev) => {
         const newFormData: BundleFormData = { ...prev }
@@ -197,9 +201,9 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
         return newFormData
       })
 
-      // auto update addon if readOnly and addon.addonType === 'server'
-      if (readOnly && isServer && onAddonAutoUpdate) {
-        onAddonAutoUpdate(addonName, version)
+      // saved bundles save the change right away
+      if (readOnly && versionsToSet.length && onAddonAutoUpdate) {
+        onAddonAutoUpdate(versionsToSet, version)
       }
     }
 
@@ -230,7 +234,7 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
     const createContextItems = (selected: any) => {
       let items = [
         {
-          label: 'View in Market',
+          label: 'View in market',
           icon: 'store',
           command: () => navigate(`/market/?selected=${selected.name}`),
         },
@@ -321,7 +325,7 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
                 // TODO: compare with staging version if we're showing a staging project bundle
                 if (currentVersion === undefined || !addon.projectCanOverrideAddonVersion) {
                   return (
-                    <span style={{ color: '#666' }}>
+                    <span style={{ color: 'light-dark(var(--md-sys-color-outline), #666)' }}>
                       <Icon icon="lock" />
                       {productionVersion || 'NONE'}
                       {!addon.projectCanOverrideAddonVersion && ' (cannot override)'}
@@ -330,7 +334,11 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
                 }
 
                 // when currentVersion is set, show it in orange to indicate project override
-                return <span style={{ color: 'orange' }}>{currentVersion || 'NONE'}</span>
+                return (
+                  <span style={{ color: 'light-dark(var(--md-sys-color-warning), orange)' }}>
+                    {currentVersion || 'NONE'}
+                  </span>
+                )
               }
 
               // Display logic for normal bundles
@@ -353,9 +361,7 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
                   version={addon.version}
                   selection={selected}
                   addons={addons}
-                  setVersion={(version) =>
-                    onSetVersion(addon.name, version || null, addon.addonType === 'server')
-                  }
+                  setVersion={(version) => onSetVersion(addon.name, version || null)}
                   versions={availableVersions}
                   isDev={isDev}
                   addonName={addon.name}

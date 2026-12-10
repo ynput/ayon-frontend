@@ -42,16 +42,20 @@ export interface FormFieldProps {
   field: SimpleFormField
   value: SimpleFormValue
   onChange: (value: SimpleFormValue) => void
+  /** a constraint the value breaks: the input shows it as invalid */
+  error?: string
 }
 
 /**
  * Renders the input for a single (non-label) field. `field` is expected to
  * already be the *effective* field - static definition with any matching
- * rule's patch (readOnly/disabled/hidden/options/...) merged on top - SimpleForm
+ * rule's patch (read_only/disabled/hidden/options/...) merged on top - SimpleForm
  * does that merging, this component just renders whatever it's handed.
  */
-export const FormField = ({ field, value, onChange }: FormFieldProps) => {
-  const isDisabled = !!(field.disabled || field.readOnly)
+export const FormField = ({ field, value, onChange, error }: FormFieldProps) => {
+  const isDisabled = !!(field.disabled || field.read_only)
+  // the ARC inputs draw an error border for this class
+  const inputClassName = error ? 'error' : undefined
 
   if (field.type === 'text') {
     const parsedValue = typeof value === 'string' ? value : ''
@@ -62,6 +66,7 @@ export const FormField = ({ field, value, onChange }: FormFieldProps) => {
           onChange={(e) => onChange(e.target.value)}
           placeholder={field.placeholder || ''}
           disabled={isDisabled}
+          className={inputClassName}
         />
       )
     }
@@ -71,6 +76,7 @@ export const FormField = ({ field, value, onChange }: FormFieldProps) => {
         onChange={(e) => onChange(e.target.value)}
         placeholder={field.placeholder || ''}
         disabled={isDisabled}
+        className={inputClassName}
       />
     )
   }
@@ -97,6 +103,7 @@ export const FormField = ({ field, value, onChange }: FormFieldProps) => {
         onChange={(e) => onChange(parseInt(e.target.value))}
         placeholder={field.placeholder || ''}
         disabled={isDisabled}
+        className={inputClassName}
       />
     )
   }
@@ -109,6 +116,7 @@ export const FormField = ({ field, value, onChange }: FormFieldProps) => {
         onChange={(e) => onChange(parseFloat(e.target.value))}
         placeholder={field.placeholder || ''}
         disabled={isDisabled}
+        className={inputClassName}
       />
     )
   }

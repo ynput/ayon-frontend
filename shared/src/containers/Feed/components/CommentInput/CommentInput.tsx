@@ -914,7 +914,6 @@ const CommentInput: FC<CommentInputProps> = ({
               onAnnotationClick={goToAnnotation}
               style={{
                 borderBottom: '1px solid var(--md-sys-color-outline-variant)',
-                height: '100%',
               }}
               isEditing
               pt={{
@@ -961,7 +960,7 @@ const CommentInput: FC<CommentInputProps> = ({
                 bordered={false}
                 autoFocus={autoFocus}
                 minHeight={isEditing ? 40 : 88}
-                maxHeight={259}
+                maxHeight={400}
               />
             </>
           ) : (
@@ -1063,7 +1062,6 @@ const CommentInput: FC<CommentInputProps> = ({
           </Styled.Dropzone>
         </Styled.Comment>
 
-        <Styled.VersionReviewButtonsSpacer />
         {versionReviewButtons}
       </Styled.AutoHeight>
     </>

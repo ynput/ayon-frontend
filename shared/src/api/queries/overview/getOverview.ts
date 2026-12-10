@@ -1,4 +1,10 @@
 import {
+  queriedFoldersRegistry,
+  getCacheKey,
+  markFoldersAsQueried,
+  getQueriedFolders,
+} from './queriedFolders'
+import {
   gqlApi,
   GetTasksByParentQuery,
   GetTasksListQuery,
@@ -25,6 +31,7 @@ import type { FieldStats } from '../columnStats'
 import { normalizeFieldStats, mergeFieldStats, hasNewTargetFields } from '../columnStats'
 import { DefinitionsFromApi, OverrideResultType, TagTypesFromApi } from '@reduxjs/toolkit/query'
 import { normalizeQueryError } from '@shared/api/base/queryError'
+import { getCachedGroupItems } from '../actions/getCachedGroupItems'
 
 const CACHE_TIME = 10 // seconds
 
@@ -195,30 +202,6 @@ const foldersApiEnhanced = foldersApi.enhanceEndpoints({
 
 export const TASKS_INFINITE_QUERY_COUNT = 100 // Number of items to fetch per page
 
-// --- TRACKING REGISTRY FOR EMPTY FOLDERS (FILTER-AWARE) ---
-const queriedFoldersRegistry: Record<string, Set<string>> = {}
-
-const getCacheKey = (
-  projectName: string,
-  filter?: string,
-  folderFilter?: string,
-  search?: string,
-  showComments?: boolean,
-) => {
-  return JSON.stringify({ projectName, filter, folderFilter, search, showComments })
-}
-
-const markFoldersAsQueried = (cacheKey: string, folderIds: string[]) => {
-  if (!queriedFoldersRegistry[cacheKey]) {
-    queriedFoldersRegistry[cacheKey] = new Set()
-  }
-  folderIds.forEach((id) => queriedFoldersRegistry[cacheKey].add(id))
-}
-
-const getQueriedFolders = (cacheKey: string): Set<string> => {
-  return queriedFoldersRegistry[cacheKey] || new Set()
-}
-
 const injectedApi = enhancedApi.injectEndpoints({
   endpoints: (build) => ({
     // Each project has one cache for all the tasks of the expanded folders
@@ -329,8 +312,14 @@ const injectedApi = enhancedApi.injectEndpoints({
           // 4. Only mark folders as queried if the network loops complete successfully
           markFoldersAsQueried(cacheKey, newFolderIds)
 
+          // read the cache again: its tasks may have been patched (e.g. an edit) while fetching
+          const latestCache = (injectedApi.endpoints as any).getOverviewTasksByFolders.select(
+            cacheArgs,
+          )(getState())
+          const latestTasks: EditorTaskNode[] = latestCache?.data || cacheData
+
           // 5. Append new tasks to the existing flat array cache with task ID deduplication
-          const finalTasks = [...cacheData, ...allNewTasks]
+          const finalTasks = [...latestTasks, ...allNewTasks]
           const uniqueTasksMap = new Map(finalTasks.map((task) => [task.id, task]))
 
           return {
@@ -770,8 +759,8 @@ const injectedApi = enhancedApi.injectEndpoints({
       keepUnusedDataFor: CACHE_TIME,
     }),
     getGroupedTasksList: build.query<GetGroupedTasksListResult, GetGroupedTasksListArgs>({
-      queryFn: async (
-        {
+      queryFn: async (args, api) => {
+        const {
           projectName,
           groups,
           search,
@@ -781,15 +770,23 @@ const injectedApi = enhancedApi.injectEndpoints({
           sortBy,
           groupCount,
           showComments,
-        },
-        api,
-      ) => {
+        } = args
         try {
           let promises = []
+          // a refresh reloads every group, otherwise only the new or grown ones
+          const cachedGroups = api.forced
+            ? new Map<string, EditorTaskNode[]>()
+            : getCachedGroupItems<EditorTaskNode>(
+                api.getState(),
+                'getGroupedTasksList',
+                args,
+                (data) => data?.tasks,
+              )
           // Folder-level filter keys that must go in folderFilter, not task filter
           const folderFilterKeys = new Set(['folderType'])
 
           for (const group of groups) {
+            if (cachedGroups.has(group.value)) continue
             // Determine count for this group - use argument override, else group count, else default
             const count = groupCount || group.count || 500
 
@@ -849,7 +846,8 @@ const injectedApi = enhancedApi.injectEndpoints({
           }
 
           const result = await Promise.all(promises)
-          const tasks: EditorTaskNode[] = []
+          promises.forEach((promise) => promise.unsubscribe())
+          const fetchedGroups = new Map<string, EditorTaskNode[]>()
           for (const res of result) {
             if (res.error) throw res.error
             // get group value
@@ -869,8 +867,17 @@ const injectedApi = enhancedApi.injectEndpoints({
                 ],
               })) || []
 
-            tasks.push(...groupTasks)
+            fetchedGroups.set(groupValue, groupTasks)
           }
+
+          // read the cache again: reused groups may have been patched while fetching
+          const latestGroups = cachedGroups.size
+            ? getCachedGroupItems<EditorTaskNode>(api.getState(), 'getGroupedTasksList', args, (data) => data?.tasks)
+            : cachedGroups
+          const tasks = groups.flatMap(
+            ({ value }) =>
+              fetchedGroups.get(value) ?? latestGroups.get(value) ?? cachedGroups.get(value) ?? [],
+          )
 
           // Return the tasks directly as required by the query format
           return {

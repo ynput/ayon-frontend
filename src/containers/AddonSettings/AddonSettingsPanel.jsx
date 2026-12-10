@@ -24,6 +24,7 @@ const AddonSettingsPanel = ({
   onSelect = () => {},
   updateAddonSchema = () => {},
   currentSelection = null,
+  scrollRequest,
   context,
 }) => {
   const dispatch = useDispatch()
@@ -81,9 +82,11 @@ const AddonSettingsPanel = ({
   })
 
   const reload = async (force = false) => {
-    await refetchSchema().unwrap()
-    await refetchOverrides().unwrap()
-    const res = await refetchSettings().unwrap()
+    const [, , res] = await Promise.all([
+      refetchSchema().unwrap(),
+      refetchOverrides().unwrap(),
+      refetchSettings().unwrap(),
+    ])
     if (force || !localData) {
       onChange(res)
     }
@@ -103,12 +106,16 @@ const AddonSettingsPanel = ({
   const breadcrumbs = useMemo(() => {
     if (!currentSelection) return null
     if (currentSelection.addonString !== `${addon.name}@${addon.version}`) return null
+    // with several sites open, only the panel of the selected site takes the selection
+    if (currentSelection.siteId && currentSelection.siteId !== siteId) return null
     return currentSelection.path
-  }, [currentSelection])
+  }, [currentSelection, siteId])
 
   const { setUri } = useURIContext()
 
   useEffect(() => {
+    // with several addons open, only the one the selection is in names it in the uri
+    if (currentSelection?.path && !breadcrumbs) return
     let uri = `ayon+settings://${addon.name}`
     //if (addon.version) uri += `:${addon.version}`
     if (currentSelection?.path) uri += `/${currentSelection.path.join('/')}`
@@ -118,7 +125,7 @@ const AddonSettingsPanel = ({
     const query = params.toString()
     if (query) uri += `?${query}`
     setUri(uri)
-  }, [currentSelection, addon.name, addon.version])
+  }, [currentSelection, breadcrumbs, addon.name, addon.version])
 
   useEffect(() => {
     return () => {
@@ -138,6 +145,12 @@ const AddonSettingsPanel = ({
     })
   }
 
+  // Without data the form reports its schema defaults as a change (before the settings load, and
+  // while they reload after a save). That is not an edit and must not replace the loaded settings.
+  const onEditorChange = (data) => {
+    if (localData) onChange(data)
+  }
+
   const editor = useMemo(() => {
     // if (schemaLoading || settingsLoading || overridesLoading) return <>Loading...</>
     // if (!(schema && localData && overrides)) return <>Waiting for data...</>
@@ -148,10 +161,11 @@ const AddonSettingsPanel = ({
         formData={localData}
         changedKeys={changedKeys}
         overrides={overrides}
-        onChange={onChange}
+        onChange={onEditorChange}
         onSetChangedKeys={onSetChangedKeys}
         onSetBreadcrumbs={onSetBreadcrumbs}
         breadcrumbs={breadcrumbs}
+        scrollRequest={scrollRequest}
         level={settingsLevel}
         context={context}
       />
@@ -161,6 +175,7 @@ const AddonSettingsPanel = ({
     localData,
     overrides,
     breadcrumbs,
+    scrollRequest,
     schemaLoading,
     settingsLoading,
     overridesLoading,
@@ -172,9 +187,15 @@ const AddonSettingsPanel = ({
   //   return `Loading... ${projectName}`
   // }
 
-  const visibility = schemaLoading || settingsLoading || overridesLoading ? 'hidden' : 'visible'
+  // Without data the form shows schema defaults, which are not the settings. Its fields set their
+  // own visibility, so the wrapper is transparent and inert rather than hidden.
+  const ready = !schemaLoading && !settingsLoading && !overridesLoading && !!localData
 
-  return <div style={{ flexGrow: 0, visibility }}>{editor}</div>
+  return (
+    <div style={{ flexGrow: 0, opacity: ready ? undefined : 0 }} inert={ready ? undefined : ''}>
+      {editor}
+    </div>
+  )
 }
 
 export default AddonSettingsPanel

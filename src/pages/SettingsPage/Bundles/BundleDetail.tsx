@@ -1,15 +1,20 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
-import { Button, Spacer, Toolbar } from '@ynput/ayon-react-components'
+import { BorderedSection, Button, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
 import BundleForm from './BundleForm'
 import BundleDeps from './BundleDeps'
 import { DescriptionSection } from '@shared/components/DetailsPanelDetails'
 import { getRequestErrorString } from '@shared/util'
-import { cloneDeep, upperFirst } from 'lodash'
+import { cloneDeep, omit, upperFirst } from 'lodash'
 import BundleCompare from './BundleCompare'
+import BundleChecks from './BundleChecks/BundleChecks'
 import useAddonSelection from './useAddonSelection'
-import { useUpdateBundleMutation, useListBundlesQuery } from '@shared/api'
+import {
+  useUpdateBundleMutation,
+  useListBundlesQuery,
+  useCheckBundleCompatibilityQuery,
+} from '@shared/api'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 import type { Addon } from './types'
 import { useAddonSearchContext } from '@pages/SettingsPage/Bundles/context/addon-search'
@@ -32,11 +37,40 @@ type Bundle = {
 
 // Addon type now imported from ./types
 
+const withInheritedAddons = (
+  bundle: Bundle,
+  addons: Addon[],
+  productionAddons: Record<string, string | null>,
+): Bundle => {
+  if (!bundle.isProject) return bundle
+  // if this is a project bundle, it only contains addons, that
+  // allow project-level override of the bundle. the rest of the addons
+  // is inherited from the studio bundle. so at this point, we fill
+  // formData.addons with the inherited addons from the project production
+  // in order to have working bundle checks.
+  // Inherited addons are removed upon saving server-side, so we can
+  // keep them in formData safely
+  //
+  // BundlesAddonList shows inherited addons differently
+  // ATM this does not support inheriting from the staging bundle as we'd need
+  // an additional switch somewhere to select the enviroment.
+  const result = { ...bundle, addons: { ...bundle.addons } }
+  for (const addon of addons) {
+    const prodVersion = productionAddons[addon.name]
+    if (addon.projectCanOverrideAddonVersion) continue // skip addons that allow project-level override
+    if (!prodVersion) continue // skip addons that are not in the production bundle
+    result.addons[addon.name] = prodVersion
+  }
+  return result
+}
+
 type BundleDetailProps = {
   selectedBundles?: Bundle[]
   onDuplicate: (name: string) => void
   installers: Installer[]
   toggleBundleStatus: (state: 'staging' | 'production', name: string) => void
+  /** below the toolbar */
+  sections?: React.ReactNode
 }
 
 const BundleDetail: React.FC<BundleDetailProps> = ({
@@ -44,6 +78,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
   onDuplicate,
   installers,
   toggleBundleStatus,
+  sections,
 }) => {
   const [selectedBundle, setSelectedBundle] = useState<string | null>(null)
 
@@ -77,7 +112,41 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
 
   // Select addon if query search has addon=addonName
   const addonListRef = useRef<any>()
-  useAddonSelection<Addon>(filteredAddons, setSelectedAddons, addonListRef, [formData])
+  const { selectAndScrollToAddon } = useAddonSelection<Addon>(
+    filteredAddons,
+    setSelectedAddons,
+    addonListRef,
+    [formData],
+  )
+
+  // switching a server addon version on a saved bundle can break it, so it is checked like a new one.
+  // Every change is saved right away, so the check runs on the saved bundle (the server refuses a
+  // change that would break it, and then the bundle keeps its version).
+  const showChecks = selectedBundles.length === 1 && !!bundle
+  // the description and dates don't affect compatibility
+  const bundleCheckModel = useMemo(
+    () =>
+      bundle &&
+      omit(withInheritedAddons(bundle, addons, currentProductionAddons), [
+        'description',
+        'createdAt',
+        'updatedAt',
+      ]),
+    [bundle, addons, currentProductionAddons],
+  )
+  const {
+    currentData: bundleCheckData = {},
+    isFetching: isFetchingCheck,
+    isError: isCheckError,
+  } = useCheckBundleCompatibilityQuery(
+    { bundleModel: bundleCheckModel as any },
+    { skip: !showChecks },
+  ) as any
+
+  const handleIssueClick = (addonName: string) => {
+    const addon = addons.find((a) => a.name === addonName)
+    if (addon) selectAndScrollToAddon(addon)
+  }
 
   // every time we select a new bundle, update the form data
   useEffect(() => {
@@ -88,27 +157,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
         const mbundle = cloneDeep(selectedBundles[0])
         setSelectedBundle(selectedBundles[0].name)
 
-        if (mbundle.isProject) {
-          // if this is a project bundle, it only contains addons, that
-          // allow project-level override of the bundle. the rest of the addons
-          // is inherited from the studio bundle. so at this point, we fill
-          // formData.addons with the inherited addons from the project production
-          // in order to have working bundle checks.
-          // Inherited addons are removed upon saving server-side, so we can
-          // keep them in formData safely
-          //
-          // BundlesAddonList shows inherited addons differently
-          // ATM this does not support inheriting from the staging bundle as we'd need
-          // an additional switch somewhere to select the enviroment.
-          for (const addon of addons) {
-            const prodVersion = currentProductionAddons[addon.name]
-            if (addon.projectCanOverrideAddonVersion) continue // skip addons that allow project-level override
-            if (!prodVersion) continue // skip addons that are not in the production bundle
-            mbundle.addons[addon.name] = currentProductionAddons[addon.name]
-          }
-        }
-
-        setFormData(mbundle)
+        setFormData(withInheritedAddons(mbundle, addons, currentProductionAddons))
       }
     }
   }, [selectedBundles, selectedBundle, addons, currentProductionAddons])
@@ -130,13 +179,13 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
     }
   }
 
-  const handleAddonAutoSave = async (addon: string, version: string | null) => {
+  const handleAddonAutoSave = async (addonNames: string[], version: string | null) => {
     try {
       await updateBundle({
         bundleName: bundle.name,
-        bundlePatchModel: { addons: { [addon]: version as string } },
+        bundlePatchModel: { addons: Object.fromEntries(addonNames.map((a) => [a, version])) },
       }).unwrap()
-      toast.success(`Bundle addon updated ${addon}: ${version}`)
+      toast.success(`Bundle addon updated ${addonNames.join(', ')}: ${version}`)
     } catch (error) {
       toast.error((error as any)?.data?.detail || 'Failed to update bundle addon')
     }
@@ -160,7 +209,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
                 disabled={selectedBundles.length > 1}
                 data-tooltip={`${!active ? 'Set' : 'Unset'} bundle to ${name}`}
               >
-                {!active ? 'Set' : ''} {upperFirst(name)}
+                {active ? upperFirst(name) : `Set ${name}`}
               </BadgeButton>
             )
           })}
@@ -174,6 +223,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
           data-shortcut={getPlatformShortcutKey('D', [KeyMode.Shift])}
         />
       </Toolbar>
+      {sections}
       {selectedBundles.length > 1 && selectedBundles.length < 5 ? (
         <BundleCompare bundles={selectedBundles as any} addons={filteredAddons as any} />
       ) : (
@@ -190,11 +240,22 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
             <DescriptionSection
               key={bundle.name}
               description={bundle.description || ''}
+              isLarge={false}
               isMixed={false}
               enableEditing
               isLoading={false}
               onChange={handleDescriptionSave}
             />
+          )}
+          {showChecks && (
+            <BorderedSection title="Checks" autoHeight showHeader withPadding>
+              <BundleChecks
+                check={bundleCheckData}
+                isLoading={isFetchingCheck}
+                isCheckError={isCheckError}
+                onIssueClick={handleIssueClick}
+              />
+            </BorderedSection>
           )}
         </BundleForm>
       )}

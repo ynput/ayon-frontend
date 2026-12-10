@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { UserImage } from '@shared/components'
 
 import Breadcrumbs from '../Breadcrumbs/Breadcrumbs'
-import HeaderButton from './HeaderButton'
+import { HeaderButton } from '@shared/components'
 import AppMenu from '@components/Menu/Menus/AppMenu'
 import ProjectMenu from '../ProjectMenu/projectMenu'
 import { useAppDispatch, useAppSelector } from '@state/store'
@@ -137,7 +137,7 @@ const Header: React.FC = () => {
               className={clsx({ active: menuOpen === 'help' })}
               variant="nav"
             />
-            <MenuContainer id="help" target={helpButtonRef.current}>
+            <MenuContainer id="help" target={helpButtonRef.current} size="large">
               <HelpMenu user={user} />
             </MenuContainer>
             {/* help icon and menu ^^^ */}
@@ -154,7 +154,7 @@ const Header: React.FC = () => {
               className={clsx({ active: menuOpen === 'app', notification: isSnoozing })}
             />
 
-            <MenuContainer id="app" target={appButtonRef.current}>
+            <MenuContainer id="app" target={appButtonRef.current} size="large">
               <AppMenu user={user} />
             </MenuContainer>
           </>
@@ -169,9 +169,9 @@ const Header: React.FC = () => {
           ref={userButtonRef}
           variant="nav"
         >
-          <UserImage size={26} name={user?.name} imageKey={avatarKey} />
+          <UserImage size={25} name={user?.name} imageKey={avatarKey} />
         </UserButton>
-        <MenuContainer id="user" target={userButtonRef.current}>
+        <MenuContainer id="user" target={userButtonRef.current} size="large">
           <UserMenu user={user} />
         </MenuContainer>
         {/* User icon and menu ^^^ */}

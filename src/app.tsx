@@ -21,6 +21,7 @@ import LoadingPage from '@pages/LoadingPage'
 import OnBoardingPage from '@pages/OnBoarding'
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
+const DetailsPipPage = lazy(() => import('@pages/DetailsPipPage/DetailsPipPage'))
 
 // components
 import ShareDialog from '@components/ShareDialog'
@@ -60,7 +61,6 @@ import { consumeUriHandoff } from '@shared/util'
 import Header from '@containers/header'
 import FileUploadPreviewContainer from '@containers/FileUploadPreviewContainer'
 import { ViewerDialog } from '@containers/Viewer'
-import { EntityLinksSlot } from '@shared/containers/EntityLinksSlot'
 
 // state
 import { login } from '@state/user'
@@ -71,18 +71,27 @@ import { usersApi } from '@shared/api/generated'
 import { systemQueries } from '@shared/api'
 import { takeEarlySiteInfo } from '@helpers/earlySiteInfo'
 import { withServiceUserAccess } from '@helpers/serviceUser'
+import { getAuthReturn } from '@helpers/authReturn'
 
 // hooks
 import useTooltip from '@hooks/Tooltip/useTooltip'
+import { useAppTheme } from '@hooks/useAppTheme'
 import LauncherAuthPage from '@pages/LauncherAuthPage'
 import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerDialog'
 import getTrialDates from '@components/TrialBanner/helpers/getTrialDates'
 import TrialEnded from '@containers/TrialEnded/TrialEnded'
-import { DetailsPanelFloating } from '@shared/containers'
+import {
+  DetailsPanelFloating,
+  goToFrameFromPip,
+  isDetailsPipPage,
+  openViewerFromPip,
+  usePipNavigate,
+} from '@shared/containers'
 import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
-import { AddonHostNavigation } from './remote/addonHost'
+import { AddonDialogOutlet } from '@shared/components/AddonLayout/AddonDialogOutlet'
+import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
 import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
 import { onCommentImageOpen } from '@state/context'
@@ -103,6 +112,10 @@ const DetailsPanelProviderWithSubtasks = (
   )
 }
 
+// the picture-in-picture details panel (an iframe): only the panel, and the viewer and other
+// pages open in the main window. Read once, so a navigation inside the frame keeps the panel.
+const isDetailsPip = isDetailsPipPage()
+
 const App = () => {
   const user = useAppSelector((state) => state.user) // NOTE: careful, this does not contain uiExposureLevel on first login!!
   const viewer = useAppSelector((state) => state.viewer) || []
@@ -112,17 +125,21 @@ const App = () => {
   const [isOnboarding, setIsOnboarding] = useState(false)
   const [noAdminUser, setNoAdminUser] = useState(false)
 
+  useAppTheme()
+
   //   handlers for details panel
   const onOpenImage = (args: any) => {
     dispatch(onCommentImageOpen(args))
   }
 
   const onGoToFrame = (frame: number) => {
-    dispatch(goToFrame(frame))
+    if (isDetailsPip) goToFrameFromPip(frame)
+    else dispatch(goToFrame(frame))
   }
 
   const onOpenViewer = (args: any) => {
-    dispatch(openViewer(args))
+    if (isDetailsPip) openViewerFromPip(args)
+    else dispatch(openViewer(args))
   }
 
   const handlerProps = {
@@ -250,7 +267,7 @@ const App = () => {
                                     viewer={viewer}
                                     dispatch={dispatch}
                                     useLocation={useLocation}
-                                    useNavigate={useNavigate}
+                                    useNavigate={isDetailsPip ? usePipNavigate : useNavigate}
                                     useParams={useParams}
                                     useSearchParams={useSearchParams}
                                   >
@@ -260,22 +277,36 @@ const App = () => {
                                           <ImportDialogProvider>
                                             <DeleteEntitiesProvider>
                                               <TableExportProvider>
-                                                <Header />
-                                                <ShareDialog />
-                                                <ViewerDialog />
-                                                <ConfirmDialog />
-                                                <ImportDialog />
-                                                <FileUploadPreviewContainer />
-                                                <ReleaseInstallerDialog />
-                                                <CompleteProfilePrompt />
-                                                <AppRoutes />
-                                                <DetailsPanelFloating />
-                                                <EntityLinksSlot />
-                                                <PowerpackDialog />
-                                                <AppRemoteLoader />
-                                                <AppAddonServices />
-                                                <AddonHostNavigation />
-                                                <TrialBanner />
+                                                {isDetailsPip ? (
+                                                  <>
+                                                    <ShareDialog />
+                                                    <ConfirmDialog />
+                                                    <PowerpackDialog />
+                                                    <FileUploadPreviewContainer />
+                                                    <AddonHostNavigation />
+                                                    <DetailsPipPage />
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <Header />
+                                                    <ShareDialog />
+                                                    <ViewerDialog />
+                                                    <ConfirmDialog />
+                                                    <ImportDialog />
+                                                    <FileUploadPreviewContainer />
+                                                    <ReleaseInstallerDialog />
+                                                    <CompleteProfilePrompt />
+                                                    <AppRoutes />
+                                                    <DetailsPanelFloating />
+                                                    <PowerpackDialog />
+                                                    <AppRemoteLoader />
+                                                    <AppAddonServices />
+                                                    <AddonDialogOutlet />
+                                                    <AddonHostNavigation />
+                                                    <AddonHostImport />
+                                                    <TrialBanner />
+                                                  </>
+                                                )}
                                               </TableExportProvider>
                                             </DeleteEntitiesProvider>
                                           </ImportDialogProvider>
@@ -309,6 +340,13 @@ const App = () => {
       //dispatch(clearRedirectUrl())
     }
   }, [user.name, user.redirectUrl, dispatch])
+
+  // The authorization server sent the browser here to log in: go back to it.
+  // The login stored the access token cookie, which is how it knows the user.
+  const authReturn = getAuthReturn(window.location.search, window.location.origin)
+  useEffect(() => {
+    if (user.name && authReturn) window.location.replace(authReturn)
+  }, [user.name, authReturn])
 
   const errorComponent = useMemo(
     () => <ErrorPage message="Server connection failed" />,
@@ -375,6 +413,9 @@ const App = () => {
   if (isTokenAuth()) {
     return <LoginPage isFirstTime={isOnboarding} />
   }
+
+  // Logged in and on the way back to the authorization server (see the effect above)
+  if (user.name && authReturn) return loadingComponent
 
   // Trial has finished and it's a cloud-managed instance, show trial ended page
   if (isTrialing && left?.finished && ynputConnect?.managed) {

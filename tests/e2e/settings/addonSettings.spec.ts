@@ -50,4 +50,143 @@ test.describe('addon settings', () => {
     await expect(copySettings).toBeHidden()
     await expectRowSelection([other], [selected])
   })
+
+  test('selecting addons does not break the hooks of the settings search header', async ({
+    page,
+    api,
+  }) => {
+    // React only checks hooks and logs these warnings in a development build
+    test.skip(!process.env.TEST_DEV_SERVER, 'needs the vite dev server (TEST_DEV_SERVER=1)')
+    const hookWarnings: string[] = []
+    page.on('console', (msg) => {
+      const text = msg.text()
+      if (
+        /Expected static flag was missing|change in the order of Hooks|Rendered (more|fewer) hooks/.test(
+          text,
+        )
+      )
+        hookWarnings.push(text)
+    })
+
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const titles = await list
+      .locator('tbody tr td:first-child')
+      .evaluateAll((tds) => tds.map((td) => td.textContent!.trim()))
+    test.skip(titles.length < 2, 'the production bundle needs two addons with settings')
+    const [firstTitle, otherTitle] = titles
+    const addonRow = (title: string) =>
+      list.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) })
+    const search = page.getByPlaceholder('Search and filter settings')
+
+    // no addon selected: the header is hidden; selecting one shows it
+    await expect(search).toBeHidden()
+    await addonRow(firstTitle).click()
+    await expect(search).toBeVisible()
+
+    // staging without the selected addon empties the selection, which hides the header again;
+    // it is served from the production list, so the test needs no staging bundle
+    const { addons } = await api.get('/api/addons')
+    const firstName = addons.find((a: any) => a.title === firstTitle).name
+    await page.route(
+      (url) => url.pathname === '/api/settings' && url.searchParams.get('variant') === 'staging',
+      async (route) => {
+        const url = new URL(route.request().url())
+        url.searchParams.set('variant', 'production')
+        const response = await route.fetch({ url: url.toString() })
+        const data = await response.json()
+        data.addons = data.addons.filter((a: any) => a.name !== firstName)
+        await route.fulfill({ response, json: data })
+      },
+    )
+    await page.getByRole('button', { name: 'Staging', exact: true }).click()
+    await expect(page.getByText('Select an addon to edit its settings')).toBeVisible()
+    await expect(search).toBeHidden()
+
+    await addonRow(otherTitle).click()
+    await expect(search).toBeVisible()
+    expect(hookWarnings).toEqual([])
+  })
+
+  test('the changes panel shows the whole revert button of an unsaved change', async ({ page }) => {
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const core = list
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+    test.skip(!(await core.count()), 'the production bundle needs the core addon')
+    await core.click()
+
+    // the change is never saved
+    const field = page.locator('[data-fieldid="root_studio_name"] input')
+    await field.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('x')
+    await page.keyboard.press('Tab')
+
+    const changes = page.locator('.p-treetable')
+    const revert = changes.getByRole('button', { name: 'delete', exact: true })
+    await expect(revert).toBeVisible()
+    const changesBox = (await changes.boundingBox())!
+    const revertBox = (await revert.boundingBox())!
+    expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
+  })
+
+  test('the addon list shows why it could not be loaded', async ({ page }) => {
+    // bundles are never changed: the page alone gets the error answers
+    let detail = ''
+    await page.route(
+      (url) => url.pathname === '/api/settings',
+      (route) => route.fulfill({ status: 404, json: { code: 404, detail } }),
+    )
+    const noBundle = page.getByRole('heading', { name: /^No bundle set to/ })
+
+    detail = 'Project bundle __project__demo__production not found'
+    await page.goto('/settings/studio')
+    await expect(page.getByRole('heading', { name: detail })).toBeVisible()
+    await expect(noBundle).toHaveCount(0)
+
+    // only a missing studio bundle reads as one
+    detail = 'Bundle not found'
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'No bundle set to production' })).toBeVisible()
+  })
+
+  test('the settings search takes special characters as text and says when nothing matches', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const core = list
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+    test.skip(!(await core.count()), 'the production bundle needs the core addon')
+    await core.click()
+
+    const panel = page.locator('[data-addon-settings="core"]')
+    const studioCode = panel.locator('[data-schema-id="root_studio_code"]')
+    const interval = panel.locator('[data-schema-id="root_update_check_interval"]')
+    await expect(studioCode).toBeVisible()
+    test.skip(!(await interval.count()), 'core needs the "Update check interval (minutes)" setting')
+    const search = page.getByPlaceholder('Search and filter settings')
+    const noResults = page.getByText('No settings found for the current search')
+
+    // "(" and "+" are not regular expression syntax here
+    await search.fill('interval (minutes')
+    await expect(interval).toBeVisible()
+    await expect(studioCode).toBeHidden()
+
+    await search.fill('no such setting +')
+    await expect(noResults).toBeVisible()
+
+    await search.fill('')
+    await expect(noResults).toBeHidden()
+    await expect(studioCode).toBeVisible()
+    expect(errors).toEqual([])
+  })
 })

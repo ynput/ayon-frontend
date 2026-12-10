@@ -11,6 +11,7 @@ import {
   Spacer,
   Dialog,
 } from '@ynput/ayon-react-components'
+import SearchInput from '@components/SearchInput'
 import ProjectManagerPageLayout from '../ProjectManagerPage/ProjectManagerPageLayout'
 import UserListTeams from './UserListTeams'
 import { useGetUsersQuery } from '@shared/api'
@@ -154,12 +155,12 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
         const isTeamSelected = selectedTeams.some((team) => teamsList.includes(team))
 
         const group = isTeamSelected
-          ? 'On A Selected Team'
+          ? 'On a selected team'
           : teamsList.filter((t) => !selectedTeams.includes(t)).length
           ? selectedTeams.length
-            ? 'On Other Teams'
-            : 'On Teams'
-          : 'On No Teams'
+            ? 'On other teams'
+            : 'On teams'
+          : 'On no teams'
 
         // Include any other user data in the merged object
         usersObject[user.name] = {
@@ -303,31 +304,37 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
         teams,
         ...config,
       }).unwrap()
+      return true
     } catch {
-      return
+      return false
     }
   }
 
   // CREATE TEAM
+  // keepOpen: leave the create dialog open for the next team. Resolves true once created.
   const handleNewTeam = async (team, config) => {
-    const { noToast = false } = config || {}
+    const { noToast = false, keepOpen = false } = config || {}
     let { name } = team
 
     // check if name is already taken
     if (teams.some((team) => team.name.toLowerCase() === name.toLowerCase())) {
       toast.warning('Team name already taken')
-      return
+      return false
     }
 
-    try {
-      await handleUpdateTeams([team], config)
-      // Success
+    const created = await handleUpdateTeams([team], config)
+    if (!created) {
+      toast.error(`Failed to create ${name}`)
+      return false
+    }
+
+    // Success
+    if (!keepOpen) {
       setCreateTeamOpen(false)
       setSelectedTeams([name])
-      !noToast && toast.success(`Created ${name}`)
-    } catch (error) {
-      toast.error(`Failed to create ${name}`)
     }
+    !noToast && toast.success(`Created ${name}`)
+    return true
   }
 
   // HANDLE DELETE TEAMS
@@ -374,8 +381,13 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
     try {
       setIsUpdating(true)
-      // first create duplicate team with new name
-      await handleNewTeam(newTeam, { noToast: true, noOpt: true, noInvalidate: true })
+      // first create duplicate team with new name (never delete the old team if that failed)
+      const created = await handleNewTeam(newTeam, {
+        noToast: true,
+        noOpt: true,
+        noInvalidate: true,
+      })
+      if (!created) throw new Error('Failed to create the renamed team')
       // then delete old team
       await handleDeleteTeams([oldName], { noToast: true, noOpt: true })
 
@@ -442,7 +454,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
       <Dialog
         isOpen={duplicateTeamNameVisible}
         onClose={onCancelDuplicate}
-        header={<span>Duplicate Team - {selectedTeams[0]}</span>}
+        header={<span>Duplicate team - {selectedTeams[0]}</span>}
         style={{ minWidth: 300 }}
         size="sm"
       >
@@ -476,22 +488,21 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
               <>
                 <Button
                   icon={'group_add'}
-                  label="Add New Team"
+                  label="Add new team"
                   onClick={() => setCreateTeamOpen(true)}
                   style={{ width: 200 }}
                 />
-                <InputText
+                <SearchInput
                   style={{ width: '200px' }}
-                  placeholder="Filter users..."
+                  placeholder="Filter users"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  autoComplete="off"
                 />
                 <InputSwitch
                   checked={showTeamUsersOnly}
                   onChange={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
                 />
-                Hide Other Team Members
+                Hide other team members
                 <Spacer />
               </>
             )}

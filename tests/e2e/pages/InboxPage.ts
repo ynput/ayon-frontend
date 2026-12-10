@@ -29,13 +29,24 @@ export class InboxPage {
   }
 
   get allCaughtUp(): Locator {
-    return this.page.getByText('All caught up! No messages to show.')
+    return this.page.getByText('All caught up, no messages to show')
   }
 
   // FLAG: the read state is only the `isRead` class, there is no accessible state
   async expectRead(message: Locator, read: boolean) {
     if (read) await expect(message).toHaveClass(/\bisRead\b/)
     else await expect(message).not.toHaveClass(/\bisRead\b/)
+  }
+
+  /** the inbox button in the header, on every page */
+  get headerButton(): Locator {
+    return this.page.getByRole('button', { name: 'inbox', exact: true })
+  }
+
+  // FLAG: the unread dot is only the `notification` class, there is no accessible state
+  async expectUnreadDot(unread: boolean) {
+    if (unread) await expect(this.headerButton).toHaveClass(/\bnotification\b/)
+    else await expect(this.headerButton).not.toHaveClass(/\bnotification\b/)
   }
 
   async messageAction(message: Locator, action: string) {

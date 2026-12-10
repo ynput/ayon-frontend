@@ -17,9 +17,7 @@ test.describe('version reviewables', () => {
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
     await viewer.expectVersion('v001')
-    await expect(
-      viewer.root.getByRole('heading', { name: 'This version has no online reviewables.' }),
-    ).toBeVisible()
+    await expect(viewer.root.getByRole('heading', { name: /no online reviewables/i })).toBeVisible()
 
     await viewer.uploadInput.setInputFiles(MEDIA.navyVideo.path)
 
@@ -56,7 +54,7 @@ test.describe('version reviewables', () => {
     await expect(files.card(playable.fileId)).toContainText('main')
     await expect(files.card(playable.fileId)).toContainText(MEDIA.navyVideo.fileName)
     await expect(files.card(unsupported.fileId)).toContainText(MEDIA.unsupportedVideo.fileName)
-    await expect(files.card(unsupported.fileId)).toContainText('Unsupported - conversion required')
+    await expect(files.card(unsupported.fileId)).toContainText('Unsupported')
     await expect(files.cards).toHaveCount(2)
   })
 

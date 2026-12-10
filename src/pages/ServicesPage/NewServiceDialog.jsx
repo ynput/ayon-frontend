@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { toast } from 'react-toastify'
 import { compareBuild } from 'semver'
 import { Dialog, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import { getDialogKeyDown } from '@shared/util'
 import {
   FormLayout,
   FormRow,
@@ -64,6 +65,11 @@ const sanitizeServiceName = (name) => {
   return sanitized
 }
 
+// The settings variant goes to services in two variables: ayon_api reads
+// AYON_DEFAULT_SETTINGS_VARIANT, the AYON launcher uses staging only with AYON_USE_STAGING=1
+const VARIANT_ENV_KEY = 'AYON_DEFAULT_SETTINGS_VARIANT'
+const STAGING_ENV_KEY = 'AYON_USE_STAGING'
+
 // Environment variables and ports defined in addon package.py
 // (docker-compose style: environment as a dict or a list of KEY=VALUE)
 const getServiceDefaults = (serviceDef) => {
@@ -89,7 +95,11 @@ const ServiceDialog = ({ onHide, editService = null }) => {
   const [selectedVersion, setSelectedVersion] = useState(null)
   const [selectedService, setSelectedService] = useState(null)
   const [selectedHost, setSelectedHost] = useState(null)
-  const [settingsVariant, setSettingsVariant] = useState('production')
+  // from the service being edited, once: the effect below runs again while addons load
+  const [settingsVariant, setSettingsVariant] = useState(() => {
+    const env = editService?.data?.env || {}
+    return env[STAGING_ENV_KEY] === '1' ? 'staging' : env[VARIANT_ENV_KEY] || 'production'
+  })
   const [storages, setStorages] = useState('')
   const [ports, setPorts] = useState('')
   const [envVars, setEnvVars] = useState('')
@@ -115,10 +125,6 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         setSelectedVersion(editService.addonVersion)
         setSelectedService(editService.service)
       }
-
-      // Set settings variant if available
-      const variant = editService.data?.env?.AYON_DEFAULT_SETTINGS_VARIANT
-      if (variant) setSettingsVariant(variant)
 
       // Set storages if available
       const volumes = editService.data?.volumes
@@ -148,8 +154,6 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         setRegistryUsername(auth.username || '')
         setRegistryPassword(auth.password || '')
       }
-
-
     }
   }, [isEditMode, editService, addonData])
 
@@ -231,9 +235,14 @@ const ServiceDialog = ({ onHide, editService = null }) => {
       }, {})
     }
 
-    // after parsing env vars so the variant is not overwritten by them
+    // after parsing env vars so the selected variant replaces the one in them
+    delete serviceConfig.env[VARIANT_ENV_KEY]
+    delete serviceConfig.env[STAGING_ENV_KEY]
     if (settingsVariant !== 'production') {
-      serviceConfig.env.AYON_DEFAULT_SETTINGS_VARIANT = settingsVariant
+      serviceConfig.env[VARIANT_ENV_KEY] = settingsVariant
+    }
+    if (settingsVariant === 'staging') {
+      serviceConfig.env[STAGING_ENV_KEY] = '1'
     }
 
     serviceConfig.registryAuth = useRegistryAuth
@@ -258,7 +267,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         if (editService.shouldRun === false) {
           confirmDialog({
             message: 'Do you want to start the service now?',
-            header: 'Start Service',
+            header: 'Start service',
             acceptLabel: 'Yes, start service',
             rejectLabel: 'No, keep stopped',
             accept: async () => {
@@ -329,6 +338,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
       isOpen={true}
       header={isEditMode ? 'Edit service' : 'Spawn a new service'}
       onClose={onHide}
+      onKeyDown={getDialogKeyDown(submit, { onClose: onHide, disabled: !canSubmit || isLoading })}
       footer={footer}
       style={{ width: 550, maxHeight: '80vh', zIndex: 999 }}
       size="lg"
@@ -440,26 +450,33 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         </FormRow>
       </FormLayout>
 
-
       <Divider>Registry settings</Divider>
       <FormLayout>
-
         <FormRow label="Registry login">
-          <InputSwitch checked={useRegistryAuth} onChange={() => setUseRegistryAuth(!useRegistryAuth)} />
+          <InputSwitch
+            checked={useRegistryAuth}
+            onChange={() => setUseRegistryAuth(!useRegistryAuth)}
+          />
         </FormRow>
 
         {useRegistryAuth && (
           <>
             <FormRow label="Registry username">
-              <InputText value={registryUsername} onChange={(e) => setRegistryUsername(e.target.value)} />
+              <InputText
+                value={registryUsername}
+                onChange={(e) => setRegistryUsername(e.target.value)}
+              />
             </FormRow>
             <FormRow label="Registry password">
-              <InputText value={registryPassword} onChange={(e) => setRegistryPassword(e.target.value)} type="password" />
+              <InputText
+                value={registryPassword}
+                onChange={(e) => setRegistryPassword(e.target.value)}
+                type="password"
+              />
             </FormRow>
           </>
         )}
       </FormLayout>
-
     </Dialog>
   )
 }
