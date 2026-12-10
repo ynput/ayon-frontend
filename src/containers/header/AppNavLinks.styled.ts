@@ -46,7 +46,7 @@ export const NavBar = styled.nav`
   }
 `
 
-// while the layout is edited: hides or shows the tab
+// while the layout is edited: hides or shows the tab, or unpins a pinned one
 export const TabEye = styled(Icon)`
   margin: -4px -8px -4px 4px;
   padding: 2px;

@@ -75,7 +75,9 @@ project" on Home is a plain button (review, 2026-12-03).
   `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
   `usePinnedViewSettings`): it never selects the view or writes the working view; changes
   are a draft per view in session storage (`pinned-view-drafts`, the dot on the tab) until Save
-  changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click).
+  changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click). The
+  menu doesn't move the tab: a pinned tab moves only by dragging while the layout is edited (Milan,
+  2026-12-10).
   The pages a view pins from lead their tab with that page's icon; a pinned tab has the same icon,
   smaller and dimmed, so it still says which page it opens wherever it is moved, and its name as
   any tab's (Milan, 2026-11-26: a lighter name was too quiet).
@@ -128,7 +130,9 @@ project" on Home is a plain button (review, 2026-12-03).
   where an arrangement switch lands.
 - **Editing an arrangement** is the module's; the navigation offers its controls while
   `NavArrangementState.edit` is there: the sidebar and the tab rows show every item and tab, hidden
-  ones dimmed, each with an eye, and nothing folds into More or "+N"; drag reorders tabs in their
+  ones dimmed, each with an eye, and nothing folds into More or "+N". A pinned tab has Unpin in the
+  eye's place: pinned shows, unpinned is gone, never pinned and hidden (Milan, 2026-12-10;
+  `arrangeTabs` shows a pin an older edit hid). Drag reorders tabs in their
   row and items and dividers anywhere on the sidebar (the actions get the row as shown); Add
   divider and a button on each divider; the admin area shows every admin page, the Admin menu's
   dimmed, and its eye and drag move them. Right-click on the sidebar offers `customize`. Settings'

@@ -17,8 +17,6 @@ import {
   samePageLink,
   type VisiblePin,
 } from './pins'
-import { pinTabId, tabId } from '../arrange'
-import { canOpenTab, useNavAccess } from '../filterNavigation'
 import type { NavItem } from '../types'
 import type { usePinnedViews } from './usePinnedViews'
 import type { PinnedView } from './types'
@@ -145,9 +143,6 @@ interface PinnedTabMenuProps {
   openViewId?: string | null
   target: PinnedTabMenuTarget | null
   onClose: () => void
-  /** the tab row as shown, by tab id: a tab moves within it */
-  row: string[]
-  move: (id: string, delta: -1 | 1) => Promise<unknown>
   unpin: (id: string) => Promise<unknown>
   repoint: (id: string, view: PinnedView) => Promise<unknown>
 }
@@ -158,8 +153,6 @@ export const PinnedTabMenu = ({
   openViewId,
   target,
   onClose,
-  row,
-  move,
   unpin,
   repoint,
 }: PinnedTabMenuProps) => {
@@ -178,7 +171,6 @@ export const PinnedTabMenu = ({
   const listed = found?.view
   // the page it pins from, which its links open
   const module = found?.page.module ?? ''
-  const index = pin ? row.indexOf(pinTabId(pin.id)) : -1
   const isOpen = !!pin && pin.id === openViewId
   const draft = pin ? drafts[pin.id] : undefined
 
@@ -275,21 +267,6 @@ export const PinnedTabMenu = ({
               { id: 'divider' },
             ]
           : []),
-        {
-          id: 'left',
-          label: 'Move left',
-          icon: 'arrow_back',
-          disabled: index <= 0,
-          onClick: () => move(pin.id, -1),
-        },
-        {
-          id: 'right',
-          label: 'Move right',
-          icon: 'arrow_forward',
-          disabled: index === -1 || index >= row.length - 1,
-          onClick: () => move(pin.id, 1),
-        },
-        { id: 'divider' },
         {
           id: 'copy',
           label: 'Copy link',
@@ -401,8 +378,6 @@ export const withPinnedTabs = (
 interface PinnedTabRowProps {
   /** the row's tabs, as arranged */
   tabs: NavLinkItem[]
-  /** the sidebar item the row belongs to */
-  itemId: string
   pinnedViews: ReturnType<typeof usePinnedViews>
   /** none at Home */
   projectName?: string
@@ -416,26 +391,12 @@ interface PinnedTabRowProps {
  */
 export const usePinnedTabRow = ({
   tabs,
-  itemId,
   pinnedViews,
   projectName,
   openViewId,
 }: PinnedTabRowProps) => {
-  const access = useNavAccess()
   const { drafts } = usePinnedViewDrafts()
   const [target, setTarget] = useState<PinnedTabMenuTarget | null>(null)
-
-  // the tabs the row shows, by id: a pinned tab moves within them
-  const shownRow = useMemo(
-    () =>
-      tabs
-        .filter((tab) => canOpenTab(tab, access))
-        .flatMap((tab) => {
-          const id = tabId(tab)
-          return id ? [id] : []
-        }),
-    [tabs, access],
-  )
 
   const withControls = useMemo(
     () =>
@@ -468,8 +429,6 @@ export const usePinnedTabRow = ({
       openViewId={openViewId}
       target={target}
       onClose={() => setTarget(null)}
-      row={shownRow}
-      move={(id, delta) => pinnedViews.move(id, delta, { itemId, ids: shownRow })}
       unpin={pinnedViews.unpin}
       repoint={pinnedViews.repoint}
     />

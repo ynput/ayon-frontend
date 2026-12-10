@@ -5,7 +5,7 @@ import { getRequestErrorString } from '@shared/util'
 import { viewsQueries } from '@shared/api'
 import type { ViewPins } from '@shared/containers/Views'
 import { useAppDispatch, useAppSelector } from '@state/store'
-import { useNavArrangement, type TabRow } from '../NavArrangement'
+import { useNavArrangement } from '../NavArrangement'
 import { visiblePins } from './pins'
 import type { PinPage, PinnedView } from './types'
 
@@ -89,9 +89,6 @@ export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
     visible,
     /** for the views menu's pin buttons */
     viewPins,
-    /** moves a pinned tab one place within its row, as the user sees it */
-    move: (id: string, delta: -1 | 1, row: TabRow) =>
-      pins ? report(pins.move(id, delta, row)) : Promise.resolve(),
     unpin: (id: string) => (pins ? report(pins.unpin(id)) : Promise.resolve()),
     // Save as new reports its own failure
     repoint: (id: string, view: PinnedView) => (pins ? pins.repoint(id, view) : Promise.resolve()),

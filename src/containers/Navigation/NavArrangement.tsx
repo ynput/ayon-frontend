@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import type { PinnableView } from '@shared/containers/Views'
 import { usePowerpack, useRemoteModules } from '@shared/context'
+import { getRequestErrorString } from '@shared/util'
 import { useLoadModule } from '@shared/hooks/useLoadModule'
 import { useAppDispatch, type AppDispatch } from '@state/store'
 import type { NavLayout } from './types'
@@ -57,12 +58,6 @@ export interface NavArrangementEdit {
   movePromoted: (id: string, overId: string) => void
 }
 
-/** A tab row as the user sees it: its sidebar item, and its tabs' ids in order. */
-export interface TabRow {
-  itemId: string
-  ids: string[]
-}
-
 /** The saved views pinned as tabs, and changing them. Each change says when it failed. */
 export interface NavPins {
   /** in pin order; a project view's pin shows in its project only */
@@ -71,8 +66,6 @@ export interface NavPins {
   ready: boolean
   /** pins the view at the end, or unpins it: in the project, or at Home without one */
   toggle: (view: PinnableView, projectName?: string) => Promise<unknown>
-  /** moves a pinned tab one place within its row, as the user sees it */
-  move: (id: string, delta: -1 | 1, row: TabRow) => Promise<unknown>
   unpin: (id: string) => Promise<unknown>
   /** points a pin at another view (after Save as new), in the same place */
   repoint: (id: string, view: PinnedView) => Promise<unknown>
@@ -120,16 +113,21 @@ const NavArrangementContext = createContext<NavArrangementState>(UNARRANGED)
 /** The arrangement for the context on screen; as AYON lays it out when no module arranges it. */
 export const useNavArrangement = () => useContext(NavArrangementContext)
 
-/** A tab row's controls while the arrangement is edited: what it hides, hiding, dropping. */
+/**
+ * A tab row's controls while the arrangement is edited: what it hides, hiding, dropping. A pinned
+ * tab is never hidden: it is pinned and shows, or it is unpinned (into the edit, so Cancel keeps it).
+ */
 export interface TabRowEdit {
   hidden: string[]
   toggle: (id: string) => void
   reorder: (rowIds: string[], id: string, overId: string) => void
+  /** unpins a pinned tab's view */
+  unpin: (viewId: string) => void
 }
 
 /** The controls for an item's tab row while the arrangement is edited; none otherwise. */
 export const useTabRowEdit = (itemId: string): TabRowEdit | undefined => {
-  const { layout, edit } = useNavArrangement()
+  const { layout, edit, pins } = useNavArrangement()
   const hidden = layout.tabs?.[itemId]?.hidden
   return useMemo(
     () =>
@@ -138,9 +136,15 @@ export const useTabRowEdit = (itemId: string): TabRowEdit | undefined => {
             hidden: hidden ?? [],
             toggle: (id) => edit.toggleTab(itemId, id),
             reorder: (rowIds, id, overId) => edit.moveTab(itemId, rowIds, id, overId),
+            unpin: (viewId) =>
+              void pins
+                ?.unpin(viewId)
+                .catch((error) =>
+                  toast.error(`Couldn't change your pinned tabs: ${getRequestErrorString(error)}`),
+                ),
           }
         : undefined,
-    [edit, hidden, itemId],
+    [edit, hidden, itemId, pins],
   )
 }
 

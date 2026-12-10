@@ -128,6 +128,16 @@ test('an arrangement orders and hides tabs; an unmentioned pin follows its page,
   expect(arrangeTabs(tabs, layout, 'reviews')).toBe(tabs)
 })
 
+test('a pinned tab always shows: pinned is shown, also when an older edit hid it', () => {
+  const tabs = [
+    { name: 'Overview', module: 'overview' },
+    { name: 'Lighting', module: 'overview', pinnedView: 'v1' },
+    { name: 'Products', module: 'products' },
+  ]
+  const layout = { tabs: { production: { hidden: ['view:v1', 'products'] } } }
+  expect(ids(arrangeTabs(tabs, layout, 'production'))).toEqual(['Overview', 'Lighting'])
+})
+
 test('the admin pages on the sidebar: the arrangement\'s, else Settings, Projects and Events', () => {
   expect(promotedIds({})).toEqual(['settings', 'projects', 'events'])
   expect(promotedIds({ promoted: ['bundles'] })).toEqual(['bundles'])
