@@ -296,6 +296,18 @@ export interface SlotMap {
     context: AppServiceContext
     pieces: { component: Loader<ComponentType<SlotProps<'app.service'>>> }
   }
+  /**
+   * A search of one project that picks entities instead of opening them: the entity picker's search
+   * bar, and the results that replace its columns while there is a query. `component` loads when
+   * the picker opens. AYON uses the first contribution; without one the picker has no search bar.
+   * AYON owns the query and the selection, the component draws the field, results and preview.
+   */
+  'projectSearch.pick': {
+    version: 1
+    meta: ProjectSearchPickMeta
+    context: ProjectSearchPickContext
+    pieces: { component: Loader<ComponentType<SlotProps<'projectSearch.pick'>>> }
+  }
 }
 
 /** Description fields of the dialog the host opens for a `dialog` piece. */
@@ -872,6 +884,54 @@ export interface ProfileSectionMeta {
 /** Context of a profile section: nothing besides `user`, the signed-in user it is about. */
 export type ProfileSectionContext = Record<never, never>
 
+/** Description of a `projectSearch.pick` contribution. */
+export interface ProjectSearchPickMeta {
+  /** unique among the addon's contributions to the slot */
+  id: string
+  /** a Power Pack feature: used only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** The entity types a pick search finds. */
+export type ProjectSearchPickEntityType = 'folder' | 'task' | 'product' | 'version'
+
+/** A search result as the picker keeps it: the entity, with its folder (and product for versions). */
+export interface ProjectSearchPickResult {
+  entityType: ProjectSearchPickEntityType
+  entityId: string
+  /** the entity's folder, the folder itself for a folder; `path` without the project, `/`-separated */
+  folder: { id: string; name: string; label?: string | null; folderType?: string; path: string }
+  task?: { id: string; name: string; label?: string | null; taskType?: string | null } | null
+  product?: { id: string; name: string; productType?: string | null } | null
+  /** `version` is negative for the hero version */
+  version?: { id: string; version: number; hasReviewables?: boolean } | null
+}
+
+/** Context of a `projectSearch.pick` component. */
+export interface ProjectSearchPickContext extends ProjectNameScope {
+  /** the types to search, never empty; the picker passes one */
+  entityTypes: ProjectSearchPickEntityType[]
+  /** the text in the field: AYON's state, set it with `onQueryChange` */
+  query: string
+  /**
+   * the field's text changed. Focus the field when it mounts. Escape with text clears it (`''`)
+   * and stops there; Escape in an empty field reaches the picker, which closes
+   */
+  onQueryChange: (query: string) => void
+  /** leave out versions without reviewables (the picker's "Show reviewables only" switch) */
+  reviewablesOnly: boolean
+  /** more than one result can be selected; otherwise selecting one replaces the selection */
+  multiSelect: boolean
+  /** ids of the selected entities, also ones selected outside the search */
+  selectedIds: string[]
+  /** why a result can't be selected, `undefined` when it can: show it dimmed, with the reason */
+  getDisabledReason: (result: ProjectSearchPickResult) => string | undefined
+  /** a click on a result: selects it, or deselects a selected one */
+  onToggle: (result: ProjectSearchPickResult) => void
+  /** Enter or double-click on a result: selects it and confirms the picker */
+  onSubmit: (result: ProjectSearchPickResult) => void
+}
+
 /** Description of an `addonSettings.section` contribution. */
 export interface AddonSettingsSectionMeta {
   /** unique among the addon's sections */
@@ -1325,6 +1385,15 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'bundles.section': {
+    version: 1,
+    required: [],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'projectSearch.pick': {
     version: 1,
     required: [],
     pieces: ['component'],

@@ -172,6 +172,12 @@ export const useMoveEntities = ({
       disabledIds.push(entity.entityId)
     })
 
+    // and the folders inside them: flat search results don't inherit the tree's disabled parent
+    const movingFolderIds = movingEntities.entities
+      .filter((entity: EntityMoveData) => entity.entityType === 'folder')
+      .map((entity: EntityMoveData) => entity.entityId)
+    if (movingFolderIds.length) disabledIds.push(...getChildFolderIds(movingFolderIds, true))
+
     // Add folders where name conflicts would occur
     folders.forEach((targetFolder) => {
       // Check if any moving entity has the same name as existing children in this folder
@@ -206,7 +212,7 @@ export const useMoveEntities = ({
     })
 
     return [...new Set(disabledIds)]
-  }, [movingEntities, folders, tableData, getEntityById])
+  }, [movingEntities, folders, tableData, getEntityById, getChildFolderIds])
 
   // Get disabled message for a folder
   const getDisabledMessage = useCallback(
@@ -297,14 +303,10 @@ export const useMoveEntities = ({
     // the folder may have been deleted since
     if (!id || !folders.some((folder) => folder.id === id)) return undefined
     // not a folder being moved or inside one, one that would clash by name, or where they already are
-    const movingFolderIds = movingEntities.entities
-      .filter((entity) => entity.entityType === 'folder')
-      .map((entity) => entity.entityId)
-    if (getChildFolderIds(movingFolderIds, true).includes(id)) return undefined
     if (getDisabledFolderIds().includes(id)) return undefined
     if (movingEntities.entities.some((entity) => entity.currentParentId === id)) return undefined
     return id
-  }, [movingEntities, projectName, folders, getChildFolderIds, getDisabledFolderIds])
+  }, [movingEntities, projectName, folders, getDisabledFolderIds])
 
   return {
     isLoadingFolders,

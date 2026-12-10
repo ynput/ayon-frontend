@@ -19,6 +19,14 @@ export class WorkfilesPage {
     await this.row(taskLabel).click()
   }
 
+  /** The workfile details' "Path" value, after picking `siteId` in "Path for site" */
+  async pathForSite(siteId: string): Promise<Locator> {
+    const label = this.page.getByText('Path for site', { exact: true })
+    await label.locator('..').locator('.dropdown').click()
+    await this.page.locator('.options').getByText(siteId, { exact: true }).click()
+    return this.page.getByText('Path', { exact: true }).locator('..')
+  }
+
   async deleteWorkfile(name: string) {
     await this.row(name).click({ button: 'right' })
     await menuItem(this.page, 'Delete file').click()

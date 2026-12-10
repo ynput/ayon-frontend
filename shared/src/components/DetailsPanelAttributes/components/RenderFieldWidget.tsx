@@ -13,12 +13,7 @@ import {
 import { useScopedStatuses } from '@shared/hooks/useScopedStatuses'
 import { useScopedTypes } from '@shared/hooks/useScopedTypes'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
-import {
-  getEnumErrorText,
-  getEnumItemIcon,
-  hasEnumOptions,
-  toDropdownErrorText,
-} from '@shared/util/attributeEnum'
+import { getEnumErrorText, hasEnumOptions, toDropdownErrorText } from '@shared/util/attributeEnum'
 // Import AttributeField as a type to avoid runtime circular dependency with DetailsPanelAttributesEditor
 import type { AttributeField } from '../DetailsPanelAttributesEditor'
 import type { DetailsPanelEntityData, EnumItem } from '@shared/api'
@@ -203,7 +198,7 @@ const RenderFieldWidget: FC<RenderFieldWidgetProps> = ({
       let enumOptions: EnumItem[] = attributeEnumOptions.map((item) => ({
         value: item.value,
         label: item.label,
-        icon: getEnumItemIcon(item.icon),
+        icon: item.icon,
         color: item.color,
         group: item.group,
         hidden: item.hidden,

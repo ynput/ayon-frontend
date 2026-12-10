@@ -13,7 +13,7 @@ import type { AttributeData, EnumResolverInfo, SimpleFormField } from '@shared/a
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumContextParams,
-  getEnumItemIcon,
+  getEnumIconVisual,
   getSelectableEnumItems,
 } from '@shared/util/attributeEnum'
 import type { EnumContextParam } from '@shared/util/attributeEnum'
@@ -145,16 +145,14 @@ const EnumResolverPreview: FC<EnumResolverPreviewProps> = ({
     )
 
   const remaining = options.length - PREVIEW_LIMIT
-  const preview = options
-    .slice(0, PREVIEW_LIMIT)
-    .map((option) => ({ option, icon: getEnumItemIcon(option.icon) }))
-  const hasIcons = preview.some(({ icon }) => !!icon)
+  const preview = options.slice(0, PREVIEW_LIMIT)
+  const hasIcons = preview.some((option) => !!getEnumIconVisual(option.icon))
 
   return (
     <Preview>
-      {preview.map(({ option, icon }) => (
+      {preview.map((option) => (
         <EnumItemRow key={String(option.value)}>
-          <EnumItemIcon icon={icon} color={option.color} reserveSpace={hasIcons} />
+          <EnumItemIcon icon={option.icon} color={option.color} reserveSpace={hasIcons} />
           <span className="label">{option.label}</span>
         </EnumItemRow>
       ))}

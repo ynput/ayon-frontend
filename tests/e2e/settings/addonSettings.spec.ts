@@ -95,4 +95,40 @@ test.describe('addon settings', () => {
     await page.reload()
     await expect(placeholder).toContainText('No bundle set to production')
   })
+
+  test('the settings search takes special characters as text and says when nothing matches', async ({
+    page,
+  }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/settings/studio')
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    const core = list
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+    test.skip(!(await core.count()), 'the production bundle needs the core addon')
+    await core.click()
+
+    const panel = page.locator('[data-addon-settings="core"]')
+    const studioCode = panel.locator('[data-schema-id="root_studio_code"]')
+    const interval = panel.locator('[data-schema-id="root_update_check_interval"]')
+    await expect(studioCode).toBeVisible()
+    test.skip(!(await interval.count()), 'core needs the "Update check interval (minutes)" setting')
+    const search = page.getByPlaceholder('Search and filter settings')
+    const noResults = page.getByText('No settings found for the current search')
+
+    // "(" and "+" are not regular expression syntax here
+    await search.fill('interval (minutes')
+    await expect(interval).toBeVisible()
+    await expect(studioCode).toBeHidden()
+
+    await search.fill('no such setting +')
+    await expect(noResults).toBeVisible()
+
+    await search.fill('')
+    await expect(noResults).toBeHidden()
+    await expect(studioCode).toBeVisible()
+    expect(errors).toEqual([])
+  })
 })
