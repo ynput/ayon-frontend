@@ -113,6 +113,58 @@ test.describe('versions', () => {
     expect((await api.getVersion(projectName, v1.id)).status).not.toBe('Approved')
   })
 
+  test('editing a grouped version refreshes in the background', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const render = await api.createProduct(projectName, {
+      folderId: shot.id,
+      name: 'renderMain',
+      productType: 'render',
+    })
+    await api.createVersion(projectName, { productId: render.id, version: 1 })
+    const v2 = await api.createVersion(projectName, { productId: render.id, version: 2 })
+    // grouped by a field the edit does not change, so the row stays in its group
+    await api.setWorkingViewSettings('versions', projectName, { groupBy: 'productType' })
+
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.table
+      .locator('tr.group-row')
+      .filter({ hasText: /render/i })
+      .locator('.expander')
+      .click()
+    await expect(products.row('renderMain - v002')).toBeVisible()
+
+    // note if the version rows ever leave the table, e.g. replaced by loading placeholders
+    await page.evaluate(() => {
+      const w = window as any
+      w.rowsLeftTable = false
+      const check = () => {
+        const rows = Array.from(document.querySelectorAll('tr'))
+        if (!rows.some((row) => row.textContent?.includes('renderMain - v001')))
+          w.rowsLeftTable = true
+      }
+      new MutationObserver(check).observe(document.body, { subtree: true, childList: true })
+    })
+    const refetch = page.waitForResponse(
+      (res) =>
+        res.url().includes('/graphql') && !!res.request().postData()?.includes('GetVersions('),
+    )
+
+    await products.setEnumCell('renderMain - v002', 'status', 'Approved')
+
+    await expect
+      .poll(async () => (await api.getVersion(projectName, v2.id)).status)
+      .toBe('Approved')
+    await refetch
+    await expect(products.cell('renderMain - v002', 'status')).toContainText('Approved')
+    await expect(products.row('renderMain - v001')).toBeVisible()
+    expect(await page.evaluate(() => (window as any).rowsLeftTable)).toBe(false)
+  })
+
   test('resetting the working view shows hidden columns and removes grouping', async ({
     page,
     api,
