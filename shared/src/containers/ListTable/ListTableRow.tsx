@@ -144,8 +144,9 @@ function DraggableRowInner<TData extends RowData>({
     )
   }
 
-  const virtualTransform = `translateY(${virtualRow.start}px)`
-  const dndTransform = transform ? CSS.Transform.toString(transform) : ''
+  // placed with top, not a transform: dnd-kit measures sortable rows without their transform, so a
+  // translateY placement puts every row at the top for it and drops land on the wrong row
+  const dndTransform = transform ? CSS.Translate.toString(transform) : undefined
 
   return (
     <Styled.TR
@@ -155,7 +156,8 @@ function DraggableRowInner<TData extends RowData>({
       aria-rowindex={rowIndex + 2}
       aria-selected={isPlaceholderRow ? undefined : isSelected}
       style={{
-        transform: `${virtualTransform} ${dndTransform}`,
+        top: virtualRow.start,
+        transform: dndTransform,
         transition,
       }}
       tabIndex={-1}

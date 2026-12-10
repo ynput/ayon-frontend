@@ -266,6 +266,7 @@ export const AttributesTable = <T,>({
 
   return (
     <ListTable<T>
+      variant="grid"
       ariaLabel={ariaLabel}
       data={rows}
       columns={tableColumns}
