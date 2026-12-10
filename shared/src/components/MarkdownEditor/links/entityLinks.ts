@@ -1,8 +1,6 @@
 import { entityUrl } from '@ynput/ayon-addon'
+import { validateEntityId } from '@shared/util/getEntityId'
 import type { MentionEntityRef } from '../types'
-
-// entity ids are uuid1 without dashes
-const ENTITY_ID_REGEX = /^[0-9a-f]{32}$/
 
 // entity types a pasted link or a drop can mention
 const LINK_MENTION_TYPES = ['folder', 'task', 'version']
@@ -15,7 +13,7 @@ const isMentionRef = (ref: unknown): ref is MentionEntityRef => {
     typeof type === 'string' &&
     LINK_MENTION_TYPES.includes(type) &&
     typeof id === 'string' &&
-    ENTITY_ID_REGEX.test(id)
+    validateEntityId(id)
   )
 }
 
@@ -37,7 +35,7 @@ export const parseEntityLink = (href?: string | null): MentionEntityRef | null =
 
   const type = url.searchParams.get('type')
   const id = url.searchParams.get('id')
-  if (!type || !LINK_MENTION_TYPES.includes(type) || !id || !ENTITY_ID_REGEX.test(id)) return null
+  if (!type || !LINK_MENTION_TYPES.includes(type) || !id || !validateEntityId(id)) return null
 
   const pathProject = url.pathname.match(/^\/projects\/([^/]+)/)?.[1]
   let projectName = url.searchParams.get('project') || pathProject

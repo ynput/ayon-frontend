@@ -1,11 +1,16 @@
 import { Button, theme } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
+import clsx from 'clsx'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { getDisplayValue, type DisplayConfig, getColumnDisplayConfig } from '../types/columnConfig'
 import { EntityIcon } from '@shared/components/EntityIcon/EntityIcon'
 import type { EntityData } from '../types/table'
 import { WRAP_MIN_ROW_HEIGHT } from '../constants'
-import { ENTITY_DRAG_PREVIEW_CLASS, useEntityDrag } from '../hooks/useEntityDrag'
+import {
+  ENTITY_DRAG_PREVIEW_CLASS,
+  ENTITY_DRAG_SOURCE_CLASS,
+  useEntityDrag,
+} from '../hooks/useEntityDrag'
 
 const Expander = styled(Button)`
   &.expander {
@@ -72,19 +77,9 @@ const StyledContent = styled.div`
     }
   } */
 
-  /* the icon and name drag the entity, e.g. into a comment to mention it: hovered, they look
-     like what is dragged */
-  &[draggable='true'] {
-    cursor: grab;
-
-    &:hover {
-      background-color: var(--md-sys-color-surface-container-highest);
-    }
-  }
-
   &.${ENTITY_DRAG_PREVIEW_CLASS} {
     background-color: var(--md-sys-color-surface-container-highest);
-    padding: 2px 8px;
+    padding: 2px var(--padding-m);
 
     .count {
       ${theme.labelMedium}
@@ -94,6 +89,15 @@ const StyledContent = styled.div`
       background-color: var(--md-sys-color-primary-container);
       color: var(--md-sys-color-on-primary-container);
     }
+  }
+`
+
+// the icon drags the entity, e.g. into a comment to mention it; the name still selects by dragging
+const StyledDragHandle = styled.span`
+  display: flex;
+
+  &[draggable='true'] {
+    cursor: grab;
   }
 `
 
@@ -210,15 +214,17 @@ export const EntityNameWidget = ({
       ) : null}
       <StyledContentWrapper className={layout}>
         <StyledContentAbsolute>
-          <StyledContent className={layout} {...dragProps}>
-            <EntityIcon
-              entity={{
-                entityType: entity.entityType,
-                subType: 'subType' in entity ? entity.subType : undefined,
-              }}
-              icon={entity.icon || undefined}
-              color={entity.color || undefined}
-            />
+          <StyledContent className={clsx(layout, ENTITY_DRAG_SOURCE_CLASS)}>
+            <StyledDragHandle {...dragProps}>
+              <EntityIcon
+                entity={{
+                  entityType: entity.entityType,
+                  subType: 'subType' in entity ? entity.subType : undefined,
+                }}
+                icon={entity.icon || undefined}
+                color={entity.color || undefined}
+              />
+            </StyledDragHandle>
             <StyledTextContent className={layout}>
               {shouldShowPath && !isRestricted && (
                 <span className="path">

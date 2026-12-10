@@ -56,13 +56,13 @@ const SEARCH_MENTIONS_QUERY = `
     $versions: Boolean!
   ) {
     project(name: $projectName) {
-      folders(search: $search, ids: $ids, first: $first) @include(if: $folders) {
+      folders(textSearch: $search, ids: $ids, first: $first) @include(if: $folders) {
         edges { node { id name label folderType path } }
       }
-      tasks(search: $search, ids: $ids, first: $first) @include(if: $tasks) {
+      tasks(textSearch: $search, ids: $ids, first: $first) @include(if: $tasks) {
         edges { node { id name label taskType folder { path } } }
       }
-      versions(search: $search, ids: $ids, first: $first, sortBy: "-createdAt") @include(if: $versions) {
+      versions(textSearch: $search, ids: $ids, first: $first, sortBy: "-createdAt") @include(if: $versions) {
         edges {
           node {
             id
@@ -111,3 +111,4 @@ const injectedApi = gqlApi.injectEndpoints({
 })
 
 export const { useLazySearchMentionEntitiesQuery } = injectedApi
+export { injectedApi as mentionSearchQueries }

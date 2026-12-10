@@ -16,10 +16,10 @@ interface FeedMentionSourceOptions {
   project?: Pick<ProjectContextValue, 'productTypes'>
   taskTypes?: TaskType[]
   folderTypes?: { name: string; icon?: string | null }[]
-  // search beyond the suggestions, see `useProjectMentionSearch`
+  // search beyond the suggestions, see `useProjectMentions`
   search?: MentionSource['search']
   // the project of the entities: offers the entity picker of the filtered type and turns
-  // pasted links to its entities into mentions, see `useProjectMentionLookup`
+  // pasted links to its entities into mentions, see `useProjectMentions`
   projectName?: string
   lookup?: ProjectMentionLookup
 }

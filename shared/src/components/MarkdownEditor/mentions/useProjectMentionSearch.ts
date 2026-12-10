@@ -1,6 +1,9 @@
 import { useCallback } from 'react'
+import { useDispatch } from 'react-redux'
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { matchSorter, rankings } from 'match-sorter'
 import {
+  mentionSearchQueries,
   useLazySearchMentionEntitiesQuery,
   type MentionSearchFolder,
   type MentionSearchResult,
@@ -12,6 +15,8 @@ import type { MentionItem, MentionQuery, MentionSource } from '../types'
 
 // search results shown at once
 const SEARCH_LIMIT = 5
+// shorter searches match too much to be useful
+const MIN_SEARCH_LENGTH = 2
 
 interface TypeIcon {
   name: string
@@ -33,6 +38,10 @@ const shortPath = (path = '', segments = 2) =>
 const parentPath = (path = '') => path.split('/').filter(Boolean).slice(0, -1).join('/')
 
 const folderName = (path = '') => shortPath(path, 1)
+
+// the search index has version names as written, `v3` finds `v003`
+const toSearchTerm = (term: string) =>
+  term.replace(/^v(\d{1,2})$/i, (_, n: string) => `v${n.padStart(3, '0')}`)
 
 const getType = (list: TypeIcon[] | undefined, name: string) =>
   list?.find((type) => type.name === name)
@@ -90,19 +99,30 @@ const getSearchTypes = ({ filter }: MentionQuery): MentionSearchType[] => {
   return SEARCH_TYPES.filter((type) => type === filter)
 }
 
+// mentions of entities of a type by id, in the order of the ids, missing ones left out
+export type ProjectMentionLookup = (
+  type: MentionSearchType,
+  ids: string[],
+) => Promise<MentionItem[]>
+
 /**
  * Searches folders, tasks and versions across the whole project for the mention picker,
  * `SEARCH_LIMIT` per type, the best `SEARCH_LIMIT` of them are returned.
  * Every word has to match: `sh010 render v3` (or `sh010/render/v3`) finds version 3 of a
  * render product in sh010.
+ * `lookup` finds the mentions of picked or linked entities.
  */
-export const useProjectMentionSearch = ({
+export const useProjectMentions = ({
   projectName,
   folderTypes,
   taskTypes,
   productTypes,
-}: ProjectMentionSearchOptions): MentionSource['search'] => {
+}: ProjectMentionSearchOptions): {
+  search?: MentionSource['search']
+  lookup?: ProjectMentionLookup
+} => {
   const [searchEntities] = useLazySearchMentionEntitiesQuery()
+  const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>()
 
   const search = useCallback(
     async (query: MentionQuery): Promise<MentionItem[]> => {
@@ -110,8 +130,9 @@ export const useProjectMentionSearch = ({
       if (!projectName || !types.length) return []
 
       const terms = query.search.split(/[\s/]+/).filter(Boolean)
+      if (terms.join('').length < MIN_SEARCH_LENGTH) return []
       const result = await searchEntities(
-        { projectName, search: terms.join(' '), types, first: SEARCH_LIMIT },
+        { projectName, search: terms.map(toSearchTerm).join(' '), types, first: SEARCH_LIMIT },
         // new versions and tasks show up the next time, the picker debounces the requests
         false,
       ).unwrap()
@@ -129,39 +150,22 @@ export const useProjectMentionSearch = ({
     [projectName, folderTypes, taskTypes, productTypes, searchEntities],
   )
 
-  return projectName ? search : undefined
-}
-
-// mentions of entities of a type by id, in the order of the ids, missing ones left out
-export type ProjectMentionLookup = (
-  type: MentionSearchType,
-  ids: string[],
-) => Promise<MentionItem[]>
-
-/** Looks up the mentions of picked or linked folders, tasks and versions of the project. */
-export const useProjectMentionLookup = ({
-  projectName,
-  folderTypes,
-  taskTypes,
-  productTypes,
-}: ProjectMentionSearchOptions): ProjectMentionLookup | undefined => {
-  const [getEntities] = useLazySearchMentionEntitiesQuery()
-
+  // not through the lazy hook: its next call would cancel a lookup still running
   const lookup = useCallback<ProjectMentionLookup>(
     async (type, ids) => {
       if (!projectName || !ids.length) return []
-      const result = await getEntities({
-        projectName,
-        ids,
-        types: [type],
-        first: ids.length,
-      }).unwrap()
+      const result = await dispatch(
+        mentionSearchQueries.endpoints.searchMentionEntities.initiate(
+          { projectName, ids, types: [type], first: ids.length },
+          { subscribe: false, forceRefetch: true },
+        ),
+      ).unwrap()
       return getEntityMentionItems(result, { folderTypes, taskTypes, productTypes }).sort(
         (a, b) => ids.indexOf(a.id) - ids.indexOf(b.id),
       )
     },
-    [projectName, folderTypes, taskTypes, productTypes, getEntities],
+    [projectName, folderTypes, taskTypes, productTypes, dispatch],
   )
 
-  return projectName ? lookup : undefined
+  return projectName ? { search, lookup } : {}
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
+import { upperFirst } from 'lodash'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import {
   LexicalTypeaheadMenuPlugin,
@@ -74,8 +75,6 @@ const DEFAULT_CONFIG: Record<MentionTrigger, MentionTriggerConfig> = {
 const SEARCH_DEBOUNCE_MS = 250
 // shorter searches match too much to be useful
 const MIN_SEARCH_LENGTH = 2
-// the entity type shown at the end of an option, e.g. `task` -> `Task`
-const getTypeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1)
 // slots of the limit kept for search results when the given options would fill it
 const MIN_SEARCH_SLOTS = 2
 
@@ -329,20 +328,29 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   }, [])
 
   const config: MentionTriggerConfig = { ...DEFAULT_CONFIG[trigger], ...source.config?.[trigger] }
-  const error = query !== null ? source.getError?.(trigger) : null
-
   // search beyond the given options, debounced, only the latest search is shown
   const search = source.search
   const searchText = query?.trim().toLowerCase() ?? ''
-  const searchKey =
-    search && !error && searchText.length >= MIN_SEARCH_LENGTH
-      ? `${trigger}|${filter ?? ''}|${searchText}`
-      : null
+  const searchScope = `${trigger}|${filter ?? ''}`
   const [searchResult, setSearchResult] = useState<{
     key: string
+    scope: string
+    text: string
     items: MentionItem[]
     error?: string
   } | null>(null)
+  // every word has to match, so a longer search finds nothing once a shorter one found nothing
+  // (e.g. a sentence typed after an unpicked `@name`)
+  const isNarrowingEmpty =
+    !!searchResult &&
+    !searchResult.error &&
+    !searchResult.items.length &&
+    searchResult.scope === searchScope &&
+    searchText.startsWith(searchResult.text)
+  const searchKey =
+    search && !isNarrowingEmpty && searchText.length >= MIN_SEARCH_LENGTH
+      ? `${searchScope}|${searchText}`
+      : null
 
   useEffect(() => {
     if (!search || !searchKey) return
@@ -353,22 +361,30 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
           (items) => ({ items }),
           (err) => ({ items: [], error: getRequestErrorString(err) || 'Search failed' }),
         )
-        .then((result) => !cancelled && setSearchResult({ key: searchKey, ...result }))
+        .then(
+          (result) =>
+            !cancelled &&
+            setSearchResult({ key: searchKey, scope: searchScope, text: searchText, ...result }),
+        )
     }, SEARCH_DEBOUNCE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [search, searchKey, trigger, searchText, filter])
+  }, [search, searchKey, searchScope, trigger, searchText, filter])
 
-  const searchItems = searchResult?.key === searchKey ? searchResult.items : null
+  const searchItems = isNarrowingEmpty
+    ? []
+    : searchResult?.key === searchKey
+    ? searchResult.items
+    : null
   const searchError = searchResult?.key === searchKey ? searchResult.error : undefined
   const isSearching = !!searchKey && !searchItems
 
   const browseType = filter && source.browse?.types.includes(filter) ? filter : null
 
   const results = useMemo(() => {
-    if (query === null || error) return []
+    if (query === null) return []
     const given = source.getOptions({ trigger, search: searchText, filter })
     // the browse option takes the last slot
     const max = browseType ? limit - 1 : limit
@@ -378,7 +394,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
     const found = (searchItems ?? []).filter((item) => !listed.has(getItemKey(item)))
     const givenSlots = found.length ? Math.max(max - found.length, max - MIN_SEARCH_SLOTS) : max
     return [...given.slice(0, givenSlots), ...found].slice(0, max)
-  }, [query, searchText, trigger, filter, source, limit, error, searchItems, browseType])
+  }, [query, searchText, trigger, filter, source, limit, searchItems, browseType])
   const hasResults = results.length > 0
 
   // nothing matches the search, the menu gets out of the way with nothing left to pick (enter
@@ -386,14 +402,13 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   // off again, until a space shows the mention is done.
   const isHidden =
     !hasResults &&
-    !error &&
     !searchError &&
     !isSearching &&
     !!query &&
     (!filter || query.includes(' '))
 
   const options = useMemo(() => {
-    if (query === null || error || isHidden) return []
+    if (query === null || isHidden) return []
     const items: MentionItem[] = browseType
       ? [
           ...results,
@@ -406,7 +421,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
         ]
       : results
     return items.map((item, i) => new MentionMenuOption(item, i))
-  }, [query, error, isHidden, results, browseType])
+  }, [query, isHidden, results, browseType])
 
   const onSelectOption = useCallback(
     (option: MentionMenuOption, nodeToReplace: TextNode | null, closeMenu: () => void) => {
@@ -465,6 +480,8 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
         (event) => {
           if (!(event instanceof ClipboardEvent) || !event.clipboardData) return false
           const url = event.clipboardData.getData('text/plain').trim()
+          // a link with more text around it is pasted as text
+          if (/\s/.test(url)) return false
           const ref = parseEntityLink(url)
           if (!ref) return false
           // pasting over a selection links the selection, a link in code stays text
@@ -611,7 +628,6 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
                 item.type === 'user' || item.type === 'team' ? undefined : 'square'
               }
               emptyMessage={
-                error ||
                 searchError ||
                 (isSearching
                   ? 'Searching…'
@@ -634,7 +650,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
                   <span className="label">{item.label}</span>
                   {item.suffix && <span className="suffix">{item.suffix}</span>}
                   {item.type !== BROWSE_TYPE && (
-                    <span className="type">{getTypeLabel(item.type)}</span>
+                    <span className="type">{upperFirst(item.type)}</span>
                   )}
                 </>
               )}

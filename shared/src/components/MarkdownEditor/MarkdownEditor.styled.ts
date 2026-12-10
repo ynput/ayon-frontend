@@ -607,6 +607,10 @@ export const MentionMenuItem = styled.li`
 
   .context {
     margin-right: -4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .emoji {
     width: 20px;
@@ -616,6 +620,8 @@ export const MentionMenuItem = styled.li`
   }
   .label {
     font-weight: 500;
+    flex-shrink: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -629,7 +635,7 @@ export const MentionMenuItem = styled.li`
     flex-shrink: 0;
   }
   .suffix + .type {
-    margin-left: 8px;
+    margin-left: var(--base-gap-small);
   }
   .hint {
     font-family: monospace;

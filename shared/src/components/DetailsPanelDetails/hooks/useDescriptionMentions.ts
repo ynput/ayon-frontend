@@ -3,8 +3,7 @@ import { useGetEntityMentionsQuery } from '@shared/api'
 import type { SuggestRequest } from '@shared/api'
 import {
   createFeedMentionSource,
-  useProjectMentionLookup,
-  useProjectMentionSearch,
+  useProjectMentions,
   type MentionSource,
 } from '@shared/components/MarkdownEditor'
 import type { ProjectContextValue } from '@shared/context'
@@ -46,8 +45,7 @@ export const useDescriptionMentions = (
     taskTypes,
     folderTypes,
   }
-  const search = useProjectMentionSearch(projectOptions)
-  const lookup = useProjectMentionLookup(projectOptions)
+  const { search, lookup } = useProjectMentions(projectOptions)
   // keep the source stable, a new one resets the highlighted option of the picker
   return useMemo(
     () =>

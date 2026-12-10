@@ -14,10 +14,13 @@ const DRAG_TYPES = ['folder', 'task', 'version']
 
 // the class of the entity being dragged, shown as it was hovered
 export const ENTITY_DRAG_PREVIEW_CLASS = 'entity-drag-preview'
+// the icon and name around the drag handle, shown while dragging
+export const ENTITY_DRAG_SOURCE_CLASS = 'entity-drag-source'
 
 // the dragged entity under the pointer, with the number of the others
 const setDragPreview = (event: DragEvent<HTMLElement>, count: number) => {
-  const source = event.currentTarget
+  const handle = event.currentTarget
+  const source = handle.closest<HTMLElement>(`.${ENTITY_DRAG_SOURCE_CLASS}`) ?? handle
   const rect = source.getBoundingClientRect()
   const preview = source.cloneNode(true) as HTMLElement
   preview.classList.add(ENTITY_DRAG_PREVIEW_CLASS)

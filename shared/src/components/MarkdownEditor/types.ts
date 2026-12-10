@@ -65,8 +65,6 @@ export interface MentionSource {
   // search beyond the given options (e.g. the whole project), called debounced while typing,
   // the results are listed after the matching options
   search?: (query: MentionQuery) => Promise<MentionItem[]>
-  // show a message instead of options (e.g. version mentions disabled for folders)
-  getError?: (trigger: MentionTrigger) => string | null | undefined
   // limit of options shown at once
   limit?: number
   // optional custom renderer for the image part of an option

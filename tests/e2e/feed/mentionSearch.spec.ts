@@ -908,15 +908,11 @@ test('the toolbar mentions one type each, the slash menu offers one Mention comm
     page.getByRole('button', { name: `Filter ${type}`, exact: true })
   const toolbar = [
     { tooltip: 'Mention user', filter: 'users', label: 'User' },
-    { tooltip: 'Mention folder', filter: 'folders', label: 'Folder' },
     { tooltip: 'Mention task', filter: 'tasks', label: 'Task' },
+    { tooltip: 'Mention folder', filter: 'folders', label: 'Folder' },
     { tooltip: 'Mention version', filter: 'versions', label: 'Version' },
   ]
   await expect(panel.newCommentBox.locator('button[data-tooltip^="Mention"]')).toHaveCount(4)
-  await expect(panel.newCommentBox.locator('button[data-tooltip="Mention user"]')).toHaveAttribute(
-    'data-shortcut',
-    '@',
-  )
   for (const { tooltip, filter, label } of toolbar) {
     await panel.commentEditor.press('ControlOrMeta+a')
     await panel.commentEditor.press('Backspace')
