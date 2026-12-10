@@ -16,10 +16,11 @@ import { formatDateTime } from '@shared/util'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import useSearchFilter from '@hooks/useSearchFilter'
-import { isEqual } from 'lodash'
+import { isEqual, omit } from 'lodash'
 import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
+import { useUnsavedChangesPrompt } from '@containers/AddonSettings/useUnsavedChangesPrompt'
 
 // the drag handles stay in the background until their row is hovered
 const StyledDataTable = styled(DataTable)`
@@ -60,6 +61,23 @@ const Attributes = () => {
     return !isEqual(data, attributes)
   }, [data, attributes])
 
+  // new and edited rows, marked until the list is saved. Not the order: a drag renumbers every row
+  const changedNames = useMemo(() => {
+    const withoutOrder = (attr) => omit(attr, ['position', 'scopeLength'])
+    const saved = new Map((data || []).map((attr) => [attr.name, withoutOrder(attr)]))
+    return new Set(
+      attributes
+        .filter((attr) => !isEqual(saved.get(attr.name), withoutOrder(attr)))
+        .map((attr) => attr.name),
+    )
+  }, [data, attributes])
+
+  useUnsavedChangesPrompt(
+    isChanges,
+    undefined,
+    'The attributes have unsaved changes. Leave the page and lose them?',
+  )
+
   if (isError) {
     toast.error('Unable to load attribute list')
   }
@@ -84,7 +102,9 @@ const Attributes = () => {
       })
   }
 
-  const onEdit = (attribute) => {
+  const onEdit = (edited) => {
+    // the editor gets the table's row, without its sort helper it matches the saved attribute
+    const attribute = omit(edited, ['scopeLength'])
     const index = attributes.findIndex((v) => v.name === attribute.name)
     let newAttributes = [...attributes]
     if (index === -1) {
@@ -170,6 +190,8 @@ const Attributes = () => {
             existingNames={existingAttrNames}
             onEdit={onEdit}
             onHide={() => setShowEditor(false)}
+            // the dialog only adds it to the list, "Save changes" saves the list
+            createLabel="Add attribute"
           />
         )}
         <Section>
@@ -217,7 +239,10 @@ const Attributes = () => {
               onRowDoubleClick={() => !Array.isArray(selectedAttribute) && setShowEditor(true)}
               resizableColumns
               className={clsx('standard-rows', { loading: isLoading })}
-              rowClassName={() => ({ loading: isLoading })}
+              rowClassName={(rowData) => ({
+                loading: isLoading,
+                changed: changedNames.has(rowData.name),
+              })}
             >
               <Column rowReorder style={{ maxWidth: 30 }} />
               <Column field="name" header="Name" style={{ maxWidth: 130 }} sortable />
