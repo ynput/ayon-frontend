@@ -3,47 +3,34 @@ import { convertTanstackStatesToColumnConfig as saveView } from '../../shared/sr
 import {
   getTaskColumnId,
   getTaskProgressViewSettings,
-  getTaskTypesInScope,
+  getTaskTypesFilter,
 } from '../../shared/src/containers/ProjectTreeTable/taskColumns/taskColumnsHelpers'
 
-const counts = (entries: [string, number][]) =>
-  new Map(entries.map(([type, count]) => [type, { count }]))
+const byType = (types: string[]) => ({
+  conditions: [{ key: 'taskType', operator: 'in', value: types }],
+  operator: 'and',
+})
 
-test.describe('task types in scope', () => {
-  test('none while the first counts load', () => {
-    expect(getTaskTypesInScope(undefined, false, true)).toEqual(new Set())
+test.describe('task types filter', () => {
+  test('the given types alone', () => {
+    expect(JSON.parse(getTaskTypesFilter(['Animation']))).toEqual(byType(['Animation']))
   })
 
-  test('unknown when the counts could not be had', () => {
-    expect(getTaskTypesInScope(undefined, false, false)).toBeUndefined()
+  test('and the page filter', () => {
+    const page = { conditions: [{ key: 'status', operator: 'eq', value: 'Approved' }] }
+    expect(JSON.parse(getTaskTypesFilter(['FX'], JSON.stringify(page)))).toEqual({
+      conditions: [byType(['FX']), page],
+      operator: 'and',
+    })
   })
 
-  test('nothing in scope once loaded without tasks', () => {
-    expect(getTaskTypesInScope(undefined, true, false)).toEqual(new Set())
-  })
-
-  test('the types that have tasks', () => {
-    const types = getTaskTypesInScope(
-      counts([
-        ['Animation', 4],
-        ['Lighting', 0],
-        ['Compositing', 1],
-      ]),
-      true,
-      false,
-    )
-    expect(types).toEqual(new Set(['Animation', 'Compositing']))
-  })
-
-  test('kept while a new scope is still loading', () => {
-    expect(getTaskTypesInScope(counts([['Animation', 2]]), false, true)).toEqual(
-      new Set(['Animation']),
-    )
+  test('a page filter that is not JSON is left out', () => {
+    expect(JSON.parse(getTaskTypesFilter(['FX'], 'status'))).toEqual(byType(['FX']))
   })
 })
 
 test.describe('Task progress view', () => {
-  test('leaves out the task columns without tasks in scope', () => {
+  test('leaves out the task columns without tasks in the rows loaded', () => {
     const settings = getTaskProgressViewSettings(['Animation', 'Lighting'], ['status'])
     expect(settings.dynamicTaskColumns).toBe(true)
     expect(settings.columns.map((column) => column.name)).toEqual([

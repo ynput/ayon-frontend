@@ -19,10 +19,11 @@ import { useProjectTableContext } from '../context/project-table'
 import { useOptionalSelectedRowsContext } from '../context/selected-rows/SelectedRowsContext'
 import { useOptionalSelectionCellsContext } from '../context/selection-cells'
 import type { EntityUpdate } from '../hooks/useUpdateTableData'
-import type { EntityData } from '../types/table'
+import type { EntityData, TableRow } from '../types/table'
 import { getCellId, parseCellId } from '../utils/cellUtils'
 import {
   NO_TASK_COLUMNS_SELECTION,
+  TaskColumnStatsArgs,
   TaskColumnsContext,
   TaskColumnsContextValue,
   TaskColumnsSelection,
@@ -31,6 +32,7 @@ import {
 import {
   getTaskColumnDefaultWidths,
   getTaskColumnId,
+  getTaskTypesFilter,
   groupTasksByFolder,
   TASK_COLUMNS_CACHE_SCOPE,
   TASK_COLUMNS_MATCH_CACHE_SCOPE,
@@ -56,8 +58,13 @@ interface TaskColumnsProviderProps {
   taskSearch?: string
   isAllExpanded: boolean
   onAllExpandedChange: (expanded: boolean) => void
-  /** only these task types' columns are in the table (the others have no task in scope) */
-  typesInScope?: Set<string>
+  /**
+   * Leave a type's column out of the table until a row loaded so far has a task of it (one the
+   * filter matches). The rows load as they come on screen, so a column can show up while scrolling.
+   */
+  hideEmptyColumns?: boolean
+  /** the page's task stats arguments, for the task columns' footer */
+  statsArgs?: TaskColumnStatsArgs
   children: ReactNode
 }
 
@@ -93,13 +100,14 @@ export const TaskColumnsProvider = ({
   taskSearch,
   isAllExpanded,
   onAllExpandedChange,
-  typesInScope,
+  hideEmptyColumns,
+  statsArgs,
   children,
 }: TaskColumnsProviderProps) => {
   const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>()
   const { projectName, taskTypes = [], statuses: projectStatuses = [] } = useProjectContext()
   const { columnVisibility } = useColumnSettingsContext()
-  const { getEntityById, isRowReadOnly, users, attribFields } = useProjectTableContext()
+  const { getEntityById, isRowReadOnly, users, attribFields, tableData } = useProjectTableContext()
   const selectedCells = useOptionalSelectionCellsContext()?.selectedCells
   const updateEntities = useOptionalCellEditing()?.updateEntities
 
@@ -142,10 +150,7 @@ export const TaskColumnsProvider = ({
     () => ({
       projectName,
       parentIds: folderIds,
-      filter: JSON.stringify({
-        conditions: [{ key: 'taskType', operator: 'in', value: shownTypesKey.split('\n') }],
-        operator: 'and',
-      }),
+      filter: getTaskTypesFilter(shownTypesKey.split('\n')),
       scope: TASK_COLUMNS_CACHE_SCOPE,
     }),
     [projectName, folderIds, shownTypesKey],
@@ -156,23 +161,15 @@ export const TaskColumnsProvider = ({
   const tasksByFolder = useMemo(() => groupTasksByFolder(skip ? [] : tasks || []), [tasks, skip])
 
   // the page's task filter, narrowed to the shown types like the cache above
-  const matchArgs = useMemo(() => {
-    let pageFilter: unknown
-    try {
-      pageFilter = taskFilter ? JSON.parse(taskFilter) : undefined
-    } catch {
-      pageFilter = undefined
-    }
-    const typesFilter = JSON.parse(args.filter)
-    return {
+  const matchArgs = useMemo(
+    () => ({
       ...args,
-      filter: JSON.stringify(
-        pageFilter ? { conditions: [typesFilter, pageFilter], operator: 'and' } : typesFilter,
-      ),
+      filter: getTaskTypesFilter(shownTypesKey.split('\n'), taskFilter),
       search: taskSearch || undefined,
       scope: TASK_COLUMNS_MATCH_CACHE_SCOPE,
-    }
-  }, [args, taskFilter, taskSearch])
+    }),
+    [args, shownTypesKey, taskFilter, taskSearch],
+  )
   const hasTaskFilter = !skip && (!!taskFilter || !!taskSearch)
   const {
     currentData: matchedTasks,
@@ -182,12 +179,15 @@ export const TaskColumnsProvider = ({
 
   // What the filter matched as of the last finished request. One in flight (more rows, a new
   // filter, a refresh) would light every card up until it is back.
-  const matchRef = useRef<{ taskIds: Set<string>; folderIds: Set<string> }>()
+  const matchRef = useRef<{ taskIds: Set<string>; folderIds: Set<string>; filterKey: string }>()
+  const matchFilterKey = JSON.stringify([matchArgs.filter, matchArgs.search])
   const match = useMemo(() => {
     if (!hasTaskFilter) return (matchRef.current = undefined)
     if (isFetchingMatch || !matchedTasks) return matchRef.current
     const { projectName, filter, search, scope } = matchArgs
     return (matchRef.current = {
+      // the filter it answers: until a new filter's is back, the cards keep the old one's
+      filterKey: matchFilterKey,
       taskIds: new Set(matchedTasks.map((task) => task.id)),
       // a copy: the registry's set is filled and dropped by the requests
       folderIds: new Set(
@@ -242,6 +242,76 @@ export const TaskColumnsProvider = ({
     // a folder the filter was not asked about yet keeps its cards as they are
     (task) => !!match && match.folderIds.has(task.folderId) && !match.taskIds.has(task.id),
     [match],
+  )
+
+  // The folders the table has as rows. Tasks loaded for others (another selection, another
+  // search) stay in the cache, and don't count.
+  const rowFolderIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (!hideEmptyColumns) return ids
+    const walk = (rows: TableRow[]) => {
+      for (const row of rows) {
+        if (!row.group && !row.metaType && !row.isLoading && row.primary.entityType === 'folder') {
+          ids.add(row.primary.id)
+        }
+        if (row.subRows?.length) walk(row.subRows)
+      }
+    }
+    walk(tableData)
+    return ids
+  }, [hideEmptyColumns, tableData])
+
+  // The task types each folder was last seen with, under the filter it was seen with. A folder
+  // keeps them when the cache starts over (a refresh asks again for the rows on screen only), so
+  // a column doesn't go when its rows have scrolled out.
+  const seenTypes = useRef<{ key: string; byFolder: Map<string, string[]> }>()
+  // none until the first rows load: the unused types don't show for a moment
+  const lastTypesKey = useRef('[]')
+  const typesInScopeKey = useMemo(() => {
+    if (!hideEmptyColumns || !isActive) return undefined
+    const key = JSON.stringify([projectName, shownTypesKey, taskFilter, taskSearch])
+    if (seenTypes.current?.key !== key) seenTypes.current = { key, byFolder: new Map() }
+    const { byFolder } = seenTypes.current
+    // Under a filter, the folders count with what it matches. Until a new filter's answer is back
+    // the columns stay as they are, rather than going and coming back.
+    const isFiltered = !!taskFilter || !!taskSearch
+    if (isFiltered && match?.filterKey !== matchFilterKey) return lastTypesKey.current
+    const loaded = getQueriedFolders(
+      getCacheKey(args.projectName, args.filter, undefined, undefined, undefined, args.scope),
+    )
+    for (const folderId of loaded) {
+      // a folder the filter was not asked about yet waits for it (no column for a moment that it
+      // then leaves out)
+      if (isFiltered && !match?.folderIds.has(folderId)) continue
+      const types = [...(tasksByFolder.get(folderId) || [])]
+        .filter(([, typeTasks]) => typeTasks.some((task) => !isTaskDimmed(task)))
+        .map(([taskType]) => taskType)
+      byFolder.set(folderId, types)
+    }
+    const types = new Set<string>()
+    rowFolderIds.forEach((folderId) => byFolder.get(folderId)?.forEach((type) => types.add(type)))
+    return (lastTypesKey.current = JSON.stringify([...types].sort()))
+    // a fetch that brings no task keeps the same data, yet its folders are now loaded (empty)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hideEmptyColumns,
+    isActive,
+    projectName,
+    shownTypesKey,
+    taskFilter,
+    taskSearch,
+    args,
+    match,
+    matchFilterKey,
+    tasksByFolder,
+    isTaskDimmed,
+    rowFolderIds,
+    fulfilledTimeStamp,
+  ])
+  // by content: a new set rebuilds the table's columns
+  const typesInScope = useMemo(
+    () => (typesInScopeKey ? new Set<string>(JSON.parse(typesInScopeKey)) : undefined),
+    [typesInScopeKey],
   )
 
   // A column's default width is worked out once, from the first folders loaded with tasks of its
@@ -463,7 +533,12 @@ export const TaskColumnsProvider = ({
       const updates = targets.flatMap(({ task, rowId }): EntityUpdate[] => {
         // the task is the target, whatever the row: without it the edit would go to the folder.
         // Its data is what undo and error messages use while the folder is collapsed.
-        const target = { id: task.id, rowId, type: 'task', entityData: task as unknown as EntityData }
+        const target = {
+          id: task.id,
+          rowId,
+          type: 'task',
+          entityData: task as unknown as EntityData,
+        }
         if (change.field !== 'assignees') {
           return [{ ...target, ...change, isAttrib: change.field === 'priority' }]
         }
@@ -506,6 +581,7 @@ export const TaskColumnsProvider = ({
       toggleAllExpanded,
       defaultWidths,
       typesInScope,
+      statsArgs,
       statuses,
       priorities,
       users,
@@ -519,6 +595,7 @@ export const TaskColumnsProvider = ({
     }),
     [
       typesInScope,
+      statsArgs,
       isActive,
       getTasks,
       isRowExpanded,

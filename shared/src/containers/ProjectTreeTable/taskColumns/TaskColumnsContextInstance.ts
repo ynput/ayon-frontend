@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react'
-import type { EnumItem, Status } from '@shared/api'
+import type { EnumItem, GetTaskColumnStatsQueryVariables, Status } from '@shared/api'
 import type { EditorTaskNode } from '../types/table'
 import type { TableUser } from '../context/project-table/ProjectTableContext'
+
+/** the scope of the page's task stats (its filter, search and selection), without their targets */
+export type TaskColumnStatsArgs = Omit<GetTaskColumnStatsQueryVariables, 'targets'>
 
 export interface TaskColumnsContextValue {
   /** a task column is shown and the rows are folders */
@@ -17,10 +20,12 @@ export interface TaskColumnsContextValue {
   /** column widths until the user sets one, by column id */
   defaultWidths: Record<string, number>
   /**
-   * The task types with tasks in the rows in scope, when the view leaves out the columns of the
-   * others (`dynamicTaskColumns`). Undefined: every shown column is there.
+   * The task types with tasks in the rows loaded so far, when the view leaves out the columns of
+   * the others (`dynamicTaskColumns`). Undefined: every shown column is there.
    */
   typesInScope?: Set<string>
+  /** the page's task stats arguments: a task column's footer counts its tasks with them */
+  statsArgs?: TaskColumnStatsArgs
   /** what the cards' pickers offer */
   statuses: Status[]
   priorities: EnumItem[]

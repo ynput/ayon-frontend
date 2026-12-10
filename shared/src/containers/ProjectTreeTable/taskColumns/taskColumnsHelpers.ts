@@ -14,6 +14,21 @@ export const getTaskColumnId = (taskType: string) =>
   TASK_COLUMN_PREFIX +
   taskType.replace(/[^A-Za-z0-9]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`)
 
+/** A query filter (as JSON) for the tasks of the given types, and the page's filter when given. */
+export const getTaskTypesFilter = (taskTypes: string[], pageFilter?: string | null) => {
+  const types = {
+    conditions: [{ key: 'taskType', operator: 'in', value: taskTypes }],
+    operator: 'and',
+  }
+  let page: unknown
+  try {
+    page = pageFilter ? JSON.parse(pageFilter) : undefined
+  } catch {
+    page = undefined
+  }
+  return JSON.stringify(page ? { conditions: [types, page], operator: 'and' } : types)
+}
+
 /** The cache of its own the task columns keep in getOverviewTasksByFolders. */
 export const TASK_COLUMNS_CACHE_SCOPE = 'taskColumns'
 /** A second one: the same tasks under the page's task filter, to tell which cards it matches. */
@@ -33,7 +48,7 @@ export const isTaskRowExpandable = (row: TableRow) =>
 
 /**
  * View settings of the Task progress layout: every folder with tasks as a row, its name and a
- * task column per given task type, the columns without tasks in scope left out.
+ * task column per given task type, the columns without tasks in the rows loaded left out.
  *
  * @param hiddenColumns the columns the page shows unless a view says otherwise
  */
@@ -47,20 +62,6 @@ export const getTaskProgressViewSettings = (taskTypes: string[], hiddenColumns: 
     ...hiddenColumns.filter((name) => name !== 'name').map((name) => ({ name, visible: false })),
   ],
 })
-
-/**
- * The task types with tasks in scope, from task counts by type (`useGroupCounts`). None while
- * the first counts load, so the unused types don't show for a moment. Undefined when the counts
- * can't be had: every shown column stays.
- */
-export const getTaskTypesInScope = (
-  counts: Map<string, { count: number }> | undefined,
-  complete: boolean,
-  isLoading: boolean,
-): Set<string> | undefined => {
-  if (!counts) return complete || isLoading ? new Set() : undefined
-  return new Set([...counts].filter(([, { count }]) => count > 0).map(([type]) => type))
-}
 
 const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 

@@ -1,34 +1,22 @@
 import { FC, ReactNode, useMemo } from 'react'
 import {
-  getTaskTypesInScope,
   TaskColumnsProvider,
-  useGroupCounts,
   useProjectTableContext,
+  type TaskColumnStatsArgs,
 } from '@shared/containers/ProjectTreeTable'
 import { useOverviewViewSettings, useViewsContext, useViewUpdateHelper } from '@shared/containers'
-import { useProjectFoldersContext } from '@shared/context'
 import { useProjectOverviewContext } from '../context/project-overview'
 
-const BY_TASK_TYPE = { id: 'taskType', desc: false }
-
 // The Overview's task columns: fed by the rows on screen, "expand all rows" saved in the view.
-// With the view's dynamicTaskColumns, a column is left out while no task in scope (the slicer's
-// selection, the filter and the search) is of its type.
+// With the view's dynamicTaskColumns, a column is left out until a row loaded so far has a task of
+// its type that the filter and search match.
 const OverviewTaskColumnsProvider: FC<{ children: ReactNode; disabled?: boolean }> = ({
   children,
   disabled,
 }) => {
-  const {
-    projectName,
-    visibleEntityIds,
-    taskFilters,
-    folderFilters,
-    selectedFolders,
-    selectedTaskIds,
-  } = useProjectOverviewContext()
+  const { visibleEntityIds, taskFilters, taskStatsArgs } = useProjectOverviewContext()
   const { showHierarchy, isFlatFolderView } = useProjectTableContext()
-  const { getFolderIdsWithoutChildren } = useProjectFoldersContext()
-  const { viewSettings, isLoadingViews } = useViewsContext()
+  const { viewSettings } = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
   const { expandRows, onUpdateExpandRows, dynamicTaskColumns } = useOverviewViewSettings({
     viewSettings,
@@ -37,33 +25,11 @@ const OverviewTaskColumnsProvider: FC<{ children: ReactNode; disabled?: boolean 
   // the flat task list and group-by modes show tasks as rows
   const enabled = !disabled && (showHierarchy || !!isFlatFolderView)
 
-  // the arguments of the page's task stats, so they share a cache entry
-  const folderIds = useMemo(
-    () => getFolderIdsWithoutChildren(selectedFolders),
-    [selectedFolders, getFolderIdsWithoutChildren],
-  )
-  const { counts, complete, isLoading } = useGroupCounts({
-    entity: 'task',
-    groupBy: BY_TASK_TYPE,
-    skip: !enabled || !dynamicTaskColumns || isLoadingViews,
-    args: {
-      projectName,
-      filter: taskFilters.filterString || undefined,
-      folderFilter: folderFilters.filterString || undefined,
-      search: taskFilters.search || undefined,
-      folderIds: folderIds.length ? folderIds : undefined,
-      taskIds: selectedTaskIds.length ? selectedTaskIds : undefined,
-    },
-  })
-  // by content: a new set rebuilds the table's columns
-  const typesKey = useMemo(() => {
-    const types = getTaskTypesInScope(counts, complete, isLoading || isLoadingViews)
-    return types ? JSON.stringify([...types].sort()) : ''
-  }, [counts, complete, isLoading, isLoadingViews])
-  const typesInScope = useMemo(
-    () =>
-      enabled && dynamicTaskColumns && typesKey ? new Set<string>(JSON.parse(typesKey)) : undefined,
-    [enabled, dynamicTaskColumns, typesKey],
+  // by content (a new object each render), without the targets: the footer asks for its own
+  const statsArgsKey = taskStatsArgs ? JSON.stringify({ ...taskStatsArgs, targets: undefined }) : ''
+  const statsArgs = useMemo<TaskColumnStatsArgs | undefined>(
+    () => (statsArgsKey ? JSON.parse(statsArgsKey) : undefined),
+    [statsArgsKey],
   )
 
   return (
@@ -75,7 +41,8 @@ const OverviewTaskColumnsProvider: FC<{ children: ReactNode; disabled?: boolean 
       taskSearch={taskFilters.search}
       isAllExpanded={expandRows}
       onAllExpandedChange={onUpdateExpandRows}
-      typesInScope={typesInScope}
+      hideEmptyColumns={enabled && dynamicTaskColumns}
+      statsArgs={statsArgs}
     >
       {children}
     </TaskColumnsProvider>

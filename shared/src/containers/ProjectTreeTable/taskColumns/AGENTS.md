@@ -58,18 +58,25 @@ other `ProjectTreeTable` pages can adopt it.
   asks `getCellTask`: the card pressed last in the cell, else its first). On a task row the key still
   plays the row's task.
 - **Columns that follow the rows** (the view's `dynamicTaskColumns`, "Hide empty task columns" in the
-  Customize panel): a shown task column is left out of the table while no task in scope (the slicer's
-  selection, the filter, the search) is of its type, as on the old Task progress page. Which types
-  have tasks comes from the page's task stats by type (`useGroupCounts`, the same arguments as the
-  footer's so they share a cache entry, not licence-gated), handed to the provider as
-  `typesInScope`. It is worked out, never saved: the view keeps every chosen column with its width
-  and place, so a selection makes no draft and a column comes back where it was. Only the table's
-  `columns` drop it (`useTaskColumns`); the column settings and the provider's tasks cache still go
-  by the view's columns, or every selection would start a new cache. The counts are asked again
-  after edits made here (`scheduleStatsRefetch`), not on other users' changes: a type's first task
-  made elsewhere brings its column on the next load, as with the footer's totals. While the first
-  counts load no task column shows (else the unused types flash in); if they can't be had, every
-  chosen one does.
+  Customize panel, the provider's `hideEmptyColumns`): a shown task column is left out of the table until
+  a folder row loaded so far has a task of its type. The tasks are the ones the provider loads for the
+  rows on screen, so nothing is asked for the rest of the project: the columns of the top rows show
+  first and a column can come in while scrolling. Tasks loaded for folders that are not rows now
+  (another selection or search) don't count. Under a filter or search a folder counts once the filter
+  was asked about it, with only the tasks it matches, so no column shows for a moment that the filter
+  then leaves out. While a new filter's answer is on its way the columns stay as they were. Each folder's types are remembered for the provider's filter: a refresh starts the
+  tasks cache over with the rows on screen only, and the columns of rows scrolled past stay. It is
+  worked out, never saved: the view keeps every chosen column with its width and place, so a
+  selection makes no draft and a column comes back where it was. Only the table's `columns` drop it
+  (`useTaskColumns`); the column settings and the tasks cache still go by the view's columns, or every
+  change would start a new cache. Until the first rows load no task column shows.
+- **Footer summary**: a task column's footer cell is the status column's summary (the Power Pack
+  `SummaryCellContent` with `columnId="status"`) on the stats of the column's tasks only
+  (`TaskColumnSummary`: the page's task stats arguments, `statsArgs`, with the type added to the
+  filter). It counts the whole scope on the server, like the other footer cells, not only the rows
+  loaded. Its settings are kept under the task column's id. Unlike other columns it is on until
+  switched off (a view without settings for it shows the bar). It asks only while mounted (the
+  columns on screen) and while on.
 - **Default width**: one card times the most common number of tasks of the type per folder, worked out
   once from the first folders loaded and then left, so a column does not change width while scrolling.
 - **The cell is read-only to the table** (`readonly` class, no `editable`): no cell editor on double click
@@ -87,7 +94,7 @@ other `ProjectTreeTable` pages can adopt it.
   (`ViewPreset` in `Views/types.ts`, built in `src/hoc/useViewPresets.ts`). Views are database rows and
   none ships with the server, so picking the entry loads its settings into the user's working view: flat
   folder view, the folder name and a task column per task type with `dynamicTaskColumns` on (so only the
-  types with tasks in scope show), the page's default columns hidden. It shows with or without saved
+  types with tasks in the rows loaded show), the page's default columns hidden. It shows with or without saved
   views.
 
 ## Not there yet

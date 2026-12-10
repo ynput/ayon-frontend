@@ -494,6 +494,7 @@ export const ProjectOverviewProvider = ({
         taskStatsLoading,
         folderStatsError,
         taskStatsError,
+        taskStatsArgs,
         taskGroups,
         // Separate task and folder filters
         taskFilters: {

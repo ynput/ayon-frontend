@@ -1,5 +1,5 @@
 import type { EntityGroup } from '@shared/api'
-import type { FieldStats } from '@shared/api'
+import type { FieldStats, GetTaskColumnStatsQueryVariables } from '@shared/api'
 import type { OnSyncDataCallback } from '@shared/context'
 import type { FolderNodeMap, TaskNodeMap, TasksByFolderMap } from './table'
 import type { LoadingTasks, SoftErrorAction } from './index'
@@ -55,6 +55,8 @@ export interface ProjectOverviewContextType {
   taskStatsLoading: boolean
   folderStatsError?: unknown
   taskStatsError?: unknown
+  // the task stats' arguments: the task columns' footer counts with them
+  taskStatsArgs?: GetTaskColumnStatsQueryVariables
 
   // Grouping data
   taskGroups: EntityGroup[]

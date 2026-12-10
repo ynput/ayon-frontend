@@ -139,6 +139,8 @@ import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
 import { AddonColumnDataScope } from './addonColumns/AddonColumns'
 import { isTaskColumnId } from './taskColumns/taskColumnsHelpers'
+import { TASK_COLUMN_SUMMARY_CALC, TaskColumnSummary } from './taskColumns/TaskColumnSummary'
+import { DEFAULT_ROW_SCOPE, scopeHasRows } from './types/summaryTypes'
 import { AddonCellShortcuts } from './addonShortcuts/AddonCellShortcuts'
 import {
   useAddonColumnMenuItems,
@@ -1020,27 +1022,53 @@ export const ProjectTreeTable = ({
                 error={fieldStatsError}
                 // Free-user upsell hidden for now; keep for later:
                 // onClick={showSummaryPowerFeature ? () => setPowerpackDialog('columnSummaries') : undefined}
-                renderCellContent={(columnId) => (
-                  <RemoteSummaryCellContent
-                    columnId={columnId}
-                    attribs={resolvedAttribFields}
-                    fieldStats={fieldStats}
-                    groupFieldStats={groupFieldStats}
-                    calc={columnSummaries[columnId]}
-                    onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
-                    format={columnSummaryFormats[columnId]}
-                    onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
-                    scope={columnSummaryScopes[columnId]}
-                    onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
-                    hiddenItems={columnSummaryHidden[columnId]}
-                    onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
-                    mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
-                    parentScopeApplicable={parentScopeApplicable}
-                    selectedCount={selectedRowCount}
-                    mainBreakdownFields={mainBreakdownFields}
-                  />
-                )}
+                renderCellContent={(columnId) => {
+                  const summary = (overrides?: Partial<SummaryCellContentProps>) => (
+                    <RemoteSummaryCellContent
+                      columnId={columnId}
+                      attribs={resolvedAttribFields}
+                      fieldStats={fieldStats}
+                      groupFieldStats={groupFieldStats}
+                      calc={columnSummaries[columnId]}
+                      onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
+                      format={columnSummaryFormats[columnId]}
+                      onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
+                      scope={columnSummaryScopes[columnId]}
+                      onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
+                      hiddenItems={columnSummaryHidden[columnId]}
+                      onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
+                      mainCountLabels={mainCountLabels}
+                      fieldOptions={options}
+                      parentScopeApplicable={parentScopeApplicable}
+                      selectedCount={selectedRowCount}
+                      mainBreakdownFields={mainBreakdownFields}
+                      {...overrides}
+                    />
+                  )
+                  const taskType = table.getColumn(columnId)?.columnDef.meta?.taskColumn
+                  if (!taskType) return summary()
+                  // A task column sums up its tasks' statuses: the status column's summary, on
+                  // the column's tasks only, shown until its Tasks toggle is switched off. Its
+                  // settings are kept under the column's own id.
+                  const calc = columnSummaries[columnId] ?? TASK_COLUMN_SUMMARY_CALC
+                  const scope = columnSummaryScopes[columnId] ?? DEFAULT_ROW_SCOPE
+                  return (
+                    <TaskColumnSummary
+                      taskType={taskType.name}
+                      enabled={calc !== 'none' && scopeHasRows(scope)}
+                    >
+                      {(stats) =>
+                        summary({
+                          columnId: 'status',
+                          calc,
+                          fieldStats: stats,
+                          groupFieldStats: undefined,
+                          parentScopeApplicable: false,
+                        })
+                      }
+                    </TaskColumnSummary>
+                  )
+                }}
                 // Power feature cell for community users (hidden for now), shows a bolt hint in the name column:
                 // renderCellContent={(columnId) =>
                 //   showSummaryPowerFeature && columnId === 'name' ? (
