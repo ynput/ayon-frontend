@@ -123,3 +123,7 @@ export const addonSettingsTab = (tab: ContributionFields<'addonSettings.tab'>) =
 /** A section on the Bundles page: a row below the selected bundle's toolbar. */
 export const bundlesSection = (section: ContributionFields<'bundles.section'>) =>
   contribute('bundles.section', section)
+
+/** A project search that picks entities instead of opening them: the entity picker's search. */
+export const projectSearchPick = (search: ContributionFields<'projectSearch.pick'>) =>
+  contribute('projectSearch.pick', search)

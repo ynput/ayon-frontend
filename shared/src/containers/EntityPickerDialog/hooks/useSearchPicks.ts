@@ -9,9 +9,9 @@ interface UseSearchPicksProps {
   isMultiSelect?: boolean
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
-  searchResults: SearchEntityLink[]
-  isSearching: boolean
-  setQuery: (value: string) => void
+  /** an addon search is there */
+  canSearch: boolean
+  /** all the project's folders, not only the ones a column filter shows */
   folders: FolderListItem[]
   setExpanded: Dispatch<SetStateAction<ExpandedState>>
   resetColumnSearch: () => void
@@ -20,19 +20,20 @@ interface UseSearchPicksProps {
 const toSelection = (ids: (string | undefined)[]) =>
   Object.fromEntries(ids.filter(Boolean).map((id) => [id, true])) as RowSelectionState
 
-// Rows picked in search results: kept while selected, revealed in the columns when the query is cleared
+// The search query, and rows picked in its results: kept while selected, revealed in the columns
+// when the query is cleared
 export const useSearchPicks = ({
   entityType,
   isMultiSelect,
   rowSelection,
   setEntityRowSelection,
-  searchResults,
-  isSearching,
-  setQuery,
+  canSearch,
   folders,
   setExpanded,
   resetColumnSearch,
 }: UseSearchPicksProps) => {
+  const [query, setQuery] = useState('')
+  const isSearching = canSearch && !!query.trim()
   const [picks, setPicks] = useState<Record<string, SearchEntityLink>>({})
   // rows to bring into view in each column once the picks are revealed
   const [revealedIds, setRevealedIds] = useState<Partial<Record<PickerEntityType, string>>>({})
@@ -50,10 +51,18 @@ export const useSearchPicks = ({
     [picks, rowSelection, entityType],
   )
 
-  const onSelect = (selection: RowSelectionState) => {
-    setEntityRowSelection(selection, entityType)
-    const picked = searchResults.filter((result) => selection[result.id])
-    setPicks((prev) => ({ ...prev, ...Object.fromEntries(picked.map((p) => [p.id, p])) }))
+  const pick = (link: SearchEntityLink) => setPicks((prev) => ({ ...prev, [link.id]: link }))
+
+  // a result clicked in the search: selected, or deselected when it was
+  const toggle = (link: SearchEntityLink) => {
+    const current = rowSelection[entityType] || {}
+    if (current[link.id]) {
+      const rest = Object.fromEntries(Object.entries(current).filter(([id]) => id !== link.id))
+      return setEntityRowSelection(rest, entityType)
+    }
+    const next = isMultiSelect ? { ...current, [link.id]: true } : { [link.id]: true }
+    setEntityRowSelection(next, entityType)
+    pick(link)
   }
 
   // open the columns at the picks, like an initial selection
@@ -93,5 +102,13 @@ export const useSearchPicks = ({
     setQuery(value)
   }
 
-  return { picks: Object.values(picks), searchedIds, revealedIds, onSelect, setQuery: changeQuery }
+  return {
+    query,
+    isSearching,
+    picks: Object.values(picks),
+    searchedIds,
+    revealedIds,
+    toggle,
+    setQuery: changeQuery,
+  }
 }

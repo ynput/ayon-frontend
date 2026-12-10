@@ -20,21 +20,13 @@ interface EntityTypeTableProps {
   isLoading?: boolean // Whether folders are loading
   error?: string // Error message if any
   search?: string // The search term to filter the entities
-  onSearch?: (search: string | undefined) => void // Callback to handle search changes
+  onSearch: (search: string | undefined) => void // Callback to handle search changes
   isFolderHierarchy?: boolean // Whether this is a folder hierarchy table
   isMultiSelect?: boolean // Whether to allow multiple selection
   onRowSubmit?: (id: string) => void // Callback when a row is submitted (e.g., double-clicked)
   onScrollBottom?: () => void // Callback when scrolled to the bottom of the table
   scrollToRowId?: string // Row scrolled into view once, when it first shows
   focusScrolledRow?: boolean // false keeps the focus in the search bar
-}
-
-const findRow = (rows: SimpleTableRow[], id: string): SimpleTableRow | undefined => {
-  for (const row of rows) {
-    if (row.id === id) return row
-    const found = row.subRows?.length ? findRow(row.subRows, id) : undefined
-    if (found) return found
-  }
 }
 
 const EntityTypeTable: FC<EntityTypeTableProps> = ({
@@ -58,35 +50,32 @@ const EntityTypeTable: FC<EntityTypeTableProps> = ({
   const handleDoubleClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
     e.preventDefault()
     const id = e.currentTarget.id
-    const row = findRow(tableData, id)
-    // loading rows are placeholders, not entities
-    if (row && !row.isDisabled) {
+    const row = tableData.find((r) => r.id === id)
+    if (id && !row?.isDisabled) {
       onRowSubmit?.(id)
     }
   }
 
   return (
     <Container>
-      {onSearch && (
-        <TableListHeader
-          title={upperFirst(entityType) + 's'}
-          menuItems={[
-            {
-              id: 'search',
-              label: `Search ${entityType}s`,
-              icon: 'search',
-              isPinned: true,
-              active: isSearching,
-              buttonProps: { tooltip: isSearching ? 'Close search' : `Search ${entityType}s` },
-              onClick: () => onSearch(isSearching ? undefined : ''),
-            },
-          ]}
-          search={search}
-          onSearch={onSearch}
-          // only the folder search runs here and reads commas as OR; the others search on the server
-          searchPasteList={entityType === 'folder'}
-        />
-      )}
+      <TableListHeader
+        title={upperFirst(entityType) + 's'}
+        menuItems={[
+          {
+            id: 'search',
+            label: `Search ${entityType}s`,
+            icon: 'search',
+            isPinned: true,
+            active: isSearching,
+            buttonProps: { tooltip: isSearching ? 'Close search' : `Search ${entityType}s` },
+            onClick: () => onSearch(isSearching ? undefined : ''),
+          },
+        ]}
+        search={search}
+        onSearch={onSearch}
+        // only the folder search runs here and reads commas as OR; the others search on the server
+        searchPasteList={entityType === 'folder'}
+      />
       {!isLoading && !tableData?.length && (
         <EmptyPlaceholder message={`No ${entityType}s found`} error={error} />
       )}

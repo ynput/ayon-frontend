@@ -11,7 +11,7 @@ Addons render the dialog with its props, so treat the props as public API: add p
   all its loaded rows when nothing is selected.
 - Outside a matching project (dashboard, header, addons) the dialog brings its own `ProjectContextProvider` and
   `ProjectFoldersContextProvider` (see the wrapper in `EntityPickerDialog.tsx`).
-- `onSubmit(ids, entities)`: the entities are taken from the loaded rows, search results and search picks. An id
+- `onSubmit(ids, entities)`: the entities are taken from the loaded rows and search picks. An id
   that is in none of them comes back as `undefined`.
 
 ## Selection rules
@@ -29,29 +29,35 @@ Two hooks keep the selection right. They are effects that run in this order, and
   with `getExpandedFoldersFromIds`.
 
 ## Project search
-- With a Power Pack licence and Power Pack ≥ `PROJECT_SEARCH_MIN_VERSION`, a search bar sits on top. Without them
-  there is no bar; the search in each column header stays. Types: `PROJECT_SEARCH_ENTITY_TYPES`. Representations
-  and workfiles aren't indexed.
-- The core calls `GET /api/addons/powerpack/{version}/projects/{project}/search` itself (`api/queries/projectSearch`).
-  The result mapping lives in core so other features (mentions) can reuse it. The endpoint returns 501 without a
-  search index; that shows as the table error.
-- While there is a query, one flat table of the target type replaces the columns. The columns are hidden, not
-  unmounted, so they keep their scroll. A row picked there is kept by `useSearchPicks` while it stays selected. When the
-  query is cleared (the clear button, or the first Escape), the picks are shown like an initial selection: parent
-  folder (and product for versions) selected, the tree expanded and the last pick scrolled into view. Multi-select
-  merges the parents. With the bar, scrolling to a row doesn't take the focus from it (`focusScrolledRow`).
-- The query, its debounce, the gate and the results table live in `useProjectSearch`. Picks, `searchedIds`, revealing and
-  the clear-reveals wrapper of `setQuery` live in `useSearchPicks`.
-- The version in the URL comes from the bundle (`getBundleAddonVersion`), not from the remote modules: a dev override
-  reports `x.y.z+dev`, which the REST route doesn't know.
-- Not realtime: one request per debounced query, short cache.
+- The search comes from an addon, through the `projectSearch.pick` slot (`@ynput/ayon-addon`, `addon/src/slots.ts`).
+  Power Pack contributes it. The picker uses the first contribution; a `powerFeature` one needs a Power Pack
+  licence. Without one there is no search bar; the search in each column header stays. Types: folder, task,
+  product, version (`useProjectSearchPick`). Representations and workfiles aren't indexed.
+- The addon draws the field, the results and the preview, and does the requests. The picker owns the query and
+  the selection (`useSearchPicks`): it passes `query`, `selectedIds`, `getDisabledReason`, and gets `onToggle` /
+  `onSubmit` with the result. The picker checks the disabled reason itself too; a selected result can always be
+  deselected. `onSubmit` picks only that result, like a double-click on a row. Results are mapped to the picker's
+  rows by `util/searchResultToLink`.
+- While searching the dialog is at least 1200px wide, so a folder picker has room for the preview; the addon hides
+  the preview when its container is narrower. The reviewables switch sits in the footer, so the search field is
+  the first thing in the body.
+- While there is a query, the addon's results replace the columns. The columns are hidden, not unmounted, so they
+  keep their scroll. A result toggled there is kept by `useSearchPicks` while it stays selected. When the query is
+  cleared, the picks are shown like an initial selection: parent folder (and product for versions) selected, the
+  tree expanded (from all the project's folders, not the column-filtered ones) and the last pick scrolled into
+  view. Multi-select merges the parents. With the search, scrolling to
+  a row doesn't take the focus from the field (`focusScrolledRow`).
+- Disabled results: `disabledIds` (with their messages) and, with `reviewableRequired`, versions without
+  reviewables. Flat results don't inherit a disabled parent, so callers list the children too (Move folder).
+- Older AYON without the slot skips the contribution; older Power Pack without it gives no contribution. Either way
+  the picker works without search.
 
 ## Reviewables
 - `showReviewablesSwitch` filters products and versions on the server (`hasReviewables: true`; `false` means "without
   reviewables", so the hook sends `true` or nothing). `reviewableRequired` disables versions without reviewables.
-- Search version results carry `hasReviewables` from the Power Pack endpoint. With the switch on, the hook sends
-  `reviewables_only`, so the server leaves versions without reviewables out before the 50 result limit. Product
-  targets aren't filtered in search.
+- Search results carry `version.hasReviewables`. With the switch on, the picker passes `reviewablesOnly` and the
+  addon leaves versions without reviewables out on the server, before its result limit. Product targets aren't
+  filtered in search.
 - Turning the switch off usually clears the selection: the selected product falls off the first unfiltered page and
   is pruned. That was accepted in review (#2323); don't add a validation query for it.
 

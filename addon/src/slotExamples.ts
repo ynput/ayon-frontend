@@ -40,6 +40,7 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'addonSettings.tab': { label: 'Example tab', icon, component: exampleView },
   'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
+  'projectSearch.pick': { component: exampleInline },
 }
 
 /** What a slot's example is filled in from: the parts of its definition or declaration it needs. */
