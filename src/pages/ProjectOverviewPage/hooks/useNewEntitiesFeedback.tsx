@@ -10,14 +10,18 @@ import { ROW_HIGHLIGHT_MS } from '@shared/containers/ProjectTreeTable'
 
 type NewEntity = { id: string; entityType: 'folder' | 'task'; createdAt: number }
 
+// scrolled to once it is in the table, then the rows to select are selected
+type ScrollTarget = { rowId: string; selectIds: string[] }
+
 type State = {
-  filtersKey: string // the filters the entities are kept under
+  projectName: string
   entities: NewEntity[]
-  // hidden by the filters the user is clearing: shown again under the next filters
-  afterClear: NewEntity[]
+  // hidden by the filters the user is clearing: highlighted again once the filters have changed
+  afterClear: { filtersKey: string; entities: NewEntity[] } | null
 }
 
 type Params = {
+  projectName: string
   filtersKey: string // changes whenever the filters or the search change
   canClearFilters: boolean
   getFilterMatches: (entities: { folderIds: string[]; taskIds: string[] }) => Promise<Set<string>>
@@ -39,26 +43,31 @@ const getHiddenMessage = (hidden: NewEntity[], getEntityLabel: Params['getEntity
 }
 
 export const useNewEntitiesFeedback = ({
+  projectName,
   filtersKey,
   canClearFilters,
   getFilterMatches,
   getEntityLabel,
   onClearFilters,
 }: Params) => {
-  const [state, setState] = useState<State>({ filtersKey, entities: [], afterClear: [] })
-  const [scrollToRowId, setScrollToRowId] = useState<string | null>(null)
+  const [state, setState] = useState<State>({ projectName, entities: [], afterClear: null })
+  const [scrollTarget, setScrollTarget] = useState<ScrollTarget | null>(null)
 
-  // The filters changed: what was kept for the old ones is filtered like any other row. What the
-  // user cleared the filters for is highlighted again, now that it shows.
-  if (state.filtersKey !== filtersKey) {
+  if (state.projectName !== projectName) {
+    setState({ projectName, entities: [], afterClear: null })
+  } else if (state.afterClear && state.afterClear.filtersKey !== filtersKey) {
+    // the filters the user cleared are gone: highlight what they hid, now that it shows
     const createdAt = Date.now()
-    const entities = state.afterClear.map((entity) => ({ ...entity, createdAt }))
-    setState({ filtersKey, entities, afterClear: [] })
-    if (entities.length) setScrollToRowId(entities[0].id)
+    const shown = state.afterClear.entities.map((entity) => ({ ...entity, createdAt }))
+    const shownIds = new Set(shown.map((entity) => entity.id))
+    const others = state.entities.filter((entity) => !shownIds.has(entity.id))
+    setState({ projectName, entities: [...others, ...shown], afterClear: null })
+    setScrollTarget({ rowId: shown[0].id, selectIds: shown.map((entity) => entity.id) })
   }
-  const entities = state.filtersKey === filtersKey ? state.entities : NO_ENTITIES
+  const entities = state.projectName === projectName ? state.entities : NO_ENTITIES
 
-  const onEntitiesCreated = useCallback((ops: OperationResponseModel[]) => {
+  // `stayOpen`: the dialog stays open to create more, and the selection is where those are created
+  const onEntitiesCreated = useCallback((ops: OperationResponseModel[], stayOpen: boolean) => {
     const createdAt = Date.now()
     const created = ops.flatMap((op): NewEntity[] =>
       op.type === 'create' &&
@@ -69,10 +78,13 @@ export const useNewEntitiesFeedback = ({
     )
     if (!created.length) return
     setState((prev) => ({ ...prev, entities: [...prev.entities, ...created] }))
-    setScrollToRowId(created[0].id)
+    setScrollTarget({
+      rowId: created[0].id,
+      selectIds: stayOpen ? [] : created.map((entity) => entity.id),
+    })
   }, [])
 
-  const onScrolledToRow = useCallback(() => setScrollToRowId(null), [])
+  const onScrolledToRow = useCallback(() => setScrollTarget(null), [])
 
   // the latest values for the timer, so new renders don't restart it
   const latest = useRef({ filtersKey, canClearFilters, getFilterMatches, getEntityLabel })
@@ -97,7 +109,8 @@ export const useNewEntitiesFeedback = ({
             onClick={() => {
               toast.dismiss(toastId)
               hiddenToast.current = null
-              setState((prev) => ({ ...prev, afterClear: hidden }))
+              const { filtersKey: clearedKey } = latest.current
+              setState((prev) => ({ ...prev, afterClear: { filtersKey: clearedKey, entities: hidden } }))
               onClearFiltersRef.current()
             }}
           />
@@ -108,7 +121,8 @@ export const useNewEntitiesFeedback = ({
     else toast.info(content, { toastId, autoClose: 10000 })
   }, [])
 
-  // when an entity's highlight is over: stop keeping it, and say so if the filters hide it
+  // When an entity's highlight is over: stop keeping it, and say so if the filters hide it. The
+  // filters are the ones current then, also when they changed while it was highlighted.
   const checking = useRef(new Set<string>())
   useEffect(() => {
     const waiting = entities.filter((entity) => !checking.current.has(entity.id))
@@ -125,15 +139,18 @@ export const useNewEntitiesFeedback = ({
       }).catch(() => null) // unknown: stop keeping them without a toast
       due.forEach((entity) => checking.current.delete(entity.id))
 
+      // the filters changed while asking: ask again with the new ones (a new array runs this again)
+      if (latest.current.filtersKey !== checkedKey) {
+        setState((prev) => ({ ...prev, entities: [...prev.entities] }))
+        return
+      }
       const dueIds = new Set(due.map((entity) => entity.id))
-      setState((prev) =>
-        prev.filtersKey === checkedKey
-          ? { ...prev, entities: prev.entities.filter((entity) => !dueIds.has(entity.id)) }
-          : prev,
-      )
-      setScrollToRowId((prev) => (prev && dueIds.has(prev) ? null : prev))
-      // the filters changed meanwhile, so the user has moved on
-      if (!matches || latest.current.filtersKey !== checkedKey) return
+      setState((prev) => ({
+        ...prev,
+        entities: prev.entities.filter((entity) => !dueIds.has(entity.id)),
+      }))
+      setScrollTarget((prev) => (prev && dueIds.has(prev.rowId) ? null : prev))
+      if (!matches) return
       const hidden = due.filter((entity) => !matches.has(entity.id))
       if (hidden.length) showHiddenToast(hidden)
     }, Math.max(0, firstEnd - Date.now()))
@@ -152,9 +169,10 @@ export const useNewEntitiesFeedback = ({
       keepFolderIds,
       keepTaskIds,
       highlightedRows,
-      scrollToRowId,
+      scrollToRowId: scrollTarget?.rowId ?? null,
+      rowsToSelect: scrollTarget?.selectIds,
       onScrolledToRow,
       onEntitiesCreated,
     }
-  }, [entities, scrollToRowId, onScrolledToRow, onEntitiesCreated])
+  }, [entities, scrollTarget, onScrolledToRow, onEntitiesCreated])
 }

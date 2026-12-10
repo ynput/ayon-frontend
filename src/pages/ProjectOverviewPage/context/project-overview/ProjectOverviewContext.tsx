@@ -417,12 +417,12 @@ export const ProjectOverviewProvider = ({
     entitiesMap: ReturnType<typeof useEntitiesMap>
   }>()
   const newEntities = useNewEntitiesFeedback({
+    projectName,
     filtersKey: JSON.stringify([
-      projectName,
-      combinedTaskFilter.filterString,
-      combinedTaskFilter.search,
-      combinedFolderFilter.filterString,
-      combinedFolderFilter.search,
+      combinedTaskFilter.filterString || '',
+      combinedTaskFilter.search || '',
+      combinedFolderFilter.filterString || '',
+      combinedFolderFilter.search || '',
     ]),
     canClearFilters: !!queryFilters?.conditions?.length,
     // set below, once the data is fetched
@@ -527,6 +527,7 @@ export const ProjectOverviewProvider = ({
         onEntitiesCreated: newEntities.onEntitiesCreated,
         highlightedRows: newEntities.highlightedRows,
         scrollToRowId: newEntities.scrollToRowId,
+        rowsToSelect: newEntities.rowsToSelect,
         onScrolledToRow: newEntities.onScrolledToRow,
         // Separate task and folder filters
         taskFilters: {

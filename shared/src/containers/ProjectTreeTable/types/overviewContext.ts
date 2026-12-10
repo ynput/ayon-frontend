@@ -60,9 +60,10 @@ export interface ProjectOverviewContextType {
   taskGroups: EntityGroup[]
 
   // new folders and tasks: scrolled to, highlighted and shown whatever the filters
-  onEntitiesCreated?: (ops: OperationResponseModel[]) => void
+  onEntitiesCreated?: (ops: OperationResponseModel[], stayOpen: boolean) => void
   highlightedRows?: Map<string, number>
   scrollToRowId?: string | null
+  rowsToSelect?: string[] // selected once scrolled to, which shows them in the details panel
   onScrolledToRow?: () => void
 
   // Query Filters - separate filters for tasks and folders

@@ -2,7 +2,6 @@ import { useMemo } from 'react'
 import { type OperationResponseModel } from '@shared/api'
 import {
   getCellId,
-  ROW_SELECTION_COLUMN_ID,
   useOptionalProjectTableContext,
   useOptionalSelectionCellsContext,
 } from '@shared/containers/ProjectTreeTable'
@@ -24,7 +23,7 @@ export const ProjectNewEntityHost = ({ onNewEntities, ...props }: NewEntityProps
       // explicit parents (context menu) or the folders resolved from the selection (toolbar "Create")
       const parentIds = parentFolderIds ?? createdInFolderIds
 
-      // open the parents and their parents, so the new rows are in the table
+      // open the parents and theirs, so the new rows are in the table
       const { expanded, setExpanded } = projectTableContext
       if (parentIds.length && expanded && typeof expanded !== 'boolean') {
         const nextExpanded = { ...expanded }
@@ -36,22 +35,16 @@ export const ProjectNewEntityHost = ({ onNewEntities, ...props }: NewEntityProps
         setExpanded(nextExpanded)
       }
 
-      // select the new rows, which shows them in the details panel. Not while the dialog stays open
-      // to create more: the selection is where those are created
       if (!stayOpen) {
         const newSelection = new Set<string>()
-        let focusedCellId: string | null = null
         for (const op of ops) {
-          if (op.entityId && (op.entityType === 'folder' || op.entityType === 'task')) {
-            focusedCellId ??= getCellId(op.entityId, 'name')
+          if (op.entityId && op.entityType === 'folder') {
             newSelection.add(getCellId(op.entityId, 'name'))
-            // the row selection is what the details panel shows
-            newSelection.add(getCellId(op.entityId, ROW_SELECTION_COLUMN_ID))
           }
         }
         if (newSelection.size) {
           selectionContext.setSelectedCells(newSelection)
-          selectionContext.setFocusedCellId(focusedCellId)
+          selectionContext.setFocusedCellId(newSelection.values().next().value || null)
         }
       }
     },

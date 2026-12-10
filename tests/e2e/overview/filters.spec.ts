@@ -116,8 +116,10 @@ test.describe('overview filters', () => {
     const hidden = toast(page, '"newset" does not match the current filters.')
     await expect(hidden).toBeVisible()
 
+    // back in the table, selected again
     await hidden.getByRole('button', { name: 'Clear filters' }).click()
     await expect(overview.row('newset')).toBeVisible()
+    await expect(overview.nameCell('newset')).toHaveClass(/selected/)
     await expect(overview.row('props')).toBeVisible()
     await expect.poll(savedFilter(api, projectName)).toEqual([])
   })
