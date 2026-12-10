@@ -81,9 +81,11 @@ const AddonSettingsPanel = ({
   })
 
   const reload = async (force = false) => {
-    await refetchSchema().unwrap()
-    await refetchOverrides().unwrap()
-    const res = await refetchSettings().unwrap()
+    const [, , res] = await Promise.all([
+      refetchSchema().unwrap(),
+      refetchOverrides().unwrap(),
+      refetchSettings().unwrap(),
+    ])
     if (force || !localData) {
       onChange(res)
     }
@@ -138,6 +140,12 @@ const AddonSettingsPanel = ({
     })
   }
 
+  // Without data the form reports its schema defaults as a change (before the settings load, and
+  // while they reload after a save). That is not an edit and must not replace the loaded settings.
+  const onEditorChange = (data) => {
+    if (localData) onChange(data)
+  }
+
   const editor = useMemo(() => {
     // if (schemaLoading || settingsLoading || overridesLoading) return <>Loading...</>
     // if (!(schema && localData && overrides)) return <>Waiting for data...</>
@@ -148,7 +156,7 @@ const AddonSettingsPanel = ({
         formData={localData}
         changedKeys={changedKeys}
         overrides={overrides}
-        onChange={onChange}
+        onChange={onEditorChange}
         onSetChangedKeys={onSetChangedKeys}
         onSetBreadcrumbs={onSetBreadcrumbs}
         breadcrumbs={breadcrumbs}
@@ -172,9 +180,15 @@ const AddonSettingsPanel = ({
   //   return `Loading... ${projectName}`
   // }
 
-  const visibility = schemaLoading || settingsLoading || overridesLoading ? 'hidden' : 'visible'
+  // Without data the form shows schema defaults, which are not the settings. Its fields set their
+  // own visibility, so the wrapper is transparent and inert rather than hidden.
+  const ready = !schemaLoading && !settingsLoading && !overridesLoading && !!localData
 
-  return <div style={{ flexGrow: 0, visibility }}>{editor}</div>
+  return (
+    <div style={{ flexGrow: 0, opacity: ready ? undefined : 0 }} inert={ready ? undefined : ''}>
+      {editor}
+    </div>
+  )
 }
 
 export default AddonSettingsPanel

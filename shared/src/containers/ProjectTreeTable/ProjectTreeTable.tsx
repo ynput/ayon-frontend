@@ -133,7 +133,7 @@ import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { EDIT_TRIGGER_CLASS } from './widgets/CellWidget'
 import { toast } from 'react-toastify'
 import { ColumnsConfig, getColumnConfig } from './types/columnConfig'
-import { getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import { getEnumOptionVisual, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
 import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
@@ -144,7 +144,6 @@ import {
   type GetAddonColumnMenuItems,
   type PrefetchAddonColumnMenuItems,
 } from './addonColumnMenu/useAddonColumnMenuItems'
-import { AddonDialog } from '@shared/components/AddonLayout/AddonDialog'
 import { contributionTags } from '@ynput/ayon-addon/host'
 import type { ProjectTablePage } from '@ynput/ayon-addon'
 
@@ -395,6 +394,15 @@ export const ProjectTreeTable = ({
     [users, statuses, folderTypes, taskTypes, scopes, tags],
   )
 
+  // Power Pack before #141 reads assignee avatars as url strings
+  const summaryFieldOptions: BuiltInFieldOptions = useMemo(
+    () => ({
+      ...options,
+      assignee: options.assignee.map((o) => ({ ...o, icon: getEnumOptionVisual(o).img ?? o.icon })),
+    }),
+    [options],
+  )
+
   //The virtualizer needs to know the scrollable container element
   const tableContainerRef = useRef<HTMLDivElement>(null)
   // reference of how many rows are currently rendered in the table
@@ -638,7 +646,6 @@ export const ProjectTreeTable = ({
   const {
     getColumnMenuItems: getAddonColumnMenuItems,
     prefetchColumnMenuItems: prefetchAddonColumnMenuItems,
-    dialog: addonColumnMenuDialog,
   } = useAddonColumnMenuItems(addonPage)
 
   const table = useReactTable({
@@ -931,15 +938,7 @@ export const ProjectTreeTable = ({
       isAttribLocked={isAttribLocked}
       visibleColumns={visibleColumns}
     >
-      {/* outside the wrapper: its dialog's events would bubble into the table through the portal */}
       {addonPage && <AddonCellShortcuts page={addonPage} containerRef={tableContainerRef} />}
-      {addonColumnMenuDialog && (
-        <AddonDialog
-          contribution={addonColumnMenuDialog.contribution}
-          context={addonColumnMenuDialog.context}
-          title={addonColumnMenuDialog.title}
-        />
-      )}
       <Styled.TableWrapper {...props}>
         <Styled.TableContainer
           ref={tableContainerRef}
@@ -1031,7 +1030,7 @@ export const ProjectTreeTable = ({
                     hiddenItems={columnSummaryHidden[columnId]}
                     onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
                     mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
+                    fieldOptions={summaryFieldOptions}
                     parentScopeApplicable={parentScopeApplicable}
                     selectedCount={selectedRowCount}
                     mainBreakdownFields={mainBreakdownFields}
@@ -1473,7 +1472,7 @@ const TableHeadCell = ({
                 icon="sort"
                 className={clsx('sort-button', { visible: sorting })}
                 style={{
-                  transform: sorting === 'desc' ? 'rotate(180deg) scaleX(-1)' : 'none',
+                  transform: sorting === 'asc' ? 'rotate(180deg) scaleX(-1)' : 'none',
                 }}
                 onClick={handleToggleSort}
                 selected={!!column.getIsSorted()}
@@ -1612,6 +1611,13 @@ const TableBody = ({
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
+  // row numbers count only the rows the selection column can select (not group headers or
+  // "load more" rows), so they run without gaps
+  const rowNumbers = useMemo(() => {
+    let count = 0
+    return rows.map((row) => (row.original.group || row.original.metaType ? undefined : ++count))
+  }, [rows])
+
   // Notify the consumer whenever the set of rendered (visible) entity ids changes,
   // so data fetching can be scoped to what's actually on screen. Only fires when
   // the resolved id list actually differs, to avoid spamming updates on every
@@ -1675,8 +1681,7 @@ const TableBody = ({
     const sizeVars: string[] = []
     for (let i = 0; i < visibleLeafColumns.length - 1; i++) {
       const column = visibleLeafColumns[i]
-      // selection column is forced to 20px in CSS while its size var reports defaultColumn.minSize
-      sizeVars.push(column.id === ROW_SELECTION_COLUMN_ID ? '20' : `var(--col-${column.id}-size)`)
+      sizeVars.push(`var(--col-${column.id}-size)`)
       lefts.push(`calc((${sizeVars.join(' + ')}) * 1px)`)
     }
     return lefts
@@ -1714,6 +1719,7 @@ const TableBody = ({
             paddingRight={virtualPaddingRight}
             rowRef={measureRowElement}
             dataIndex={virtualRow.index}
+            rowNumber={rowNumbers[virtualRow.index]}
             offsetTop={virtualRow.start}
             sortableRows={sortableRows}
             isGrouping={isGrouping}
@@ -1802,6 +1808,7 @@ interface TableBodyRowProps {
   paddingRight: number | undefined
   rowRef: (node: HTMLTableRowElement | null) => void
   dataIndex: number
+  rowNumber?: number
   offsetTop: number
   sortableRows: boolean
   isGrouping: boolean
@@ -1817,6 +1824,7 @@ const TableBodyRow = ({
   paddingRight,
   rowRef,
   dataIndex,
+  rowNumber,
   offsetTop,
   sortableRows,
   isGrouping = false,
@@ -1916,6 +1924,7 @@ const TableBodyRow = ({
             showHierarchy={showHierarchy}
             sortableRows={sortableRows}
             rowHeight={rowHeight}
+            rowNumber={rowNumber}
           />
         )
       })}
@@ -1959,6 +1968,7 @@ interface TableCellProps {
   showHierarchy: boolean
   sortableRows?: boolean
   rowHeight?: number
+  rowNumber?: number
 }
 
 const TD = ({
@@ -1969,6 +1979,7 @@ const TD = ({
   showHierarchy,
   sortableRows,
   rowHeight,
+  rowNumber,
   ...props
 }: TableCellProps) => {
   const { getEntityById, onOpenPlayer, isRowReadOnly, readOnly } = useProjectTableContext()
@@ -2006,9 +2017,11 @@ const TD = ({
   )
   const cellMark = cell.row.original.cellMarks?.[cell.column.id]
   const rowReadOnly = isRowReadOnly(cell.row.id)
+  // only the selection column shows the row number, so other cells don't re-render when rows shift
+  const cellRowNumber = isRowSelectionColumn ? rowNumber : undefined
   const cellContext = useMemo(
-    () => ({ mark: cellMark, isRowReadOnly: rowReadOnly }),
-    [cellMark, rowReadOnly],
+    () => ({ mark: cellMark, isRowReadOnly: rowReadOnly, rowNumber: cellRowNumber }),
+    [cellMark, rowReadOnly, cellRowNumber],
   )
 
   return (

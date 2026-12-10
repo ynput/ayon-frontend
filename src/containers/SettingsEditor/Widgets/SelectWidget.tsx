@@ -1,19 +1,23 @@
 import { useState, useEffect, useMemo } from 'react'
-import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import { Dropdown, InputSwitch } from '@ynput/ayon-react-components'
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
+import type { EnumItem } from '@shared/api/generated/attributes'
 import styled from 'styled-components'
 import OrderedListWidget from './OrderedListWidget'
 import { isEqual } from 'lodash'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumErrorText,
-  getEnumItemIcon,
   getSelectableEnumItems,
-  isEnumIconImage,
   toDropdownErrorText,
 } from '@shared/util/attributeEnum'
+import {
+  EnumDropdownItem,
+  toEnumDropdownOption,
+  type EnumDropdownOption,
+} from '@components/EnumDropdownItem'
 
 const StyledDropdown = styled(Dropdown)`
   max-width: 800px;
@@ -22,37 +26,7 @@ const StyledDropdown = styled(Dropdown)`
   }
 `
 
-const EnumOptionImage = styled.img`
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  object-fit: cover;
-`
-
-// The library's default item template renders `option.icon` through its material-symbols
-// <Icon>, which can't display an IconModel{type: 'url'} icon - render those as <img> instead.
-const enumItemTemplate = (
-  option: $Any,
-  isActive: boolean,
-  isSelected: boolean,
-  _index: number,
-  mixedSelected: string[],
-  multiSelect?: boolean,
-) => {
-  const isImage = isEnumIconImage(option.icon)
-  return (
-    <DefaultItemTemplate
-      option={isImage ? { ...option, icon: undefined } : option}
-      dataKey="value"
-      labelKey="label"
-      selected={isSelected ? [option.value] : []}
-      mixedSelected={mixedSelected}
-      value={isActive ? [option.value] : []}
-      multiSelect={multiSelect}
-      startContent={isImage ? <EnumOptionImage src={option.icon} alt="" /> : undefined}
-    />
-  )
-}
+type SelectOption = EnumDropdownOption
 
 const SwitchboxContainer = styled.div`
   display: flex;
@@ -242,17 +216,15 @@ const SelectWidget = (props: $Any) => {
     }, 100)
   }, [value])
 
-  let options: { label: string; value: $Any; icon?: string; color?: string }[]
-  if (enumResolverName) {
-    // Backend-resolved options carry their own labels; enumLabels only applies to static enums.
+  // Resolver enums are fetched; static and function enums send their items in the schema.
+  // Older servers send only enumLabels, so fall back to the plain enum values then.
+  const schemaEnumItems: EnumItem[] | undefined = props.schema?.enumItems
+  let options: SelectOption[]
+  if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
+    const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
     const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    options = getSelectableEnumItems(resolvedEnumOptions, selectedValues).map((opt) => ({
-      label: opt.label,
-      value: opt.value,
-      icon: getEnumItemIcon(opt.icon),
-      color: opt.color,
-    }))
+    options = getSelectableEnumItems(enumItems, selectedValues).map(toEnumDropdownOption)
   } else {
     const enumLabels = props.schema?.enumLabels || {}
     options = []
@@ -265,15 +237,23 @@ const SelectWidget = (props: $Any) => {
 
   // Only pay for the custom item template when an option actually has an image icon;
   // otherwise the library's own material-symbols item rendering is used as-is.
-  const hasImageIcon = options.some((opt) => isEnumIconImage(opt.icon))
+  const hasImageIcon = options.some((opt) => opt.img)
   const itemTemplate = hasImageIcon
     ? (
         option: $Any,
         isActive: boolean,
         isSelected: boolean,
-        index: number,
+        _index: number,
         mixedSelected: string[],
-      ) => enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
+      ) => (
+        <EnumDropdownItem
+          option={option}
+          isActive={isActive}
+          isSelected={isSelected}
+          mixedSelected={mixedSelected}
+          multiSelect={props.multiple}
+        />
+      )
     : undefined
 
   const onFocus = (e: $Any) => {

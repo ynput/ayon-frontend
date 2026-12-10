@@ -177,8 +177,6 @@ const ReviewablesList: FC<ReviewablesListProps> = ({
     }))
   }
 
-  const incompatibleMessage = `File type not supported at this time. Please contact support for further assistance.`
-
   const handleDownloadFile = (fileId: string, fileName: string = '') => {
     let url = `/api/projects/${projectName}/files/${fileId}`
 
@@ -348,7 +346,6 @@ const ReviewablesList: FC<ReviewablesListProps> = ({
                 key={reviewable.fileId}
                 name={reviewable.filename}
                 type={'unsupported'}
-                tooltip={incompatibleMessage}
                 src={`/api/projects/${projectName}/files/${reviewable.fileId}/thumbnail`}
                 onContextMenu={handleContextMenu}
                 fileId={reviewable.fileId}

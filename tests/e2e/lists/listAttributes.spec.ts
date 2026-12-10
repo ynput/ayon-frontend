@@ -36,10 +36,10 @@ test.describe('list attributes', () => {
     await api.setEntityListAttributes(projectName, listId, [
       { name: 'clientNote', data: { type: 'string', title: 'Client note' } },
     ])
+    await api.setWorkingViewColumns('lists', projectName, ['name', 'attrib_clientNote'])
     const lists = new ListsPage(page)
     await lists.goto(projectName)
     await lists.openList('Client picks')
-    await lists.showItemColumn('Client note', 'Task attributes')
 
     const note = await lists.stableItemCell('comp', 'attrib_clientNote')
     await lists.editItemTextCell(note, 'More grain')

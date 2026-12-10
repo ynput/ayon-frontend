@@ -50,12 +50,10 @@ export class ListsPage {
     await menuItem(this.page, option).click()
   }
 
-  // the direction is a button on the selected sort row; clicking it keeps the menu open, so close it after
+  // the direction is the first item of the sort menu
   async flipSortDirection(to: 'Ascending' | 'Descending') {
     await this.headerMenu('Sort lists')
-    await this.page.locator('.menu-item.selected .menu-item-end-action').click()
-    await expect(this.page.getByRole('button', { name: to, exact: true })).toBeVisible()
-    await this.page.keyboard.press('Escape')
+    await menuItem(this.page, `Sort ${to.toLowerCase()}`).click()
   }
 
   async createList({ label, entityType }: { label: string; entityType?: string }) {
@@ -300,6 +298,13 @@ export class ListsPage {
     await expect(input).toBeHidden()
     await this.page.keyboard.press('Escape')
     await expect(this.page.locator('td.editing')).toHaveCount(0)
+  }
+
+  /** Power Pack 1.8.2: the "List values" switch, off by default, shows the items' values instead of the entities' */
+  async showListValues() {
+    const toggle = this.page.getByRole('button', { name: 'List values', exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveClass(/selected/)
   }
 
   async showItemColumn(label: string, submenu?: string) {

@@ -36,8 +36,12 @@ export type {
   ListDetailsTabMeta,
   PanelTabMeta,
   ListMenuItemMeta,
+  HeaderMenuItemMeta,
+  ListsMenuItemContext,
+  ListsMenuItemMeta,
   MenuKind,
   ProjectListMenuItemContext,
+  ProjectListMenuItemMeta,
   ProjectTableCustomizeSectionContext,
   ProjectTableCustomizeSectionMeta,
   ProjectTableToolbarItemContext,
@@ -69,6 +73,16 @@ export type {
   UserSelection,
   ProfileSectionContext,
   ProfileSectionMeta,
+  AddonSettingsAddon,
+  AddonSettingsChanges,
+  AddonSettingsContext,
+  AddonSettingsSectionMeta,
+  AddonSettingsTabMeta,
+  AddonSettingsMenu,
+  AddonSettingsMenuItem,
+  BundlesPageBundle,
+  BundlesContext,
+  BundlesSectionMeta,
 } from './slots'
 export type {
   Access,
@@ -115,7 +129,7 @@ export { useContributions } from './registry'
 export type { ContributionsResult } from './registry'
 export { ContributionView, ContributionErrorBoundary } from './ContributionView'
 export type { ContributionViewProps } from './ContributionView'
-export { prefetchPiece, runContribution } from './pieces'
+export { activateContribution, prefetchPiece, runContribution } from './pieces'
 export { SlotOutlet, useSlotMenuItems } from './SlotOutlet'
 export { ExampleView } from './ExampleViewLazy'
 export type { ExampleViewProps } from './ExampleView'
