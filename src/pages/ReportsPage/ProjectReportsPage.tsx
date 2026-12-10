@@ -3,7 +3,7 @@
 
 import { FC } from 'react'
 import ReportsPage from './ReportsPage'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import SplashWrapperPage from '@components/SplashWrapperPage'
 import { useGetBundleAddon } from '@shared/hooks'
 
@@ -14,7 +14,7 @@ interface ProjectReportsPageProps {
 const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
   const { getBundleAddonVersion, isLoading } = useGetBundleAddon()
 
-  if (isLoading) return <LoadingPage />
+  if (isLoading) return <PageSkeleton />
 
   if (getBundleAddonVersion('reports')) {
     return <ReportsPage projectName={projectName} />

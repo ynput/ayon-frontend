@@ -47,7 +47,7 @@ import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import ayonClient from '@/ayon'
 import { attachLabels } from './searchTools'
 import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import PerProjectBundleConfig, {
   FROZEN_BUNDLE_ICON,
 } from '../../components/PerProjectBundleConfig/PerProjectBundleConfig'
@@ -922,7 +922,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }
 
   if (isLoading) {
-    return <LoadingPage />
+    return <PageSkeleton />
   }
 
   if (!bypassPermissions && !userPermissions.canViewSettings(projectName)) {

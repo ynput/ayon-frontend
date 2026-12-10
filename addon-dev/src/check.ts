@@ -15,6 +15,8 @@ export interface CheckResult {
   sdkVersion?: string
   /** slots this addon declares */
   declares: { name: string; version: number }[]
+  /** sidebar groups this addon declares, for pages to join */
+  declaresGroups: { id: string; title: string }[]
   /** slots it can contribute to from its contract packages */
   contractSlots: { name: string; version: number; package: string }[]
   /** the scenes the dev shell renders those slots in, per contract package with previews */
@@ -55,6 +57,63 @@ interface CheckModule {
     contributions: ({ slot: string; id: string; key: string } & Record<string, unknown>)[]
     skipped: { slot?: string; id?: string; reason: string }[]
   }
+  // older versions of the package have no sidebar groups
+  BUILT_IN_SIDEBAR_GROUPS?: readonly string[]
+  sidebarGroupOwner?: (id: unknown) => string | undefined
+  checkSidebarGroups?: (
+    addon: { name: string; version: string; remote: string },
+    manifest: unknown,
+  ) => {
+    groups: { id: string; title: string; icon?: string }[]
+    skipped: { group?: string; reason: string }[]
+  }
+}
+
+type Finding = { slot?: string; id?: string; reason: string }
+const PAGE_SLOTS = ['project.page', 'studio.page']
+const OWN_ITEM = "the page gets an item of its own, with the extension icon in the sidebar's last section"
+
+/**
+ * What `check` says about sidebar groups: a declaration AYON would skip is a problem; a group
+ * without an icon, a page without a group and a page whose group is neither the addon's nor in an
+ * installed contract package are notes (the page still shows, as an item of its own). Nothing
+ * with an SDK from before sidebar groups.
+ */
+export const sidebarGroupFindings = (
+  sdk: Pick<CheckModule, 'BUILT_IN_SIDEBAR_GROUPS' | 'sidebarGroupOwner' | 'checkSidebarGroups'>,
+  addon: { name: string; version: string; remote: string },
+  manifest: unknown,
+  contributions: readonly ({ slot: string; id: string } & Record<string, unknown>)[],
+  contractGroups: readonly { id: string }[],
+) => {
+  const declares: { id: string; title: string }[] = []
+  const problems: Finding[] = []
+  const notes: Finding[] = []
+  const { BUILT_IN_SIDEBAR_GROUPS: builtIn, sidebarGroupOwner: owner, checkSidebarGroups } = sdk
+  if (!builtIn || !owner || !checkSidebarGroups) return { declares, problems, notes }
+
+  const own = checkSidebarGroups(addon, manifest)
+  declares.push(...own.groups.map(({ id, title }) => ({ id, title })))
+  problems.push(...own.skipped.map(({ group, reason }) => ({ id: group, reason: `sidebar group: ${reason}` })))
+  for (const group of own.groups) {
+    if (!group.icon) notes.push({ id: group.id, reason: 'sidebar group without an icon: its item shows the extension icon' })
+  }
+  const known = new Set([...builtIn, ...own.groups.map((g) => g.id), ...contractGroups.map((g) => g.id)])
+  for (const { slot, id, group } of contributions) {
+    if (!PAGE_SLOTS.includes(slot)) continue
+    if (group === undefined) {
+      notes.push({ slot, id, reason: `no sidebar group: ${OWN_ITEM}` })
+    } else if (typeof group !== 'string' || !known.has(group)) {
+      notes.push({
+        slot,
+        id,
+        reason: owner(group)
+          ? `sidebar group "${group}" is neither this addon's nor in an installed contract package: without it, ${OWN_ITEM}`
+          : `${JSON.stringify(group)} is not a sidebar group id ("overview", "schedule", "<addon>" or "<addon>/<name>"): ${OWN_ITEM}`,
+      })
+    }
+  }
+  return { declares, problems, notes }
 }
 
 /**
@@ -134,6 +193,7 @@ export const checkAddon = async ({
     addon: { name: project.name, version: project.version },
     manifest,
     declares: [],
+    declaresGroups: [],
     contractSlots: [],
     contractPreviews: [],
     contributions: [],
@@ -174,6 +234,10 @@ export const checkAddon = async ({
     }
     const { contributions, skipped } = sdk.checkManifest(info, loaded, slots)
     result.problems.push(...skipped.map(({ slot, id, reason }) => ({ slot, id, reason })))
+    const groups = sidebarGroupFindings(sdk, info, loaded, contributions, contract.sidebarGroups)
+    result.declaresGroups = groups.declares
+    result.problems.push(...groups.problems)
+    result.notes.push(...groups.notes)
     for (const contribution of contributions) {
       const definition = slots[contribution.slot]
       const pieceNames = [...definition.pieces, ...(definition.optionalPieces || [])]
@@ -209,6 +273,7 @@ export const formatCheck = (result: CheckResult) => {
   const lines = [
     `${result.addon.name} ${result.addon.version}, ${result.manifest} (@ynput/ayon-addon ${result.sdkVersion})`,
     ...result.declares.map((s) => `  ok  ${s.name.padEnd(30)} declares this slot, version ${s.version}`),
+    ...result.declaresGroups.map((g) => `  ok  ${'sidebar group'.padEnd(30)} ${g.id.padEnd(24)} ${g.title}`),
     ...result.contractPreviews.flatMap((p) =>
       p.scenes.length
         ? p.scenes.map(

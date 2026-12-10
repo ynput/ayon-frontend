@@ -18,6 +18,7 @@ import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6'
 import LoginPage from '@pages/LoginPage'
 import ErrorPage from '@pages/ErrorPage'
 import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import OnBoardingPage from '@pages/OnBoarding'
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
@@ -31,6 +32,7 @@ import Favicon from '@components/Favicon/Favicon'
 import { ConfirmDialog } from 'primereact/confirmdialog'
 import { toast } from 'react-toastify'
 import TrialBanner from '@components/TrialBanner/TrialBanner'
+import { NavArrangementHost } from '@containers/Navigation/NavArrangement'
 
 // context
 import {
@@ -96,6 +98,7 @@ import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompletePro
 import { goToFrame, openViewer } from '@state/viewer'
 import { onCommentImageOpen } from '@state/context'
 import AppRoutes from './containers/AppRoutes'
+import { NavRail } from '@containers/Navigation'
 import type { DetailsPanelProviderProps } from '@shared/context'
 import { ImportDialogProvider } from '@containers/ImportDialog/context/ImportDialogProvider'
 import ImportDialog from '@containers/ImportDialog/ImportDialog'
@@ -288,7 +291,6 @@ const App = () => {
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
                                                     <ShareDialog />
                                                     <ViewerDialog />
                                                     <ConfirmDialog />
@@ -296,7 +298,22 @@ const App = () => {
                                                     <FileUploadPreviewContainer />
                                                     <ReleaseInstallerDialog />
                                                     <CompleteProfilePrompt />
-                                                    <AppRoutes />
+                                                    <NavArrangementHost>
+                                                      <div className="app-body">
+                                                        <NavRail />
+                                                        <div className="app-main">
+                                                          <Header />
+                                                          <div className="app-page">
+                                                            {/* a page's code loading: in the page's area, not over the whole window */}
+                                                            <Suspense
+                                                              fallback={<PageSkeleton tabs />}
+                                                            >
+                                                              <AppRoutes />
+                                                            </Suspense>
+                                                          </div>
+                                                        </div>
+                                                      </div>
+                                                    </NavArrangementHost>
                                                     <DetailsPanelFloating />
                                                     <PowerpackDialog />
                                                     <AppRemoteLoader />

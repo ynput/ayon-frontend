@@ -20,6 +20,8 @@ export interface MenuItemProps extends Omit<React.HTMLAttributes<HTMLElement>, '
   isLink?: string
   isDev?: boolean
   shortcut?: string
+  /** the shortcut tag's style, e.g. to colour a status shown in its place */
+  shortcutStyle?: React.CSSProperties
   disabled?: boolean
   powerFeature?: string
   active?: boolean
@@ -45,6 +47,7 @@ const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
       isLink,
       isDev,
       shortcut,
+      shortcutStyle,
       disabled,
       powerFeature,
       active,
@@ -87,7 +90,7 @@ const MenuItem = forwardRef<HTMLLIElement, MenuItemProps>(
         ))}
         {shortcut && (
           <div className="menu-shortcut">
-            <ShortcutTag>{shortcut}</ShortcutTag>
+            <ShortcutTag style={shortcutStyle}>{shortcut}</ShortcutTag>
           </div>
         )}
         {(active || reserveActiveSlot) && (

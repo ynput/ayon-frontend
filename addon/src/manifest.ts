@@ -6,6 +6,7 @@
 export { contribute, defineAddon } from './contributions'
 export type { AddonManifest, CommonMeta, ContributionFields, ContributionInput } from './contributions'
 export { EXPOSURE } from './exposure'
+export type { SidebarGroup } from './sidebarGroups'
 export type { SlotDeclaration } from './slots'
 export {
   addonSettingsSection,
