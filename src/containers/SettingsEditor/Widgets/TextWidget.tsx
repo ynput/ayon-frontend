@@ -72,6 +72,8 @@ export const TextWidget = (props: $Any) => {
     if (['integer', 'number'].includes(type))
       commitValue = checkNumber(originalValue, commitValue, type, getNumberLimits(props.schema))
 
+    // show the clamped value: when it equals the stored one nothing re-syncs the input
+    if (commitValue !== value) setValue(commitValue)
     if (commitValue === props.value) return
     const isChanged = commitValue !== originalValue
     props.onChange(commitValue)

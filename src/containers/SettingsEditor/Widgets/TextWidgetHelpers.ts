@@ -9,21 +9,35 @@ export type NumberLimits = {
 // Exclusive limits (`gt` / `lt`) are left to schema validation: there is no
 // value right next to an exclusive bound to clamp onto.
 // Draft 4 schemas mark `minimum` / `maximum` as exclusive with a boolean flag.
-export const getNumberLimits = (schema: $Any): NumberLimits => ({
-  min:
+// Integer fields round fractional limits inwards, so clamping never yields a fraction.
+export const getNumberLimits = (schema: $Any): NumberLimits => {
+  const isInteger = schema?.type === 'integer'
+  const min =
     typeof schema?.minimum === 'number' && schema.exclusiveMinimum !== true
       ? schema.minimum
-      : undefined,
-  max:
+      : undefined
+  const max =
     typeof schema?.maximum === 'number' && schema.exclusiveMaximum !== true
       ? schema.maximum
-      : undefined,
-})
+      : undefined
+  return {
+    min: isInteger && min !== undefined ? Math.ceil(min) : min,
+    max: isInteger && max !== undefined ? Math.floor(max) : max,
+  }
+}
 
 // Spinner step. Once `min` is set the browser checks the step from `min`, and the
 // default step of 1 would mark decimal values like 0.5 as :invalid.
+// `multipleOf` counts from zero, so a `min` that is not a multiple of it would shift
+// the browser's steps off the schema's: use any step then and leave it to validation.
 export const getNumberStep = (schema: $Any): number | 'any' | undefined => {
-  if (typeof schema?.multipleOf === 'number') return schema.multipleOf
+  const multipleOf = schema?.multipleOf
+  if (typeof multipleOf === 'number') {
+    const { min } = getNumberLimits(schema)
+    if (min === undefined) return multipleOf
+    const steps = min / multipleOf
+    return Math.abs(steps - Math.round(steps)) < 1e-9 ? multipleOf : 'any'
+  }
   if (schema?.type === 'number') return 'any'
   return undefined
 }
