@@ -156,8 +156,8 @@ project" on Home is a plain button (review, 2026-12-03).
   items are in More one by one; its tile is active when one of its items is),
   `splitAdminItems` the promoted admin pages and
   `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a folder's
-  tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project, the
-  project's own colour (its data's `color`, `#rgb` or `#rrggbb`) comes first. The host remembers
+  tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project
+  without one, the project's own colour (its data's `color`, `#rgb` or `#rrggbb`). The host remembers
   each context's tint in this browser, so the sidebar has its colour before the module loads. A hidden page still opens by its link; when another arrangement applies (its id) while a page or
   pinned tab it hides is open (and the one before showed it), the sidebar opens the item's first
   shown tab, or the arrangement's first item when it hides the item too. The first load and another

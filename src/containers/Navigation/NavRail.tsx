@@ -687,14 +687,14 @@ const Sidebar = () => {
   const [width, setWidth] = useState(readSidebarWidth)
   const shownWidth = nav.edit && isIconsOnly(width) ? SIDEBAR_WIDTH : width
   const iconsOnly = isIconsOnly(shownWidth)
-  // the context's colour on the selection: the project's own (its data), else the arrangement's.
+  // the context's colour on the selection: the arrangement's, else the project's own (its data).
   // Only a colour: both are shared, so nothing else goes into the style. The open project's only
   // (`currentData`), so the last one's doesn't linger while another loads
   const { currentData: projectData } = useGetProjectQuery(
     { projectName: project ?? '' },
     { skip: !project },
   )
-  const tint = [project ? projectData?.data?.color : undefined, nav.layout.tint].find(
+  const tint = [nav.layout.tint, project ? projectData?.data?.color : undefined].find(
     (colour): colour is string => typeof colour === 'string' && HEX_COLOUR.test(colour),
   )
 
