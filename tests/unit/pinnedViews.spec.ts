@@ -6,7 +6,7 @@ import {
   samePageLink,
   visiblePins,
 } from '../../src/containers/Navigation/pins/pins'
-import type { PinnedView } from '../../src/containers/Navigation/pins/types'
+import { builtInPinPages, type PinnedView } from '../../src/containers/Navigation/pins/types'
 
 const pin = (id: string, extra: Partial<PinnedView> = {}): PinnedView => ({
   id,
@@ -14,6 +14,8 @@ const pin = (id: string, extra: Partial<PinnedView> = {}): PinnedView => ({
   scope: 'studio',
   ...extra,
 })
+const projectPages = builtInPinPages('p1')
+const homePages = builtInPinPages()
 
 test('a tab shows only for a readable view, and a project view only in its project', () => {
   const pins = [
@@ -27,32 +29,38 @@ test('a tab shows only for a readable view, and a project view only in its proje
     overview: [{ id: 'studio' }, { id: 'here' }, { id: 'elsewhere' }],
     lists: [{ id: 'lists' }],
   }
-  expect(visiblePins(pins, readable, 'p1').map((v) => v.pin.id)).toEqual([
+  expect(visiblePins(pins, readable, projectPages, 'p1').map((v) => v.pin.id)).toEqual([
     'studio',
     'here',
     'lists',
   ])
   // a view type whose list hasn't loaded shows no tabs yet
-  expect(visiblePins(pins, { overview: readable.overview }, 'p1').map((v) => v.pin.id)).toEqual([
-    'studio',
-    'here',
-  ])
+  expect(
+    visiblePins(pins, { overview: readable.overview }, projectPages, 'p1').map((v) => v.pin.id),
+  ).toEqual(['studio', 'here'])
 })
 
 test("Home shows tabs for its own pages' views only, a project never for Home's", () => {
-  const pins = [pin('overview'), pin('mine', { viewType: 'projects-overview' })]
-  const readable = { overview: [{ id: 'overview' }], 'projects-overview': [{ id: 'mine' }] }
-  expect(visiblePins(pins, readable).map((v) => v.pin.id)).toEqual(['mine'])
-  expect(visiblePins(pins, readable, 'p1').map((v) => v.pin.id)).toEqual(['overview'])
+  const pins = [
+    pin('overview'),
+    pin('mine', { viewType: 'projects-overview' }),
+    pin('plan', { viewType: 'bookings' }),
+  ]
+  const readable = {
+    overview: [{ id: 'overview' }],
+    'projects-overview': [{ id: 'mine' }],
+    bookings: [{ id: 'plan' }],
+  }
+  // an addon page with a view type: its pins show while the addon is there
+  const withPlan = [...homePages, { viewType: 'bookings', module: 'bookings' }]
+  expect(visiblePins(pins, readable, withPlan).map((v) => v.pin.id)).toEqual(['mine', 'plan'])
+  expect(visiblePins(pins, readable, homePages).map((v) => v.pin.id)).toEqual(['mine'])
+  expect(visiblePins(pins, readable, projectPages, 'p1').map((v) => v.pin.id)).toEqual(['overview'])
 })
 
 test('a pinned tab links to its page with the view', () => {
-  expect(pinnedViewPath('p1', { id: 'x', viewType: 'versions' })).toBe(
-    '/projects/p1/products?view=x',
-  )
-  expect(pinnedViewPath(undefined, { id: 'y', viewType: 'projects-overview' })).toBe(
-    '/dashboard/projects?view=y',
-  )
+  expect(pinnedViewPath('p1', 'products', 'x')).toBe('/projects/p1/products?view=x')
+  expect(pinnedViewPath(undefined, 'bookings', 'y')).toBe('/dashboard/bookings?view=y')
 })
 
 test('a draft keeps a cleared field through session storage', () => {

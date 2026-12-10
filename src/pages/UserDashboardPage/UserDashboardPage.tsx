@@ -324,7 +324,7 @@ const UserDashboardPage: React.FC = () => {
             <PageViews
               viewType={viewType}
               // views open by link only where views can be pinned: otherwise the page as before
-              openViewId={pinnedViews.enabled ? openViewId : null}
+              openViewId={pinnedViews.pinsFrom(viewType) ? openViewId : null}
               fallbackPath={pathname}
             >
               <Section direction="row" wrap style={{ position: 'relative', overflow: 'hidden' }}>

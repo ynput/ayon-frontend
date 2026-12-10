@@ -1,73 +1,65 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import { shallowEqual } from 'react-redux'
 import { toast } from 'react-toastify'
 import { getRequestErrorString } from '@shared/util'
-import { useListViewsQuery } from '@shared/api'
+import { viewsQueries } from '@shared/api'
 import type { ViewPins } from '@shared/containers/Views'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { useNavArrangement, type TabRow } from '../NavArrangement'
 import { visiblePins } from './pins'
-import { pinnableViewTypes, type PinnableViewType, type PinnedView } from './types'
+import type { PinPage, PinnedView } from './types'
+
+/**
+ * The views lists of these view types (the views the user can read), loaded while the caller is
+ * mounted: the queries the pages make, so they share the cache. The types come and go with the
+ * addons, and hooks can't loop over them, so each list is subscribed to here.
+ */
+const useViewLists = (viewTypes: string[], projectName?: string) => {
+  const dispatch = useAppDispatch()
+  const key = viewTypes.join('\n')
+  useEffect(() => {
+    const subscriptions = key
+      .split('\n')
+      .filter(Boolean)
+      .map((viewType) =>
+        dispatch(viewsQueries.endpoints.listViews.initiate({ viewType, projectName })),
+      )
+    return () => subscriptions.forEach((subscription) => subscription.unsubscribe())
+  }, [dispatch, key, projectName])
+  return useAppSelector(
+    (state) =>
+      Object.fromEntries(
+        viewTypes.map((viewType) => [
+          viewType,
+          viewsQueries.endpoints.listViews.select({ viewType, projectName })(state).data,
+        ]),
+      ),
+    shallowEqual,
+  )
+}
 
 /**
  * The saved views pinned as tabs in a project, or at Home without one (the arrangement's:
- * `NavArrangement`), the ones the user can read, and changing them. Every view type is listed
- * once per project: the same queries the pages use, so they come from the cache.
+ * `NavArrangement`), the ones the user can read, and changing them. `pages` are the context's
+ * pages whose views pin: AYON's, and at Home the addon pages with a view type.
  */
-export const usePinnedViews = (projectName?: string) => {
+export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
   const { pins } = useNavArrangement()
   const enabled = !!pins
   const list = useMemo(() => pins?.list ?? [], [pins?.list])
-  const viewTypes = useMemo(() => pinnableViewTypes(projectName), [projectName])
+  const viewTypes = useMemo(() => pages.map((page) => page.viewType), [pages])
 
-  // one list per view type in PINNED_PAGES (hooks can't loop): a type added there needs its list
-  // here; only the context's types are listed
-  const has = (viewType: PinnableViewType) =>
-    viewTypes.includes(viewType) && list.some((pin) => pin.viewType === viewType)
-  const overview = useListViewsQuery(
-    { viewType: 'overview', projectName },
-    { skip: !enabled || !has('overview') },
+  // the lists of the view types something is pinned from
+  const listed = useMemo(
+    () =>
+      enabled ? viewTypes.filter((viewType) => list.some((pin) => pin.viewType === viewType)) : [],
+    [enabled, viewTypes, list],
   )
-  const versions = useListViewsQuery(
-    { viewType: 'versions', projectName },
-    { skip: !enabled || !has('versions') },
-  )
-  const lists = useListViewsQuery(
-    { viewType: 'lists', projectName },
-    { skip: !enabled || !has('lists') },
-  )
-  const reviews = useListViewsQuery(
-    { viewType: 'reviews', projectName },
-    { skip: !enabled || !has('reviews') },
-  )
-  const projects = useListViewsQuery(
-    { viewType: 'projects-overview' },
-    { skip: !enabled || !has('projects-overview') },
-  )
+  const readable = useViewLists(listed, projectName)
 
   const visible = useMemo(
-    () =>
-      enabled
-        ? visiblePins(
-            list,
-            {
-              overview: overview.currentData,
-              versions: versions.currentData,
-              lists: lists.currentData,
-              reviews: reviews.currentData,
-              'projects-overview': projects.currentData,
-            },
-            projectName,
-          )
-        : [],
-    [
-      enabled,
-      list,
-      overview.currentData,
-      versions.currentData,
-      lists.currentData,
-      reviews.currentData,
-      projects.currentData,
-      projectName,
-    ],
+    () => (enabled ? visiblePins(list, readable, pages, projectName) : []),
+    [enabled, list, readable, pages, projectName],
   )
 
   // what the user does from a button or menu: a failure says so instead of failing silently
@@ -92,6 +84,8 @@ export const usePinnedViews = (projectName?: string) => {
 
   return {
     enabled,
+    /** a page of this view type pins its views, and opens one by link (`?view=`) */
+    pinsFrom: (viewType?: string) => enabled && !!viewType && viewTypes.includes(viewType),
     visible,
     /** for the views menu's pin buttons */
     viewPins,

@@ -11,7 +11,7 @@ import PageSkeleton from '@components/PageSkeleton'
 import type { NavLinkItem } from '@containers/header/AppNavLinks'
 import {
   applyDraft,
-  pinnedPagePath,
+  pinPagePath,
   pinnedViewPath,
   placePinnedTabs,
   samePageLink,
@@ -21,7 +21,7 @@ import { pinTabId, tabId } from '../arrange'
 import { canOpenTab, useNavAccess } from '../filterNavigation'
 import type { NavItem } from '../types'
 import type { usePinnedViews } from './usePinnedViews'
-import { isPinnableViewType, PINNED_PAGES, type PinnedView } from './types'
+import type { PinnedView } from './types'
 import {
   UPDATE_ACCESS,
   usePinnedView,
@@ -37,7 +37,7 @@ interface PageViewsProps {
   /** none at Home */
   projectName?: string
   viewType?: string
-  /** a saved view a pinned tab (or a link) opens, `?view=` */
+  /** a saved view a pinned tab (or a link) opens, `?view=`: only on a page whose views pin */
   openViewId: string | null
   /** where to go when the user can't open that view: the page without it */
   fallbackPath: string
@@ -57,7 +57,7 @@ export const PageViews = ({
 }: PageViewsProps) => {
   const dispatch = useAppDispatch()
   const pinned = useMemo(
-    () => (openViewId && isPinnableViewType(viewType) ? { viewType, viewId: openViewId } : null),
+    () => (openViewId && viewType ? { viewType, viewId: openViewId } : null),
     [openViewId, viewType],
   )
   const controlled = usePinnedViewSettings(projectName, pinned, fallbackPath)
@@ -174,7 +174,10 @@ export const PinnedTabMenu = ({
 
   // the menu's tab, or the dialog's once the menu has closed
   const pin = target?.pin ?? dialog?.pin
-  const listed = pin ? pins.find((item) => item.pin.id === pin.id)?.view : undefined
+  const found = pin ? pins.find((item) => item.pin.id === pin.id) : undefined
+  const listed = found?.view
+  // the page it pins from, which its links open
+  const module = found?.page.module ?? ''
   const index = pin ? row.indexOf(pinTabId(pin.id)) : -1
   const isOpen = !!pin && pin.id === openViewId
   const draft = pin ? drafts[pin.id] : undefined
@@ -241,7 +244,7 @@ export const PinnedTabMenu = ({
       return
     }
     clearSavedDraft(old.id, submitted)
-    goTo(pinnedViewPath(projectName, next))
+    goTo(pinnedViewPath(projectName, module, next.id))
   }
 
   const items = !pin
@@ -291,13 +294,14 @@ export const PinnedTabMenu = ({
           id: 'copy',
           label: 'Copy link',
           icon: 'link',
-          onClick: () => copyToClipboard(window.location.origin + pinnedViewPath(projectName, pin)),
+          onClick: () =>
+            copyToClipboard(window.location.origin + pinnedViewPath(projectName, module, pin.id)),
         },
         {
           id: 'new-tab',
           label: 'Open in new browser tab',
           icon: 'open_in_new',
-          onClick: () => window.open(pinnedViewPath(projectName, pin), '_blank'),
+          onClick: () => window.open(pinnedViewPath(projectName, module, pin.id), '_blank'),
         },
         { id: 'divider' },
         {
@@ -307,7 +311,7 @@ export const PinnedTabMenu = ({
           onClick: () => {
             unpin(pin.id)
             // the open tab is gone: back to the page with its own view
-            if (isOpen) goTo(pinnedPagePath(projectName, pin.viewType))
+            if (isOpen) goTo(pinPagePath(projectName, module))
           },
         },
       ]
@@ -371,24 +375,24 @@ export const PinnedTabEnd = ({ edited, open, onMenu }: PinnedTabEndProps) => (
 
 /**
  * The items with each pinned view's tab right after the page it comes from, in whichever item
- * holds it; a pin whose page isn't here (an addon that isn't installed) has no tab.
+ * holds it; a pin whose page isn't here (an addon that isn't installed) has no tab. The tab has
+ * its page's icon, or its item's (an addon page).
  */
 export const withPinnedTabs = (
   items: NavItem[],
   pinned: VisiblePin[],
   projectName?: string,
 ): NavItem[] => {
-  const tabs = pinned.map(({ pin, view }) => ({
-    name: view.label,
-    path: pinnedViewPath(projectName, pin),
-    module: PINNED_PAGES[pin.viewType].module,
-    pinnedView: pin.id,
-    startContent: <Icon icon={PINNED_PAGES[pin.viewType].icon} className="pin-icon" />,
-  }))
   items.forEach((item) => {
-    const own = tabs.filter((tab) =>
-      item.tabs.some((page) => !page.pinnedView && page.module === tab.module),
-    )
+    const own = pinned
+      .filter(({ page }) => item.tabs.some((tab) => !tab.pinnedView && tab.module === page.module))
+      .map(({ pin, view, page }) => ({
+        name: view.label,
+        path: pinnedViewPath(projectName, page.module, pin.id),
+        module: page.module,
+        pinnedView: pin.id,
+        startContent: <Icon icon={page.icon ?? item.icon} className="pin-icon" />,
+      }))
     if (own.length) item.tabs = placePinnedTabs(item.tabs, own)
   })
   return items

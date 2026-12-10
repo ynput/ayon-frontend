@@ -20,7 +20,7 @@ import { placePages, type PageEntry } from './placePages'
 import type { NavItem } from './types'
 import { usePinnedViews } from './pins/usePinnedViews'
 import { withPinnedTabs } from './pins/PinnedViews'
-import { PINNED_PAGES, type PinnableViewType } from './pins/types'
+import { builtInPinPages, PINNED_PAGES } from './pins/types'
 
 export const BROWSER_FLAG = 'enable-legacy-version-browser'
 
@@ -127,13 +127,16 @@ export const useProjectNavigation = (projectName: string) => {
   const showBrowser = frontendFlags.includes(BROWSER_FLAG)
 
   // saved views pinned as tabs, after Production's own
-  const pinnedViews = usePinnedViews(projectName)
+  const pinPages = useMemo(() => builtInPinPages(projectName), [projectName])
+  const pinnedViews = usePinnedViews(pinPages, projectName)
   const { visible: pinned } = pinnedViews
 
   const items: NavItem[] = useMemo(() => {
     const path = (module: string) => `/projects/${projectName}/${module}`
     // a page whose views pin as tabs leads with its icon, the one its pinned tabs show smaller
-    const pageIcon = (viewType: PinnableViewType) => <Icon icon={PINNED_PAGES[viewType].icon} />
+    const pageIcon = (viewType: keyof typeof PINNED_PAGES) => (
+      <Icon icon={PINNED_PAGES[viewType].icon} />
+    )
 
     const production: NavItem = {
       // the whole project, products included: also for studios that don't track production in

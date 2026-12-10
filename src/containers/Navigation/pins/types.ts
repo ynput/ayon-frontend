@@ -1,6 +1,6 @@
 /**
- * The pages whose saved views can be pinned as tabs, by view type: a project's (`project`), and
- * Home's (`studio`).
+ * AYON's pages whose saved views can be pinned as tabs, by view type: a project's (`project`), and
+ * Home's (`studio`). Addon pages with a view type at Home join them (`PinPage`).
  */
 export const PINNED_PAGES = {
   overview: { module: 'overview', icon: 'table_rows', context: 'project' },
@@ -10,22 +10,26 @@ export const PINNED_PAGES = {
   'projects-overview': { module: 'projects', icon: 'folder_copy', context: 'studio' },
 } as const
 
-export type PinnableViewType = keyof typeof PINNED_PAGES
+/** A page whose saved views pin as tabs, in the context on screen (a project, or Home). */
+export interface PinPage {
+  viewType: string
+  /** the page's tab: a pinned tab sits after it and links to `…/<module>?view=<id>` */
+  module: string
+  /** the pinned tab's icon; its sidebar item's when not set (an addon page) */
+  icon?: string
+}
 
-export const isPinnableViewType = (viewType?: string): viewType is PinnableViewType =>
-  !!viewType && viewType in PINNED_PAGES
-
-/** The view types whose saved views pin in a project (with its name), or at Home (without). */
-export const pinnableViewTypes = (projectName?: string): PinnableViewType[] =>
-  (Object.keys(PINNED_PAGES) as PinnableViewType[]).filter(
-    (viewType) => PINNED_PAGES[viewType].context === (projectName ? 'project' : 'studio'),
-  )
+/** AYON's own pinnable pages in a project (with its name), or at Home (without). */
+export const builtInPinPages = (projectName?: string): PinPage[] =>
+  Object.entries(PINNED_PAGES)
+    .filter(([, page]) => page.context === (projectName ? 'project' : 'studio'))
+    .map(([viewType, { module, icon }]) => ({ viewType, module, icon }))
 
 /** A saved view pinned as a tab in a project's tab row, or Home's. */
 export interface PinnedView {
   /** the view's id */
   id: string
-  viewType: PinnableViewType
+  viewType: string
   /** where the view is stored; a project view is pinned in its project only */
   scope?: 'project' | 'studio'
   projectName?: string

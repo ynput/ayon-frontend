@@ -34,6 +34,9 @@ export type CollapsedViewState = Record<string, boolean>
 export interface ViewsContextValue {
   // State
   viewType?: ViewType
+  // the page's view type, also while it runs on settings held by the caller (`controlled`), when
+  // `viewType` is unset: what pages are told they run on
+  pageViewType?: ViewType
   viewAlias: string
   projectName?: string
   currentUser?: UserModel
@@ -374,6 +377,7 @@ export const ViewsProvider: FC<ViewsProviderProps> = ({
 
   const value: ViewsContextValue = {
     viewType,
+    pageViewType: viewTypeProp,
     viewAlias,
     projectName,
     isMenuOpen,

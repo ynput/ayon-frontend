@@ -16,7 +16,8 @@ const noLocalState = () => undefined
 const usePageViews = (): PageViews | undefined => {
   const views = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
-  const { viewType, viewSettings, isLoadingViews } = views
+  // also on a pinned view's settings (`controlled`), where the provider loads no views of its own
+  const { pageViewType: viewType, viewSettings, isLoadingViews } = views
 
   const updateSettings = useCallback(
     (settings: Record<string, unknown>) =>

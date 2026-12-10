@@ -175,7 +175,9 @@ export interface PageViews {
   isLoading: boolean
   /**
    * Saves settings the user changed: they are merged into the selected view's settings and stored
-   * in the user's working view, which becomes the selected view (as on the built-in pages).
+   * in the user's working view, which becomes the selected view (as on the built-in pages). On a
+   * saved view pinned as a tab they go to the tab's unsaved changes instead, until the user saves
+   * or reverts them from the tab's menu: `settings` then follow, as for any other change.
    */
   updateSettings: (settings: Record<string, unknown>) => Promise<void>
 }

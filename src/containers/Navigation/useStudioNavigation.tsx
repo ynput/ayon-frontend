@@ -16,7 +16,7 @@ import { placePages, type PageEntry } from './placePages'
 import type { NavItem } from './types'
 import { usePinnedViews } from './pins/usePinnedViews'
 import { withPinnedTabs } from './pins/PinnedViews'
-import { PINNED_PAGES } from './pins/types'
+import { builtInPinPages, PINNED_PAGES, type PinPage } from './pins/types'
 
 // pages rendered by this repo, they don't need to wait for addon remote modules to load
 export const STUDIO_BUILT_IN_MODULES = ['tasks', 'projects']
@@ -75,8 +75,21 @@ export const useStudioNavigation = () => {
   // from an addon without pages here) moves its pages into its item
   const sidebarGroups = useSidebarGroups()
 
-  // saved views of My projects pinned as tabs, after it
-  const pinnedViews = usePinnedViews()
+  // saved views pinned as tabs after their page: My projects', and those of addon pages with a
+  // view type (they read the page's views from AYON)
+  const pinPages = useMemo<PinPage[]>(
+    () => [
+      ...builtInPinPages(),
+      ...remotePages.flatMap((remote) =>
+        remote.viewType ? [{ viewType: remote.viewType, module: remote.module }] : [],
+      ),
+      ...addonStudioPages.flatMap((page) =>
+        page.viewType ? [{ viewType: page.viewType, module: page.id }] : [],
+      ),
+    ],
+    [remotePages, addonStudioPages],
+  )
+  const pinnedViews = usePinnedViews(pinPages)
   const { visible: pinned } = pinnedViews
 
   const items: NavItem[] = useMemo(() => {

@@ -466,7 +466,7 @@ const ProjectPageInner = () => {
                 projectName={projectName}
                 viewType={page.viewType}
                 // views open by link only where views can be pinned: otherwise the page as before
-                openViewId={pinnedViews.enabled ? openViewId : null}
+                openViewId={pinnedViews.pinsFrom(page.viewType) ? openViewId : null}
                 fallbackPath={pathname}
               >
                 <EntityUpdatesProvider projectNames={[projectName]}>

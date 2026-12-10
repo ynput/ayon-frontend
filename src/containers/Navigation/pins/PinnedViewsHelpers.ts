@@ -6,7 +6,6 @@ import { useGetViewQuery, useListViewsQuery } from '@shared/api'
 import { useSessionStorage } from '@shared/hooks'
 import type { ViewSettings, ViewsProviderProps } from '@shared/containers/Views'
 import { applyDraft } from './pins'
-import type { PinnableViewType } from './types'
 
 /** at least this access level saves changes into a view (owner, or shared with update rights) */
 export const UPDATE_ACCESS = 20
@@ -57,7 +56,7 @@ export const usePinnedViewDrafts = () => {
 /** A view of the page by its id: the one a pinned tab, or a link, opens. */
 export const usePinnedView = (
   projectName: string | undefined,
-  viewType: PinnableViewType,
+  viewType: string,
   viewId: string,
   skip = false,
 ) => {
@@ -87,7 +86,7 @@ export const usePinnedView = (
  */
 export const usePinnedViewSettings = (
   projectName: string | undefined,
-  pinned: { viewType: PinnableViewType; viewId: string } | null,
+  pinned: { viewType: string; viewId: string } | null,
   fallbackPath: string,
 ): ViewsProviderProps['controlled'] | null => {
   const navigate = useNavigate()

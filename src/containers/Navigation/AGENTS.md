@@ -62,13 +62,16 @@ project" on Home is a plain button (review, 2026-12-03).
   The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
   nothing of how an arrangement is stored or chosen.
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
-  in a project, or a My projects view at Home (`PINNED_PAGES`: pages that read the host's views
-  context, with the context they pin in) pinned from the views menu (`ViewPinsProvider`, the pin on
-  a saved view's row) becomes a tab right after its page's tab, in whichever sidebar item holds it
+  in a project, or at Home a My projects view or a view of a page an addon adds there with a
+  `viewType` (Plan, Resources, Time, Reports; Milan, 2026-12-10) (`PinPage`: AYON's pages in
+  `PINNED_PAGES` with the context they pin in, `builtInPinPages`; Home adds the addon pages in
+  `useStudioNavigation`) pinned from the views menu (`ViewPinsProvider`, the pin on a saved view's
+  row) becomes a tab right after its page's tab, in whichever sidebar item holds it
   (`withPinnedTabs`, `placePinnedTabs`), linking to `…/<page>?view=<id>`. The tab is the view's
   name: there is no renaming a tab (Milan, 2026-12-10: a second label for the same view).
   Project pins never show at Home, nor Home's in a project (`visiblePins`).
   `usePinnedViews` shows the arrangement's pins the user can read and reports how a change went;
+  `pinsFrom` says whether a page's view type pins, so the page runs on `?view=` only then.
   `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
   `usePinnedViewSettings`): it never selects the view or writes the working view; changes
   are a draft per view in session storage (`pinned-view-drafts`, the dot on the tab) until Save
@@ -186,8 +189,14 @@ project" on Home is a plain button (review, 2026-12-03).
 - Don't remount a page to reset it for another pinned view: the slicer flickers. Pages that keep
   local copies of view settings drop them when `controlledKey` changes (Products:
   `VPViewsContext`); Overview and Lists drop theirs when the settings change.
-- An addon page with its own views handling (Reports bundles its own) doesn't read this context:
-  pinning its views needs the addon to add the pin and open `?view=` itself.
+- An addon page reads the pinned view through the same context: `usePageViews` passes it the
+  page's view type (`pageViewType`), which the controlled provider keeps while `viewType` is
+  unset. A page that writes settings it works out on mount gets the dot as soon as its tab opens:
+  Plan sets `zoomLevel` from the timeline's range, kept in the browser, so a Plan view saved at
+  another zoom opens changed, as it does when picked on the page itself (the addon's to fix).
+  Reports finds its dashboard by the selected or working view, which a pinned tab has neither
+  of, so a pinned Reports view opens empty until Reports reads the view from the page's views
+  (the addon's to fix). Addon pages in a project don't pin yet.
 
 ## Checking a change
 
