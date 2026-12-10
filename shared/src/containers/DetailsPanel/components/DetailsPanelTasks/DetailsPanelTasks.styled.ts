@@ -69,6 +69,11 @@ export const Row = styled.div`
     min-height: 22px;
     padding: 0 6px;
     font-size: 12px;
+    /* read only: nothing on hover that looks like it could be changed */
+    cursor: default;
+    &:hover {
+      filter: none;
+    }
 
     .status-text {
       margin-left: 4px;
@@ -77,6 +82,14 @@ export const Row = styled.div`
       font-size: 16px;
     }
   }
+`
+
+// what a capped list leaves out, under its rows
+export const More = styled.div`
+  grid-column: 1 / -1;
+  padding: 4px 6px 0;
+  font-size: 12px;
+  color: var(--md-sys-color-outline);
 `
 
 export const Empty = styled.div`

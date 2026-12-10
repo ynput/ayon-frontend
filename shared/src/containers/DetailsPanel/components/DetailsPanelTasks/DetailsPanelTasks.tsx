@@ -10,6 +10,15 @@ import { useDetailsPanelContext } from '@shared/context'
 
 import * as Styled from './DetailsPanelTasks.styled'
 
+/** How many a capped list leaves out. */
+export const MoreCount = ({ count, noun }: { count: number; noun: string }) =>
+  count > 0 ? (
+    <Styled.More>
+      {count} more {noun}
+      {count === 1 ? '' : 's'}
+    </Styled.More>
+  ) : null
+
 type User = { avatarUrl?: string; name: string; fullName?: string }
 
 interface DetailsPanelTasksProps {
@@ -17,6 +26,8 @@ interface DetailsPanelTasksProps {
   folders: DetailsPanelEntityData[]
   projectInfo?: Partial<ProjectModel>
   users?: User[]
+  /** shows this many at most, and how many more there are */
+  max?: number
   /** opens an entity instead of the slide-out (a preview's host) */
   onOpen?: (entity: {
     entityType: 'task' | 'version'
@@ -30,6 +41,7 @@ export const DetailsPanelTasks = ({
   folders,
   projectInfo,
   users = [],
+  max,
   onOpen,
 }: DetailsPanelTasksProps) => {
   const { openSlideOut } = useDetailsPanelContext()
@@ -62,7 +74,7 @@ export const DetailsPanelTasks = ({
 
   return (
     <Styled.List className={isFetching ? 'loading' : undefined}>
-      {tasks.map((task) => {
+      {tasks.slice(0, max).map((task) => {
         const type = taskTypes.get(task.taskType)
         const status = statuses.get(task.status)
         const assignees = (task.assignees ?? []).map(
@@ -96,6 +108,7 @@ export const DetailsPanelTasks = ({
                   size={20}
                   max={3}
                   data-tooltip={assignees.map((user) => user.fullName || user.name).join(', ')}
+                  data-tooltip-delay={0}
                 />
               )}
             </span>
@@ -105,6 +118,7 @@ export const DetailsPanelTasks = ({
                 size="short"
                 invert
                 data-tooltip={status.name}
+                data-tooltip-delay={0}
                 className="status"
               />
             ) : (
@@ -113,6 +127,7 @@ export const DetailsPanelTasks = ({
           </Styled.Row>
         )
       })}
+      <MoreCount count={tasks.length - (max ?? tasks.length)} noun="task" />
     </Styled.List>
   )
 }

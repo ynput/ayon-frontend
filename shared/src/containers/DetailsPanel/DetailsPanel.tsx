@@ -46,6 +46,9 @@ import { useDetailsPanelTabSlot } from './hooks/useDetailsPanelTabSlot'
 import { PanelTabSearch } from '@shared/components/PanelTabs'
 import { TabbedPanel, type TabbedPanelTab } from '@shared/components/TabbedPanel'
 
+// a preview's tasks or versions: the latest few, the whole preview scrolls
+const PREVIEW_LIST_MAX = 10
+
 type User = { avatarUrl: string; name: string; fullName?: string }
 
 export type DetailsPanelProps = {
@@ -669,6 +672,7 @@ DetailsPanelProps) => {
                 folders={entityDetailsData}
                 projectInfo={firstProjectInfo}
                 users={projectUsers}
+                max={PREVIEW_LIST_MAX}
                 onOpen={onOpenEntity}
               />
             ),
@@ -683,6 +687,7 @@ DetailsPanelProps) => {
                 entity={entityDetailsData.length === 1 ? firstEntityData : undefined}
                 projectInfo={firstProjectInfo}
                 users={projectUsers}
+                max={PREVIEW_LIST_MAX}
                 onOpen={onOpenEntity}
               />
             ),

@@ -28,12 +28,18 @@ export const Panel = styled(ARCPanel)`
     }
   }
 
+  /* a preview scrolls as a whole, its list too: a list of its own would get too small to use */
   &.preview {
     box-shadow: none;
     border-radius: 8px;
     z-index: auto;
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
     background-color: var(--md-sys-color-surface-container-low);
+
+    & > * {
+      flex-shrink: 0;
+    }
   }
 
   /* the tools cover the end of a path that does not fit, out to the panel's edge on the right */
@@ -58,8 +64,6 @@ export const PreviewPath = styled.div`
 `
 
 export const PreviewSection = styled.section`
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--md-sys-color-outline-variant);
@@ -77,7 +81,6 @@ export const PreviewSection = styled.section`
   }
 
   & > :last-child {
-    flex: 1;
-    min-height: 0;
+    overflow: visible;
   }
 `

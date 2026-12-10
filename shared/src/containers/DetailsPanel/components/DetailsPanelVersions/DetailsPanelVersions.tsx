@@ -11,6 +11,7 @@ import { Thumbnail } from '@shared/components/Thumbnail'
 import { useDetailsPanelContext } from '@shared/context'
 
 import * as Styled from '../DetailsPanelTasks/DetailsPanelTasks.styled'
+import { MoreCount } from '../DetailsPanelTasks/DetailsPanelTasks'
 
 type User = { avatarUrl?: string; name: string; fullName?: string }
 
@@ -20,6 +21,8 @@ interface DetailsPanelVersionsProps {
   entity?: DetailsPanelEntityData
   projectInfo?: Partial<ProjectModel>
   users?: User[]
+  /** shows this many at most, and how many more there are */
+  max?: number
   /** opens an entity instead of the slide-out (a preview's host) */
   onOpen?: (entity: {
     entityType: 'task' | 'version'
@@ -37,6 +40,7 @@ export const DetailsPanelVersions = ({
   entity,
   projectInfo,
   users = [],
+  max,
   onOpen,
 }: DetailsPanelVersionsProps) => {
   const { openSlideOut } = useDetailsPanelContext()
@@ -75,7 +79,7 @@ export const DetailsPanelVersions = ({
 
   return (
     <Styled.List className={clsx('with-thumbnail', { loading: isFetching })}>
-      {versions.map((version) => {
+      {versions.slice(0, max).map((version) => {
         const status = statuses.get(version.status)
         const author = version.author
           ? usersByName.get(version.author) ?? {
@@ -113,6 +117,7 @@ export const DetailsPanelVersions = ({
                   users={[author]}
                   size={20}
                   data-tooltip={author.fullName || author.name}
+                  data-tooltip-delay={0}
                 />
               )}
             </span>
@@ -122,6 +127,7 @@ export const DetailsPanelVersions = ({
                 size="short"
                 invert
                 data-tooltip={status.name}
+                data-tooltip-delay={0}
                 className="status"
               />
             ) : (
@@ -130,6 +136,7 @@ export const DetailsPanelVersions = ({
           </Styled.Row>
         )
       })}
+      <MoreCount count={versions.length - (max ?? versions.length)} noun="version" />
     </Styled.List>
   )
 }
