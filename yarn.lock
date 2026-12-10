@@ -2909,10 +2909,10 @@
     react-toastify "^9.0.3"
     sass "1.99.0"
 
-"@ynput/ayon-react-components@^1.33.1":
-  version "1.33.1"
-  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.33.1.tgz#445f2cf24c5ae8d500b68f70f8424ed761db6dd1"
-  integrity sha512-qseaNk1SWFdOh3N0/UGawYBAzk0xlvWgfdXGdqJA9/LUgh/m+z7U7GtjSMLyQxFnRZCJHP2s+Wm5gmogA/ibTA==
+"@ynput/ayon-react-components@^1.36.0":
+  version "1.36.0"
+  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.36.0.tgz#f89f15acd67b032de1d3182d6831750128dd463d"
+  integrity sha512-OL7faLM3LK5vDrQGbDGvN7WTT1U+NtpiWXBF7HhkFbeRBQQtwvWZggc6Y2JEMfe+YVXWAXsD/dY0pCz+QVmEZw==
   dependencies:
     clsx "^2.1.1"
     match-sorter "^8.2.0"
