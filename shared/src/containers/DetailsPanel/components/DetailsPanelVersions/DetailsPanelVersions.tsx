@@ -66,6 +66,15 @@ export const DetailsPanelVersions = ({
     [data, entityType, entity],
   )
 
+  // the newest, and the shown version where it is older than those
+  const shown = useMemo(() => {
+    if (max === undefined || versions.length <= max) return versions
+    const current = versions.findIndex((version) => version.id === entity?.id)
+    return current < max
+      ? versions.slice(0, max)
+      : [...versions.slice(0, max - 1), versions[current]]
+  }, [versions, max, entity])
+
   const statuses = useMemo(
     () => new Map((projectInfo?.statuses ?? []).map((status) => [status.name, status])),
     [projectInfo],
@@ -79,7 +88,7 @@ export const DetailsPanelVersions = ({
 
   return (
     <Styled.List className={clsx('with-thumbnail', { loading: isFetching })}>
-      {versions.slice(0, max).map((version) => {
+      {shown.map((version) => {
         const status = statuses.get(version.status)
         const author = version.author
           ? usersByName.get(version.author) ?? {
@@ -136,7 +145,7 @@ export const DetailsPanelVersions = ({
           </Styled.Row>
         )
       })}
-      <MoreCount count={versions.length - (max ?? versions.length)} noun="version" />
+      <MoreCount count={versions.length - shown.length} noun="version" />
     </Styled.List>
   )
 }
