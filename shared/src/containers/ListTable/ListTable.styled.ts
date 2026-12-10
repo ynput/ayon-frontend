@@ -141,6 +141,23 @@ export const TDInner = styled.div`
   min-width: 0;
 `
 
+export const RowDragHandle = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: var(--md-sys-color-outline);
+  border-radius: var(--border-radius-m);
+  touch-action: none;
+
+  &:hover {
+    color: var(--md-sys-color-on-surface);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+  }
+`
+
 export const PlaceholderRowContent = styled.div`
   display: flex;
   align-items: center;

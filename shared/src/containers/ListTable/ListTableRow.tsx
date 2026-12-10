@@ -1,5 +1,6 @@
-import React from 'react'
+import React, { createContext, useContext } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
+import { Icon } from '@ynput/ayon-react-components'
 import { CSS } from '@dnd-kit/utilities'
 import { Row, RowData } from '@tanstack/react-table'
 import clsx from 'clsx'
@@ -20,6 +21,38 @@ import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
 
 const isPlaceholderRowValue = (value: unknown): value is { __listTablePlaceholder: true } =>
   !!value && typeof value === 'object' && '__listTablePlaceholder' in (value as object)
+
+// --- Row drag handle ---
+
+type RowDrag = Pick<
+  ReturnType<typeof useSortable>,
+  'attributes' | 'listeners' | 'setActivatorNodeRef'
+>
+const RowDragContext = createContext<RowDrag | null>(null)
+
+/** Put in a cell to let the row be dragged by it (onReorderRows). Only the handle starts a drag,
+ * so a click anywhere else on the row still selects it. */
+export const ListTableRowDragHandle = () => {
+  const drag = useContext(RowDragContext)
+  // the drag overlay renders the cells outside a row: show the icon only
+  if (!drag)
+    return (
+      <Styled.RowDragHandle aria-hidden>
+        <Icon icon="drag_indicator" />
+      </Styled.RowDragHandle>
+    )
+  return (
+    <Styled.RowDragHandle
+      ref={drag.setActivatorNodeRef}
+      {...drag.attributes}
+      {...drag.listeners}
+      aria-label="Drag to reorder"
+      data-tooltip="Drag to reorder"
+    >
+      <Icon icon="drag_indicator" />
+    </Styled.RowDragHandle>
+  )
+}
 
 // --- DraggableRow (regular data row) ---
 
@@ -70,7 +103,15 @@ function DraggableRowInner<TData extends RowData>({
 }: DraggableRowProps<TData>) {
   const isGroupRow = isCustomGroupRowValue(row.original)
   const isPlaceholderRow = isPlaceholderRowValue(row.original)
-  const { transform, transition, setNodeRef, isDragging } = useSortable({
+  const {
+    transform,
+    transition,
+    setNodeRef,
+    isDragging,
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+  } = useSortable({
     id: row.id,
     disabled: isGroupRow || isPlaceholderRow,
   })
@@ -128,15 +169,17 @@ function DraggableRowInner<TData extends RowData>({
         'placeholder-row': isPlaceholderRow,
       })}
     >
-      <RowCells
-        row={row}
-        cellWrapper={cellWrapper}
-        columnAttributeData={columnAttributeData}
-        dataTypeWidgets={dataTypeWidgets}
-        editingState={editingState}
-        callbacks={callbacks}
-        editable={editable}
-      />
+      <RowDragContext.Provider value={{ attributes, listeners, setActivatorNodeRef }}>
+        <RowCells
+          row={row}
+          cellWrapper={cellWrapper}
+          columnAttributeData={columnAttributeData}
+          dataTypeWidgets={dataTypeWidgets}
+          editingState={editingState}
+          callbacks={callbacks}
+          editable={editable}
+        />
+      </RowDragContext.Provider>
     </Styled.TR>
   )
 }
