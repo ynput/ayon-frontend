@@ -60,7 +60,10 @@ project" on Home is a plain button (review, 2026-12-03).
   2026-12-07), so they don't jump into place; it doesn't wait when nothing will arrange it (no
   licence known in this browser, no module, the module failed to load) nor longer than 4s.
   The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
-  nothing of how an arrangement is stored or chosen.
+  nothing of how an arrangement is stored or chosen. While it is edited the page fades and greys
+  behind the editing panel (`#root.nav-editing`, set by `NavArrangementHost`; Milan, 2026-12-10):
+  all of `.app-page` but its tab row, with opacity and a grayscale filter, so the sidebar and the
+  top bar it changes stand out. The page stays usable (views pin from the tab row's views menu).
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
   in a project, or at Home a My projects view or a view of a page an addon adds there with a
   `viewType` (Plan, Resources, Time, Reports; Milan, 2026-12-10) (`PinPage`: AYON's pages in
@@ -72,7 +75,11 @@ project" on Home is a plain button (review, 2026-12-03).
   Project pins never show at Home, nor Home's in a project (`visiblePins`).
   `usePinnedViews` shows the arrangement's pins the user can read and reports how a change went;
   `pinsFrom` says whether a page's view type pins, so the page runs on `?view=` only then.
-  `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
+  `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. A pin change resolves
+  `false` when it wasn't made: outside editing the module may ask to edit the arrangement first
+  (Milan, 2026-12-10: a layout changes only while it is edited), so there the pin buttons and the
+  tab menu's Unpin say so (`CUSTOMIZE_HINT`, "customize layout"), and Unpin leaves the open tab
+  only once it is made. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
   `usePinnedViewSettings`): it never selects the view or writes the working view; changes
   are a draft per view in session storage (`pinned-view-drafts`, the dot on the tab) until Save
   changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click). The

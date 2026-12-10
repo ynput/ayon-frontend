@@ -184,6 +184,14 @@ strong {
     }
   }
 
+  // while the navigation is edited: the page fades and greys behind the editing panel, its tab row
+  // stays (it is edited too). Still usable: views pin from the tab row's views menu
+  &.nav-editing .app-page > :not(nav.secondary) {
+    opacity: 0.45;
+    filter: grayscale(1);
+    transition: opacity 0.2s, filter 0.2s;
+  }
+
   // not positioned: full-window pages (a review session) still cover the top bar and sidebar
   .app-page {
     flex: 1;

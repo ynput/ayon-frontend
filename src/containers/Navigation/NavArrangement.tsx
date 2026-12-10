@@ -58,7 +58,11 @@ export interface NavArrangementEdit {
   movePromoted: (id: string, overId: string) => void
 }
 
-/** The saved views pinned as tabs, and changing them. Each change says when it failed. */
+/**
+ * The saved views pinned as tabs, and changing them. Each change says when it failed, and resolves
+ * `false` when it wasn't made: outside editing the module may ask to edit the arrangement first,
+ * and the user may decline.
+ */
 export interface NavPins {
   /** in pin order; a project view's pin shows in its project only */
   list: PinnedView[]
@@ -203,6 +207,15 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   })
 
   const [state, setState] = useState<NavArrangementState | null>(null)
+  // while it is edited the page fades behind the editing panel (#root.nav-editing), so what the
+  // edit changes stands out: the sidebar and the top bar with the page's tabs (Milan, 2026-12-10)
+  const editing = !!state?.edit
+  useEffect(() => {
+    if (!editing) return
+    const root = document.getElementById('root')
+    root?.classList.add('nav-editing')
+    return () => root?.classList.remove('nav-editing')
+  }, [editing])
   const context = projectName ? 'project' : 'studio'
   const [look, setLook] = useState(readLook)
   useEffect(() => {

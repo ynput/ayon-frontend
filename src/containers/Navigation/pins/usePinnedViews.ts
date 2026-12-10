@@ -38,13 +38,15 @@ const useViewLists = (viewTypes: string[], projectName?: string) => {
   )
 }
 
+/** outside editing, the arrangement asks to customize the layout before a pin changes */
+export const CUSTOMIZE_HINT = 'customize layout'
 /**
  * The saved views pinned as tabs in a project, or at Home without one (the arrangement's:
  * `NavArrangement`), the ones the user can read, and changing them. `pages` are the context's
  * pages whose views pin: AYON's, and at Home the addon pages with a view type.
  */
 export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
-  const { pins } = useNavArrangement()
+  const { pins, edit } = useNavArrangement()
   const enabled = !!pins
   const list = useMemo(() => pins?.list ?? [], [pins?.list])
   const viewTypes = useMemo(() => pages.map((page) => page.viewType), [pages])
@@ -62,10 +64,12 @@ export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
     [enabled, list, readable, pages, projectName],
   )
 
-  // what the user does from a button or menu: a failure says so instead of failing silently
+  // what the user does from a button or menu: a failure says so instead of failing silently, and
+  // resolves false as a declined change does
   const report = (action: Promise<unknown>) =>
     action.catch((error) => {
       toast.error(`Couldn't change your pinned tabs: ${getRequestErrorString(error)}`)
+      return false
     })
 
   // the pin buttons wait for the arrangement: a pin made before it loads would be made on nothing
@@ -76,10 +80,12 @@ export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
             viewTypes,
             isPinned: (viewId: string) => pins.list.some((pin) => pin.id === viewId),
             togglePin: (view) => void report(pins.toggle(view, projectName)),
+            // outside editing, a pin is made by customizing the layout (the arrangement asks)
+            hint: edit ? undefined : CUSTOMIZE_HINT,
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pins, projectName, viewTypes],
+    [pins, projectName, viewTypes, !!edit],
   )
 
   return {
@@ -89,6 +95,8 @@ export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
     visible,
     /** for the views menu's pin buttons */
     viewPins,
+    /** how a pin change happens outside editing, for its buttons */
+    hint: edit ? undefined : CUSTOMIZE_HINT,
     unpin: (id: string) => (pins ? report(pins.unpin(id)) : Promise.resolve()),
     // Save as new reports its own failure
     repoint: (id: string, view: PinnedView) => (pins ? pins.repoint(id, view) : Promise.resolve()),

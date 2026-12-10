@@ -18,7 +18,7 @@ export interface ViewItem {
   onSave?: (e: React.MouseEvent<HTMLButtonElement>, viewId: string) => void // saves the view settings from selected view
   onResetView?: (e: React.MouseEvent<HTMLButtonElement>) => void // resets working view
   /** a saved view that can be pinned as a tab */
-  pin?: { pinned: boolean; onToggle: () => void }
+  pin?: { pinned: boolean; onToggle: () => void; hint?: string }
   onClick?: (e: React.MouseEvent<HTMLLIElement>) => void
 }
 
@@ -102,7 +102,9 @@ export const ViewItem = forwardRef<HTMLLIElement, ViewMenuItemProps>(
               e.stopPropagation()
               pin.onToggle()
             }}
-            data-tooltip={pin.pinned ? 'Unpin tab' : 'Pin as tab'}
+            data-tooltip={`${pin.pinned ? 'Unpin tab' : 'Pin as tab'}${
+              pin.hint ? ` (${pin.hint})` : ''
+            }`}
             aria-label={pin.pinned ? 'Unpin tab' : 'Pin as tab'}
           />
         )}

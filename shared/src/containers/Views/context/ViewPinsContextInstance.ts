@@ -17,6 +17,8 @@ export interface ViewPins {
   viewTypes: string[]
   isPinned: (viewId: string) => boolean
   togglePin: (view: PinnableView) => void
+  /** how pinning happens, after the pin button's tooltip (e.g. "customize layout") */
+  hint?: string
 }
 
 const ViewPinsContext = createContext<ViewPins | null>(null)

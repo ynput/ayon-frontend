@@ -143,8 +143,11 @@ interface PinnedTabMenuProps {
   openViewId?: string | null
   target: PinnedTabMenuTarget | null
   onClose: () => void
+  /** resolves false when it wasn't made (declined) */
   unpin: (id: string) => Promise<unknown>
   repoint: (id: string, view: PinnedView) => Promise<unknown>
+  /** how unpinning happens, after its label (outside editing) */
+  hint?: string
 }
 
 export const PinnedTabMenu = ({
@@ -155,6 +158,7 @@ export const PinnedTabMenu = ({
   onClose,
   unpin,
   repoint,
+  hint,
 }: PinnedTabMenuProps) => {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
@@ -283,13 +287,13 @@ export const PinnedTabMenu = ({
         { id: 'divider' },
         {
           id: 'unpin',
-          label: 'Unpin',
+          label: hint ? `Unpin (${hint})` : 'Unpin',
           icon: 'keep_off',
-          onClick: () => {
-            unpin(pin.id)
-            // the open tab is gone: back to the page with its own view
-            if (isOpen) goTo(pinPagePath(projectName, module))
-          },
+          onClick: () =>
+            void unpin(pin.id).then((made) => {
+              // the open tab is gone: back to the page with its own view
+              if (made !== false && isOpen) goTo(pinPagePath(projectName, module))
+            }),
         },
       ]
 
@@ -431,6 +435,7 @@ export const usePinnedTabRow = ({
       onClose={() => setTarget(null)}
       unpin={pinnedViews.unpin}
       repoint={pinnedViews.repoint}
+      hint={pinnedViews.hint}
     />
   )
 
