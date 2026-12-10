@@ -1,4 +1,4 @@
-import type { EntityGroup } from '@shared/api'
+import type { EntityGroup, OperationResponseModel } from '@shared/api'
 import type { FieldStats } from '@shared/api'
 import type { OnSyncDataCallback } from '@shared/context'
 import type { FolderNodeMap, TaskNodeMap, TasksByFolderMap } from './table'
@@ -58,6 +58,13 @@ export interface ProjectOverviewContextType {
 
   // Grouping data
   taskGroups: EntityGroup[]
+
+  // new folders and tasks: scrolled to, highlighted and shown whatever the filters
+  onEntitiesCreated?: (ops: OperationResponseModel[], stayOpen: boolean) => void
+  highlightedRows?: Map<string, number>
+  scrollToRowId?: string | null
+  rowsToSelect?: string[] // selected once scrolled to, which shows them in the details panel
+  onScrolledToRow?: () => void
 
   // Query Filters - separate filters for tasks and folders
   taskFilters: QueryFilterParams

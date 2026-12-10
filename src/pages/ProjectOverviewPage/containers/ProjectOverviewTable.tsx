@@ -6,8 +6,11 @@ import { Section } from '@ynput/ayon-react-components'
 // Components
 import {
   useProjectTableContext,
+  useSelectionCellsContext,
   ProjectTreeTable,
   useAddonTableColumns,
+  getCellId,
+  ROW_SELECTION_COLUMN_ID,
 } from '@shared/containers/ProjectTreeTable'
 import type { MainBreakdownFields } from '@shared/containers/ProjectTreeTable'
 import { useOptionalNewEntityContext } from '@shared/containers/NewEntity'
@@ -43,7 +46,26 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
     taskStatsLoading,
     folderStatsError,
     taskStatsError,
+    highlightedRows,
+    scrollToRowId,
+    rowsToSelect,
+    onScrolledToRow,
   } = useProjectOverviewContext()
+  const { setSelectedCells, setFocusedCellId } = useSelectionCellsContext()
+
+  // new rows are selected once they are in the table: selecting a row that is not there yet (a new
+  // task still loading) would be dropped from the selection
+  const handleScrolledToRow = useCallback(() => {
+    if (rowsToSelect?.length) {
+      setSelectedCells(
+        new Set(
+          rowsToSelect.flatMap((id) => [getCellId(id, 'name'), getCellId(id, ROW_SELECTION_COLUMN_ID)]),
+        ),
+      )
+      setFocusedCellId(getCellId(rowsToSelect[0], 'name'))
+    }
+    onScrolledToRow?.()
+  }, [rowsToSelect, onScrolledToRow, setSelectedCells, setFocusedCellId])
   // the heavy lifting is done in ProjectTableContext and is where the data is fetched
   const { showHierarchy, isFlatFolderView, isLoading, fetchNextPage } = useProjectTableContext()
   // absent outside the project page (an addon's EntityTable)
@@ -100,6 +122,9 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
           fieldStatsError={folderStatsError || taskStatsError}
           mainBreakdownFields={MAIN_BREAKDOWN_FIELDS}
           onVisibleRowsChange={setVisibleEntityIds}
+          highlightedRows={highlightedRows}
+          scrollToRowId={scrollToRowId}
+          onScrolledToRow={handleScrolledToRow}
           extraColumns={addonColumns}
           excludedColumns={excludedColumns}
         />
