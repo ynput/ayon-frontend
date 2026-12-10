@@ -138,6 +138,9 @@ import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
 import { AddonColumnDataScope } from './addonColumns/AddonColumns'
+import { isTaskColumnId } from './taskColumns/taskColumnsHelpers'
+import { TASK_COLUMN_SUMMARY_CALC, TaskColumnSummary } from './taskColumns/TaskColumnSummary'
+import { DEFAULT_ROW_SCOPE, scopeHasRows } from './types/summaryTypes'
 import { AddonCellShortcuts } from './addonShortcuts/AddonCellShortcuts'
 import {
   useAddonColumnMenuItems,
@@ -161,6 +164,8 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
     // a column an addon contributes (tableColumn slot)
     addonColumn?: AddonColumnMeta
+    // a task column: its task type, shown in the header
+    taskColumn?: { name: string; icon?: string; color?: string }
   }
   interface TableMeta<TData extends RowData> {
     options?: BuiltInFieldOptions
@@ -841,7 +846,7 @@ export const ProjectTreeTable = ({
   // const showSummaryPowerFeature = !isLicenseLoading && !powerLicense
 
   // Calculate dynamic row height based on user setting from Customize panel
-  const { getRowHeight, defaultRowHeight } = useDynamicRowHeight()
+  const { getRowHeight, defaultRowHeight, rowHeightsKey } = useDynamicRowHeight()
 
   const attribByField = useMemo(() => {
     return resolvedAttribFields.reduce((acc: Record<string, EnumItem[]>, attrib) => {
@@ -1001,6 +1006,7 @@ export const ProjectTreeTable = ({
               isGrouping={isGrouping}
               getRowHeight={getRowHeight}
               defaultRowHeight={defaultRowHeight}
+              rowHeightsKey={rowHeightsKey}
               onResetView={onResetView}
               contextMenuItems={propsContextMenuItems}
               onVisibleRowsChange={onVisibleRowsChange}
@@ -1019,27 +1025,53 @@ export const ProjectTreeTable = ({
                 error={fieldStatsError}
                 // Free-user upsell hidden for now; keep for later:
                 // onClick={showSummaryPowerFeature ? () => setPowerpackDialog('columnSummaries') : undefined}
-                renderCellContent={(columnId) => (
-                  <RemoteSummaryCellContent
-                    columnId={columnId}
-                    attribs={resolvedAttribFields}
-                    fieldStats={fieldStats}
-                    groupFieldStats={groupFieldStats}
-                    calc={columnSummaries[columnId]}
-                    onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
-                    format={columnSummaryFormats[columnId]}
-                    onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
-                    scope={columnSummaryScopes[columnId]}
-                    onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
-                    hiddenItems={columnSummaryHidden[columnId]}
-                    onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
-                    mainCountLabels={mainCountLabels}
-                    fieldOptions={summaryFieldOptions}
-                    parentScopeApplicable={parentScopeApplicable}
-                    selectedCount={selectedRowCount}
-                    mainBreakdownFields={mainBreakdownFields}
-                  />
-                )}
+                renderCellContent={(columnId) => {
+                  const summary = (overrides?: Partial<SummaryCellContentProps>) => (
+                    <RemoteSummaryCellContent
+                      columnId={columnId}
+                      attribs={resolvedAttribFields}
+                      fieldStats={fieldStats}
+                      groupFieldStats={groupFieldStats}
+                      calc={columnSummaries[columnId]}
+                      onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
+                      format={columnSummaryFormats[columnId]}
+                      onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
+                      scope={columnSummaryScopes[columnId]}
+                      onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
+                      hiddenItems={columnSummaryHidden[columnId]}
+                      onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
+                      mainCountLabels={mainCountLabels}
+                      fieldOptions={summaryFieldOptions}
+                      parentScopeApplicable={parentScopeApplicable}
+                      selectedCount={selectedRowCount}
+                      mainBreakdownFields={mainBreakdownFields}
+                      {...overrides}
+                    />
+                  )
+                  const taskType = table.getColumn(columnId)?.columnDef.meta?.taskColumn
+                  if (!taskType) return summary()
+                  // A task column sums up its tasks' statuses: the status column's summary, on
+                  // the column's tasks only, shown until its Tasks toggle is switched off. Its
+                  // settings are kept under the column's own id.
+                  const calc = columnSummaries[columnId] ?? TASK_COLUMN_SUMMARY_CALC
+                  const scope = columnSummaryScopes[columnId] ?? DEFAULT_ROW_SCOPE
+                  return (
+                    <TaskColumnSummary
+                      taskType={taskType.name}
+                      enabled={calc !== 'none' && scopeHasRows(scope)}
+                    >
+                      {(stats) =>
+                        summary({
+                          columnId: 'status',
+                          calc,
+                          fieldStats: stats,
+                          groupFieldStats: undefined,
+                          parentScopeApplicable: false,
+                        })
+                      }
+                    </TaskColumnSummary>
+                  )
+                }}
                 // Power feature cell for community users (hidden for now), shows a bolt hint in the name column:
                 // renderCellContent={(columnId) =>
                 //   showSummaryPowerFeature && columnId === 'name' ? (
@@ -1327,7 +1359,14 @@ const TableHeadLabel = ({ header }: { header: Header<TableRow, unknown> }) => {
     return <Icon icon={getColumnIcon(column.id)} data-tooltip={label} />
   }
 
-  return <Styled.HeaderLabel onMouseOver={showLabelIfTruncated}>{label}</Styled.HeaderLabel>
+  const taskColumn = column.columnDef.meta?.taskColumn
+
+  return (
+    <>
+      {taskColumn?.icon && <Icon icon={taskColumn.icon} style={{ color: taskColumn.color }} />}
+      <Styled.HeaderLabel onMouseOver={showLabelIfTruncated}>{label}</Styled.HeaderLabel>
+    </>
+  )
 }
 
 interface TableHeadCellProps {
@@ -1416,6 +1455,9 @@ const TableHeadCell = ({
     return {}
   }
 
+  // a task column's header carries its task type's colour
+  const taskColumnColor = column.columnDef.meta?.taskColumn?.color
+
   // Prevent drag when clicking action buttons
   const preventDragFromActions = {
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
@@ -1434,12 +1476,14 @@ const TableHeadCell = ({
         resizing: column.getIsResizing(),
         dragging: isDragging,
         draggable: isDraggable,
+        'task-column': !!taskColumnColor,
       })}
       key={header.id}
       style={{
         ...getCommonPinningStyles(column),
         width: getColumnWidth(column.id),
         ...getDragStyle(),
+        ...(taskColumnColor && ({ '--task-type-color': taskColumnColor } as CSSProperties)),
       }}
     >
       {header.isPlaceholder ? null : (
@@ -1539,6 +1583,7 @@ interface TableBodyProps {
   isGrouping: boolean
   getRowHeight: (row: TableRow) => number
   defaultRowHeight: number
+  rowHeightsKey: string
   onResetView?: () => void
   contextMenuItems?: ContextMenuItemConstructors
   onVisibleRowsChange?: (entityIds: string[]) => void
@@ -1565,6 +1610,7 @@ const TableBody = ({
   isGrouping,
   getRowHeight,
   defaultRowHeight,
+  rowHeightsKey,
   onResetView,
   contextMenuItems,
   onVisibleRowsChange,
@@ -1614,6 +1660,12 @@ const TableBody = ({
         : undefined,
     overscan: 5,
   })
+
+  // rows measured before all heights changed (e.g. every row made tall) keep their old height
+  // until they are on screen again, which leaves the offsets and the total wrong meanwhile
+  useEffect(() => {
+    rowVirtualizer.measure()
+  }, [rowHeightsKey, rowVirtualizer])
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
@@ -2084,8 +2136,9 @@ const TD = ({
 
         const target = e.target as HTMLElement
 
-        // check we are not clicking on expander
-        if (target.closest('.expander')) return
+        // check we are not clicking on expander (the row's button: a task card's status label
+        // carries the same class)
+        if (target.closest('button.expander')) return
 
         // check we are not clicking in a dropdown, or in anything the cell opened in a portal
         // (e.g. a dropdown's search box), which would lose its focus to the cell
@@ -2112,7 +2165,7 @@ const TD = ({
 
           // name column: select row to open details panel
           // comments column: same — comments are read and written in the details panel feed
-          if (['name', 'comments'].includes(cell.column.id) && !target.closest('.expander')) {
+          if (['name', 'comments'].includes(cell.column.id) && !target.closest('button.expander')) {
             // all ProjectTreeTable pages render their details panel under the 'overview' scope
             if (cell.column.id === 'comments') setDetailsPanelTabForScope('overview', 'feed')
             const rowSelectionCellId = getCellId(cell.row.id, ROW_SELECTION_COLUMN_ID)
@@ -2170,6 +2223,19 @@ const TD = ({
             focusCell(cellId)
           }
           setEditingCellId(cellId)
+          return
+        }
+
+        // a press on a picker of a selected task card keeps the selection: the edit goes to the
+        // tasks of every selected task cell
+        if (
+          isTaskColumnId(cell.column.id) &&
+          target.closest('.tag.editable') &&
+          isCellSelected(cellId) &&
+          !e.shiftKey &&
+          !e.metaKey &&
+          !e.ctrlKey
+        ) {
           return
         }
 

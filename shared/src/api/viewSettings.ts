@@ -20,6 +20,11 @@ export type ColumnItemModel = {
 
 export type OverviewSettings = {
   showHierarchy?: boolean
+  // every folder row is tall, showing thumbnails in its task columns
+  expandRows?: boolean
+  // a shown task column is left out while the rows in scope (selection, filter, search) have no
+  // task of its type
+  dynamicTaskColumns?: boolean
   rowHeight?: number
   groupBy?: string
   groupSortByDesc?: boolean

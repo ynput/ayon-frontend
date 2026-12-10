@@ -9,6 +9,7 @@ import {
   useSelectionCellsContext,
   ProjectTreeTable,
   useAddonTableColumns,
+  useTaskColumns,
   getCellId,
   ROW_SELECTION_COLUMN_ID,
 } from '@shared/containers/ProjectTreeTable'
@@ -73,6 +74,16 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
   // columns addons contribute (tableColumn slot)
   const { columns: addonColumns, settingsColumns: addonSettingsColumns } =
     useAddonTableColumns('overview')
+  // a column per task type, on folder rows (not where the rows are tasks)
+  const { columns: taskColumns, settingsColumns: taskSettingsColumns } = useTaskColumns(
+    showHierarchy || !!isFlatFolderView,
+  )
+  // a new array rebuilds the table's columns
+  const extraColumns = useMemo(() => [...taskColumns, ...addonColumns], [taskColumns, addonColumns])
+  const addColumnItems = useMemo(
+    () => [...taskSettingsColumns, ...addonSettingsColumns],
+    [taskSettingsColumns, addonSettingsColumns],
+  )
 
   const scope = `overview-${projectName}`
 
@@ -125,10 +136,10 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
           highlightedRows={highlightedRows}
           scrollToRowId={scrollToRowId}
           onScrolledToRow={handleScrolledToRow}
-          extraColumns={addonColumns}
+          extraColumns={extraColumns}
           excludedColumns={excludedColumns}
         />
-        <AddColumnButton extraColumns={addonSettingsColumns} hiddenColumns={excludedColumns} />
+        <AddColumnButton extraColumns={addColumnItems} hiddenColumns={excludedColumns} />
       </TableWrapper>
     </Section>
   )

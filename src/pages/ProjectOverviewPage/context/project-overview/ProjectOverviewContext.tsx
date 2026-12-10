@@ -537,6 +537,7 @@ export const ProjectOverviewProvider = ({
         taskStatsLoading,
         folderStatsError,
         taskStatsError,
+        taskStatsArgs,
         taskGroups,
         // new folders and tasks: scrolled to, highlighted and shown whatever the filters
         onEntitiesCreated: newEntities.onEntitiesCreated,
