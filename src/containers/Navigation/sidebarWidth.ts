@@ -34,6 +34,13 @@ export const stepSidebarWidth = (width: number, direction: 1 | -1): number => {
 
 export const isIconsOnly = (width: number): boolean => width < LABELS_MIN_WIDTH
 
+/**
+ * How long the pointer rests on a sidebar entry before its tooltip shows (ms): icons only, the
+ * tooltip is its name, so almost at once (review, 2026-12-07); with names, AYON's usual delay.
+ */
+export const sidebarTooltipDelay = (iconsOnly: boolean): number | undefined =>
+  iconsOnly ? 100 : undefined
+
 /** The width this browser remembers, else AYON's. */
 export const readSidebarWidth = (): number => {
   try {

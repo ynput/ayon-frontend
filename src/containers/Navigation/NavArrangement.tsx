@@ -87,6 +87,11 @@ export interface NavArrangementState {
   id?: string
   /** everything that decides it has answered: before, a change isn't a switch */
   ready: boolean
+  /**
+   * the first arrangement is still coming (set by the host): the sidebar waits with its items, so
+   * they don't jump into place when it arrives
+   */
+  pending?: boolean
   /** starts editing it; missing while that can't start */
   customize?: () => void
   /** while it is edited */
@@ -167,6 +172,9 @@ const keepLook = (look: Look) => {
 
 const NoModule: FC<NavArrangementProviderProps> = () => null
 
+// the longest the sidebar waits for the first arrangement before showing AYON's (ms)
+const FIRST_ARRANGEMENT_WAIT = 4000
+
 /**
  * Hands the navigation the arrangement from the addon's module, when there is one: in the app
  * shell, around the top bar, the sidebar and the pages. The module renders its own controls (an
@@ -177,13 +185,13 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   const projectName = projectFromPath(pathname)
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
-  const { powerLicense, storedLicense } = usePowerpack()
+  const { powerLicense, storedLicense, isLoading: isLoadingLicense } = usePowerpack()
   const { modules, isLoading: isLoadingModules } = useRemoteModules()
   const provided = modules.some(
     (addon) =>
       addon.addonName === 'powerpack' && addon.modules.views?.includes('NavigationLayouts'),
   )
-  const [Module] = useLoadModule({
+  const [Module, { isLoading: isLoadingModule, isLoaded: moduleLoaded }] = useLoadModule({
     addon: 'powerpack',
     remote: 'views',
     module: 'NavigationLayouts',
@@ -204,12 +212,36 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   }, [state, context])
 
   // while the module may still come: as the last arrangement looked
-  const expected = (powerLicense || !!storedLicense) && (isLoadingModules || provided)
-  const value = useMemo<NavArrangementState>(
-    () =>
-      state ?? (expected ? { layout: { tint: look.tint?.[context] }, ready: false } : UNARRANGED),
-    [state, expected, look, context],
-  )
+  const licensed = powerLicense || (isLoadingLicense && !!storedLicense)
+  const expected = licensed && (isLoadingModules || provided)
+
+  // The sidebar shows its items once the first arrangement is there (review, 2026-12-07), or
+  // when none will come: no licence or module after all, the module failed to load, or it took
+  // too long. Only the first: later ones (another project) don't hide the items again.
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWaited(true), FIRST_ARRANGEMENT_WAIT)
+    return () => window.clearTimeout(timer)
+  }, [])
+  // a load that started and ended without the module (right after the licence check the loader
+  // reports neither loading nor loaded for a moment: that isn't a failure)
+  const [triedModule, setTriedModule] = useState(false)
+  useEffect(() => {
+    if (powerLicense && isLoadingModule) setTriedModule(true)
+  }, [powerLicense, isLoadingModule])
+  const failed = triedModule && !isLoadingModule && !moduleLoaded
+  const arrived = !!state?.ready || !expected || failed || waited
+  const [shown, setShown] = useState(arrived)
+  useEffect(() => {
+    if (arrived) setShown(true)
+  }, [arrived])
+  const pending = !shown && !arrived
+
+  const value = useMemo<NavArrangementState>(() => {
+    const current =
+      state ?? (expected ? { layout: { tint: look.tint?.[context] }, ready: false } : UNARRANGED)
+    return pending ? { ...current, pending } : current
+  }, [state, expected, look, context, pending])
 
   return (
     <NavArrangementContext.Provider value={value}>

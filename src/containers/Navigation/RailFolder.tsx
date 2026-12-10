@@ -102,6 +102,7 @@ const RailFolder = ({ entry, activeId, renderItem }: RailFolderProps) => {
           data-rail-folder-panel=""
           onClick={() => later(false, 0)}
         >
+          <Styled.FolderPanelTitle>{label}</Styled.FolderPanelTitle>
           {items.map(renderItem)}
         </Styled.FolderPanel>
       )}

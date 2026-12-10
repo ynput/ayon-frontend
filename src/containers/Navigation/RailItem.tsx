@@ -10,6 +10,8 @@ interface RailItemProps {
   isActive: boolean
   /** the smaller items of the admin area */
   compact?: boolean
+  /** before its tooltip shows (`sidebarTooltipDelay`); AYON's usual delay when not set */
+  tooltipDelay?: number
   /**
    * While the layout is edited: whether it hides the item (the eye), whether the item is gone from
    * the sidebar (dimmed: hidden, or all its tabs are), and hiding or showing it. `labels` say what
@@ -30,7 +32,7 @@ interface RailItemProps {
  * its tooltip says why, a bolt on its icon when a licence is missing; without a page (`to`) it is
  * no link, only focusable.
  */
-const RailItem = ({ item, to, isActive, compact, edit, ...data }: RailItemProps) => {
+const RailItem = ({ item, to, isActive, compact, tooltipDelay, edit, ...data }: RailItemProps) => {
   const content = (
     <>
       <Icon icon={item.icon} />
@@ -47,9 +49,8 @@ const RailItem = ({ item, to, isActive, compact, edit, ...data }: RailItemProps)
               ? `Show ${item.label}`
               : `Hide ${item.label}`
           }
-          data-tooltip={
-            edit.hidden ? edit.labels?.show ?? 'Show' : edit.labels?.hide ?? 'Hide'
-          }
+          data-tooltip={edit.hidden ? edit.labels?.show ?? 'Show' : edit.labels?.hide ?? 'Hide'}
+          data-tooltip-position="right"
           onClick={(e) => {
             // the eye sits inside the item's link
             e.preventDefault()
@@ -78,6 +79,7 @@ const RailItem = ({ item, to, isActive, compact, edit, ...data }: RailItemProps)
         data-rail-item={item.id}
         data-tooltip={item.disabled ?? item.label}
         data-tooltip-position="right"
+        data-tooltip-delay={tooltipDelay}
         {...item.tags}
         {...data}
       >
@@ -104,6 +106,7 @@ const RailItem = ({ item, to, isActive, compact, edit, ...data }: RailItemProps)
       data-rail-item={item.id}
       data-tooltip={item.disabled ?? item.label}
       data-tooltip-position="right"
+      data-tooltip-delay={tooltipDelay}
       {...item.tags}
       {...data}
     >

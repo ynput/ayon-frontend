@@ -489,7 +489,8 @@ export const FolderIcons = styled.span`
 // the group's items, beside the sidebar level with its tile (RailFolder places it)
 export const FolderPanel = styled.div`
   position: fixed;
-  z-index: 300;
+  /* over the page's own bars (addons stack theirs up to 1000), as a menu would be */
+  z-index: 1001;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -507,6 +508,18 @@ export const FolderPanel = styled.div`
     bottom: 0;
     right: 100%;
     width: 12px;
+  }
+`
+
+// icons only: the folder's name heads its items (the tile shows no name, nor a tooltip once open)
+export const FolderPanelTitle = styled(Label)`
+  display: none;
+  .icons-only & {
+    display: block;
+    max-width: 96px;
+    padding: 2px 4px;
+    text-align: center;
+    color: var(--md-sys-color-on-surface-variant);
   }
 `
 

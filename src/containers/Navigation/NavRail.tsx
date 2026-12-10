@@ -57,6 +57,7 @@ import {
   readSidebarWidth,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_WIDTH,
+  sidebarTooltipDelay,
   snapSidebarWidth,
   stepSidebarWidth,
 } from './sidebarWidth'
@@ -146,6 +147,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
   const { toggleMenuOpen } = useMenuContext()
   const railRef = useRef<HTMLDivElement>(null)
   const moreAnchorRef = useRef<HTMLSpanElement>(null)
+  const tooltipDelay = sidebarTooltipDelay(iconsOnly)
 
   // every item the user can open and the layout's dividers, where it puts them: the ones it hides
   // place too, so an item it doesn't mention lands in the same place whether they show or not
@@ -275,6 +277,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
         item={item}
         to={to}
         isActive={item.id === active?.id}
+        tooltipDelay={tooltipDelay}
         edit={
           editing
             ? {
@@ -309,6 +312,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
             type="button"
             aria-label="Remove divider"
             data-tooltip="Remove divider"
+            data-tooltip-position="right"
             onClick={() => edit?.removeDivider(rowIds, id)}
           >
             <Icon icon="close" />
@@ -335,6 +339,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
                 type="button"
                 aria-label="Remove folder"
                 data-tooltip="Remove the folder: its items back on the sidebar"
+                data-tooltip-position="right"
                 onClick={() => edit.ungroup?.(entry.id)}
               >
                 <Icon icon="folder_off" />
@@ -501,6 +506,7 @@ const Rail = ({ items, footer, nav, scope, iconsOnly }: RailProps) => {
             data-rail-item="more"
             data-tooltip={foldedItems.map((item) => item.label).join(', ')}
             data-tooltip-position="right"
+            data-tooltip-delay={tooltipDelay}
             onClick={() => toggleMenuOpen(moreMenuId)}
           >
             <Icon icon="more_horiz" />
@@ -550,7 +556,13 @@ const ProjectRail = ({
       scope={projectName}
       iconsOnly={iconsOnly}
       footer={(space) => (
-        <AdminDock projectName={projectName} layout={nav.layout} edit={nav.edit} space={space} />
+        <AdminDock
+          projectName={projectName}
+          layout={nav.layout}
+          edit={nav.edit}
+          space={space}
+          tooltipDelay={sidebarTooltipDelay(iconsOnly)}
+        />
       )}
     />
   )
@@ -564,7 +576,14 @@ const StudioRail = ({ nav, iconsOnly }: ContextRailProps) => {
       nav={nav}
       scope="studio"
       iconsOnly={iconsOnly}
-      footer={(space) => <AdminDock layout={nav.layout} edit={nav.edit} space={space} />}
+      footer={(space) => (
+        <AdminDock
+          layout={nav.layout}
+          edit={nav.edit}
+          space={space}
+          tooltipDelay={sidebarTooltipDelay(iconsOnly)}
+        />
+      )}
     />
   )
 }
@@ -698,12 +717,14 @@ const Sidebar = () => {
         className={clsx({ here: !projectName })}
         data-tooltip="Home"
         data-tooltip-position="right"
+        data-tooltip-delay={sidebarTooltipDelay(iconsOnly)}
       >
         <Icon icon="home" />
         <Styled.Label>Home</Styled.Label>
       </Styled.HomeItem>
       <Styled.Divider />
-      {project ? (
+      {/* the places wait for the first arrangement, so they don't jump into place */}
+      {nav.pending ? null : project ? (
         <ProjectRail projectName={project} nav={nav} iconsOnly={iconsOnly} />
       ) : (
         <StudioRail nav={nav} iconsOnly={iconsOnly} />

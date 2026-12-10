@@ -47,6 +47,8 @@ interface AdminDockProps {
    * into the Admin menu, from the bottom; Infinity or not set: all stay
    */
   space?: number
+  /** before a tooltip shows: short while the sidebar shows icons only (`sidebarTooltipDelay`) */
+  tooltipDelay?: number
 }
 
 /**
@@ -55,7 +57,13 @@ interface AdminDockProps {
  * admin pages and the server's actions, the top bar's old apps menu. The menu's id is the one the
  * /appMenu redirect (after signing in to Ynput Cloud) opens.
  */
-const AdminDock = ({ projectName, layout, edit, space = Infinity }: AdminDockProps) => {
+const AdminDock = ({
+  projectName,
+  layout,
+  edit,
+  space = Infinity,
+  tooltipDelay,
+}: AdminDockProps) => {
   const editing = !!edit
   const { pathname } = useLocation()
   const access = useNavAccess()
@@ -128,6 +136,7 @@ const AdminDock = ({ projectName, layout, edit, space = Infinity }: AdminDockPro
         to={to}
         isActive={item.id === active?.id}
         compact
+        tooltipDelay={tooltipDelay}
         data-rail-dock-item={menuPage ? undefined : ''}
         edit={
           editing
@@ -193,6 +202,7 @@ const AdminDock = ({ projectName, layout, edit, space = Infinity }: AdminDockPro
             data-rail-item="admin-menu"
             data-tooltip="Admin"
             data-tooltip-position="right"
+            data-tooltip-delay={tooltipDelay}
             onClick={() => toggleMenuOpen('app')}
           >
             {/* not More's icon: both can show at once */}
