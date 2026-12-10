@@ -520,7 +520,6 @@ const ProjectPageInner = () => {
               target={pinMenu}
               onClose={() => setPinMenu(null)}
               row={shownRow}
-              rename={pinnedViews.rename}
               move={(id, delta) =>
                 pinnedViews.move(id, delta, { itemId: activeItem.id, ids: shownRow })
               }

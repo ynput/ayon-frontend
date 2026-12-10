@@ -310,7 +310,7 @@ export const useProjectNavigation = (projectName: string) => {
     // pinned views sit next to the page they come from, in whichever item holds it; a pin whose
     // page isn't here (an addon that isn't installed) has no tab
     const pinnedTabs = pinned.map(({ pin, view }) => ({
-      name: pin.label || view.label,
+      name: view.label,
       path: pinnedViewPath(projectName, pin),
       module: PINNED_PAGES[pin.viewType].module,
       pinnedView: pin.id,

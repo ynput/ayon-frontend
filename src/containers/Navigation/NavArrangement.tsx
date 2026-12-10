@@ -71,7 +71,6 @@ export interface NavPins {
   ready: boolean
   /** pins the view at the end, or unpins it */
   toggle: (view: PinnableView, projectName: string) => Promise<unknown>
-  rename: (id: string, label: string) => Promise<unknown>
   /** moves a pinned tab one place within its row, as the user sees it */
   move: (id: string, delta: -1 | 1, row: TabRow) => Promise<unknown>
   unpin: (id: string) => Promise<unknown>

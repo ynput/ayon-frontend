@@ -68,12 +68,6 @@ export const usePinnedViews = (projectName: string) => {
     action.catch((error) => {
       toast.error(`Couldn't change your pinned tabs: ${getRequestErrorString(error)}`)
     })
-  // the same, still failing for a caller that keeps its form open to try again
-  const reportAndFail = (action: Promise<unknown>) =>
-    action.catch((error) => {
-      toast.error(`Couldn't change your pinned tabs: ${getRequestErrorString(error)}`)
-      throw error
-    })
 
   // the pin buttons wait for the arrangement: a pin made before it loads would be made on nothing
   const viewPins: ViewPins | null = useMemo(
@@ -94,9 +88,6 @@ export const usePinnedViews = (projectName: string) => {
     visible,
     /** for the views menu's pin buttons */
     viewPins,
-    // the rename dialog stays open when it fails
-    rename: (id: string, label: string) =>
-      pins ? reportAndFail(pins.rename(id, label)) : Promise.resolve(),
     /** moves a pinned tab one place within its row, as the user sees it */
     move: (id: string, delta: -1 | 1, row: TabRow) =>
       pins ? report(pins.move(id, delta, row)) : Promise.resolve(),

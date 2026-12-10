@@ -67,7 +67,7 @@ export const PageViews = ({
 }
 
 // ---------------------------------------------------------------------------------------------
-// a name: "Save as new view" and "Rename tab"
+// a name: "Save as new view"
 
 interface NameDialogProps {
   header: string
@@ -134,7 +134,6 @@ interface PinnedTabMenuProps {
   onClose: () => void
   /** the tab row as shown, by tab id: a tab moves within it */
   row: string[]
-  rename: (id: string, label: string) => Promise<unknown>
   move: (id: string, delta: -1 | 1) => Promise<unknown>
   unpin: (id: string) => Promise<unknown>
   repoint: (id: string, view: PinnedView) => Promise<unknown>
@@ -147,7 +146,6 @@ export const PinnedTabMenu = ({
   target,
   onClose,
   row,
-  rename,
   move,
   unpin,
   repoint,
@@ -157,7 +155,7 @@ export const PinnedTabMenu = ({
   // to the same page, keeping its open list
   const goTo = (path: string) => navigate(samePageLink(path, pathname, search))
   const { drafts, clearDraft, clearSavedDraft } = usePinnedViewDrafts()
-  const [dialog, setDialog] = useState<null | { kind: 'rename' | 'saveAs'; pin: PinnedView }>(null)
+  const [dialog, setDialog] = useState<null | { pin: PinnedView }>(null)
   const [createView] = useCreateViewMutation()
   const [updateView] = useUpdateViewMutation()
 
@@ -177,7 +175,7 @@ export const PinnedTabMenu = ({
   )
   const viewProject = listed?.scope === 'project' ? projectName : undefined
   const merged = view ? applyDraft(view.settings as ViewSettings, draft) : undefined
-  const label = (pin && (pin.label || listed?.label)) || 'View'
+  const label = listed?.label || 'View'
 
   const saveChanges = async () => {
     if (!pin || !merged) return
@@ -191,7 +189,7 @@ export const PinnedTabMenu = ({
         genericViewPatchModel: { settings: merged },
       }).unwrap()
       clearSavedDraft(pin.id, submitted)
-      toast.success(`Saved the changes to "${listed?.label ?? label}"`)
+      toast.success(`Saved the changes to "${label}"`)
     } catch (error: any) {
       toast.error(error?.data?.detail || "Couldn't save the view")
     }
@@ -249,7 +247,7 @@ export const PinnedTabMenu = ({
                 id: 'save-as',
                 label: 'Save as new view…',
                 icon: 'add',
-                onClick: () => setDialog({ kind: 'saveAs', pin }),
+                onClick: () => setDialog({ pin }),
               },
               {
                 id: 'revert',
@@ -261,12 +259,6 @@ export const PinnedTabMenu = ({
               { id: 'divider' },
             ]
           : []),
-        {
-          id: 'rename',
-          label: 'Rename tab…',
-          icon: 'edit',
-          onClick: () => setDialog({ kind: 'rename', pin }),
-        },
         {
           id: 'left',
           label: 'Move left',
@@ -320,12 +312,10 @@ export const PinnedTabMenu = ({
       </MenuContainer>
       {dialog && (
         <NameDialog
-          header={dialog.kind === 'rename' ? 'Rename tab' : 'Save as new view'}
-          initial={dialog.kind === 'rename' ? label : `${listed?.label ?? label} (copy)`}
-          submitLabel={dialog.kind === 'rename' ? 'Rename' : 'Save view'}
-          onSubmit={(name) =>
-            dialog.kind === 'rename' ? rename(dialog.pin.id, name) : saveAsNew(dialog.pin, name)
-          }
+          header="Save as new view"
+          initial={`${label} (copy)`}
+          submitLabel="Save view"
+          onSubmit={(name) => saveAsNew(dialog.pin, name)}
           onClose={() => setDialog(null)}
         />
       )}

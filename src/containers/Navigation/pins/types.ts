@@ -16,8 +16,6 @@ export interface PinnedView {
   /** the view's id */
   id: string
   viewType: PinnableViewType
-  /** the tab's own name; the view's label when not set */
-  label?: string
   /** where the view is stored; a project view is pinned in its project only */
   scope?: 'project' | 'studio'
   projectName?: string
