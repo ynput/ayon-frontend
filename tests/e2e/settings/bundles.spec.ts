@@ -66,6 +66,81 @@ test.describe('bundles', () => {
     await expect(bundleName).not.toHaveValue(otherName)
   })
 
+  test('a version picked for several addons of a saved bundle is saved for all of them', async ({
+    page,
+  }) => {
+    // bundles are studio wide, so only the page sees the made up bundle and addons, and the save
+    const name = 'e2e_saved_bundle_multi'
+    const versions = { '1.0.0': {}, '1.1.0': {} }
+    const madeUpAddons = [
+      { name: 'e2e_server_a', title: 'E2E server A', addonType: 'server', versions },
+      { name: 'e2e_server_b', title: 'E2E server B', addonType: 'server', versions },
+      { name: 'e2e_pipeline', title: 'E2E pipeline', addonType: 'pipeline', versions },
+    ]
+    const bundle = {
+      name,
+      createdAt: new Date().toISOString(),
+      addons: { e2e_server_a: '1.0.0', e2e_server_b: '1.0.0', e2e_pipeline: '1.0.0' } as Record<
+        string,
+        string | null
+      >,
+    }
+    await page.route(
+      (url) => url.pathname === '/api/addons',
+      async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        data.addons = [...data.addons, ...madeUpAddons]
+        await route.fulfill({ response, json: data })
+      },
+    )
+    await page.route(
+      (url) => url.pathname === '/api/bundles',
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.continue()
+        const response = await route.fetch()
+        const data = await response.json()
+        data.bundles = [...data.bundles, bundle]
+        await route.fulfill({ response, json: data })
+      },
+    )
+    await page.route(`**/api/bundles/${name}*`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.continue()
+      Object.assign(bundle.addons, route.request().postDataJSON().addons)
+      await route.fulfill({ status: 204 })
+    })
+
+    await page.goto(`/settings/bundles?bundle=${name}`)
+    const serverA = addonRow(page, 'E2E server A')
+    const serverB = addonRow(page, 'E2E server B')
+    const pipeline = addonRow(page, 'E2E pipeline')
+    await serverA.getByRole('cell', { name: 'E2E server A' }).click()
+    await serverB
+      .getByRole('cell', { name: 'E2E server B' })
+      .click({ modifiers: ['ControlOrMeta'] })
+    await pipeline
+      .getByRole('cell', { name: 'E2E pipeline' })
+      .click({ modifiers: ['ControlOrMeta'] })
+    await expectRowSelection([serverA, serverB, pipeline])
+
+    await serverB.getByText('1.0.0').click()
+    const saved = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().includes(`/api/bundles/${name}`),
+    )
+    await page.locator('.options [data-value="1.1.0"]').click()
+    await expect(serverA.getByText('1.1.0')).toBeVisible()
+    await expect(serverB.getByText('1.1.0')).toBeVisible()
+    // pipeline addons can't change on a saved bundle
+    await expect(pipeline.getByText('1.0.0')).toBeVisible()
+
+    // what the page shows after a reload is what was saved
+    await saved
+    await page.reload()
+    await expect(serverA.getByText('1.1.0')).toBeVisible()
+    await expect(serverB.getByText('1.1.0')).toBeVisible()
+    await expect(pipeline.getByText('1.0.0')).toBeVisible()
+  })
+
   test('a saved bundle shows its compatibility check', async ({ page }) => {
     // bundles are studio wide, so only the page sees a made up saved bundle and a failing check
     const name = 'e2e_saved_bundle'
