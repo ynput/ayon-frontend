@@ -50,7 +50,7 @@ const MarketPage = () => {
     error: errorAddons,
   } = useMarketAddonListQuery()
   // GET ALL INSTALLED ADDONS for addon details
-  const { data: { addons: downloadedAddons = [] } = {}, isLoading: isLoadingDownloaded } =
+  const { data: { addons: downloadedAddons } = {}, isLoading: isLoadingDownloaded } =
     useListAddonsQuery({})
 
   const { data: connectData } = useGetYnputConnectionsQuery({})
@@ -224,7 +224,7 @@ const MarketPage = () => {
       ) || []
 
     return merge
-  }, [selectedAddonData, marketAddons])
+  }, [selectedItemId, selectedAddonData, marketAddons, downloadedAddons])
 
   // GET BUNDLE RELEASES
   const {
