@@ -103,6 +103,25 @@ test.describe('overview filters', () => {
     await overview.filters.expectChip('Task Priority', 'Rush job')
   })
 
+  test('an enum item is listed when its stored value is typed', async ({ page, projectName }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    const values = await overview.filters.typeValue('Task', 'Priority', 'urgent')
+
+    await expect(values.filter({ hasText: 'Rush job' })).toBeVisible()
+    await expect(values.filter({ hasText: 'Low' })).toHaveCount(0)
+  })
+
   test('removing a filter shows all rows again', async ({ page, api, projectName }) => {
     await createShot(api, projectName, [
       ['anim', 'Animation', 'In progress'],
