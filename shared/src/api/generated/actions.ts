@@ -279,6 +279,8 @@ export type ActionContext = {
   entityIds?: string[] | null
   /** The type of the client that lists or runs the actions: 'web' for the AYON web frontend, 'desktop' for desktop tools such as the launcher. It is a hint set by the client, not verified by the server. None when the client does not send it. */
   clientType?: ('web' | 'desktop') | null
+  /** The platform of the client that requests the actions, as detected by the client. It is a hint only: a launcher action may be handled on a different machine than the one that lists it. None when the client does not know it. */
+  platform?: ('windows' | 'linux' | 'darwin') | null
   /** The data from the form */
   formData?: {
     [key: string]: any
@@ -306,6 +308,8 @@ export type ActionConfig = {
   entityIds?: string[] | null
   /** The type of the client that lists or runs the actions: 'web' for the AYON web frontend, 'desktop' for desktop tools such as the launcher. It is a hint set by the client, not verified by the server. None when the client does not send it. */
   clientType?: ('web' | 'desktop') | null
+  /** The platform of the client that requests the actions, as detected by the client. It is a hint only: a launcher action may be handled on a different machine than the one that lists it. None when the client does not know it. */
+  platform?: ('windows' | 'linux' | 'darwin') | null
   /** The data from the form */
   formData?: {
     [key: string]: any

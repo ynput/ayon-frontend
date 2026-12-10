@@ -15,7 +15,7 @@ import type { ActionTriggersProps } from '@shared/hooks/useActionTriggers'
 import { useActionTriggers } from '@shared/hooks/useActionTriggers'
 import { ActionConfigDialog } from './ActionConfigDialog'
 import { InteractiveActionDialog, InteractiveForm } from './InteractiveActionDialog'
-import { getRequestErrorString } from '@shared/util'
+import { getCurrentPlatform, getRequestErrorString } from '@shared/util'
 import type { BundleMode } from '@shared/util/getBundleMode'
 import { useGlobalContext } from '@shared/context'
 
@@ -62,11 +62,16 @@ export const Actions = ({
   const [interactiveForm, setInteractiveForm] = useState<any>(null)
 
   const context: ActionContext | null = useMemo(() => {
+    // lets addons tailor actions to the client platform
+    const currentPlatform = getCurrentPlatform()
+    const platform = currentPlatform === 'other' ? undefined : currentPlatform
+
     if (projectActionsProjectName) {
       return {
         entityType: 'project',
         projectName: projectActionsProjectName,
         clientType: 'web',
+        platform,
       }
     }
     if (!entities.length) return null
@@ -97,6 +102,7 @@ export const Actions = ({
       entityIds: entities.map((entity) => entity.id),
       entitySubtypes: entitySubTypesToUse,
       clientType: 'web',
+      platform,
     }
   }, [entities, entityType, entitySubTypes, projectActionsProjectName])
 
