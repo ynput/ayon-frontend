@@ -1,7 +1,5 @@
 import { toast } from 'react-toastify'
 import { useState, useMemo, useEffect } from 'react'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
 import {
   TablePanel,
@@ -12,30 +10,24 @@ import {
   SaveButton,
 } from '@ynput/ayon-react-components'
 import SearchInput from '@components/SearchInput'
-import {
-  AttributeEditor,
-  AttributeEditorForm,
-  BooleanValue,
-  getUiTypeLabel,
-} from '@shared/components'
-import { formatDateTime } from '@shared/util'
+import { arrayMove } from '@dnd-kit/sortable'
+import { AttributeEditor, AttributeEditorForm, AttributesTable } from '@shared/components'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import useSearchFilter from '@hooks/useSearchFilter'
 import { isEqual } from 'lodash'
-import clsx from 'clsx'
 import styled from 'styled-components'
-import useTableLoadingData from '@hooks/useTableLoadingData'
 
-// the drag handles stay in the background until their row is hovered
-const StyledDataTable = styled(DataTable)`
-  .p-datatable-reorderablerow-handle {
-    color: var(--md-sys-color-outline);
-  }
-  tr:hover .p-datatable-reorderablerow-handle {
-    color: var(--md-sys-color-on-surface);
-  }
-`
+const TABLE_COLUMNS = [
+  'title',
+  'name',
+  'type',
+  'scope',
+  'origin',
+  'example',
+  'description',
+  'inherit',
+]
+const getAttribute = (attribute) => attribute
 
 const DetailPanel = styled.div`
   display: flex;
@@ -136,15 +128,14 @@ const Attributes = () => {
     setShowCreate(false)
   }
 
-  const onRowReorder = (e) => {
-    const rows = e.value
-    let i = 0
-    for (const row of rows) {
-      row.position = i
-      i++
-    }
-    setAttributes(rows)
-  }
+  // by name: the table may show a filtered part of the list
+  const onReorder = (name, targetName) =>
+    setAttributes((attrs) => {
+      const from = attrs.findIndex((a) => a.name === name)
+      const to = attrs.findIndex((a) => a.name === targetName)
+      if (from < 0 || to < 0) return attrs
+      return arrayMove(attrs, from, to).map((a, position) => ({ ...a, position }))
+    })
 
   const onNewAttribute = () => setShowCreate(true)
 
@@ -155,40 +146,34 @@ const Attributes = () => {
     })
   }
 
-  // for sortable fields
-  let sortableAttributes = attributes.map((a) => ({ ...a, scopeLength: a?.scope.length }))
-
   const searchableFields = ['name', 'data.title', 'scope', 'data.type']
 
   const [search, setSearch, filteredData] = useSearchFilter(
     searchableFields,
-    sortableAttributes,
+    attributes,
     'attributes',
   )
 
-  const getContextMenu = (selected) => [
-    {
-      label: 'Edit',
-      icon: 'edit',
-      // the panel shows the selected attribute
-      command: () => setSelectedName(selected?.name ?? null),
-    },
-    {
-      label: 'Delete',
-      icon: 'delete',
-      command: () => onDelete(selected),
-      danger: true,
-      disabled: selected?.builtin,
-    },
-  ]
-
-  const [ctxMenuTableShow] = useCreateContextMenu([])
-
-  const handleContextSelectionChange = (e) => {
-    ctxMenuTableShow(e.originalEvent, getContextMenu(e.value))
+  const getContextMenu = ([name]) => {
+    const selected = attributes.find((a) => a.name === name)
+    return [
+      {
+        label: 'Edit',
+        icon: 'edit',
+        // the panel shows the selected attribute
+        command: () => setSelectedName(selected?.name ?? null),
+      },
+      {
+        label: 'Delete',
+        icon: 'delete',
+        command: () => onDelete(selected),
+        danger: true,
+        disabled: selected?.builtin,
+      },
+    ]
   }
 
-  const tableData = useTableLoadingData(filteredData, isLoading, 30, 'name')
+  const selection = useMemo(() => (selectedName ? [selectedName] : []), [selectedName])
 
   return (
     <>
@@ -240,87 +225,17 @@ const Attributes = () => {
           >
             <SplitterPanel size={65} style={{ display: 'flex', flexDirection: 'column' }}>
               <TablePanel loading={isLoading || updateLoading || isFetching}>
-                <StyledDataTable
-                  scrollable="true"
-                  scrollHeight="flex"
-                  dataKey="name"
-                  value={tableData}
-                  reorderableRows
-                  onRowReorder={onRowReorder}
-                  selectionMode="single"
-                  selection={selectedAttribute}
-                  onSelectionChange={(e) => setSelectedName(e.value?.name ?? null)}
-                  onContextMenuSelectionChange={handleContextSelectionChange}
-                  resizableColumns
-                  className={clsx('standard-rows', { loading: isLoading })}
-                  rowClassName={() => ({ loading: isLoading })}
-                >
-                  <Column rowReorder style={{ maxWidth: 30 }} />
-                  <Column field="name" header="Name" style={{ maxWidth: 130 }} sortable />
-                  <Column field="data.title" header="Title" style={{ maxWidth: 130 }} sortable />
-                  <Column
-                    field="builtin"
-                    header="Origin"
-                    style={{ maxWidth: 90 }}
-                    body={(rowData) => (rowData?.builtin ? 'Built-in' : 'Custom')}
-                    sortable
-                  />
-                  <Column
-                    header="Scopes"
-                    field="scopeLength"
-                    body={(rowData) => rowData?.scope?.join(', ')}
-                    style={{ maxWidth: 330 }}
-                    sortable
-                  />
-                  <Column
-                    header="Type"
-                    style={{ maxWidth: 150 }}
-                    sortable
-                    sortField="data.type"
-                    body={(rowData) =>
-                      getUiTypeLabel(
-                        rowData.data?.type,
-                        rowData.data?.enum,
-                        rowData.data?.enumResolver,
-                      )
-                    }
-                    sortFunction={(e) => {
-                      const dir = e.order ?? 1
-                      return [...e.data].sort((a, b) => {
-                        const la = getUiTypeLabel(a.data?.type, a.data?.enum, a.data?.enumResolver)
-                        const lb = getUiTypeLabel(b.data?.type, b.data?.enum, b.data?.enumResolver)
-                        return la.localeCompare(lb) * dir
-                      })
-                    }}
-                  />
-                  <Column
-                    field="data.example"
-                    header="Example"
-                    style={{ maxWidth: 240 }}
-                    body={(rowData) =>
-                      rowData.data?.type === 'datetime'
-                        ? formatDateTime(rowData.data.example) || rowData.data.example
-                        : rowData.data?.example
-                    }
-                    sortable
-                  />
-                  {/* takes the room that is left and cuts its text there, so the table never gets wider than the page */}
-                  <Column
-                    field="data.description"
-                    header="Description"
-                    style={{ width: '100%', maxWidth: 0 }}
-                    sortable
-                  />
-                  <Column
-                    field="data.inherit"
-                    header="Inherit"
-                    sortable
-                    style={{ minWidth: 96 }}
-                    body={(rowData) =>
-                      !isLoading && <BooleanValue value={!!rowData.data?.inherit} />
-                    }
-                  />
-                </StyledDataTable>
+                <AttributesTable
+                  data={filteredData}
+                  getAttribute={getAttribute}
+                  columns={TABLE_COLUMNS}
+                  isLoading={isLoading}
+                  selection={selection}
+                  onSelectionChange={(names) => setSelectedName(names[0] ?? null)}
+                  onReorder={onReorder}
+                  getContextMenu={getContextMenu}
+                  sizingKey="settings-attributes-column-sizing"
+                />
               </TablePanel>
             </SplitterPanel>
             <SplitterPanel
