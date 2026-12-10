@@ -240,6 +240,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
             <DescriptionSection
               key={bundle.name}
               description={bundle.description || ''}
+              isLarge={false}
               isMixed={false}
               enableEditing
               isLoading={false}
