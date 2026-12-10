@@ -1,8 +1,12 @@
-import { test as base } from '@playwright/test'
+import { test as base, type Browser } from '@playwright/test'
 import { ApiClass, AyonApi, login } from './api'
 import { adminCredentials } from './env'
 import { uniqueName } from './names'
 import { preparePages } from './session'
+
+/** Closes every open page, which are the test's: a worker runs one test at a time */
+const closePages = (browser: Browser) =>
+  Promise.all(browser.contexts().flatMap((context) => context.pages().map((p) => p.close())))
 
 export type AyonWorkerFixtures<T extends AyonApi> = {
   /** Admin REST client, shared by all tests in a worker */
@@ -43,17 +47,20 @@ export const ayonTest = <T extends AyonApi>(Client: ApiClass<T>) =>
       // Fixtures tear down in reverse order, so a page could still be open (and querying the project)
       // while it is deleted. Dropping a project schema under open queries blocks the database for
       // every other test, so close the test's pages first (a worker runs one test at a time).
-      await Promise.all(browser.contexts().flatMap((context) => context.pages().map((p) => p.close())))
+      await closePages(browser)
       await api.deleteProject(name)
     },
 
-    createUser: async ({ api }, use) => {
+    createUser: async ({ api, browser }, use) => {
       const created: string[] = []
       await use((async (options) => {
         const user = await api.createUser(options)
         created.push(user.name)
         return user
       }) as T['createUser'])
+      // A page signed in as a deleted user reloads to the login page, and closing a page while it
+      // navigates can hang the teardown: close the test's pages before deleting its users.
+      if (created.length) await closePages(browser)
       for (const name of created) await api.deleteUser(name)
     },
 

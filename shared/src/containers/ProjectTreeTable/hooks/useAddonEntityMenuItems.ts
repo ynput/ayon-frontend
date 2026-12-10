@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { prefetchPiece, runContribution, useContributions } from '@ynput/ayon-addon'
+import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type {
   EntityRef,
   MenuItemPosition,
@@ -11,13 +11,14 @@ import { useProjectContext } from '@shared/context'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { appliesToPage } from '../addonColumns/addonColumnsHelpers'
 import { menuSection } from '@shared/components/Menu/menuSections'
+import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
 
 /**
  * Items addons contribute to the cells' right-click menu (entityMenuItem slot, @ynput/ayon-addon),
  * as one constructor a page adds to its contextMenuItems: the `top` ones first in the list, the
- * `bottom` ones (default) right before 'delete'. The items draw from their descriptions; `run`
- * starts loading when the menu opens. `tableState`: what the table shows (Overview, Products).
- * The items are tagged for the slot inspector.
+ * `bottom` ones (default) right before 'delete'. The items draw from their descriptions; `run` or
+ * `dialog` starts loading when the menu opens. `tableState`: what the table shows (Overview,
+ * Products). The items are tagged for the slot inspector.
  */
 export const useAddonEntityMenuItems = (
   page: ProjectTablePage,
@@ -65,12 +66,12 @@ export const useAddonEntityMenuItems = (
               selection.every((entity) => item.entityTypes!.includes(entity.entityType))),
         )
         .map((item) => {
-          prefetchPiece(item.run)
+          prefetchPiece(item.dialog || item.run)
           return {
             id: item.key,
             label: item.label,
             icon: item.icon,
-            command: () => runContribution(item, context),
+            command: () => activateContribution(item, context),
             ...contributionTags(item),
           }
         })

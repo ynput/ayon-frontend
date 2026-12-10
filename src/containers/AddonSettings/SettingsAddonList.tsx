@@ -188,7 +188,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   }
 
   return (
-    <Section style={{ minWidth: 250 }}>
+    <Section>
       <TablePanel>
         {tableData.length ? (
           <DataTable

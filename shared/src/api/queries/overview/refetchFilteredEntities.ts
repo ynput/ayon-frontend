@@ -30,6 +30,14 @@ export const refetchTasksForCacheEntry = async ({
       queryParams.filter = cacheEntry.originalArgs.filter
     }
 
+    if (cacheEntry.originalArgs?.folderFilter) {
+      queryParams.folderFilter = cacheEntry.originalArgs.folderFilter
+    }
+
+    if (cacheEntry.originalArgs?.search) {
+      queryParams.search = cacheEntry.originalArgs.search
+    }
+
     if (cacheEntry.originalArgs?.folderIds) {
       queryParams.folderIds = cacheEntry.originalArgs.folderIds
     }
@@ -102,8 +110,8 @@ export const refetchOverviewTasksForCacheEntry = async ({
   cacheEntry,
 }: RefetchOverviewTasksForCacheEntryArgs): Promise<any[] | null> => {
   try {
-    // Folder queries merge a snapshot taken before their requests. Let that merge
-    // finish before correcting tasks changed while the query was in flight.
+    // Folder queries write the tasks they fetched, which can be older than this update.
+    // Let that write finish before correcting tasks changed while the query was in flight.
     const waitForPendingFolderQuery = () =>
       dispatch(
         getOverviewApi.util.getRunningQueryThunk(
@@ -121,6 +129,14 @@ export const refetchOverviewTasksForCacheEntry = async ({
 
     if (cacheEntry.originalArgs?.filter) {
       queryParams.filter = cacheEntry.originalArgs.filter
+    }
+
+    if (cacheEntry.originalArgs?.folderFilter) {
+      queryParams.folderFilter = cacheEntry.originalArgs.folderFilter
+    }
+
+    if (cacheEntry.originalArgs?.search) {
+      queryParams.search = cacheEntry.originalArgs.search
     }
 
     if (cacheEntry.originalArgs?.parentIds) {

@@ -1,6 +1,8 @@
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { OverviewPage } from '../pages/OverviewPage'
+import { DetailsPanel } from '../pages/DetailsPanel'
+import { toast } from '@ynput/ayon-e2e'
 
 const createShot = async (api: AyonApi, projectName: string, tasks: [string, string, string][]) => {
   const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
@@ -83,6 +85,73 @@ test.describe('overview filters', () => {
     await expect(overview.row('anim')).toBeVisible()
     await expect(overview.row('comp')).toBeVisible()
     await expect.poll(savedFilter(api, projectName)).toEqual([])
+  })
+
+  test('a new folder hidden by the filters shows until its highlight ends', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await createShot(api, projectName, [['anim', 'Animation', 'In progress']])
+    await api.setWorkingViewSettings('overview', projectName, {
+      filter: {
+        operator: 'and',
+        conditions: [{ key: 'task_status', value: ['In progress'], operator: 'in' }],
+      },
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await expect(overview.row('sh010')).toBeVisible()
+    await expect(overview.row('props')).toBeHidden()
+
+    await overview.createFolder({ label: 'newset' })
+
+    // shown and selected, with its details open
+    await expect(overview.row('newset')).toBeVisible()
+    await expect(overview.nameCell('newset')).toHaveClass(/selected/)
+    await new DetailsPanel(page).expectOpenFor('newset')
+
+    // then the filters hide it, and a toast says why
+    await expect(overview.row('newset')).toBeHidden({ timeout: 10_000 })
+    const hidden = toast(page, '"newset" does not match the current filters.')
+    await expect(hidden).toBeVisible()
+
+    // back in the table, selected again
+    await hidden.getByRole('button', { name: 'Clear filters' }).click()
+    await expect(overview.row('newset')).toBeVisible()
+    await expect(overview.nameCell('newset')).toHaveClass(/selected/)
+    await expect(overview.row('props')).toBeVisible()
+    await expect.poll(savedFilter(api, projectName)).toEqual([])
+  })
+
+  test('a new task hidden by the filters shows until its highlight ends', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await createShot(api, projectName, [['anim', 'Animation', 'In progress']])
+    await api.setWorkingViewSettings('overview', projectName, {
+      filter: {
+        operator: 'and',
+        conditions: [{ key: 'task_status', value: ['In progress'], operator: 'in' }],
+      },
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.selectRow('sh010')
+
+    // new tasks start in the first status, which the filter leaves out
+    await overview.createTask({ label: 'layout' })
+
+    // the folder opens to show it, selected, with its details open
+    await expect(overview.row('layout')).toBeVisible()
+    await expect(overview.row('anim')).toBeVisible()
+    await expect(overview.nameCell('layout')).toHaveClass(/selected/)
+    await new DetailsPanel(page).expectOpenFor('layout')
+
+    await expect(overview.row('layout')).toBeHidden({ timeout: 10_000 })
+    await expect(toast(page, '"layout" does not match the current filters.')).toBeVisible()
+    await expect(overview.row('anim')).toBeVisible()
   })
 
   test('selecting a folder in the hierarchy sidebar shows only its content', async ({

@@ -1,5 +1,5 @@
 // React imports
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 // Third-party libraries
 import { ExpandedState } from '@tanstack/react-table'
@@ -42,6 +42,7 @@ import {
 // Local context and hooks
 import { useSelectedEntityIds, useSlicerPanelSelections } from '@shared/containers/Slicer'
 import { useProjectOverviewStats } from '../../hooks/useProjectOverviewStats'
+import { useNewEntitiesFeedback } from '../../hooks/useNewEntitiesFeedback'
 import { useProjectContext, useProjectFoldersContext } from '@shared/context'
 import { splitClientFiltersByScope, splitFiltersByScope } from '@shared/components'
 import { ProjectOverviewContext } from './ProjectOverviewContextInstance'
@@ -410,6 +411,29 @@ export const ProjectOverviewProvider = ({
     excludeSelectedFolders: !listPanelSelected,
   })
 
+  // folders and tasks the user creates show while they are highlighted, whatever the filters
+  const fetchedRef = useRef<{
+    getFilterMatches: ReturnType<typeof useFetchOverviewData>['getFilterMatches']
+    entitiesMap: ReturnType<typeof useEntitiesMap>
+  }>()
+  const newEntities = useNewEntitiesFeedback({
+    projectName,
+    filtersKey: JSON.stringify([
+      combinedTaskFilter.filterString || '',
+      combinedTaskFilter.search || '',
+      combinedFolderFilter.filterString || '',
+      combinedFolderFilter.search || '',
+    ]),
+    canClearFilters: !!queryFilters?.conditions?.length,
+    // set below, once the data is fetched
+    getFilterMatches: (entities) => fetchedRef.current!.getFilterMatches(entities),
+    getEntityLabel: (id) => {
+      const entity = fetchedRef.current?.entitiesMap.get(id)
+      return entity ? entity.label || entity.name : undefined
+    },
+    onClearFilters: () => setQueryFilters({}),
+  })
+
   // DATA FETCHING
   const {
     foldersMap,
@@ -425,6 +449,7 @@ export const ProjectOverviewProvider = ({
     error: dataError,
     softError,
     softErrorAction,
+    getFilterMatches,
   } = useFetchOverviewData({
     projectName,
     selectedFolders,
@@ -441,6 +466,8 @@ export const ProjectOverviewProvider = ({
       filterString: combinedFolderFilter.filterString,
       search: combinedFolderFilter.search,
     },
+    keepFolderIds: newEntities.keepFolderIds,
+    keepTaskIds: newEntities.keepTaskIds,
     expanded,
     sorting: sorting,
     groupBy: viewGroupByObj,
@@ -463,6 +490,7 @@ export const ProjectOverviewProvider = ({
 
   // combine foldersMap and tasksMap into a single map
   const entitiesMap = useEntitiesMap({ foldersMap, tasksMap })
+  fetchedRef.current = { getFilterMatches, entitiesMap }
   const error =
     getRequestErrorString(groupingError) || getRequestErrorString(dataError) || undefined
 
@@ -496,6 +524,12 @@ export const ProjectOverviewProvider = ({
         taskStatsError,
         taskStatsArgs,
         taskGroups,
+        // new folders and tasks: scrolled to, highlighted and shown whatever the filters
+        onEntitiesCreated: newEntities.onEntitiesCreated,
+        highlightedRows: newEntities.highlightedRows,
+        scrollToRowId: newEntities.scrollToRowId,
+        rowsToSelect: newEntities.rowsToSelect,
+        onScrolledToRow: newEntities.onScrolledToRow,
         // Separate task and folder filters
         taskFilters: {
           filter: combinedTaskFilter.filter,

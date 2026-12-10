@@ -13,6 +13,7 @@ import type { HostPanelTabHeaderProps } from './PanelTabHeader'
 import type { ContributionTabProps, PanelTabSlotName } from './ContributionTab'
 import type { HostTabbedPanelProps } from './TabbedPanel'
 import type { AddonUser } from './scopes'
+import type { AnyContribution } from './contributions'
 import type { EntityLinkRef } from './entityLinks'
 import type { ViewerTarget } from './openInHost'
 import type { ImportTarget } from './openImport'
@@ -88,6 +89,11 @@ export interface HostImplementation {
   closeDetails?: () => void
   /** opens AYON's import dialog for an addon's rows (`openImport`) */
   openImport?: (target: ImportTarget) => void
+  /**
+   * opens a contribution's `dialog` piece in AYON's dialog with the slot's context
+   * (`activateContribution`)
+   */
+  openDialog?: (contribution: AnyContribution, context: object) => void
   /** a hook returning the opener of AYON's right-click menu (`useContextMenu`) */
   useContextMenu?: () => HostOpenContextMenu
   components?: Partial<HostComponents>

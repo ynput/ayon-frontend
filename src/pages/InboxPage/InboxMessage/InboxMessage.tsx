@@ -68,6 +68,7 @@ const activityTypeIcons: Record<string, string | ActivityTypeIconResolver> = {
   'assignee.remove': 'person_remove',
   'assignee.reassign': 'swap_horiz',
   reviewable: 'play_circle',
+  watch: 'visibility',
 }
 
 const activityTypeIconsMultiple: Record<string, string> = {
@@ -77,6 +78,7 @@ const activityTypeIconsMultiple: Record<string, string> = {
   'assignee.add': 'group_add',
   'assignee.remove': 'group_remove',
   'assignee.reassign': 'swap_horiz',
+  watch: 'visibility',
 }
 
 type ActivityTypeLabelResolver = (message: InboxMessageType) => string
@@ -99,6 +101,7 @@ const activityTypeLabels: Record<string, string | ActivityTypeLabelResolver> = {
   'assignee.remove': 'Unassigned',
   'assignee.reassign': 'Reassigned',
   reviewable: 'Reviewable uploaded',
+  watch: 'Added as a watcher',
 }
 
 const activityTypeLabelsMultiple: Record<string, string> = {
@@ -109,6 +112,7 @@ const activityTypeLabelsMultiple: Record<string, string> = {
   'assignee.remove': 'Unassigned',
   'assignee.reassign': 'Reassigned',
   reviewable: 'Versions published',
+  watch: 'Added as a watcher',
 }
 
 // under a day divider the row shows only the time, the divider already says the day

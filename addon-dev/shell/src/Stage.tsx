@@ -42,7 +42,6 @@ import { SlicerProvider, useSlicerContext } from '@ynput/ayon-frontend-shared/Sl
 import { ViewsProvider } from '@ynput/ayon-frontend-shared/Views'
 import { useDispatch } from 'react-redux'
 import {
-  AddonDialog,
   SettingsPanel,
   SlicerHost,
   UserImage,
@@ -734,9 +733,6 @@ const TableStage = ({ selection }: StageProps) => {
           </div>
         )}
       </div>
-      {shortcuts.dialog && (
-        <AddonDialog contribution={shortcuts.dialog.contribution} context={shortcuts.dialog.context} />
-      )}
     </div>
   )
 }
