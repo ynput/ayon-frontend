@@ -163,7 +163,7 @@ export const AttributeEditor: FC<AttributeEditorProps> = ({
       footer={footer}
       onClose={onHide}
       isOpen={true}
-      style={{ width: 700, zIndex: 999 }}
+      style={{ width: 500, zIndex: 999 }}
       size="full"
       enableBackdropClose={false}
       onKeyDown={(e: React.KeyboardEvent<HTMLDivElement>) => {
