@@ -597,6 +597,15 @@ a {
   &.archived {
     opacity: 0.5;
   }
+
+  // a long name is cut with an ellipsis (full name on hover) so the status badges stay in view
+  & > td.bundle-name {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 // project side bar menu

@@ -199,6 +199,9 @@ const BundleList = ({
             color="developer"
             data-testid={`${rowData.name}-dev`}
             label={`Dev${rowData.activeUser ? ` (${rowData.activeUser})` : ''}`}
+            // a long user name is cut so it doesn't widen the status column of every bundle
+            title={rowData.activeUser}
+            style={{ display: 'inline-block', maxWidth: 130 }}
           />
         )}
         {rowData.isProject && <Badge data-testid={`${rowData.name}-prj`} label="Project" />}
@@ -233,9 +236,12 @@ const BundleList = ({
         <Column
           field="name"
           header="Name"
-          body={(b) => `${b.name} ${b?.isArchived ? '(archived)' : ''}`}
+          bodyClassName="bundle-name"
+          body={(b) => (
+            <span title={b.name}>{`${b.name} ${b?.isArchived ? '(archived)' : ''}`}</span>
+          )}
         />
-        <Column header="Status" body={formatStatus} style={{ maxWidth: 130 }} />
+        <Column header="Status" body={formatStatus} />
       </DataTable>
     </TablePanel>
   )
