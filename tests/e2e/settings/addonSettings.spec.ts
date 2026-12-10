@@ -83,17 +83,17 @@ test.describe('addon settings', () => {
       (url) => url.pathname === '/api/settings',
       (route) => route.fulfill({ status: 404, json: { code: 404, detail } }),
     )
-    const placeholder = page.locator('.empty-placeholder.compact')
+    const noBundle = page.getByRole('heading', { name: /^No bundle set to/ })
 
     detail = 'Project bundle __project__demo__production not found'
     await page.goto('/settings/studio')
-    await expect(placeholder).toContainText(detail)
-    await expect(placeholder).not.toContainText('No bundle set to')
+    await expect(page.getByRole('heading', { name: detail })).toBeVisible()
+    await expect(noBundle).toHaveCount(0)
 
     // only a missing studio bundle reads as one
     detail = 'Bundle not found'
     await page.reload()
-    await expect(placeholder).toContainText('No bundle set to production')
+    await expect(page.getByRole('heading', { name: 'No bundle set to production' })).toBeVisible()
   })
 
   test('the settings search takes special characters as text and says when nothing matches', async ({
