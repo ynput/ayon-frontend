@@ -93,6 +93,7 @@ const SettingsEditor = ({
   onChange,
   overrides,
   breadcrumbs,
+  scrollRequest,
   onSetBreadcrumbs,
   onSetChangedKeys,
   level,
@@ -160,7 +161,7 @@ const SettingsEditor = ({
       if (rect.top > wrapperRect.top && rect.top < wrapperRect.bottom) return
       el.scrollIntoView({ behavior: 'instant', block: 'start' })
     })
-  }, [currentId])
+  }, [currentId, scrollRequest])
 
   if (!schema) {
     // TODO: maybe a spinner or something?
