@@ -1,4 +1,4 @@
-import { uniqueName } from '@ynput/ayon-e2e'
+import { toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
 
@@ -31,6 +31,38 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('scene_v001.ma')).toBeVisible()
     await expect.poll(() => api.workfileExists(projectName, old)).toBe(false)
     expect(await api.workfileExists(projectName, keep)).toBe(true)
+  })
+
+  test('a failed task request keeps the page usable', async ({ page, api, projectName }) => {
+    for (const name of ['sh010', 'sh020']) {
+      const folder = await api.createFolder(projectName, { name, folderType: 'Shot' })
+      await api.createTask(projectName, {
+        folderId: folder.id,
+        name: 'lighting',
+        taskType: 'Lighting',
+      })
+    }
+
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.openTask('sh010', 'lighting')
+
+    // the tasks of several folders fail to load, as with an expired session or a restarting server
+    await page.route('**/graphql', (route) => {
+      const body = route.request().postDataJSON()
+      if (body?.query?.includes('TasksByFolder') && body.variables?.folderIds?.length > 1) {
+        return route.fulfill({ status: 500, json: { detail: 'Server error' } })
+      }
+      return route.continue()
+    })
+    await workfiles.row('sh020').click({ modifiers: ['ControlOrMeta'] })
+
+    await expect(toast(page, 'Unable to load tasks.')).toBeVisible()
+
+    // picking one folder again shows its tasks
+    await workfiles.row('sh010').click()
+    await expect(workfiles.row('lighting')).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^Something went wrong/ })).toBeHidden()
   })
 
   test('the path for a Windows site uses backslashes', async ({ page, api, projectName }) => {
