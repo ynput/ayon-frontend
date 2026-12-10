@@ -43,6 +43,9 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
     taskStatsLoading,
     folderStatsError,
     taskStatsError,
+    highlightedRows,
+    scrollToRowId,
+    onScrolledToRow,
   } = useProjectOverviewContext()
   // the heavy lifting is done in ProjectTableContext and is where the data is fetched
   const { showHierarchy, isFlatFolderView, isLoading, fetchNextPage } = useProjectTableContext()
@@ -100,6 +103,9 @@ const ProjectOverviewTable = ({ excludedColumns }: Props) => {
           fieldStatsError={folderStatsError || taskStatsError}
           mainBreakdownFields={MAIN_BREAKDOWN_FIELDS}
           onVisibleRowsChange={setVisibleEntityIds}
+          highlightedRows={highlightedRows}
+          scrollToRowId={scrollToRowId}
+          onScrolledToRow={onScrolledToRow}
           extraColumns={addonColumns}
           excludedColumns={excludedColumns}
         />

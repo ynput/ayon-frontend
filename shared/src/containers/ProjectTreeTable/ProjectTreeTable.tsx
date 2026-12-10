@@ -237,6 +237,8 @@ export interface ProjectTreeTableProps extends React.HTMLAttributes<HTMLDivEleme
   // scrolls this row into view once it is in the table, then calls onScrolledToRow
   scrollToRowId?: string | null
   onScrolledToRow?: (rowId: string) => void
+  // rows to highlight (e.g. just created), by entity id: when the highlight started (Date.now())
+  highlightedRows?: Map<string, number>
   // the page, for addon contributions to the table (table.shortcut)
   addonPage?: ProjectTablePage
   pt?: {
@@ -281,6 +283,7 @@ export const ProjectTreeTable = ({
   onVisibleRowsChange,
   scrollToRowId,
   onScrolledToRow,
+  highlightedRows,
   addonPage,
   pt,
   ...props
@@ -1003,6 +1006,7 @@ export const ProjectTreeTable = ({
               onVisibleRowsChange={onVisibleRowsChange}
               scrollToRowId={scrollToRowId}
               onScrolledToRow={onScrolledToRow}
+              highlightedRows={highlightedRows}
             />
             {summariesEnabled && !error && (
               <TableFooterRow
@@ -1540,6 +1544,7 @@ interface TableBodyProps {
   onVisibleRowsChange?: (entityIds: string[]) => void
   scrollToRowId?: string | null
   onScrolledToRow?: (rowId: string) => void
+  highlightedRows?: Map<string, number>
 }
 
 const TableBody = ({
@@ -1565,6 +1570,7 @@ const TableBody = ({
   onVisibleRowsChange,
   scrollToRowId,
   onScrolledToRow,
+  highlightedRows,
 }: TableBodyProps) => {
   const headerLabels = useMemo(() => {
     const allColumns = table.getAllColumns()
@@ -1724,6 +1730,7 @@ const TableBody = ({
             sortableRows={sortableRows}
             isGrouping={isGrouping}
             rowHeight={getRowHeight(row.original)}
+            highlightedSince={highlightedRows?.get(parseRowId(row.id))}
           />
         )
       })}
@@ -1813,6 +1820,7 @@ interface TableBodyRowProps {
   sortableRows: boolean
   isGrouping: boolean
   rowHeight: number
+  highlightedSince?: number
 }
 
 const TableBodyRow = ({
@@ -1829,8 +1837,16 @@ const TableBodyRow = ({
   sortableRows,
   isGrouping = false,
   rowHeight,
+  highlightedSince,
 }: TableBodyRowProps) => {
   const sortable = sortableRows ? useSortable({ id: row.id }) : null
+
+  // the highlight animation starts when the row mounts or gets the highlight: a row scrolled out of
+  // view and back in continues where it was instead of starting again
+  const highlightOffset = useMemo(
+    () => (highlightedSince === undefined ? undefined : Date.now() - highlightedSince),
+    [highlightedSince],
+  )
 
   // Track actual DOM element node
   const rowHtmlElementRef = useRef<HTMLTableRowElement | null>(null)
@@ -1863,6 +1879,9 @@ const TableBodyRow = ({
       sortable && sortable.transform ? CSS.Transform.toString(sortable.transform) : undefined, // Apply dnd-kit's transform for drag effect
     transition: sortable && sortable.transition ? sortable.transition : undefined,
     visibility: sortable && sortable.isDragging ? 'hidden' : 'visible', // Hide the row being dragged
+    ...(highlightOffset !== undefined && {
+      ['--highlight-offset' as string]: `-${highlightOffset}ms`,
+    }),
   }
 
   return (
@@ -1870,7 +1889,10 @@ const TableBodyRow = ({
       ref={combinedRef}
       data-index={dataIndex} //needed for dynamic row height measurement
       style={style}
-      className={clsx({ 'group-row': row.original.group })}
+      className={clsx({
+        'group-row': row.original.group,
+        highlighted: highlightOffset !== undefined,
+      })}
     >
       {paddingLeft ? (
         //fake empty column to the left for virtualization scroll padding
