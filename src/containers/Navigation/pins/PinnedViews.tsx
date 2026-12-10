@@ -7,7 +7,7 @@ import { Menu, MenuContainer } from '@shared/components'
 import { copyToClipboard } from '@shared/util'
 import { generateViewId, Views, ViewsProvider, type ViewSettings } from '@shared/containers/Views'
 import { useAppDispatch } from '@state/store'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import { applyDraft, pinnedViewPath, samePageLink, type VisiblePin } from './pins'
 import { pinTabId } from '../arrange'
 import { isPinnableViewType, PINNED_PAGES, type PinnedView } from './types'
@@ -51,7 +51,7 @@ export const PageViews = ({
   const controlled = usePinnedViewSettings(projectName, pinned, fallbackPath)
 
   // a pinned view that hasn't loaded yet
-  if (pinned && !controlled) return <LoadingPage />
+  if (pinned && !controlled) return <PageSkeleton />
 
   return (
     <ViewsProvider

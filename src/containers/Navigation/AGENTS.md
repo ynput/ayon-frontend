@@ -28,7 +28,9 @@ project" on Home is a plain button (review, 2026-12-03).
   with only the active item's tabs (`findActiveItem` by path), Studio settings with the Settings
   item's tabs, and the Project manager, Inbox and Account with rows they build themselves. The views
   button portals into the tab and the tab row's access redirect keys on `useParams().module`, so the
-  row can't move into a shared shell.
+  row can't move into a shared shell. A page that is still loading (its code, an addon's modules,
+  the project) shows `PageSkeleton` in the page's area, never `LoadingPage` over the frame (review,
+  2026-12-07): `app.tsx` has a `Suspense` round the routes for that, inside `.app-page`.
 - **The admin area** (`AdminDock`) closes every sidebar: the admin pages (`useAdminNavigation`:
   Settings, Projects, Events, Services, Market) as smaller items, and an Admin menu (`AppMenu`, the
   old apps menu) with the ones not shown as items and the server's actions (Update pipeline,
@@ -40,7 +42,9 @@ project" on Home is a plain button (review, 2026-12-03).
   (48px, names in tooltips) to 120px, remembered in this browser; a drag that ends nearer icons
   only than the narrowest width with names (64px) snaps to it, arrow keys step it and a double
   click sets AYON's 72px back. While a layout is edited an icons-only sidebar shows names (72px),
-  so folders can be named. The styles size items from `--rail-width` on the sidebar.
+  so folders can be named. The styles size items from `--rail-width` on the sidebar. The sidebar's
+  tooltips open to its right (`data-tooltip-position="right"`), at once when it shows icons only
+  (`sidebarTooltipDelay`; review 2026-12-07).
 - **When the sidebar is too short** nothing scrolls (Milan, 2026-11-25). The admin area gives way
   first: `NavRail` hands it the height its items leave (`footer(space)`), and it keeps the pages
   that fit, top down (`fitDocked`, counting the Admin button that then shows); the rest go into
@@ -52,6 +56,9 @@ project" on Home is a plain button (review, 2026-12-03).
   the arrangement for the context on screen (`NavArrangementState`: the `NavLayout` to show, its id,
   `ready`, `customize`, the controls' actions while it is edited, the pinned views) and renders its
   own controls. Without the module the navigation is as AYON lays it out and nothing is editable.
+  The sidebar shows its places only once the first arrangement is there (`pending`, review
+  2026-12-07), so they don't jump into place; it doesn't wait when nothing will arrange it (no
+  licence known in this browser, no module, the module failed to load) nor longer than 4s.
   The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
   nothing of how an arrangement is stored or chosen.
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
@@ -136,8 +143,9 @@ project" on Home is a plain button (review, 2026-12-03).
   out the tab rows (an unmentioned pin follows its page, other unmentioned tabs at the end),
   `folders` group items (`RailFolder`: their first icons in a square and the folder's name;
   pointing at it, or tabbing to it, opens its items a moment later in a flyout beside the
-  sidebar, level with its tile (higher near the window's end; review 2026-12-03), so nothing on
-  the sidebar moves and folding counts only the tile; a folded folder's
+  sidebar, level with its tile (higher near the window's end; review 2026-12-03), over the page's
+  own bars as a menu is, so nothing on the sidebar moves and folding counts only the tile; icons
+  only, the folder's name heads it (the tile's tooltip doesn't show once it is open); a folded folder's
   items are in More one by one; its tile is active when one of its items is),
   `splitAdminItems` the promoted admin pages and
   `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a folder's

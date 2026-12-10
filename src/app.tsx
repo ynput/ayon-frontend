@@ -18,6 +18,7 @@ import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6'
 import LoginPage from '@pages/LoginPage'
 import ErrorPage from '@pages/ErrorPage'
 import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import OnBoardingPage from '@pages/OnBoarding'
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
@@ -303,7 +304,12 @@ const App = () => {
                                                         <div className="app-main">
                                                           <Header />
                                                           <div className="app-page">
-                                                            <AppRoutes />
+                                                            {/* a page's code loading: in the page's area, not over the whole window */}
+                                                            <Suspense
+                                                              fallback={<PageSkeleton tabs />}
+                                                            >
+                                                              <AppRoutes />
+                                                            </Suspense>
                                                           </div>
                                                         </div>
                                                       </div>

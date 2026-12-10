@@ -7,7 +7,7 @@ import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 import VersionsProductsPage from '../VersionsProductsPage'
 import ProjectOverviewPage from '../ProjectOverviewPage'
-import LoadingPage from '../LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import ProjectAddon from '../ProjectAddon'
 import WorkfilesPage from '../WorkfilesPage'
 import TasksProgressPage from '../TasksProgressPage'
@@ -461,7 +461,7 @@ const ProjectPageInner = () => {
   }, [loadingAll, error, navigate])
 
   if (loadingAll) {
-    return <LoadingPage />
+    return <PageSkeleton tabs />
   }
 
   // error

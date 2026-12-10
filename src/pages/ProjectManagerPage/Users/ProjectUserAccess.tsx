@@ -40,7 +40,7 @@ import {
 import SplitterContainerThreePanes from './SplitterThreePanes'
 import SplitterContainerTwoPanes from './SplitterTwoPanes'
 import { ProjectNode, UserNode } from '@shared/api'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import { useQueryParam } from 'use-query-params'
 import { v4 as uuid } from 'uuid'
 import ProjectUserAccessAccessGroupPanel from './ProjectUserAccessAccessGroupPanel'
@@ -426,7 +426,7 @@ const ProjectUserAccess = () => {
   )
 
   if (permissionsLoading || isLoadingUsers || isLoadingProjects) {
-    return <LoadingPage message={''} children={''} />
+    return <PageSkeleton />
   }
 
   return (

@@ -27,7 +27,7 @@ import {
 } from '@shared/components/AddonLayout/StudioPageLayout'
 import { ProjectList, StudioPageLayout } from '@ynput/ayon-addon'
 import { UserDashboardPageRemote } from './UserDashboardPageRemote'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
 import { ProjectsPage } from '@pages/ProjectsPage'
@@ -268,7 +268,7 @@ const UserDashboardPage: React.FC = () => {
   // state), so their data, e.g. the tasks of the selected projects, starts loading straight away
   const isBuiltInPage = !addonName && (!module || STUDIO_BUILT_IN_MODULES.includes(module))
   if (!isBuiltInPage && (isLoadingProjects || isLoadingRemotePages || isLoadingContributions))
-    return <LoadingPage />
+    return <PageSkeleton tabs />
 
   if (isGuest) {
     return <GuestUserPageLocked />
@@ -288,7 +288,7 @@ const UserDashboardPage: React.FC = () => {
   } = showNoProjects
     ? {
         component: (
-          <Suspense fallback={<LoadingPage />}>
+          <Suspense fallback={<PageSkeleton />}>
             <UserDashboardNoProjects />
           </Suspense>
         ),

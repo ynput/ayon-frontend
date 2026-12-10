@@ -4,7 +4,7 @@
 
 import { FC } from 'react'
 import ProjectListsPage from '.'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import styled from 'styled-components'
 import { PowerpackDialog } from '@shared/components'
 
@@ -44,7 +44,7 @@ const ProjectReviewsPage: FC<ProjectReviewsPageProps> = ({
   hasReviewAddon,
   isLoadingAccess,
 }) => {
-  if (isLoadingAccess) return <LoadingPage />
+  if (isLoadingAccess) return <PageSkeleton />
 
   if (hasReviewAddon) {
     return (
