@@ -133,6 +133,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [unpinnedKeys, setUnpinnedKeys] = useState({})
   const [currentSelection, setCurrentSelection] = useState(null)
   const [focusRequest, setFocusRequest] = useState(null)
+  // bumped by the changes panel, so the editor scrolls even to the setting already selected
+  const [scrollRequest, setScrollRequest] = useState(0)
   const [selectedSites, setSelectedSites] = useState([])
 
   const siteId = showSites ? selectedSites[0] || '_' : undefined
@@ -168,7 +170,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
   const projectKey = projectName || '_'
 
-  const onAddonFocus = ({ addonName, addonVersion, siteId, path }) => {
+  const onAddonFocus = ({ addonName, addonVersion, siteId, path, scrollToSetting }) => {
+    if (scrollToSetting) setScrollRequest((request) => request + 1)
+
     if (!path?.length) {
       setCurrentSelection(null)
       return
@@ -189,14 +193,21 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
   // from the changes panel: the change may belong to an addon that is not open, the list selects it first
   const onFocusChange = (target) => {
+    // changes survive a variant switch, the editor only shows the current one
+    if (target.variant !== selectedBundle.variant || target.projectKey !== projectKey) {
+      toast.info('This change belongs to another variant or project')
+      return
+    }
+
     // a changed group opens too: a section opens by itself only for a setting below it
     const panelId = ['root', ...target.path].join('_')
     const expanded = readSessionStorage('expanded-settings-keys', [])
     if (!expanded.includes(panelId))
       writeSessionStorage('expanded-settings-keys', [...expanded, panelId])
 
-    if (selectedAddons.some((addon) => addon.name === target.addonName)) onAddonFocus(target)
-    else setFocusRequest({ ...target })
+    const request = { ...target, scrollToSetting: true }
+    if (selectedAddons.some((addon) => addon.name === target.addonName)) onAddonFocus(request)
+    else setFocusRequest(request)
   }
 
   const devBundles = useMemo(() => {
@@ -1114,6 +1125,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
                         localData={localData[key]}
                         changedKeys={changedKeys[key]}
                         currentSelection={currentSelection}
+                        scrollRequest={scrollRequest}
                         onSelect={setCurrentSelection}
                         projectName={projectName}
                         includeStudioScope={addon.isProjectBundle}

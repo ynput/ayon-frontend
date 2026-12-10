@@ -6,7 +6,7 @@ import { Section, TablePanel, Button } from '@ynput/ayon-react-components'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { Badge, BadgeWrapper, EmptyPlaceholder } from '@shared/components'
 
-// onFocus({ addonName, addonVersion, siteId, path }) brings the settings editor to the clicked change
+// onFocus({ addonName, addonVersion, variant, projectKey, siteId, path }) shows the clicked change
 const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
   const [expandedKeys, setExpandedKeys] = useState({})
   const [selectedKeys, setSelectedKeys] = useState({})
@@ -143,10 +143,12 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
     if (originalEvent.metaKey || originalEvent.ctrlKey || originalEvent.shiftKey) return
     if (originalEvent.target.closest('button')) return
 
-    const [addonName, addonVersion, , siteName] = addonKey.split('|')
+    const [addonName, addonVersion, variant, siteName, projectKey] = addonKey.split('|')
     onFocus({
       addonName,
       addonVersion,
+      variant,
+      projectKey,
       siteId: siteName === '_' ? undefined : siteName,
       path,
     })
