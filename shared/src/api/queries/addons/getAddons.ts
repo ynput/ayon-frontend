@@ -1,11 +1,54 @@
 import { useMemo } from 'react'
-import { addonsApi } from '@shared/api/generated'
-import type { ListAddonsApiResponse } from '@shared/api/generated'
+// the modules themselves, not their indexes, so the unit test can load the query
+import { api as addonsApi } from '@shared/api/generated/addons'
+import type { ListAddonsApiResponse } from '@shared/api/generated/addons'
+import PubSub from '@shared/util/pubsub'
+
+// Server events that change which addons are loaded, finished once every replica is done
+// (addon.hot_load after an install, addon.hot_unload after a delete). Exported for tests.
+export const ADDON_CHANGE_TOPICS = ['addon.hot_load', 'addon.hot_unload']
+// after a reconnect: an addon change may have been missed
+const RECONNECT_TOPIC = 'client.connected'
+const DONE_STATUSES = ['finished', 'failed']
+// several addons installed at once refetch the list once
+const REFRESH_DELAY = 500
+
+// true when the message means the loaded addons may have changed
+export const isAddonChangeDone = (topic: string, message?: { status?: string }) =>
+  topic === RECONNECT_TOPIC || DONE_STATUSES.includes(message?.status ?? '')
 
 const enhancedApi = addonsApi.enhanceEndpoints({
   endpoints: {
     listAddons: {
       providesTags: ['addonList'],
+      // Installing or deleting an addon no longer restarts the server (and with it reloads the
+      // page), so the cached list is refreshed when the server finishes loading or unloading
+      // one. RemoteModulesProvider keeps the list for the whole session, so this works on every page,
+      // also for installs from another tab or by another admin.
+      async onCacheEntryAdded(_arg, { dispatch, cacheEntryRemoved }) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const refresh = (topic: string, message?: { status?: string }) => {
+          if (!isAddonChangeDone(topic, message)) return
+          clearTimeout(timer)
+          timer = setTimeout(() => {
+            dispatch(
+              enhancedApi.util.invalidateTags([
+                'addonList',
+                'bundleList',
+                'addonSettingsList',
+                // the market's installed and update states
+                'marketAddon',
+              ]),
+            )
+          }, REFRESH_DELAY)
+        }
+        const tokens = [...ADDON_CHANGE_TOPICS, RECONNECT_TOPIC].map((topic) =>
+          PubSub.subscribe(topic, refresh),
+        )
+        await cacheEntryRemoved
+        clearTimeout(timer)
+        tokens.forEach((token) => PubSub.unsubscribe(token))
+      },
     },
   },
 })
