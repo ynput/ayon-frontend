@@ -41,7 +41,7 @@ interface VPGridProps {
 }
 
 const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
-  const { productTypes, projectName, ...projectInfo } = useProjectContext()
+  const { projectName, getProductType, ...projectInfo } = useProjectContext()
   const {
     productsMap,
     versionsMap,
@@ -88,9 +88,9 @@ const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
         versionsMap,
         showProducts: showProducts,
         projectName,
-        productTypes,
+        getProductType,
       }),
-    [productsMap, versionsMap, showProducts, projectName],
+    [productsMap, versionsMap, showProducts, projectName, getProductType],
   )
 
   // Build grouped data structure
