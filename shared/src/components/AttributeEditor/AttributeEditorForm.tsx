@@ -369,205 +369,211 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
 
   const showEnum = dataFields.includes('enum') && !excludes.includes('enum')
 
+  const showAccess = !!renderAccess && !excludes.includes('access')
+
+  const settings = (
+    <SectionFields>
+      {!excludes.includes('title') && !excludes.includes('name') && (
+        <div data-self-commit>
+          <LabelWithNameField
+            labelValue={formData.data.title ?? ''}
+            nameValue={formData.name}
+            nameFormat={formatName}
+            nameLocked={!isNew}
+            labelPlaceholder="Attribute label"
+            nameInfo={
+              isNew
+                ? 'Internal identifier used by the API.'
+                : 'Name cannot be changed after creation.'
+            }
+            autoFocus={autoFocus}
+            onLabelChange={(title) => setData('title', title)}
+            onLabelCommit={flushCommit}
+            onNameChange={handleNameChange}
+            onNameCommit={commitNext}
+          />
+        </div>
+      )}
+      {!excludes.includes('scope') && (
+        <AttributeEditorField label="Scope">
+          <Dropdown
+            options={scopeOptions}
+            disabled={formData.builtin}
+            value={formData.scope || []}
+            onChange={(v) => {
+              setTopLevelData('scope', v as AttributeModel['scope'])
+              commitNext()
+            }}
+            multiSelect
+            widthExpand
+          />
+        </AttributeEditorField>
+      )}
+      {!excludes.includes('type') && (
+        <AttributeEditorField label="Field type">
+          <RowFieldGroup>
+            <Dropdown
+              value={[uiType]}
+              disabled={formData.builtin || !isNew}
+              valueIcon={UI_TYPE_OPTIONS.find((o) => o.value === uiType)?.icon}
+              options={UI_TYPE_OPTIONS}
+              onChange={handleUiTypeChange}
+              minSelected={1}
+              widthExpand
+              style={{ flex: 1 }}
+            />
+            {widgets && widgets.length > 0 && !excludes.includes('widget') && (
+              <Dropdown
+                value={[
+                  formData.data.widget ||
+                    widgets.find((w) => w.isDefault)?.value ||
+                    WIDGET_UNDEFINED_KEY,
+                ]}
+                disabled={formData.builtin}
+                dataKey="value"
+                options={widgets}
+                onChange={(v) => {
+                  setData('widget', v[0] === WIDGET_UNDEFINED_KEY ? undefined : v[0])
+                  commitNext()
+                }}
+                style={{ flex: 0.5 }}
+              />
+            )}
+          </RowFieldGroup>
+        </AttributeEditorField>
+      )}
+      {!excludes.includes('type') && uiType === 'select' && (
+        <SwitchRow data-tooltip="Allow multiple values to be selected">
+          <FieldLabel>Multi-select</FieldLabel>
+          <InputSwitch
+            checked={formData.data.type === 'list_of_strings'}
+            disabled={formData.builtin || !isNew}
+            onChange={(e) => {
+              const checked = (e.target as HTMLInputElement).checked
+              setFormData((d) => ({
+                ...d,
+                data: {
+                  ...d.data,
+                  type: checked ? 'list_of_strings' : 'string',
+                  ...(checked ? {} : { minItems: undefined, maxItems: undefined }),
+                },
+              }))
+              commitNext()
+            }}
+          />
+        </SwitchRow>
+      )}
+      {!excludes.includes('type') && uiType === 'number' && (
+        <SwitchRow>
+          <FieldLabel>Decimal</FieldLabel>
+          <InputSwitch
+            checked={isDecimal}
+            disabled={formData.builtin || !isNew}
+            onChange={(e) => {
+              const checked = (e.target as HTMLInputElement).checked
+              setData('type', checked ? 'float' : 'integer')
+              commitNext()
+            }}
+          />
+        </SwitchRow>
+      )}
+      {dataFields.map((field) => {
+        // skip if field is excluded; options have their own section
+        if (excludes.includes(field) || field === 'enum') return null
+
+        let fieldComp = null
+        let fieldLabel: string = upperFirst(field)
+
+        if (field === 'inherit') {
+          fieldComp = customFields.inherit(formData.data[field], (value) => setData(field, value))
+        } else if (field === 'default' && formData.data?.type === 'boolean') {
+          fieldComp = customFields['booleanDefault'](formData.data[field] as boolean, (value) =>
+            setData(field, value as AttributeData['default']),
+          )
+        } else if (['ge', 'gt', 'le', 'lt'].includes(field)) {
+          // ignore gt and lt
+          if (['gt', 'lt'].includes(field)) return null
+          fieldComp = (
+            <MinMaxField
+              value={{
+                ge: formData.data.ge ?? undefined,
+                gt: formData.data.gt ?? undefined,
+                le: formData.data.le ?? undefined,
+                lt: formData.data.lt ?? undefined,
+              }}
+              isMin={field === 'ge'}
+              isFloat={formData.data?.type === 'float'}
+              onChange={(v) => {
+                const geValue = v.ge !== undefined ? Number(v.ge) : undefined
+                const leValue = v.le !== undefined ? Number(v.le) : undefined
+
+                if (
+                  // @ts-expect-error
+                  (v.ge !== undefined && isNaN(geValue)) ||
+                  // @ts-expect-error
+                  (v.le !== undefined && isNaN(leValue))
+                ) {
+                  // Do not update the form if the value is not a valid number
+                  return
+                }
+
+                setFormData((d) => ({ ...d, data: { ...d.data, ...v } }))
+              }}
+            />
+          )
+
+          // rewrite field to min or max for display label
+          fieldLabel = field === 'ge' ? 'Min' : 'Max'
+        } else {
+          const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+            const strValue = e.target.value
+            switch (field) {
+              case 'minLength':
+              case 'maxLength':
+              case 'minItems':
+              case 'maxItems': {
+                const num = parseInt(strValue, 10)
+                setData(field, isNaN(num) ? undefined : num)
+                break
+              }
+              default:
+                // For string fields ('description', 'regex') or 'any' type fields ('example', 'default')
+                setData(field, strValue as AttributeData[typeof field])
+                break
+            }
+          }
+
+          fieldComp = (
+            <InputText value={String(formData.data[field] ?? '')} onChange={handleInputChange} />
+          )
+        }
+
+        return (
+          <AttributeEditorField label={fieldLabel} key={field}>
+            {fieldComp}
+          </AttributeEditorField>
+        )
+      })}
+      {children}
+    </SectionFields>
+  )
+
   return (
     <Sections onBlur={handleBlur}>
-      <BorderedSection title="Settings" withPadding autoHeight>
-        <SectionFields>
-          {!excludes.includes('title') && !excludes.includes('name') && (
-            <div data-self-commit>
-              <LabelWithNameField
-                labelValue={formData.data.title ?? ''}
-                nameValue={formData.name}
-                nameFormat={formatName}
-                nameLocked={!isNew}
-                labelPlaceholder="Attribute label"
-                nameInfo={
-                  isNew
-                    ? 'Internal identifier used by the API.'
-                    : 'Name cannot be changed after creation.'
-                }
-                autoFocus={autoFocus}
-                onLabelChange={(title) => setData('title', title)}
-                onLabelCommit={flushCommit}
-                onNameChange={handleNameChange}
-                onNameCommit={commitNext}
-              />
-            </div>
-          )}
-          {!excludes.includes('scope') && (
-            <AttributeEditorField label="Scope">
-              <Dropdown
-                options={scopeOptions}
-                disabled={formData.builtin}
-                value={formData.scope || []}
-                onChange={(v) => {
-                  setTopLevelData('scope', v as AttributeModel['scope'])
-                  commitNext()
-                }}
-                multiSelect
-                widthExpand
-              />
-            </AttributeEditorField>
-          )}
-          {!excludes.includes('type') && (
-            <AttributeEditorField label="Field type">
-              <RowFieldGroup>
-                <Dropdown
-                  value={[uiType]}
-                  disabled={formData.builtin || !isNew}
-                  valueIcon={UI_TYPE_OPTIONS.find((o) => o.value === uiType)?.icon}
-                  options={UI_TYPE_OPTIONS}
-                  onChange={handleUiTypeChange}
-                  minSelected={1}
-                  widthExpand
-                  style={{ flex: 1 }}
-                />
-                {widgets && widgets.length > 0 && !excludes.includes('widget') && (
-                  <Dropdown
-                    value={[
-                      formData.data.widget ||
-                        widgets.find((w) => w.isDefault)?.value ||
-                        WIDGET_UNDEFINED_KEY,
-                    ]}
-                    disabled={formData.builtin}
-                    dataKey="value"
-                    options={widgets}
-                    onChange={(v) => {
-                      setData('widget', v[0] === WIDGET_UNDEFINED_KEY ? undefined : v[0])
-                      commitNext()
-                    }}
-                    style={{ flex: 0.5 }}
-                  />
-                )}
-              </RowFieldGroup>
-            </AttributeEditorField>
-          )}
-          {!excludes.includes('type') && uiType === 'select' && (
-            <SwitchRow data-tooltip="Allow multiple values to be selected">
-              <FieldLabel>Multi-select</FieldLabel>
-              <InputSwitch
-                checked={formData.data.type === 'list_of_strings'}
-                disabled={formData.builtin || !isNew}
-                onChange={(e) => {
-                  const checked = (e.target as HTMLInputElement).checked
-                  setFormData((d) => ({
-                    ...d,
-                    data: {
-                      ...d.data,
-                      type: checked ? 'list_of_strings' : 'string',
-                      ...(checked ? {} : { minItems: undefined, maxItems: undefined }),
-                    },
-                  }))
-                  commitNext()
-                }}
-              />
-            </SwitchRow>
-          )}
-          {!excludes.includes('type') && uiType === 'number' && (
-            <SwitchRow>
-              <FieldLabel>Decimal</FieldLabel>
-              <InputSwitch
-                checked={isDecimal}
-                disabled={formData.builtin || !isNew}
-                onChange={(e) => {
-                  const checked = (e.target as HTMLInputElement).checked
-                  setData('type', checked ? 'float' : 'integer')
-                  commitNext()
-                }}
-              />
-            </SwitchRow>
-          )}
-          {dataFields.map((field) => {
-            // skip if field is excluded; options have their own section
-            if (excludes.includes(field) || field === 'enum') return null
-
-            let fieldComp = null
-            let fieldLabel: string = upperFirst(field)
-
-            if (field === 'inherit') {
-              fieldComp = customFields.inherit(formData.data[field], (value) =>
-                setData(field, value),
-              )
-            } else if (field === 'default' && formData.data?.type === 'boolean') {
-              fieldComp = customFields['booleanDefault'](formData.data[field] as boolean, (value) =>
-                setData(field, value as AttributeData['default']),
-              )
-            } else if (['ge', 'gt', 'le', 'lt'].includes(field)) {
-              // ignore gt and lt
-              if (['gt', 'lt'].includes(field)) return null
-              fieldComp = (
-                <MinMaxField
-                  value={{
-                    ge: formData.data.ge ?? undefined,
-                    gt: formData.data.gt ?? undefined,
-                    le: formData.data.le ?? undefined,
-                    lt: formData.data.lt ?? undefined,
-                  }}
-                  isMin={field === 'ge'}
-                  isFloat={formData.data?.type === 'float'}
-                  onChange={(v) => {
-                    const geValue = v.ge !== undefined ? Number(v.ge) : undefined
-                    const leValue = v.le !== undefined ? Number(v.le) : undefined
-
-                    if (
-                      // @ts-expect-error
-                      (v.ge !== undefined && isNaN(geValue)) ||
-                      // @ts-expect-error
-                      (v.le !== undefined && isNaN(leValue))
-                    ) {
-                      // Do not update the form if the value is not a valid number
-                      return
-                    }
-
-                    setFormData((d) => ({ ...d, data: { ...d.data, ...v } }))
-                  }}
-                />
-              )
-
-              // rewrite field to min or max for display label
-              fieldLabel = field === 'ge' ? 'Min' : 'Max'
-            } else {
-              const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-                const strValue = e.target.value
-                switch (field) {
-                  case 'minLength':
-                  case 'maxLength':
-                  case 'minItems':
-                  case 'maxItems': {
-                    const num = parseInt(strValue, 10)
-                    setData(field, isNaN(num) ? undefined : num)
-                    break
-                  }
-                  default:
-                    // For string fields ('description', 'regex') or 'any' type fields ('example', 'default')
-                    setData(field, strValue as AttributeData[typeof field])
-                    break
-                }
-              }
-
-              fieldComp = (
-                <InputText
-                  value={String(formData.data[field] ?? '')}
-                  onChange={handleInputChange}
-                />
-              )
-            }
-
-            return (
-              <AttributeEditorField label={fieldLabel} key={field}>
-                {fieldComp}
-              </AttributeEditorField>
-            )
-          })}
-          {children}
-        </SectionFields>
-      </BorderedSection>
+      {/* a single section needs no frame around it */}
+      {showEnum || showAccess ? (
+        <BorderedSection title="Settings" withPadding autoHeight>
+          {settings}
+        </BorderedSection>
+      ) : (
+        settings
+      )}
       {showEnum && (
         <BorderedSection title="Options" withPadding autoHeight>
           {customFields.enum(formData.data.enum, (value) => setData('enum', value))}
         </BorderedSection>
       )}
-      {renderAccess && !excludes.includes('access') && (
+      {renderAccess && showAccess && (
         <BorderedSection title="Access" withPadding autoHeight>
           {renderAccess({
             value: formData.access ?? {},
