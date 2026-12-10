@@ -43,10 +43,6 @@ const SettingsListHeader = ({
   setShowHelp,
   searchCallback,
 }: Props) => {
-  if (addonsData.length === 0) {
-    return null
-  }
-
   const [search, setSearch] = useState<string>('')
   const [filterKeys, setFilterKeys] = useState<{ [key: string]: string[] }>({})
   useEffect(() => {
