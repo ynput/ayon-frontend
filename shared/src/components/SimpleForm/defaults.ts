@@ -9,7 +9,7 @@ export const getDefaults = (
   fields.forEach((field) => {
     if (field.name in values) {
       defaults[field.name] = values[field.name]
-    } else if (field.value) {
+    } else if (field.value != null) {
       defaults[field.name] = field.value
     } else if (field.type === 'boolean') {
       defaults[field.name] = false
