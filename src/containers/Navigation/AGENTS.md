@@ -62,10 +62,14 @@ project" on Home is a plain button (review, 2026-12-03).
   The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
   nothing of how an arrangement is stored or chosen.
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
-  (`PINNED_PAGES`: pages that read the host's views context) pinned from the views menu
-  (`ViewPinsProvider`, the pin on a saved view's row) becomes a tab right after its page's tab, in
-  whichever sidebar item holds it (`placePinnedTabs`), linking to `…/<page>?view=<id>`.
-  `usePinnedViews` shows the arrangement's pins the user can read and reports how a change went. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
+  in a project, or a My projects view at Home (`PINNED_PAGES`: pages that read the host's views
+  context, with the context they pin in) pinned from the views menu (`ViewPinsProvider`, the pin on
+  a saved view's row) becomes a tab right after its page's tab, in whichever sidebar item holds it
+  (`withPinnedTabs`, `placePinnedTabs`), linking to `…/<page>?view=<id>`. The tab is the view's
+  name: there is no renaming a tab (Milan, 2026-12-10: a second label for the same view).
+  Project pins never show at Home, nor Home's in a project (`visiblePins`).
+  `usePinnedViews` shows the arrangement's pins the user can read and reports how a change went;
+  `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
   `usePinnedViewSettings`): it never selects the view or writes the working view; changes
   are a draft per view in session storage (`pinned-view-drafts`, the dot on the tab) until Save
   changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click).

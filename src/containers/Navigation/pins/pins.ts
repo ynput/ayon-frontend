@@ -1,7 +1,7 @@
 import type { ViewListItemModel } from '@shared/api'
 import type { NavLinkItem } from '@containers/header/AppNavLinks'
 import type { ViewSettings } from '@shared/containers/Views'
-import { PINNED_PAGES, type PinnedView } from './types'
+import { PINNED_PAGES, pinnableViewTypes, type PinnableViewType, type PinnedView } from './types'
 
 export interface VisiblePin {
   pin: PinnedView
@@ -9,23 +9,34 @@ export interface VisiblePin {
 }
 
 /**
- * The pins the user gets a tab for in this project: views they can read (the views list holds
- * only those) and, for a project view, only in its project.
+ * The pins the user gets a tab for in this project (or at Home, without one): views of its pages
+ * they can read (the views list holds only those) and, for a project view, only in its project.
  */
 export const visiblePins = (
   pins: PinnedView[],
   readable: Partial<Record<string, ViewListItemModel[]>>,
-  projectName: string,
-): VisiblePin[] =>
-  pins.flatMap((pin) => {
+  projectName?: string,
+): VisiblePin[] => {
+  const here = pinnableViewTypes(projectName)
+  return pins.flatMap((pin) => {
+    if (!here.includes(pin.viewType)) return []
     if (pin.scope === 'project' && pin.projectName !== projectName) return []
     const view = readable[pin.viewType]?.find((item) => item.id === pin.id)
     return view ? [{ pin, view }] : []
   })
+}
+
+/** The page a view type's views pin from, in the project (or at Home, without one). */
+export const pinnedPagePath = (projectName: string | undefined, viewType: PinnableViewType) =>
+  projectName
+    ? `/projects/${projectName}/${PINNED_PAGES[viewType].module}`
+    : `/dashboard/${PINNED_PAGES[viewType].module}`
 
 /** The tab's link: the page with the view applied. */
-export const pinnedViewPath = (projectName: string, pin: Pick<PinnedView, 'id' | 'viewType'>) =>
-  `/projects/${projectName}/${PINNED_PAGES[pin.viewType].module}?view=${pin.id}`
+export const pinnedViewPath = (
+  projectName: string | undefined,
+  pin: Pick<PinnedView, 'id' | 'viewType'>,
+) => `${pinnedPagePath(projectName, pin.viewType)}?view=${pin.id}`
 
 /** The saved settings with a draft over them; a field the draft cleared is left out. */
 export const applyDraft = (saved: ViewSettings, draft?: ViewSettings): ViewSettings => {

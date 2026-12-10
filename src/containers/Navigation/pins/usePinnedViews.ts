@@ -5,22 +5,23 @@ import { useListViewsQuery } from '@shared/api'
 import type { ViewPins } from '@shared/containers/Views'
 import { useNavArrangement, type TabRow } from '../NavArrangement'
 import { visiblePins } from './pins'
-import { PINNED_PAGES, type PinnedView } from './types'
-
-const VIEW_TYPES = Object.keys(PINNED_PAGES)
+import { pinnableViewTypes, type PinnableViewType, type PinnedView } from './types'
 
 /**
- * The saved views pinned as tabs in a project (the arrangement's: `NavArrangement`), the ones the
- * user can read, and changing them. Every view type is listed once per project: the same queries
- * the pages use, so they come from the cache.
+ * The saved views pinned as tabs in a project, or at Home without one (the arrangement's:
+ * `NavArrangement`), the ones the user can read, and changing them. Every view type is listed
+ * once per project: the same queries the pages use, so they come from the cache.
  */
-export const usePinnedViews = (projectName: string) => {
+export const usePinnedViews = (projectName?: string) => {
   const { pins } = useNavArrangement()
   const enabled = !!pins
   const list = useMemo(() => pins?.list ?? [], [pins?.list])
+  const viewTypes = useMemo(() => pinnableViewTypes(projectName), [projectName])
 
-  // one list per view type in PINNED_PAGES (hooks can't loop): a type added there needs its list here
-  const has = (viewType: string) => list.some((pin) => pin.viewType === viewType)
+  // one list per view type in PINNED_PAGES (hooks can't loop): a type added there needs its list
+  // here; only the context's types are listed
+  const has = (viewType: PinnableViewType) =>
+    viewTypes.includes(viewType) && list.some((pin) => pin.viewType === viewType)
   const overview = useListViewsQuery(
     { viewType: 'overview', projectName },
     { skip: !enabled || !has('overview') },
@@ -37,6 +38,10 @@ export const usePinnedViews = (projectName: string) => {
     { viewType: 'reviews', projectName },
     { skip: !enabled || !has('reviews') },
   )
+  const projects = useListViewsQuery(
+    { viewType: 'projects-overview' },
+    { skip: !enabled || !has('projects-overview') },
+  )
 
   const visible = useMemo(
     () =>
@@ -48,6 +53,7 @@ export const usePinnedViews = (projectName: string) => {
               versions: versions.currentData,
               lists: lists.currentData,
               reviews: reviews.currentData,
+              'projects-overview': projects.currentData,
             },
             projectName,
           )
@@ -59,6 +65,7 @@ export const usePinnedViews = (projectName: string) => {
       versions.currentData,
       lists.currentData,
       reviews.currentData,
+      projects.currentData,
       projectName,
     ],
   )
@@ -74,13 +81,13 @@ export const usePinnedViews = (projectName: string) => {
     () =>
       pins?.ready
         ? {
-            viewTypes: VIEW_TYPES,
+            viewTypes,
             isPinned: (viewId: string) => pins.list.some((pin) => pin.id === viewId),
             togglePin: (view) => void report(pins.toggle(view, projectName)),
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pins, projectName],
+    [pins, projectName, viewTypes],
   )
 
   return {
@@ -93,7 +100,6 @@ export const usePinnedViews = (projectName: string) => {
       pins ? report(pins.move(id, delta, row)) : Promise.resolve(),
     unpin: (id: string) => (pins ? report(pins.unpin(id)) : Promise.resolve()),
     // Save as new reports its own failure
-    repoint: (id: string, view: PinnedView) =>
-      pins ? pins.repoint(id, view) : Promise.resolve(),
+    repoint: (id: string, view: PinnedView) => (pins ? pins.repoint(id, view) : Promise.resolve()),
   }
 }

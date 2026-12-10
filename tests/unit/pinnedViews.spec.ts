@@ -39,9 +39,19 @@ test('a tab shows only for a readable view, and a project view only in its proje
   ])
 })
 
+test("Home shows tabs for its own pages' views only, a project never for Home's", () => {
+  const pins = [pin('overview'), pin('mine', { viewType: 'projects-overview' })]
+  const readable = { overview: [{ id: 'overview' }], 'projects-overview': [{ id: 'mine' }] }
+  expect(visiblePins(pins, readable).map((v) => v.pin.id)).toEqual(['mine'])
+  expect(visiblePins(pins, readable, 'p1').map((v) => v.pin.id)).toEqual(['overview'])
+})
+
 test('a pinned tab links to its page with the view', () => {
   expect(pinnedViewPath('p1', { id: 'x', viewType: 'versions' })).toBe(
     '/projects/p1/products?view=x',
+  )
+  expect(pinnedViewPath(undefined, { id: 'y', viewType: 'projects-overview' })).toBe(
+    '/dashboard/projects?view=y',
   )
 })
 

@@ -19,7 +19,7 @@ import { useAddonAvailability } from './useAddonAvailability'
 import { placePages, type PageEntry } from './placePages'
 import type { NavItem } from './types'
 import { usePinnedViews } from './pins/usePinnedViews'
-import { pinnedViewPath, placePinnedTabs } from './pins/pins'
+import { withPinnedTabs } from './pins/PinnedViews'
 import { PINNED_PAGES, type PinnableViewType } from './pins/types'
 
 export const BROWSER_FLAG = 'enable-legacy-version-browser'
@@ -307,22 +307,8 @@ export const useProjectNavigation = (projectName: string) => {
       DEFAULT_PROJECT_PLACES,
       unavailable,
     )
-    // pinned views sit next to the page they come from, in whichever item holds it; a pin whose
-    // page isn't here (an addon that isn't installed) has no tab
-    const pinnedTabs = pinned.map(({ pin, view }) => ({
-      name: view.label,
-      path: pinnedViewPath(projectName, pin),
-      module: PINNED_PAGES[pin.viewType].module,
-      pinnedView: pin.id,
-      startContent: <Icon icon={PINNED_PAGES[pin.viewType].icon} className="pin-icon" />,
-    }))
-    items.forEach((item) => {
-      const own = pinnedTabs.filter((tab) =>
-        item.tabs.some((page) => !page.pinnedView && page.module === tab.module),
-      )
-      if (own.length) item.tabs = placePinnedTabs(item.tabs, own)
-    })
-    return items
+    // pinned views sit next to the page they come from, in whichever item holds it
+    return withPinnedTabs(items, pinned, projectName)
   }, [
     projectName,
     showBrowser,

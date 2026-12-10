@@ -56,7 +56,7 @@ export const usePinnedViewDrafts = () => {
 
 /** A view of the page by its id: the one a pinned tab, or a link, opens. */
 export const usePinnedView = (
-  projectName: string,
+  projectName: string | undefined,
   viewType: PinnableViewType,
   viewId: string,
   skip = false,
@@ -86,7 +86,7 @@ export const usePinnedView = (
  * changes stay a draft for the session until saved, and the page's own view doesn't change.
  */
 export const usePinnedViewSettings = (
-  projectName: string,
+  projectName: string | undefined,
   pinned: { viewType: PinnableViewType; viewId: string } | null,
   fallbackPath: string,
 ): ViewsProviderProps['controlled'] | null => {

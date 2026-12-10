@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { arrangeTabs } from '@containers/Navigation/arrange'
 import { useNavArrangement, useTabRowEdit } from '@containers/Navigation/NavArrangement'
 import AppNavLinks from '@containers/header/AppNavLinks'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import UserTasksContainer from './UserDashboardTasks/UserTasksContainer'
 import { Section } from '@ynput/ayon-react-components'
 import { useDispatch } from 'react-redux'
@@ -28,8 +28,9 @@ import {
 import { ProjectList, StudioPageLayout } from '@ynput/ayon-addon'
 import { UserDashboardPageRemote } from './UserDashboardPageRemote'
 import PageSkeleton from '@components/PageSkeleton'
-import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
+import { ViewPinsProvider } from '@shared/containers/Views'
+import { PageViews, usePinnedTabRow } from '@containers/Navigation/pins/PinnedViews'
 import { ProjectsPage } from '@pages/ProjectsPage'
 import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
 import {
@@ -76,6 +77,7 @@ const UserDashboardPage: React.FC = () => {
     addonStudioPages,
     isLoadingContributions,
     hasPlanner,
+    pinnedViews,
   } = useStudioNavigation()
 
   const navigate = useNavigate()
@@ -231,9 +233,23 @@ const UserDashboardPage: React.FC = () => {
   const editing = !!edit
   // while the layout is edited, its hidden tabs show too (dimmed)
   const tabEdit = useTabRowEdit(activeItem.id)
+  const arranged = useMemo(
+    () => arrangeTabs(activeItem.tabs, navLayout, activeItem.id, editing),
+    [activeItem, navLayout, editing],
+  )
+  // a saved view pinned as a tab (or linked) opens with ?view=<id>; pinned tabs get their dot
+  // and menu
+  const [searchParams] = useSearchParams()
+  const openViewId = searchParams.get('view')
+  const pinnedRow = usePinnedTabRow({
+    tabs: arranged,
+    itemId: activeItem.id,
+    pinnedViews,
+    openViewId,
+  })
   const links: NavLinkItem[] = useMemo(
     () => [
-      ...arrangeTabs(activeItem.tabs, navLayout, activeItem.id, editing),
+      ...pinnedRow.tabs,
       { node: 'spacer' },
       {
         node: (
@@ -245,7 +261,7 @@ const UserDashboardPage: React.FC = () => {
         ),
       },
     ],
-    [activeItem, navLayout, editing, addonName, module],
+    [pinnedRow.tabs, addonName, module],
   )
 
   // the page at this URL, when the user has its tab (the registry leaves out what they can't
@@ -304,24 +320,32 @@ const UserDashboardPage: React.FC = () => {
       <AppNavLinks links={links} edit={tabEdit} />
       <UserDashboardProvider>
         <main>
-          <WithViews viewType={viewType}>
-            <Section direction="row" wrap style={{ position: 'relative', overflow: 'hidden' }}>
-              <StudioPageLayoutHost
-                sidebar={
-                  showProjectList && (
-                    <ProjectsList
-                      multiSelect={isMultiSelect}
-                      selection={selectedProjects}
-                      onSelect={setSelectedProjects}
-                      onNewProject={() => setShowNewProject(true)}
-                    />
-                  )
-                }
-              >
-                {moduleComponent}
-              </StudioPageLayoutHost>
-            </Section>
-          </WithViews>
+          <ViewPinsProvider value={pinnedViews.viewPins}>
+            <PageViews
+              viewType={viewType}
+              // views open by link only where views can be pinned: otherwise the page as before
+              openViewId={pinnedViews.enabled ? openViewId : null}
+              fallbackPath={pathname}
+            >
+              <Section direction="row" wrap style={{ position: 'relative', overflow: 'hidden' }}>
+                <StudioPageLayoutHost
+                  sidebar={
+                    showProjectList && (
+                      <ProjectsList
+                        multiSelect={isMultiSelect}
+                        selection={selectedProjects}
+                        onSelect={setSelectedProjects}
+                        onNewProject={() => setShowNewProject(true)}
+                      />
+                    )
+                  }
+                >
+                  {moduleComponent}
+                </StudioPageLayoutHost>
+              </Section>
+            </PageViews>
+          </ViewPinsProvider>
+          {pinnedRow.menu}
         </main>
         {showNewProject && (
           <Suspense fallback={null}>

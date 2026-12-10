@@ -1,15 +1,26 @@
 import { ReactNode, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
-import { Button, Dialog, InputText, SaveButton } from '@ynput/ayon-react-components'
+import { Button, Dialog, Icon, InputText, SaveButton } from '@ynput/ayon-react-components'
 import { useCreateViewMutation, useUpdateViewMutation } from '@shared/api'
 import { Menu, MenuContainer } from '@shared/components'
 import { copyToClipboard } from '@shared/util'
 import { generateViewId, Views, ViewsProvider, type ViewSettings } from '@shared/containers/Views'
 import { useAppDispatch } from '@state/store'
 import PageSkeleton from '@components/PageSkeleton'
-import { applyDraft, pinnedViewPath, samePageLink, type VisiblePin } from './pins'
-import { pinTabId } from '../arrange'
+import type { NavLinkItem } from '@containers/header/AppNavLinks'
+import {
+  applyDraft,
+  pinnedPagePath,
+  pinnedViewPath,
+  placePinnedTabs,
+  samePageLink,
+  type VisiblePin,
+} from './pins'
+import { pinTabId, tabId } from '../arrange'
+import { canOpenTab, useNavAccess } from '../filterNavigation'
+import type { NavItem } from '../types'
+import type { usePinnedViews } from './usePinnedViews'
 import { isPinnableViewType, PINNED_PAGES, type PinnedView } from './types'
 import {
   UPDATE_ACCESS,
@@ -23,7 +34,8 @@ import * as Styled from './PinnedViews.styled'
 // the views a project page runs on
 
 interface PageViewsProps {
-  projectName: string
+  /** none at Home */
+  projectName?: string
   viewType?: string
   /** a saved view a pinned tab (or a link) opens, `?view=` */
   openViewId: string | null
@@ -126,7 +138,8 @@ export interface PinnedTabMenuTarget {
 }
 
 interface PinnedTabMenuProps {
-  projectName: string
+  /** none at Home */
+  projectName?: string
   pins: VisiblePin[]
   /** the pinned view open on the page, if any */
   openViewId?: string | null
@@ -294,7 +307,7 @@ export const PinnedTabMenu = ({
           onClick: () => {
             unpin(pin.id)
             // the open tab is gone: back to the page with its own view
-            if (isOpen) goTo(`/projects/${projectName}/${PINNED_PAGES[pin.viewType].module}`)
+            if (isOpen) goTo(pinnedPagePath(projectName, pin.viewType))
           },
         },
       ]
@@ -352,3 +365,111 @@ export const PinnedTabEnd = ({ edited, open, onMenu }: PinnedTabEndProps) => (
     )}
   </>
 )
+
+// ---------------------------------------------------------------------------------------------
+// pinned tabs in the navigation: next to their page, with their controls
+
+/**
+ * The items with each pinned view's tab right after the page it comes from, in whichever item
+ * holds it; a pin whose page isn't here (an addon that isn't installed) has no tab.
+ */
+export const withPinnedTabs = (
+  items: NavItem[],
+  pinned: VisiblePin[],
+  projectName?: string,
+): NavItem[] => {
+  const tabs = pinned.map(({ pin, view }) => ({
+    name: view.label,
+    path: pinnedViewPath(projectName, pin),
+    module: PINNED_PAGES[pin.viewType].module,
+    pinnedView: pin.id,
+    startContent: <Icon icon={PINNED_PAGES[pin.viewType].icon} className="pin-icon" />,
+  }))
+  items.forEach((item) => {
+    const own = tabs.filter((tab) =>
+      item.tabs.some((page) => !page.pinnedView && page.module === tab.module),
+    )
+    if (own.length) item.tabs = placePinnedTabs(item.tabs, own)
+  })
+  return items
+}
+
+interface PinnedTabRowProps {
+  /** the row's tabs, as arranged */
+  tabs: NavLinkItem[]
+  /** the sidebar item the row belongs to */
+  itemId: string
+  pinnedViews: ReturnType<typeof usePinnedViews>
+  /** none at Home */
+  projectName?: string
+  /** the pinned view open on the page, `?view=` */
+  openViewId: string | null
+}
+
+/**
+ * A tab row's pinned tabs with their controls (a dot for unsaved changes, the menu on the open
+ * tab and on right-click), and that menu to render with the page.
+ */
+export const usePinnedTabRow = ({
+  tabs,
+  itemId,
+  pinnedViews,
+  projectName,
+  openViewId,
+}: PinnedTabRowProps) => {
+  const access = useNavAccess()
+  const { drafts } = usePinnedViewDrafts()
+  const [target, setTarget] = useState<PinnedTabMenuTarget | null>(null)
+
+  // the tabs the row shows, by id: a pinned tab moves within them
+  const shownRow = useMemo(
+    () =>
+      tabs
+        .filter((tab) => canOpenTab(tab, access))
+        .flatMap((tab) => {
+          const id = tabId(tab)
+          return id ? [id] : []
+        }),
+    [tabs, access],
+  )
+
+  const withControls = useMemo(
+    () =>
+      tabs.map((tab) => {
+        const pin = pinnedViews.visible.find((item) => item.pin.id === tab.pinnedView)?.pin
+        if (!pin) return tab
+        const openMenu = (element: HTMLElement) => setTarget({ pin, element })
+        return {
+          ...tab,
+          onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+            e.preventDefault()
+            openMenu(e.currentTarget)
+          },
+          endContent: (
+            <PinnedTabEnd
+              edited={!!drafts[pin.id]}
+              open={openViewId === pin.id}
+              onMenu={openMenu}
+            />
+          ),
+        }
+      }),
+    [tabs, pinnedViews.visible, drafts, openViewId],
+  )
+
+  const menu = (
+    <PinnedTabMenu
+      projectName={projectName}
+      pins={pinnedViews.visible}
+      openViewId={openViewId}
+      target={target}
+      onClose={() => setTarget(null)}
+      row={shownRow}
+      move={(id, delta) => pinnedViews.move(id, delta, { itemId, ids: shownRow })}
+      unpin={pinnedViews.unpin}
+      repoint={pinnedViews.repoint}
+    />
+  )
+
+  return { tabs: withControls, menu }
+}

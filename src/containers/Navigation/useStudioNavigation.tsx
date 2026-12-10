@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { Icon } from '@ynput/ayon-react-components'
 import { useContributions } from '@ynput/ayon-addon'
 import { contributionTags, useSidebarGroups } from '@ynput/ayon-addon/host'
 import { useGetDashboardAddonsQuery } from '@shared/api'
@@ -13,6 +14,9 @@ import { DEFAULT_STUDIO_PLACES, withDefaultPlaces } from './defaultPlaces'
 import { useAddonAvailability } from './useAddonAvailability'
 import { placePages, type PageEntry } from './placePages'
 import type { NavItem } from './types'
+import { usePinnedViews } from './pins/usePinnedViews'
+import { withPinnedTabs } from './pins/PinnedViews'
+import { PINNED_PAGES } from './pins/types'
 
 // pages rendered by this repo, they don't need to wait for addon remote modules to load
 export const STUDIO_BUILT_IN_MODULES = ['tasks', 'projects']
@@ -71,6 +75,10 @@ export const useStudioNavigation = () => {
   // from an addon without pages here) moves its pages into its item
   const sidebarGroups = useSidebarGroups()
 
+  // saved views of My projects pinned as tabs, after it
+  const pinnedViews = usePinnedViews()
+  const { visible: pinned } = pinnedViews
+
   const items: NavItem[] = useMemo(() => {
     const myWork: NavItem = {
       id: 'my-work',
@@ -90,6 +98,8 @@ export const useStudioNavigation = () => {
           path: '/dashboard/projects',
           module: 'projects',
           viewType: 'projects-overview',
+          // its views pin as tabs: it leads with their icon, as a project's pages do
+          startContent: <Icon icon={PINNED_PAGES['projects-overview'].icon} />,
         },
       ],
     }
@@ -151,12 +161,15 @@ export const useStudioNavigation = () => {
     ]
 
     // AYON's own addons with a studio page keep their places, faded when they aren't usable here
-    return withDefaultPlaces(
+    const items = withDefaultPlaces(
       [myWork, ...placePages(myWork, entries, KNOWN_STUDIO_PAGES, sidebarGroups)],
       DEFAULT_STUDIO_PLACES,
       unavailable,
     )
+    // pinned views sit next to the page they come from
+    return withPinnedTabs(items, pinned)
   }, [
+    pinned,
     hasPlanner,
     unavailable,
     dashboardAddons,
@@ -176,5 +189,6 @@ export const useStudioNavigation = () => {
     addonStudioPages,
     isLoadingContributions,
     hasPlanner,
+    pinnedViews,
   }
 }

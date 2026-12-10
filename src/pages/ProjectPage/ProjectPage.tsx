@@ -40,14 +40,8 @@ import BrowserPage from '@pages/BrowserPage'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
 import { ViewPinsProvider } from '@shared/containers/Views'
-import {
-  PageViews,
-  PinnedTabEnd,
-  PinnedTabMenu,
-  type PinnedTabMenuTarget,
-} from '@containers/Navigation/pins/PinnedViews'
-import { usePinnedViewDrafts } from '@containers/Navigation/pins/PinnedViewsHelpers'
-import { arrangeTabs, tabId } from '@containers/Navigation/arrange'
+import { PageViews, usePinnedTabRow } from '@containers/Navigation/pins/PinnedViews'
+import { arrangeTabs } from '@containers/Navigation/arrange'
 import { useNavArrangement, useTabRowEdit } from '@containers/Navigation/NavArrangement'
 import { ProjectPageRemote } from '@shared/components'
 import {
@@ -62,10 +56,8 @@ import { ProjectNewEntityHost } from './ProjectNewEntityHost'
 import {
   BROWSER_FLAG,
   PROJECT_BUILT_IN_MODULES,
-  canOpenTab,
   findActiveItem,
   isHiddenOwnedPage,
-  useNavAccess,
   useProjectNavigation,
 } from '@containers/Navigation'
 
@@ -239,8 +231,6 @@ const ProjectPageInner = () => {
   // a saved view pinned as a tab (or linked) opens with ?view=<id>
   const [searchParams] = useSearchParams()
   const openViewId = searchParams.get('view')
-  const { drafts } = usePinnedViewDrafts()
-  const [pinMenu, setPinMenu] = useState<PinnedTabMenuTarget | null>(null)
 
   useEffect(() => {
     if (!addonsLoading && !addonsIsError && addonsData) {
@@ -257,43 +247,21 @@ const ProjectPageInner = () => {
   const editing = !!edit
   // while the layout is edited, its hidden tabs show too (dimmed)
   const tabEdit = useTabRowEdit(activeItem.id)
-  const access = useNavAccess()
   const arranged = useMemo(
     () => arrangeTabs(activeItem.tabs, navLayout, activeItem.id, editing),
     [activeItem, navLayout, editing],
   )
-  // the tabs the row shows, by id: a pinned tab moves within them
-  const shownRow = useMemo(
-    () =>
-      arranged
-        .filter((tab) => canOpenTab(tab, access))
-        .flatMap((tab) => {
-          const id = tabId(tab)
-          return id ? [id] : []
-        }),
-    [arranged, access],
-  )
+  // pinned tabs get their dot and menu
+  const pinnedRow = usePinnedTabRow({
+    tabs: arranged,
+    itemId: activeItem.id,
+    pinnedViews,
+    projectName,
+    openViewId,
+  })
   const links: NavLinkItem[] = useMemo(
     () => [
-      ...arranged.map((tab) => {
-        const pin = pinnedViews.visible.find((item) => item.pin.id === tab.pinnedView)?.pin
-        if (!pin) return tab
-        const openMenu = (element: HTMLElement) => setPinMenu({ pin, element })
-        return {
-          ...tab,
-          onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
-            e.preventDefault()
-            openMenu(e.currentTarget)
-          },
-          endContent: (
-            <PinnedTabEnd
-              edited={!!drafts[pin.id]}
-              open={openViewId === pin.id}
-              onMenu={openMenu}
-            />
-          ),
-        }
-      }),
+      ...pinnedRow.tabs,
       { node: 'spacer' },
       {
         node: <HelpButton module={addonName || module} />,
@@ -310,7 +278,7 @@ const ProjectPageInner = () => {
         ),
       },
     ],
-    [arranged, addonName, module, pinnedViews.visible, drafts, openViewId],
+    [pinnedRow.tabs, addonName, module],
   )
 
   // the page's own tabs, as AYON has them: the page is found there also when the layout hides
@@ -513,19 +481,7 @@ const ProjectPageInner = () => {
                 </EntityUpdatesProvider>
               </PageViews>
             </ViewPinsProvider>
-            <PinnedTabMenu
-              projectName={projectName}
-              pins={pinnedViews.visible}
-              openViewId={openViewId}
-              target={pinMenu}
-              onClose={() => setPinMenu(null)}
-              row={shownRow}
-              move={(id, delta) =>
-                pinnedViews.move(id, delta, { itemId: activeItem.id, ids: shownRow })
-              }
-              unpin={pinnedViews.unpin}
-              repoint={pinnedViews.repoint}
-            />
+            {pinnedRow.menu}
           </DetailsPanelEntityProvider>
           <NewListFromContext />
         </EntityListsProvider>
