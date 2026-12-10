@@ -191,12 +191,12 @@ project" on Home is a plain button (review, 2026-12-03).
   `VPViewsContext`); Overview and Lists drop theirs when the settings change.
 - An addon page reads the pinned view through the same context: `usePageViews` passes it the
   page's view type (`pageViewType`), which the controlled provider keeps while `viewType` is
-  unset. A page that writes settings it works out on mount gets the dot as soon as its tab opens:
-  Plan sets `zoomLevel` from the timeline's range, kept in the browser, so a Plan view saved at
-  another zoom opens changed, as it does when picked on the page itself (the addon's to fix).
-  Reports finds its dashboard by the selected or working view, which a pinned tab has neither
-  of, so a pinned Reports view opens empty until Reports reads the view from the page's views
-  (the addon's to fix). Addon pages in a project don't pin yet.
+  unset. `controlledView` (`{ id, label }`) names the saved view a pinned tab shows; a page that
+  keeps data of its own per view reads it from there (Reports: a dashboard's cards are documents
+  the view refers to, so a pinned dashboard opens read-only and is edited on the page). A
+  page that writes settings it works out on mount gets the dot as soon as its tab opens: Plan
+  works out `zoomLevel` from the timeline's range, so it moves the timeline to a view's saved
+  zoom first and only then lets the range set the zoom. Addon pages in a project don't pin yet.
 
 ## Checking a change
 

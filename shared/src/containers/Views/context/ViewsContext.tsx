@@ -91,6 +91,9 @@ export interface ViewsContextValue {
   updateControlledSettings?: (updated: ViewSettings) => void
   // set with `controlled`: changes when the caller's settings are another view's, or start over
   controlledKey?: string
+  // set with `controlled` when its settings are a saved view's (a view pinned as a tab): which one.
+  // Pages that keep data of their own per view read it from that view.
+  controlledView?: { id: string; label: string }
 
   // api
   api: typeof viewsQueries
@@ -129,6 +132,8 @@ export interface ViewsProviderProps {
      * local copies of some settings drop them
      */
     key?: string
+    /** the saved view the settings are, when they are one's (with its unsaved changes) */
+    view?: { id: string; label: string }
   }
 }
 
@@ -419,6 +424,7 @@ export const ViewsProvider: FC<ViewsProviderProps> = ({
     resetWorkingView,
     updateControlledSettings,
     controlledKey: controlled?.key,
+    controlledView: controlled?.view,
     // api
     api: viewsQueries,
     dispatch,

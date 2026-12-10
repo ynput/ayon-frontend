@@ -134,8 +134,18 @@ export const usePinnedViewSettings = (
     [mergeDraft, viewId],
   )
 
+  const label = view?.label ?? ''
   return useMemo(
-    () => (pinned && settings ? { settings, onChange, onReset, key: `${viewId}:${resets}` } : null),
-    [pinned, settings, onChange, onReset, viewId, resets],
+    () =>
+      pinned && settings
+        ? {
+            settings,
+            onChange,
+            onReset,
+            key: `${viewId}:${resets}`,
+            view: { id: viewId, label },
+          }
+        : null,
+    [pinned, settings, onChange, onReset, viewId, resets, label],
   )
 }
