@@ -108,6 +108,8 @@ export type IconModel = {
   color?: string | null
   /** The URL of the icon (for type url) */
   url?: string | null
+  /** Set to circle for people (avatars), for type url. Not set: plain image */
+  shape?: 'circle' | null
 }
 export type FormFileData = {
   filename: string
