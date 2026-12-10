@@ -10,6 +10,7 @@ import type {
   ProjectFoldersScope,
   ProjectNameScope,
   ProjectScope,
+  RouteMeta,
   SlicerScope,
   UserScope,
   UsersScope,
@@ -53,6 +54,30 @@ export interface SlotMap {
     meta: PageMeta
     context: StudioPageContext
     pieces: { component: Loader<ComponentType<SlotProps<'studio.page'>>> }
+  }
+  /**
+   * A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so
+   * the component is all there is on the page. Fill it with `height: 100%`. It has the project page's
+   * providers around it (project, folders, slicer, lists, details panel). Like the project pages it is
+   * for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may
+   * not be able to read the project (`project` stays `undefined`).
+   */
+  'project.route': {
+    version: 1
+    meta: RouteMeta
+    context: ProjectScope & SlicerScope & ProjectFoldersScope
+    pieces: { component: Loader<ComponentType<SlotProps<'project.route'>>> }
+  }
+  /**
+   * A full-page view at studio level, at `/dashboard/<path>`: AYON shows no header or tabs, so the
+   * component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's
+   * providers around it, so `<StudioPageLayout>` and `<ProjectList>` work.
+   */
+  'studio.route': {
+    version: 1
+    meta: RouteMeta
+    context: StudioRouteContext
+    pieces: { component: Loader<ComponentType<SlotProps<'studio.route'>>> }
   }
   /**
    * A button in the main header, drawn by the host like its own buttons. What a click does is the
@@ -1014,6 +1039,12 @@ export interface StudioPageContext extends ViewsScope {
   selectedProjects: string[]
 }
 
+/** Context of a studio route. */
+export interface StudioRouteContext {
+  /** projects selected in the route's `<ProjectList>`; saved per route */
+  selectedProjects: string[]
+}
+
 /** The name of a slot, e.g. `'project.page'`. */
 export type SlotName = keyof SlotMap & string
 
@@ -1173,6 +1204,14 @@ const checkListTypes = (item: Readonly<Record<string, unknown>>) =>
     ? 'entityListTypes must be a list of list types'
     : undefined
 
+// a route's path below its base, in React Router's syntax: a name first, then names and :params,
+// optionally a trailing *
+const ROUTE_PATH = /^[A-Za-z0-9_-]+(\/(:[A-Za-z_]\w*|[A-Za-z0-9_-]+))*(\/\*)?$/
+const checkRoutePath = (item: Readonly<Record<string, unknown>>) =>
+  ROUTE_PATH.test(String(item.path))
+    ? undefined
+    : `path "${item.path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
   'project.page': {
@@ -1186,6 +1225,17 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'studio.page': { version: 1, required: ['title'], pieces: ['component'], optional: pageFields },
+  'project.route': {
+    version: 1,
+    required: ['path'],
+    pieces: ['component'],
+    check: (item) =>
+      checkRoutePath(item) ??
+      (/(^|\/):projectName(\/|$)/.test(String(item.path))
+        ? 'path can\'t have a ":projectName" param: AYON\'s route has it already'
+        : undefined),
+  },
+  'studio.route': { version: 1, required: ['path'], pieces: ['component'], check: checkRoutePath },
   'header.item': {
     version: 1,
     required: ['label'],

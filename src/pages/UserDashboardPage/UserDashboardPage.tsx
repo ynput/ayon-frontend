@@ -38,6 +38,7 @@ import { ViewType } from '@shared/containers'
 import { ProjectsPage } from '@pages/ProjectsPage'
 import { useGetBundleAddon } from '@shared/hooks'
 import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
+import { BUILT_IN_MODULES } from './UserDashboardPageHelpers'
 
 interface DashboardAddon {
   name: string
@@ -68,9 +69,6 @@ const NewProjectDialog = lazy(() => import('../ProjectManagerPage/NewProjectDial
 const UserDashboardNoProjects = lazy(
   () => import('./UserDashboardNoProjects/UserDashboardNoProjects'),
 )
-
-// pages rendered by this repo, they don't need to wait for addon remote modules to load
-const BUILT_IN_MODULES = ['tasks', 'projects']
 
 const UserDashboardPage: React.FC = () => {
   const { module, addonName } = useParams<{ module?: string; addonName?: string }>()
@@ -103,6 +101,7 @@ const UserDashboardPage: React.FC = () => {
   // pages addons contribute to the studio.page slot; built-in and legacy pages win on an id clash
   const { contributions: studioPageContributions, isLoading: isLoadingContributions } =
     useContributions('studio.page')
+
   const addonStudioPages = useAddonPages(
     studioPageContributions,
     [

@@ -12,6 +12,14 @@ export const projectPage = (page: ContributionFields<'project.page'>) =>
 export const studioPage = (page: ContributionFields<'studio.page'>) =>
   contribute('studio.page', page)
 
+/** A full-page view of a project, at `/projects/<project>/<path>`, without AYON's header. */
+export const projectRoute = (route: ContributionFields<'project.route'>) =>
+  contribute('project.route', route)
+
+/** A full-page view at studio level, at `/dashboard/<path>`, without AYON's header. */
+export const studioRoute = (route: ContributionFields<'studio.route'>) =>
+  contribute('studio.route', route)
+
 /** A tab in the details panel, for the entity types it lists. */
 export const detailsPanelTab = (tab: ContributionFields<'detailsPanel.tab'>) =>
   contribute('detailsPanel.tab', tab)

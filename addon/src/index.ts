@@ -83,6 +83,7 @@ export type {
   BundlesPageBundle,
   BundlesContext,
   BundlesSectionMeta,
+  StudioRouteContext,
 } from './slots'
 export type {
   Access,
@@ -104,6 +105,7 @@ export type {
   QueryCondition,
   QueryFilter,
   ProjectScope,
+  RouteMeta,
   SlicerScope,
   SlicerSelection,
   TableFilterEntity,
@@ -158,7 +160,7 @@ export type {
 export { EntityPicker } from './EntityPicker'
 export type { EntityPickerProps, PickableEntityType } from './EntityPicker'
 export { ListPicker } from './ListPicker'
-export type { EntityListRef, ListPickerProps, PickableEntityListType } from './ListPicker'
+export type { ListPickerProps, PickableEntityListType } from './ListPicker'
 // AYON's project table for given rows, usable anywhere
 export { EntityTable } from './EntityTable'
 export type {

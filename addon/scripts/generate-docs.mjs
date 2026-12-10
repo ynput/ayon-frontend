@@ -341,6 +341,37 @@ projectTableColumnMenuItem({
 })
 \`\`\`
 
+## Full-page views: \`projectRoute\`, \`studioRoute\`
+
+A view that needs the whole window (an editor, a player) is a route, not a page: AYON shows no
+header and no tabs on it, so the component is all there is. Don't render a \`projectPage\` with
+\`position: fixed\` over AYON's UI.
+
+\`\`\`ts
+projectRoute({
+  id: 'editor',
+  // /projects/<project>/storyboards/<sessionId>
+  path: 'storyboards/:sessionId',
+  component: () => import('./EditorRoute'),
+})
+\`\`\`
+
+- \`path\` is below \`/projects/<project>/\` (\`projectRoute\`) or \`/dashboard/\` (\`studioRoute\`),
+  in React Router's syntax. Read its params with \`useParams\` (\`projectName\` too, in a project
+  route). Its first part is a name: usually your own page's id, so the route sits under your page
+  (\`storyboards\` and \`storyboards/:sessionId\`). AYON's tabs and other addons' page ids there are
+  not shown.
+- The component fills the window with \`height: 100%\` (or \`flex: 1\`). Link back to a page with
+  \`Link\` or \`navigate\`: there is no header to leave by.
+- A project route has the project page's providers around it, without its tabs: the project, its
+  folders, the slicer's selection, lists, uploads and the details panel's entities; the context
+  is a \`projectPage\`'s without \`views\`. A studio route has the dashboard's: \`<StudioPageLayout>\`
+  and \`<ProjectList>\` work, and \`selectedProjects\` is its list's selection.
+- Its code loads as soon as the route opens. A project route is for users from \`EXPOSURE.user\`
+  up, as AYON's project pages; lower ones are sent home. Set \`minExposureLevel: EXPOSURE.guest\`
+  to open it to guests (a review session a guest was invited to): \`project\` stays \`undefined\`
+  when they can't read the project, and your server checks what they may see.
+
 ## Dialogs without AYON's header: \`dialogHeader: false\`
 
 A \`dialog\` piece (\`header.item\`, \`projectTable.toolbarItem\`, \`projectTable.columnMenuItem\`,
@@ -392,6 +423,7 @@ Look in the browser console first: every message starts with \`[addon <name>]\`.
 | \`… must be a loader: () => import('./File')\` | A piece is a component or a static import. Pieces are dynamic imports of local files |
 | \`duplicate id in slot "…"\` | Ids are unique within a slot, across the whole addon |
 | \`page "x" (project.page) is not shown: …\` | The page id or \`viewType\` is one AYON, a legacy page or an earlier addon page already uses |
+| \`route "x" (project.route) is not shown: …\` | The first part of its \`path\` is one of AYON's tabs or another addon's page id, or an earlier route has the same path |
 | \`useSlot(…) was called in a component rendered in slot '…'\` or \`… outside any addon slot\` | The component is used in a slot you did not name: \`useSlot(['a', 'b'])\` names every slot it is used in. Outside a slot it has no context at all |
 | \`the file has no default export\` / \`"run" has no default export function\` | A piece's file must \`export default\` its component or function |
 | \`x (addon): <message>\` toast, and \`[addon <name>] … failed\` in the console | A \`run\`, \`menu\` or dialog piece threw. \`… crashed\` is a component that threw while rendering: it stays inside its own area |

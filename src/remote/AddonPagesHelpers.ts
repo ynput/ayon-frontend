@@ -1,6 +1,8 @@
 import type { Contribution } from '@ynput/ayon-addon'
 import { useMemo } from 'react'
 import { viewTypes } from '@shared/containers/Views/types'
+import { useLocalStorage } from '@shared/hooks/useLocalStorage'
+import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 
 type PageSlot = 'project.page' | 'studio.page'
 
@@ -83,4 +85,21 @@ export const useAddonPages = <S extends PageSlot>(
     // reservedIds and reservedViewTypes are compared by content
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contributions, reservedKey])
+}
+
+/**
+ * The project selection of an addon studio page or route, for its ProjectList (saved per page):
+ * `selectedProjects` for the slot context, `studioPage` for StudioPageSelectionProvider.
+ */
+export const useStudioPageSelection = (storageKey: string, onNewProject?: () => void) => {
+  const [selection, setSelection] = useLocalStorage<string[]>(storageKey, [])
+  const selectedProjects = useMemo(
+    () => selection.filter((id) => !parseProjectFolderRowId(id)),
+    [selection],
+  )
+  const studioPage = useMemo(
+    () => ({ selection, onSelect: setSelection, onNewProject }),
+    [selection, setSelection, onNewProject],
+  )
+  return { selectedProjects, studioPage }
 }
