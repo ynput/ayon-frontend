@@ -1,5 +1,7 @@
 import { expect, test } from '../fixtures'
 import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
+import { SettingsEditor } from '../pages/SettingsEditor'
+import { requireAddon } from '../support/addons'
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -74,5 +76,30 @@ test.describe('addon settings', () => {
     const changesBox = (await changes.boundingBox())!
     const revertBox = (await revert.boundingBox())!
     expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
+  })
+
+  test('the settings search shows the settings whose label matches', async ({ page, api }) => {
+    await requireAddon(api, 'core')
+    await page.goto('/settings/studio')
+    await page
+      .locator('.addon-list-table')
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+      .click()
+    const editor = new SettingsEditor(page)
+    const studioCode = editor.field('root_studio_code')
+    const studioName = editor.field('root_studio_name')
+    await expect(studioName).toBeVisible()
+    const search = page.getByPlaceholder('Search and filter settings')
+
+    await search.fill('Studio code')
+
+    // the hidden field first: the filter applies after typing, until then every field shows
+    await expect(studioName).toBeHidden()
+    await expect(studioCode).toBeVisible()
+
+    await search.fill('')
+
+    await expect(studioName).toBeVisible()
   })
 })
