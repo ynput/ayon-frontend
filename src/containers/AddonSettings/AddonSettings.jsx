@@ -132,7 +132,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [changedKeys, setChangedKeys] = useState({})
   const [unpinnedKeys, setUnpinnedKeys] = useState({})
   const [currentSelection, setCurrentSelection] = useState(null)
-  const [focusRequest, setFocusRequest] = useState(null)
   // bumped by the changes panel, so the editor scrolls even to the setting already selected
   const [scrollRequest, setScrollRequest] = useState(0)
   const [selectedSites, setSelectedSites] = useState([])
@@ -191,7 +190,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  // from the changes panel: the change may belong to an addon that is not open, the list selects it first
+  // from the changes panel
   const onFocusChange = (target) => {
     // changes survive a variant switch, the editor only shows the current one
     if (target.variant !== selectedBundle.variant || target.projectKey !== projectKey) {
@@ -205,9 +204,18 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     if (!expanded.includes(panelId))
       writeSessionStorage('expanded-settings-keys', [...expanded, panelId])
 
-    const request = { ...target, scrollToSetting: true }
-    if (selectedAddons.some((addon) => addon.name === target.addonName)) onAddonFocus(request)
-    else setFocusRequest(request)
+    // an addon that is not open is added next to the open ones
+    if (!selectedAddons.some((addon) => addon.name === target.addonName)) {
+      const addon = addonList?.addons.find(
+        (a) => a.name === target.addonName && a.version === target.addonVersion,
+      )
+      if (!addon) return
+      // the same shape the addon list selects
+      const key = `${addon.name}|${addon.version}|${target.variant}|_|${target.projectKey}`
+      onSelectAddon([...selectedAddons, { ...addon, variant: target.variant, key }])
+    }
+    // after onSelectAddon, which clears the selection
+    onAddonFocus({ ...target, scrollToSetting: true })
   }
 
   const devBundles = useMemo(() => {
@@ -228,6 +236,14 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     }
     return storedBundle
   }, [storedBundle, devBundles, isDeveloper])
+
+  // same args as SettingsAddonList, so both read one cached request
+  const { data: addonList } = useGetAddonSettingsListQuery({
+    projectName,
+    variant: selectedBundle.variant,
+    bundleName: selectedBundle.bundleName,
+    projectBundleName: selectedBundle.projectBundleName ?? null,
+  })
 
   const shownAddons = useMemo(
     () => selectedAddons.filter((addon) => !addon.isBroken).reverse(),
@@ -1013,7 +1029,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             projectBundleName={selectedBundle.projectBundleName}
             variant={selectedBundle.variant}
             onAddonFocus={onAddonFocus}
-            focusRequest={focusRequest}
             changedAddonKeys={Object.keys(changedKeys || {})}
             projectName={projectName}
             siteSettings={showSites}

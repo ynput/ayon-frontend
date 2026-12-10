@@ -33,8 +33,6 @@ interface SettingsAddonListProps {
   projectBundleName?: string | null
   siteSettings?: boolean
   onAddonFocus?: (event: AddonFocusEvent) => void
-  // a setting to show that may belong to an addon that is not selected yet; a new object asks again
-  focusRequest?: AddonFocusEvent | null
   changedAddonKeys?: string[] | null
   projectName?: string
   siteId?: string
@@ -50,7 +48,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   projectBundleName = null,
   siteSettings = false,
   onAddonFocus = () => {},
-  focusRequest = null,
   changedAddonKeys = null,
   projectName,
   siteId,
@@ -139,21 +136,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
       }
     }
   }, [uriType, settings, addons, selectedAddons, setSelectedAddons, onAddonFocus])
-
-  useEffect(() => {
-    if (!focusRequest) return
-    const addon = addons.find(
-      (a) => a.name === focusRequest.addonName && a.version === focusRequest.addonVersion,
-    )
-    if (!addon) return
-    // keep what is open: the addon is added next to it
-    if (!selectedAddons.some((a) => a.name === addon.name)) {
-      setSelectedAddons([...selectedAddons, addon])
-    }
-    onAddonFocus(focusRequest)
-    // only a new request acts: selecting addons by hand must not bring it back
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusRequest])
 
   const onSelectionChange = (e: any) => {
     // if e.value is an array [], just set the selection
