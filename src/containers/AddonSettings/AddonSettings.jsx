@@ -46,6 +46,7 @@ import SettingsListHeader from './SettingsListHeader'
 import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import ayonClient from '@/ayon'
 import { attachLabels } from './searchTools'
+import { matchesFilterKeys } from '@containers/SettingsEditor/FormTemplates/searchMatcher'
 import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
 import LoadingPage from '@pages/LoadingPage'
 import PerProjectBundleConfig, {
@@ -1095,18 +1096,18 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               )
             )}
             <StyledScrollPanel className="nopad" style={{ flexGrow: 1 }} id="settings-scroll-panel">
+              {shownAddons.length > 0 &&
+                !shownAddons.some((addon) =>
+                  matchesFilterKeys(searchText, filterKeys, addon.name, 'root'),
+                ) && (
+                  <StyledEmptyPlaceholder
+                    icon="filter_list"
+                    message="No settings found for the current search"
+                  />
+                )}
               {shownAddons.map((addon) => {
                 const sites = showSites ? (selectedSites.length ? selectedSites : []) : ['_']
 
-                if (filterKeys.length === 0 && searchText !== '') {
-                  return (
-                    <StyledEmptyPlaceholder
-                      key={addon.name}
-                      icon="filter_list"
-                      message="No settings found for the current search"
-                    />
-                  )
-                }
                 return sites.map((siteId) => {
                   const key = `${addon.name}|${addon.version}|${addon.variant}|${siteId}|${projectKey}`
 
