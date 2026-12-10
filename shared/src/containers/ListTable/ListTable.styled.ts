@@ -3,6 +3,9 @@ import { Button } from '@ynput/ayon-react-components'
 
 export const DATA_ROW_HEIGHT = 32
 export const DATA_HEADER_HEIGHT = 32
+// the project tree table's default row height, and its header height (--size-header)
+export const GRID_ROW_HEIGHT = 34
+export const GRID_HEADER_HEIGHT = 34
 
 export const TR = styled.tr`
   display: flex;
@@ -139,6 +142,23 @@ export const TDInner = styled.div`
   cursor: pointer;
   box-sizing: border-box;
   min-width: 0;
+`
+
+export const RowDragHandle = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: var(--md-sys-color-outline);
+  border-radius: var(--border-radius-m);
+  touch-action: none;
+
+  &:hover {
+    color: var(--md-sys-color-on-surface);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+  }
 `
 
 export const PlaceholderRowContent = styled.div`
@@ -281,6 +301,70 @@ export const TableContainer = styled.div`
         border: 0;
         background-color: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
+      }
+    }
+  }
+
+  /* 'grid' variant: the project tree table look. Cells carry the colour and a line on their left
+     and bottom; the inner cell stays clear so the 'data' hover and selection colours don't show. */
+  &.grid {
+    padding: 4px;
+    padding-top: 0;
+
+    thead {
+      min-height: var(--size-header);
+      background-color: var(--color-table-header);
+      border-bottom: 0;
+    }
+
+    th {
+      height: var(--size-header);
+      background-color: var(--color-table-header);
+      box-shadow: inset 1px 0 1px 0 var(--md-sys-color-outline-variant);
+
+      &:hover,
+      &:hover .th-actions {
+        background-color: var(--color-table-header-hover);
+      }
+    }
+
+    .th-actions {
+      background-color: var(--color-table-header);
+    }
+
+    .table-list-row {
+      height: ${GRID_ROW_HEIGHT}px;
+
+      td {
+        background-color: var(--color-table-row);
+        box-shadow: inset 1px -1px 0 0 var(--md-sys-color-surface-container);
+      }
+
+      td .inner-td,
+      &:hover td .inner-td,
+      &[data-context-menu-target] td .inner-td,
+      &.selected td .inner-td {
+        background-color: transparent;
+        color: inherit;
+      }
+
+      &:hover td,
+      &[data-context-menu-target] td {
+        background-color: var(--color-table-row-hover);
+      }
+
+      /* the row is what gets selected here, so it takes the tree table's selected cell colour */
+      &.selected td {
+        background-color: var(--color-table-selected);
+      }
+
+      &.selected:hover td {
+        background-color: var(--md-sys-color-primary-container-hover);
+      }
+
+      &.placeholder-row td {
+        background-color: transparent;
+        box-shadow: none;
       }
     }
   }

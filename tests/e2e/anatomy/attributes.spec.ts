@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
@@ -188,12 +188,38 @@ test.describe('attribute library', () => {
 
     await menuItem(page, 'Edit').click()
 
-    const editor = dialog(page, titleOf('resolutionWidth'))
-    await expect(editor).toBeVisible()
+    await library.expectSelected('resolutionWidth')
+    const editor = library.editor
+    await expect(editor.getByRole('heading', { name: titleOf('resolutionWidth') })).toBeVisible()
     await expect(editor.getByRole('textbox').first()).toHaveValue(titleOf('resolutionWidth'))
-    await expect(dialog(page, titleOf('resolutionHeight'))).toBeHidden()
     await editor.getByRole('button', { name: 'close', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
+  })
+
+  test('selecting an attribute opens it in the panel, edits wait for save', async ({
+    page,
+    api,
+  }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const titleOf = (name: string) => attributes.find((a: any) => a.name === name).data.title
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await expect(library.editor).toBeHidden()
+
+    await library.select('resolutionWidth')
+    const title = library.editor.getByRole('textbox').first()
+    await expect(title).toHaveValue(titleOf('resolutionWidth'))
+
+    await library.select('resolutionHeight')
+    await expect(title).toHaveValue(titleOf('resolutionHeight'))
+
+    // the edit stays in the page until "Save changes", the test never saves
+    await title.fill('Height edited')
+    await expect(library.row('resolutionHeight')).toContainText('Height edited')
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear changes' }).click()
+    await expect(title).toHaveValue(titleOf('resolutionHeight'))
   })
 })

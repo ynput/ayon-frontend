@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities'
 
 import { Icon } from '@ynput/ayon-react-components'
 
+import { EnumCellValue } from '@shared/containers/ProjectTreeTable/widgets/EnumCellValue'
 import * as Styled from './EnumEditor.styled'
 import type { AttributeData } from './EnumEditor'
 import EnumEditorItem, { EnumEditorItemProps } from './EnumEditorItem'
@@ -65,9 +66,14 @@ const DraggableEnumEditorItem = ({
         }}
         className={clsx(pt?.header?.className, { expanded: isExpanded })}
       >
-        {color && <Styled.LabelColor style={{ backgroundColor: color }} />}
-        {icon && <Icon className="icon" icon={icon} />}
-        <span> {label} </span>
+        {/* the item as it shows in the table and the details panel */}
+        <EnumCellValue
+          selectedOptions={label ? [{ label, value: item.value, icon, color }] : []}
+          placeholder="New item"
+          pill="tinted"
+          isReadOnly
+          style={{ width: 'auto', minWidth: 0 }}
+        />
         <span className="spacer" />
 
         <Icon className="icon toggle-expand" icon={isExpanded ? 'collapse_all' : 'expand_all'} />

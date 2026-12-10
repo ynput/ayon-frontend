@@ -1,2 +1,6 @@
 export * from './AttributeEditor'
+export * from './AttributeEditorForm'
+export * from './AttributeEditorPanel'
+export * from './AttributesTable'
 export { getUiTypeLabel } from './attributeTypeMap'
+export type { UIAttributeType } from './attributeTypeMap'
