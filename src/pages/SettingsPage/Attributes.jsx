@@ -11,11 +11,15 @@ import {
 } from '@ynput/ayon-react-components'
 import SearchInput from '@components/SearchInput'
 import { arrayMove } from '@dnd-kit/sortable'
-import { AttributeEditor, AttributeEditorForm, AttributesTable } from '@shared/components'
+import {
+  AttributeEditor,
+  AttributeEditorForm,
+  AttributeEditorPanel,
+  AttributesTable,
+} from '@shared/components'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
 import useSearchFilter from '@hooks/useSearchFilter'
 import { isEqual } from 'lodash'
-import styled from 'styled-components'
 
 const TABLE_COLUMNS = [
   'title',
@@ -28,32 +32,6 @@ const TABLE_COLUMNS = [
   'inherit',
 ]
 const getAttribute = (attribute) => attribute
-
-const DetailPanel = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: var(--base-gap-large);
-  height: 100%;
-  overflow: auto;
-  padding: var(--padding-m);
-  background-color: var(--md-sys-color-surface-container-low);
-  border-radius: var(--border-radius-m);
-`
-
-const DetailHeader = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--base-gap-small);
-
-  h2 {
-    flex: 1;
-    margin: 0;
-    font-size: 16px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-`
 
 // Validation errors point at an index (loc: ['body', 'attributes', 44, 'name']), not a name
 const getSaveErrorReason = (err, attributes) => {
@@ -247,16 +225,21 @@ const Attributes = () => {
               }}
             >
               {selectedAttribute && (
-                <DetailPanel as="aside" aria-label="Attribute editor">
-                  <DetailHeader>
-                    <h2>{selectedAttribute.data?.title || selectedAttribute.name}</h2>
-                    <Button
-                      icon="close"
-                      variant="text"
-                      data-tooltip="Close"
-                      onClick={() => setSelectedName(null)}
-                    />
-                  </DetailHeader>
+                <AttributeEditorPanel
+                  title={selectedAttribute.data?.title || selectedAttribute.name}
+                  onClose={() => setSelectedName(null)}
+                  headerActions={
+                    !selectedAttribute.builtin && (
+                      <Button
+                        icon="delete"
+                        variant="text"
+                        data-tooltip="Delete attribute"
+                        aria-label="Delete attribute"
+                        onClick={() => onDelete(selectedAttribute)}
+                      />
+                    )
+                  }
+                >
                   <AttributeEditorForm
                     key={selectedAttribute.name}
                     value={selectedAttribute}
@@ -264,7 +247,7 @@ const Attributes = () => {
                     isNew={false}
                     autoFocus={false}
                   />
-                </DetailPanel>
+                </AttributeEditorPanel>
               )}
             </SplitterPanel>
           </Splitter>
