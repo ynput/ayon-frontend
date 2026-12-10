@@ -113,6 +113,46 @@ test.describe('versions', () => {
     expect((await api.getVersion(projectName, v1.id)).status).not.toBe('Approved')
   })
 
+  test('resetting the working view shows hidden columns and removes grouping', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const render = await api.createProduct(projectName, { folderId: shot.id, name: 'renderMain' })
+    await api.createVersion(projectName, { productId: render.id, version: 1 })
+    const anim = await api.createProduct(projectName, { folderId: shot.id, name: 'animMain' })
+    await api.createVersion(projectName, { productId: anim.id, version: 1 })
+    // FLAG: a new working view and a reset copy the studio default view when the server has one
+    await api.setWorkingViewSettings('versions', projectName, {})
+    await page.route('**/api/views/versions/base*', (route) =>
+      route.fulfill({ status: 404, json: { code: 404, detail: 'Base view not found' } }),
+    )
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await expect(products.columnHeader('status')).toBeVisible()
+
+    await products.columnMenu('status', 'Hide column')
+    await products.groupBy('Status')
+    await expect(products.columnHeader('status')).toBeHidden()
+    await expect(products.groupRows().first()).toBeVisible()
+    await expect
+      .poll(async () => (await api.getWorkingViewSettings('versions', projectName))?.groupBy)
+      .toBe('status')
+
+    await products.resetWorkingView()
+
+    await expect(products.columnHeader('status')).toBeVisible()
+    await expect(products.groupRows()).toHaveCount(0)
+    await expect
+      .poll(async () =>
+        (await products.table.getByRole('row').allTextContents())
+          .map((text) => text.match(/(anim|render)Main - v\d{3}/)?.[0])
+          .filter(Boolean),
+      )
+      .toEqual(['animMain - v001', 'renderMain - v001'])
+  })
+
   test('edit a version description from the table while its comment stays read-only', async ({
     page,
     api,
