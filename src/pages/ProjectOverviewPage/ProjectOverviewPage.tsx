@@ -32,6 +32,7 @@ import { useProjectOverviewContext } from './context/project-overview'
 import ProjectOverviewSettings from './containers/ProjectOverviewSettings'
 import { useGlobalContext, useProjectFoldersContext, useSettingsPanel } from '@shared/context'
 import OverviewActions from './components/OverviewActions'
+import ExpandRowsButton from './components/ExpandRowsButton'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DetailsPanelEntityData } from '@shared/api'
 import { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
@@ -88,6 +89,8 @@ const ProjectOverviewPage: FC = () => {
     projectName,
     projectInfo,
     setQueryFilters,
+    advancedFilter,
+    setAdvancedFilter,
     displayFilters,
     viewGroupBy,
     viewGroupByDesc,
@@ -98,6 +101,7 @@ const ProjectOverviewPage: FC = () => {
     onSyncData,
     movingEntities,
     closeMoveDialog,
+    onEntitiesCreated,
   } = useProjectOverviewContext()
 
   const slicerCountsSource = useCallback<GetSlicerCountsSource>(
@@ -210,6 +214,7 @@ const ProjectOverviewPage: FC = () => {
     // Only reset view state
     if (source === 'uri') {
       setQueryFilters({})
+      if (advancedFilter) setAdvancedFilter?.(undefined)
       updateViewGroupBy(null) // switches to hierarchy and syncs groupBy in one server call
     }
 
@@ -251,11 +256,13 @@ const ProjectOverviewPage: FC = () => {
           <Section wrap direction="column" style={{ height: '100%' }}>
             <OverviewExportSource />
             <Toolbar>
-              <ProjectNewEntityHost showButton />
+              <ProjectNewEntityHost showButton onNewEntities={onEntitiesCreated} />
               <OverviewActions />
               <SearchFilterWrapper
                 queryFilters={displayFilters}
                 onChange={handleFiltersChange}
+                advancedFilter={advancedFilter}
+                onAdvancedFilterChange={setAdvancedFilter}
                 scopes={SCOPES}
                 projectNames={projectName ? [projectName] : []}
                 // @ts-expect-error: projectInfo is never matching, whatever
@@ -271,6 +278,7 @@ const ProjectOverviewPage: FC = () => {
                 onChange={handleViewGroupByChange}
                 multiSelect={false}
               />
+              <ExpandRowsButton />
               <TableExportButton onImport={() => openImportDialog('hierarchy', projectName)} />
               <Actions
                 entities={[]}

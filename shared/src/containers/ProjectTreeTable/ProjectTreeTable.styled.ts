@@ -1,5 +1,9 @@
-import styled, { css } from 'styled-components'
-import { COLUMNS_UNDER_SLOT_ATTRIBUTE, ROW_SELECTION_COLUMN_WIDTH } from './constants'
+import styled, { css, keyframes } from 'styled-components'
+import {
+  COLUMNS_UNDER_SLOT_ATTRIBUTE,
+  ROW_HIGHLIGHT_MS,
+  ROW_SELECTION_COLUMN_WIDTH,
+} from './constants'
 
 // Create shadow mixins to make combinations work properly
 const topShadow = `inset 0 1px 0 0 var(--md-sys-color-primary)`
@@ -16,10 +20,29 @@ const getDefaultShadow = (isLastPinned: boolean) => {
 // Use the known string literal for DRAG_HANDLE_COLUMN_ID to avoid import complexities here
 const DRAG_HANDLE_CLASS = 'drag-handle'
 
+const rowHighlight = keyframes`
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+`
+
 export const TR = styled.tr`
   display: flex;
   position: absolute;
   width: 100%;
+
+  /* a tint over the whole row, pinned cells included, that fades out at the end. Green, not the
+     blue of the selection, as a new row is usually selected too */
+  &.highlighted::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    background-color: color-mix(in srgb, var(--md-sys-color-tertiary) 22%, transparent);
+    box-shadow: inset 0 0 0 1px var(--md-sys-color-tertiary);
+    animation: ${rowHighlight} ${ROW_HIGHLIGHT_MS}ms ease-in var(--highlight-offset, 0ms);
+  }
 
   &:hover {
     // When the row (TR) is hovered...
@@ -226,6 +249,15 @@ export const HeaderCell = styled.th`
     * {
       cursor: col-resize !important;
     }
+  }
+
+  /* a task column: the task type's colour as a top line and a faint tint */
+  &.task-column {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--task-type-color) 14%, transparent),
+      color-mix(in srgb, var(--task-type-color) 14%, transparent)
+    );
+    box-shadow: ${headerSeparator}, inset 0 2px 0 var(--task-type-color);
   }
 
   /* the pin icon stays visible, keep the title out from under it */

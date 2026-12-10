@@ -133,11 +133,14 @@ import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { EDIT_TRIGGER_CLASS } from './widgets/CellWidget'
 import { toast } from 'react-toastify'
 import { ColumnsConfig, getColumnConfig } from './types/columnConfig'
-import { getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import { getEnumOptionVisual, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
 import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
 import { AddonColumnDataScope } from './addonColumns/AddonColumns'
+import { isTaskColumnId } from './taskColumns/taskColumnsHelpers'
+import { TASK_COLUMN_SUMMARY_CALC, TaskColumnSummary } from './taskColumns/TaskColumnSummary'
+import { DEFAULT_ROW_SCOPE, scopeHasRows } from './types/summaryTypes'
 import { AddonCellShortcuts } from './addonShortcuts/AddonCellShortcuts'
 import {
   useAddonColumnMenuItems,
@@ -161,6 +164,8 @@ declare module '@tanstack/react-table' {
   interface ColumnMeta<TData extends RowData, TValue> {
     // a column an addon contributes (tableColumn slot)
     addonColumn?: AddonColumnMeta
+    // a task column: its task type, shown in the header
+    taskColumn?: { name: string; icon?: string; color?: string }
   }
   interface TableMeta<TData extends RowData> {
     options?: BuiltInFieldOptions
@@ -237,6 +242,8 @@ export interface ProjectTreeTableProps extends React.HTMLAttributes<HTMLDivEleme
   // scrolls this row into view once it is in the table, then calls onScrolledToRow
   scrollToRowId?: string | null
   onScrolledToRow?: (rowId: string) => void
+  // rows to highlight (e.g. just created), by entity id: when the highlight started (Date.now())
+  highlightedRows?: Map<string, number>
   // the page, for addon contributions to the table (table.shortcut)
   addonPage?: ProjectTablePage
   pt?: {
@@ -281,6 +288,7 @@ export const ProjectTreeTable = ({
   onVisibleRowsChange,
   scrollToRowId,
   onScrolledToRow,
+  highlightedRows,
   addonPage,
   pt,
   ...props
@@ -392,6 +400,15 @@ export const ProjectTreeTable = ({
         scopes,
       }),
     [users, statuses, folderTypes, taskTypes, scopes, tags],
+  )
+
+  // Power Pack before #141 reads assignee avatars as url strings
+  const summaryFieldOptions: BuiltInFieldOptions = useMemo(
+    () => ({
+      ...options,
+      assignee: options.assignee.map((o) => ({ ...o, icon: getEnumOptionVisual(o).img ?? o.icon })),
+    }),
+    [options],
   )
 
   //The virtualizer needs to know the scrollable container element
@@ -829,7 +846,7 @@ export const ProjectTreeTable = ({
   // const showSummaryPowerFeature = !isLicenseLoading && !powerLicense
 
   // Calculate dynamic row height based on user setting from Customize panel
-  const { getRowHeight, defaultRowHeight } = useDynamicRowHeight()
+  const { getRowHeight, defaultRowHeight, rowHeightsKey } = useDynamicRowHeight()
 
   const attribByField = useMemo(() => {
     return resolvedAttribFields.reduce((acc: Record<string, EnumItem[]>, attrib) => {
@@ -989,11 +1006,13 @@ export const ProjectTreeTable = ({
               isGrouping={isGrouping}
               getRowHeight={getRowHeight}
               defaultRowHeight={defaultRowHeight}
+              rowHeightsKey={rowHeightsKey}
               onResetView={onResetView}
               contextMenuItems={propsContextMenuItems}
               onVisibleRowsChange={onVisibleRowsChange}
               scrollToRowId={scrollToRowId}
               onScrolledToRow={onScrolledToRow}
+              highlightedRows={highlightedRows}
             />
             {summariesEnabled && !error && (
               <TableFooterRow
@@ -1006,27 +1025,53 @@ export const ProjectTreeTable = ({
                 error={fieldStatsError}
                 // Free-user upsell hidden for now; keep for later:
                 // onClick={showSummaryPowerFeature ? () => setPowerpackDialog('columnSummaries') : undefined}
-                renderCellContent={(columnId) => (
-                  <RemoteSummaryCellContent
-                    columnId={columnId}
-                    attribs={resolvedAttribFields}
-                    fieldStats={fieldStats}
-                    groupFieldStats={groupFieldStats}
-                    calc={columnSummaries[columnId]}
-                    onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
-                    format={columnSummaryFormats[columnId]}
-                    onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
-                    scope={columnSummaryScopes[columnId]}
-                    onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
-                    hiddenItems={columnSummaryHidden[columnId]}
-                    onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
-                    mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
-                    parentScopeApplicable={parentScopeApplicable}
-                    selectedCount={selectedRowCount}
-                    mainBreakdownFields={mainBreakdownFields}
-                  />
-                )}
+                renderCellContent={(columnId) => {
+                  const summary = (overrides?: Partial<SummaryCellContentProps>) => (
+                    <RemoteSummaryCellContent
+                      columnId={columnId}
+                      attribs={resolvedAttribFields}
+                      fieldStats={fieldStats}
+                      groupFieldStats={groupFieldStats}
+                      calc={columnSummaries[columnId]}
+                      onCalcChange={(calc) => updateColumnSummary(columnId, calc)}
+                      format={columnSummaryFormats[columnId]}
+                      onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
+                      scope={columnSummaryScopes[columnId]}
+                      onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
+                      hiddenItems={columnSummaryHidden[columnId]}
+                      onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
+                      mainCountLabels={mainCountLabels}
+                      fieldOptions={summaryFieldOptions}
+                      parentScopeApplicable={parentScopeApplicable}
+                      selectedCount={selectedRowCount}
+                      mainBreakdownFields={mainBreakdownFields}
+                      {...overrides}
+                    />
+                  )
+                  const taskType = table.getColumn(columnId)?.columnDef.meta?.taskColumn
+                  if (!taskType) return summary()
+                  // A task column sums up its tasks' statuses: the status column's summary, on
+                  // the column's tasks only, shown until its Tasks toggle is switched off. Its
+                  // settings are kept under the column's own id.
+                  const calc = columnSummaries[columnId] ?? TASK_COLUMN_SUMMARY_CALC
+                  const scope = columnSummaryScopes[columnId] ?? DEFAULT_ROW_SCOPE
+                  return (
+                    <TaskColumnSummary
+                      taskType={taskType.name}
+                      enabled={calc !== 'none' && scopeHasRows(scope)}
+                    >
+                      {(stats) =>
+                        summary({
+                          columnId: 'status',
+                          calc,
+                          fieldStats: stats,
+                          groupFieldStats: undefined,
+                          parentScopeApplicable: false,
+                        })
+                      }
+                    </TaskColumnSummary>
+                  )
+                }}
                 // Power feature cell for community users (hidden for now), shows a bolt hint in the name column:
                 // renderCellContent={(columnId) =>
                 //   showSummaryPowerFeature && columnId === 'name' ? (
@@ -1314,7 +1359,14 @@ const TableHeadLabel = ({ header }: { header: Header<TableRow, unknown> }) => {
     return <Icon icon={getColumnIcon(column.id)} data-tooltip={label} />
   }
 
-  return <Styled.HeaderLabel onMouseOver={showLabelIfTruncated}>{label}</Styled.HeaderLabel>
+  const taskColumn = column.columnDef.meta?.taskColumn
+
+  return (
+    <>
+      {taskColumn?.icon && <Icon icon={taskColumn.icon} style={{ color: taskColumn.color }} />}
+      <Styled.HeaderLabel onMouseOver={showLabelIfTruncated}>{label}</Styled.HeaderLabel>
+    </>
+  )
 }
 
 interface TableHeadCellProps {
@@ -1403,6 +1455,9 @@ const TableHeadCell = ({
     return {}
   }
 
+  // a task column's header carries its task type's colour
+  const taskColumnColor = column.columnDef.meta?.taskColumn?.color
+
   // Prevent drag when clicking action buttons
   const preventDragFromActions = {
     onPointerDown: (e: React.PointerEvent) => e.stopPropagation(),
@@ -1421,12 +1476,14 @@ const TableHeadCell = ({
         resizing: column.getIsResizing(),
         dragging: isDragging,
         draggable: isDraggable,
+        'task-column': !!taskColumnColor,
       })}
       key={header.id}
       style={{
         ...getCommonPinningStyles(column),
         width: getColumnWidth(column.id),
         ...getDragStyle(),
+        ...(taskColumnColor && ({ '--task-type-color': taskColumnColor } as CSSProperties)),
       }}
     >
       {header.isPlaceholder ? null : (
@@ -1526,11 +1583,13 @@ interface TableBodyProps {
   isGrouping: boolean
   getRowHeight: (row: TableRow) => number
   defaultRowHeight: number
+  rowHeightsKey: string
   onResetView?: () => void
   contextMenuItems?: ContextMenuItemConstructors
   onVisibleRowsChange?: (entityIds: string[]) => void
   scrollToRowId?: string | null
   onScrolledToRow?: (rowId: string) => void
+  highlightedRows?: Map<string, number>
 }
 
 const TableBody = ({
@@ -1551,11 +1610,13 @@ const TableBody = ({
   isGrouping,
   getRowHeight,
   defaultRowHeight,
+  rowHeightsKey,
   onResetView,
   contextMenuItems,
   onVisibleRowsChange,
   scrollToRowId,
   onScrolledToRow,
+  highlightedRows,
 }: TableBodyProps) => {
   const headerLabels = useMemo(() => {
     const allColumns = table.getAllColumns()
@@ -1599,6 +1660,12 @@ const TableBody = ({
         : undefined,
     overscan: 5,
   })
+
+  // rows measured before all heights changed (e.g. every row made tall) keep their old height
+  // until they are on screen again, which leaves the offsets and the total wrong meanwhile
+  useEffect(() => {
+    rowVirtualizer.measure()
+  }, [rowHeightsKey, rowVirtualizer])
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
@@ -1715,6 +1782,7 @@ const TableBody = ({
             sortableRows={sortableRows}
             isGrouping={isGrouping}
             rowHeight={getRowHeight(row.original)}
+            highlightedSince={highlightedRows?.get(parseRowId(row.id))}
           />
         )
       })}
@@ -1804,6 +1872,7 @@ interface TableBodyRowProps {
   sortableRows: boolean
   isGrouping: boolean
   rowHeight: number
+  highlightedSince?: number
 }
 
 const TableBodyRow = ({
@@ -1820,8 +1889,16 @@ const TableBodyRow = ({
   sortableRows,
   isGrouping = false,
   rowHeight,
+  highlightedSince,
 }: TableBodyRowProps) => {
   const sortable = sortableRows ? useSortable({ id: row.id }) : null
+
+  // the highlight animation starts when the row mounts or gets the highlight: a row scrolled out of
+  // view and back in continues where it was instead of starting again
+  const highlightOffset = useMemo(
+    () => (highlightedSince === undefined ? undefined : Date.now() - highlightedSince),
+    [highlightedSince],
+  )
 
   // Track actual DOM element node
   const rowHtmlElementRef = useRef<HTMLTableRowElement | null>(null)
@@ -1854,6 +1931,9 @@ const TableBodyRow = ({
       sortable && sortable.transform ? CSS.Transform.toString(sortable.transform) : undefined, // Apply dnd-kit's transform for drag effect
     transition: sortable && sortable.transition ? sortable.transition : undefined,
     visibility: sortable && sortable.isDragging ? 'hidden' : 'visible', // Hide the row being dragged
+    ...(highlightOffset !== undefined && {
+      ['--highlight-offset' as string]: `-${highlightOffset}ms`,
+    }),
   }
 
   return (
@@ -1861,7 +1941,10 @@ const TableBodyRow = ({
       ref={combinedRef}
       data-index={dataIndex} //needed for dynamic row height measurement
       style={style}
-      className={clsx({ 'group-row': row.original.group })}
+      className={clsx({
+        'group-row': row.original.group,
+        highlighted: highlightOffset !== undefined,
+      })}
     >
       {paddingLeft ? (
         //fake empty column to the left for virtualization scroll padding
@@ -2053,8 +2136,9 @@ const TD = ({
 
         const target = e.target as HTMLElement
 
-        // check we are not clicking on expander
-        if (target.closest('.expander')) return
+        // check we are not clicking on expander (the row's button: a task card's status label
+        // carries the same class)
+        if (target.closest('button.expander')) return
 
         // check we are not clicking in a dropdown, or in anything the cell opened in a portal
         // (e.g. a dropdown's search box), which would lose its focus to the cell
@@ -2081,7 +2165,7 @@ const TD = ({
 
           // name column: select row to open details panel
           // comments column: same — comments are read and written in the details panel feed
-          if (['name', 'comments'].includes(cell.column.id) && !target.closest('.expander')) {
+          if (['name', 'comments'].includes(cell.column.id) && !target.closest('button.expander')) {
             // all ProjectTreeTable pages render their details panel under the 'overview' scope
             if (cell.column.id === 'comments') setDetailsPanelTabForScope('overview', 'feed')
             const rowSelectionCellId = getCellId(cell.row.id, ROW_SELECTION_COLUMN_ID)
@@ -2139,6 +2223,19 @@ const TD = ({
             focusCell(cellId)
           }
           setEditingCellId(cellId)
+          return
+        }
+
+        // a press on a picker of a selected task card keeps the selection: the edit goes to the
+        // tasks of every selected task cell
+        if (
+          isTaskColumnId(cell.column.id) &&
+          target.closest('.tag.editable') &&
+          isCellSelected(cellId) &&
+          !e.shiftKey &&
+          !e.metaKey &&
+          !e.ctrlKey
+        ) {
           return
         }
 

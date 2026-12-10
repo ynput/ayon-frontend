@@ -3,6 +3,7 @@ import {
   useGetOverviewTasksByFoldersQuery,
   useGetSearchFoldersQuery,
   useGetTasksListInfiniteInfiniteQuery,
+  useGetTasksListQuery,
 } from '@shared/api'
 import type {
   FolderListItem,
@@ -15,7 +16,7 @@ import { useGroupedPagination } from '@shared/hooks/useGroupedPagination'
 import { getGroupByDataType } from '@shared/util'
 import { buildSortArgs } from '@shared/util/sortingHelpers'
 import { EditorTaskNode, FolderNodeMap, MatchingFolder, TaskNodeMap } from '../types/table'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ExpandedState, SortingState } from '@tanstack/react-table'
 import { determineLoadingTaskFolders } from '../utils/loadingUtils'
 import type { LoadingTasks, SoftErrorAction } from '../types'
@@ -43,6 +44,8 @@ import { hasUnqueriedFolders } from '@shared/api/queries/overview/queriedFolders
 // how long a folder must stay rendered in the viewport before its tasks are fetched.
 // prevents firing a request per folder while the user is quickly scrolling past them.
 const VISIBLE_FOLDERS_DEBOUNCE_MS = 300
+const NO_IDS: string[] = []
+const NO_TASKS: EditorTaskNode[] = []
 
 type QueryFilterParams = {
   filter: QueryFilter | undefined
@@ -64,6 +67,8 @@ type useFetchOverviewDataData = {
   loadingLinksEntityIds: Set<string> // entity IDs whose links are currently being fetched (not yet cached)
   fetchNextPage: (value?: string) => void
   onSyncData: OnSyncDataCallback
+  // which of these folders and tasks the current filters and search show, asked from the server
+  getFilterMatches: (entities: { folderIds: string[]; taskIds: string[] }) => Promise<Set<string>>
 }
 
 type Params = {
@@ -73,6 +78,9 @@ type Params = {
   taskIds?: string[] // specific task IDs to filter by (from entity list slicer)
   taskFilters: QueryFilterParams // filters for tasks
   folderFilters: QueryFilterParams // filters for folders
+  // shown even when the filters leave them out, e.g. what the user just created
+  keepFolderIds?: string[]
+  keepTaskIds?: string[]
   sorting: SortingState
   groupBy: TableGroupBy | undefined
   taskGroups: EntityGroup[]
@@ -116,6 +124,8 @@ export const useFetchOverviewData = ({
   taskIds, // specific task IDs from entity list slicer
   taskFilters,
   folderFilters,
+  keepFolderIds = NO_IDS,
+  keepTaskIds = NO_IDS,
   sorting,
   groupBy,
   taskGroups = [],
@@ -281,6 +291,30 @@ export const useFetchOverviewData = ({
     skip: isLoadingViews || skipFoldersByTaskFilter,
   })
 
+  // tasks kept in the table whatever the filters say, so fetched without them
+  const { data: keptTasksData } = useGetTasksListQuery(
+    { projectName, taskIds: keepTaskIds, showComments },
+    { skip: isLoadingViews || !keepTaskIds.length },
+  )
+  // the tasks of the last render: a kept task shown before its own query loads (e.g. the optimistic
+  // row of a new task) stays while the filtered caches drop it
+  const lastTasksMapRef = useRef<TaskNodeMap>(new Map())
+  const keptTasks = useMemo(() => {
+    // a skipped query keeps its last data
+    if (!keepTaskIds.length) return NO_TASKS
+    const fetchedTasks = new Map(keptTasksData?.tasks.map((task) => [task.id, task]))
+    return keepTaskIds.flatMap((id) => {
+      const task = fetchedTasks.get(id) ?? lastTasksMapRef.current.get(id)
+      return task ? [task] : []
+    })
+  }, [keepTaskIds, keptTasksData])
+
+  // kept folders, and the folders of kept tasks so they have a row to be under
+  const keptFolderIds = useMemo(
+    () => [...keepFolderIds, ...keptTasks.map((task) => task.folderId as string)],
+    [keepFolderIds, keptTasks],
+  )
+
   // create a list of folders that are current visible in the table
   // root folders are always visible
   // then a folder is visible if it's parent is expanded
@@ -356,6 +390,9 @@ export const useFetchOverviewData = ({
       for (const folderId of foldersByTaskFilter) {
         relevantFolderIds.add(folderId)
       }
+      for (const folderId of keptFolderIds) {
+        relevantFolderIds.add(folderId)
+      }
 
       // Create a map of folders by ID for parentId lookups
       const foldersByIdMap = new Map<string, (typeof folders)[0]>()
@@ -427,6 +464,7 @@ export const useFetchOverviewData = ({
   }, [
     folders,
     foldersByTaskFilter,
+    keptFolderIds,
     isUninitialized,
     selectedFolders,
     excludeSelectedFolders,
@@ -584,7 +622,7 @@ export const useFetchOverviewData = ({
     skip: isLoadingViews || !groupBy || !groupQueries.length,
   })
 
-  const resolvedTasks = useMemo(() => {
+  const sourceTasks = useMemo(() => {
     switch (taskSource) {
       case 'tasksList':
         return tasksList
@@ -596,6 +634,14 @@ export const useFetchOverviewData = ({
         return groupTasks
     }
   }, [taskSource, tasksList, expandedFoldersTasks, groupTasks])
+
+  // add the kept tasks the filters left out (not to groups: a grouped row needs its group)
+  const resolvedTasks = useMemo(() => {
+    if (!keptTasks.length || taskSource === 'groups') return sourceTasks
+    const sourceTaskIds = new Set(sourceTasks.map((task) => task.id))
+    const missingTasks = keptTasks.filter((task) => !sourceTaskIds.has(task.id))
+    return missingTasks.length ? [...sourceTasks, ...missingTasks] : sourceTasks
+  }, [sourceTasks, keptTasks, taskSource])
 
   // Get visible tasks for link fetching
   const visibleTasks = useMemo(() => {
@@ -671,6 +717,7 @@ export const useFetchOverviewData = ({
 
     return { tasksMap, tasksByFolderMap }
   }, [resolvedTasks, tasksLinks.links])
+  lastTasksMapRef.current = tasksMap
 
   // When entity list provides specific task IDs, filter folders to only those containing tasks
   const filteredFoldersMap: FolderNodeMap = useMemo(() => {
@@ -764,6 +811,57 @@ export const useFetchOverviewData = ({
 
     // then later on refresh any other caches
     dispatch(refreshOtherActiveQueriesOf(queriesToRefresh))
+    // with no folder expanded the query above never ran, but another cache of its endpoint can
+    // be showing tasks (task columns)
+    if ((isFullSync || hasTaskUpdates) && isUninitializedExpandedFoldersTasks) {
+      dispatch(
+        refreshOtherActiveQueriesOf([
+          { endpointName: 'getOverviewTasksByFolders', args: expandedFoldersTasksArgs },
+        ]),
+      )
+    }
+  }
+
+  const getFilterMatches: useFetchOverviewDataData['getFilterMatches'] = async ({
+    folderIds,
+    taskIds: matchTaskIds,
+  }) => {
+    const isFiltered =
+      !!taskFilters.filterString ||
+      !!folderFilters.filterString ||
+      !!taskFilters.search ||
+      !!folderFilters.search
+    // folders are only rows of the hierarchy and the flat folder view
+    const checkFolders = isFiltered && (showHierarchy || isFlatFolderView)
+    const [matchingFolderIds, matchingTasks] = await Promise.all([
+      checkFolders && folderIds.length
+        ? // also refreshes the table's own folder search, which a new folder may now be in
+          dispatch(
+            overviewApi.endpoints.getSearchFolders.initiate(searchFoldersArgs, {
+              subscribe: false,
+              forceRefetch: true,
+            }),
+          ).unwrap()
+        : folderIds,
+      isFiltered && matchTaskIds.length
+        ? dispatch(
+            overviewApi.endpoints.GetTasksList.initiate(
+              {
+                projectName,
+                taskIds: matchTaskIds,
+                filter: taskFilters.filterString,
+                folderFilter: folderFilters.filterString,
+                search: taskFilters.search,
+              },
+              { subscribe: false, forceRefetch: true },
+            ),
+          )
+            .unwrap()
+            .then((result) => result.tasks)
+        : matchTaskIds.map((id) => ({ id })),
+    ])
+    const matchingIds = new Set([...matchingFolderIds, ...matchingTasks.map((task) => task.id)])
+    return new Set([...folderIds, ...matchTaskIds].filter((id) => matchingIds.has(id)))
   }
 
   const error = tasksListError || searchFoldersError || groupedTasksError
@@ -794,5 +892,6 @@ export const useFetchOverviewData = ({
     loadingLinksEntityIds,
     fetchNextPage: handleFetchNextPage,
     onSyncData,
+    getFilterMatches,
   }
 }

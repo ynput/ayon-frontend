@@ -30,6 +30,14 @@ export const refetchTasksForCacheEntry = async ({
       queryParams.filter = cacheEntry.originalArgs.filter
     }
 
+    if (cacheEntry.originalArgs?.folderFilter) {
+      queryParams.folderFilter = cacheEntry.originalArgs.folderFilter
+    }
+
+    if (cacheEntry.originalArgs?.search) {
+      queryParams.search = cacheEntry.originalArgs.search
+    }
+
     if (cacheEntry.originalArgs?.folderIds) {
       queryParams.folderIds = cacheEntry.originalArgs.folderIds
     }
@@ -121,6 +129,14 @@ export const refetchOverviewTasksForCacheEntry = async ({
 
     if (cacheEntry.originalArgs?.filter) {
       queryParams.filter = cacheEntry.originalArgs.filter
+    }
+
+    if (cacheEntry.originalArgs?.folderFilter) {
+      queryParams.folderFilter = cacheEntry.originalArgs.folderFilter
+    }
+
+    if (cacheEntry.originalArgs?.search) {
+      queryParams.search = cacheEntry.originalArgs.search
     }
 
     if (cacheEntry.originalArgs?.parentIds) {
