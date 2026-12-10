@@ -121,6 +121,18 @@ export const useNewEntitiesFeedback = ({
     else toast.info(content, { toastId, autoClose: 10000 })
   }, [])
 
+  // Leaving the project or the page: its toast would clear filters that are no longer shown, and a
+  // check still running is for rows that are gone.
+  const session = useRef(0)
+  useEffect(
+    () => () => {
+      session.current += 1
+      if (hiddenToast.current) toast.dismiss(hiddenToast.current.id)
+      hiddenToast.current = null
+    },
+    [projectName],
+  )
+
   // When an entity's highlight is over: stop keeping it, and say so if the filters hide it. The
   // filters are the ones current then, also when they changed while it was highlighted.
   const checking = useRef(new Set<string>())
@@ -132,12 +144,14 @@ export const useNewEntitiesFeedback = ({
       // a little early is fine: the timer can fire before Date.now() reaches the end
       const due = waiting.filter((entity) => entity.createdAt + ROW_HIGHLIGHT_MS <= Date.now() + 50)
       const { filtersKey: checkedKey, getFilterMatches: getMatches } = latest.current
+      const checkedSession = session.current
       due.forEach((entity) => checking.current.add(entity.id))
       const matches = await getMatches({
         folderIds: due.filter((entity) => entity.entityType === 'folder').map((entity) => entity.id),
         taskIds: due.filter((entity) => entity.entityType === 'task').map((entity) => entity.id),
       }).catch(() => null) // unknown: stop keeping them without a toast
       due.forEach((entity) => checking.current.delete(entity.id))
+      if (session.current !== checkedSession) return
 
       // the filters changed while asking: ask again with the new ones (a new array runs this again)
       if (latest.current.filtersKey !== checkedKey) {
