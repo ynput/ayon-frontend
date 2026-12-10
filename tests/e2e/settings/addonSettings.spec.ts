@@ -76,6 +76,26 @@ test.describe('addon settings', () => {
     expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
   })
 
+  test('the addon list shows why it could not be loaded', async ({ page }) => {
+    // bundles are never changed: the page alone gets the error answers
+    let detail = ''
+    await page.route(
+      (url) => url.pathname === '/api/settings',
+      (route) => route.fulfill({ status: 404, json: { code: 404, detail } }),
+    )
+    const noBundle = page.getByRole('heading', { name: /^No bundle set to/ })
+
+    detail = 'Project bundle __project__demo__production not found'
+    await page.goto('/settings/studio')
+    await expect(page.getByRole('heading', { name: detail })).toBeVisible()
+    await expect(noBundle).toHaveCount(0)
+
+    // only a missing studio bundle reads as one
+    detail = 'Bundle not found'
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'No bundle set to production' })).toBeVisible()
+  })
+
   test('the settings search takes special characters as text and says when nothing matches', async ({
     page,
   }) => {
