@@ -40,7 +40,7 @@ const InstallerProdCard = ({
       <Styled.Variants>
         {installers?.length ? (
           installers.map((installer) => {
-            // e.g. Rocky Linux 9 (x86_64), Apple Silicon, Windows (x86_64)
+            // e.g. Rocky Linux 9 (x86_64), Apple Silicon (ARM64), Windows (x86_64)
             const label = getInstallerVariantLabel(getManifestPlatformTag(installer))
             const isRecommended = isFeatured && recommendedFilename === installer.filename
             return (

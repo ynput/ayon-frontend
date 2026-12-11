@@ -69,8 +69,8 @@ test('tags have readable labels', () => {
   expect(getPlatformTagLabel('linux-rocky9-x86_64')).toBe('Linux – Rocky Linux 9 (x86_64)')
   expect(getPlatformTagLabel('linux-rocky9')).toBe('Linux – Rocky Linux 9')
   expect(getPlatformTagLabel('linux-x86_64')).toBe('Linux (x86_64)')
-  expect(getPlatformTagLabel('darwin-arm64')).toBe('macOS – Apple Silicon')
-  expect(getPlatformTagLabel('darwin-x86_64')).toBe('macOS – Intel')
+  expect(getPlatformTagLabel('darwin-arm64')).toBe('macOS – Apple Silicon (ARM64)')
+  expect(getPlatformTagLabel('darwin-x86_64')).toBe('macOS – Intel (x86_64)')
   expect(getPlatformTagLabel('windows-arm64')).toBe('Windows (ARM64)')
   expect(getPlatformTagLabel('windows')).toBe('Windows')
   expect(getPlatformTagLabel('something')).toBe('something')
@@ -78,7 +78,7 @@ test('tags have readable labels', () => {
 
 test('installers are labelled by distribution, Mac type or platform', () => {
   expect(getInstallerVariantLabel('linux-rocky9-x86_64')).toBe('Rocky Linux 9 (x86_64)')
-  expect(getInstallerVariantLabel('darwin-arm64')).toBe('Apple Silicon')
+  expect(getInstallerVariantLabel('darwin-arm64')).toBe('Apple Silicon (ARM64)')
   expect(getInstallerVariantLabel('darwin')).toBe('macOS')
   expect(getInstallerVariantLabel('windows-x86_64')).toBe('Windows (x86_64)')
   expect(getInstallerVariantLabel('linux')).toBe('Linux')

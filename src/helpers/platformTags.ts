@@ -130,14 +130,15 @@ export const getDistroCompatibilityHint = (distro?: string | null): string => {
 
 export const getArchLabel = (arch: string, platform?: string | null): string => {
   if (platform === 'darwin') {
-    if (arch === 'arm64') return 'Apple Silicon'
-    if (arch === 'x86_64') return 'Intel'
+    // the name Mac users know, with the architecture used on the other platforms
+    if (arch === 'arm64') return 'Apple Silicon (ARM64)'
+    if (arch === 'x86_64') return 'Intel (x86_64)'
   }
   if (arch === 'arm64') return 'ARM64'
   return arch
 }
 
-// label of the variant without the platform, e.g. "Rocky 9 (x86_64)", "Apple Silicon"
+// label of the variant without the platform, e.g. "Rocky Linux 9 (x86_64)", "Apple Silicon (ARM64)"
 // empty string for the generic variant
 export const getPlatformTagVariantLabel = (tag: string): string => {
   const parts = parsePlatformTag(tag)
@@ -150,7 +151,7 @@ export const getPlatformTagVariantLabel = (tag: string): string => {
   return archLabel
 }
 
-// full label, e.g. "Linux – Rocky 9 (x86_64)", "macOS – Apple Silicon", "Windows (ARM64)"
+// full label, e.g. "Linux – Rocky 9 (x86_64)", "macOS – Apple Silicon (ARM64)", "Windows (ARM64)"
 export const getPlatformTagLabel = (tag: string): string => {
   const parts = parsePlatformTag(tag)
   if (!parts) return tag
@@ -164,7 +165,7 @@ export const getPlatformTagLabel = (tag: string): string => {
 }
 
 // label of an installer next to its platform logo: the distribution or Mac type,
-// otherwise the platform, e.g. "Rocky Linux 9 (x86_64)", "Apple Silicon", "Windows (x86_64)"
+// otherwise the platform, e.g. "Rocky Linux 9 (x86_64)", "Apple Silicon (ARM64)", "Windows (x86_64)"
 export const getInstallerVariantLabel = (tag: string): string => {
   const parts = parsePlatformTag(tag)
   if (!parts) return tag
