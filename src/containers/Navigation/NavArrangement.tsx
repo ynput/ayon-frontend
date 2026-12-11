@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import type { PinnableView } from '@shared/containers/Views'
 import { usePowerpack, useRemoteModules } from '@shared/context'
+import { getRequestErrorString } from '@shared/util'
 import { useLoadModule } from '@shared/hooks/useLoadModule'
 import { useAppDispatch, type AppDispatch } from '@state/store'
 import type { NavLayout } from './types'
@@ -57,13 +58,11 @@ export interface NavArrangementEdit {
   movePromoted: (id: string, overId: string) => void
 }
 
-/** A tab row as the user sees it: its sidebar item, and its tabs' ids in order. */
-export interface TabRow {
-  itemId: string
-  ids: string[]
-}
-
-/** The saved views pinned as tabs, and changing them. Each change says when it failed. */
+/**
+ * The saved views pinned as tabs, and changing them. Each change says when it failed, and resolves
+ * `false` when it wasn't made: outside editing the module may ask to edit the arrangement first,
+ * and the user may decline.
+ */
 export interface NavPins {
   /** in pin order; a project view's pin shows in its project only */
   list: PinnedView[]
@@ -71,8 +70,6 @@ export interface NavPins {
   ready: boolean
   /** pins the view at the end, or unpins it: in the project, or at Home without one */
   toggle: (view: PinnableView, projectName?: string) => Promise<unknown>
-  /** moves a pinned tab one place within its row, as the user sees it */
-  move: (id: string, delta: -1 | 1, row: TabRow) => Promise<unknown>
   unpin: (id: string) => Promise<unknown>
   /** points a pin at another view (after Save as new), in the same place */
   repoint: (id: string, view: PinnedView) => Promise<unknown>
@@ -120,16 +117,21 @@ const NavArrangementContext = createContext<NavArrangementState>(UNARRANGED)
 /** The arrangement for the context on screen; as AYON lays it out when no module arranges it. */
 export const useNavArrangement = () => useContext(NavArrangementContext)
 
-/** A tab row's controls while the arrangement is edited: what it hides, hiding, dropping. */
+/**
+ * A tab row's controls while the arrangement is edited: what it hides, hiding, dropping. A pinned
+ * tab is never hidden: it is pinned and shows, or it is unpinned (into the edit, so Cancel keeps it).
+ */
 export interface TabRowEdit {
   hidden: string[]
   toggle: (id: string) => void
   reorder: (rowIds: string[], id: string, overId: string) => void
+  /** unpins a pinned tab's view */
+  unpin: (viewId: string) => void
 }
 
 /** The controls for an item's tab row while the arrangement is edited; none otherwise. */
 export const useTabRowEdit = (itemId: string): TabRowEdit | undefined => {
-  const { layout, edit } = useNavArrangement()
+  const { layout, edit, pins } = useNavArrangement()
   const hidden = layout.tabs?.[itemId]?.hidden
   return useMemo(
     () =>
@@ -138,9 +140,15 @@ export const useTabRowEdit = (itemId: string): TabRowEdit | undefined => {
             hidden: hidden ?? [],
             toggle: (id) => edit.toggleTab(itemId, id),
             reorder: (rowIds, id, overId) => edit.moveTab(itemId, rowIds, id, overId),
+            unpin: (viewId) =>
+              void pins
+                ?.unpin(viewId)
+                .catch((error) =>
+                  toast.error(`Couldn't change your pinned tabs: ${getRequestErrorString(error)}`),
+                ),
           }
         : undefined,
-    [edit, hidden, itemId],
+    [edit, hidden, itemId, pins],
   )
 }
 
@@ -199,6 +207,15 @@ export const NavArrangementHost = ({ children }: { children: ReactNode }) => {
   })
 
   const [state, setState] = useState<NavArrangementState | null>(null)
+  // while it is edited the page fades behind the editing panel (#root.nav-editing), so what the
+  // edit changes stands out: the sidebar and the top bar with the page's tabs (Milan, 2026-12-10)
+  const editing = !!state?.edit
+  useEffect(() => {
+    if (!editing) return
+    const root = document.getElementById('root')
+    root?.classList.add('nav-editing')
+    return () => root?.classList.remove('nav-editing')
+  }, [editing])
   const context = projectName ? 'project' : 'studio'
   const [look, setLook] = useState(readLook)
   useEffect(() => {

@@ -131,8 +131,9 @@ export const tabId = (tab: NavLinkItem) =>
 
 /**
  * An item's tab row in the arrangement's order, without the tabs it hides (with them,
- * `keepHidden`, while it is being edited). A pin it doesn't mention follows its page's tab (and
- * that page's pins); any other tab it doesn't mention (a new addon page) goes at the end.
+ * `keepHidden`, while it is being edited). A pinned tab always shows (pinned is shown, unpinned is
+ * gone), also one an older edit hid. A pin it doesn't mention follows its page's tab (and that
+ * page's pins); any other tab it doesn't mention (a new addon page) goes at the end.
  */
 export const arrangeTabs = (
   tabs: NavLinkItem[],
@@ -143,7 +144,7 @@ export const arrangeTabs = (
   const own = layout.tabs?.[itemId]
   if (!own) return tabs
   const hidden = new Set(keepHidden ? [] : own.hidden ?? [])
-  const shown = tabs.filter((tab) => !hidden.has(tabId(tab) ?? ''))
+  const shown = tabs.filter((tab) => tab.pinnedView || !hidden.has(tabId(tab) ?? ''))
   const order = own.order ?? []
   const result = order.flatMap((id) => shown.filter((tab) => tabId(tab) === id))
   shown.forEach((tab) => {

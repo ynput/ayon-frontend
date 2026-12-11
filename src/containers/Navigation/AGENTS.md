@@ -60,7 +60,10 @@ project" on Home is a plain button (review, 2026-12-03).
   2026-12-07), so they don't jump into place; it doesn't wait when nothing will arrange it (no
   licence known in this browser, no module, the module failed to load) nor longer than 4s.
   The addon's menu for it, if any, is a header item of its own (`header.item`). AYON knows
-  nothing of how an arrangement is stored or chosen.
+  nothing of how an arrangement is stored or chosen. While it is edited the page fades and greys
+  behind the editing panel (`#root.nav-editing`, set by `NavArrangementHost`; Milan, 2026-12-10):
+  all of `.app-page` but its tab row, with opacity and a grayscale filter, so the sidebar and the
+  top bar it changes stand out. The page stays usable (views pin from the tab row's views menu).
 - **Pinned views** (`pins/`, the arrangement's): a saved Overview, Products, Lists or Review view
   in a project, or at Home a My projects view or a view of a page an addon adds there with a
   `viewType` (Plan, Resources, Time, Reports; Milan, 2026-12-10) (`PinPage`: AYON's pages in
@@ -72,10 +75,16 @@ project" on Home is a plain button (review, 2026-12-03).
   Project pins never show at Home, nor Home's in a project (`visiblePins`).
   `usePinnedViews` shows the arrangement's pins the user can read and reports how a change went;
   `pinsFrom` says whether a page's view type pins, so the page runs on `?view=` only then.
-  `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
+  `usePinnedTabRow` gives a page's tab row the pinned tabs' dot and menu. A pin change resolves
+  `false` when it wasn't made: outside editing the module may ask to edit the arrangement first
+  (Milan, 2026-12-10: a layout changes only while it is edited), so there the pin buttons and the
+  tab menu's Unpin say so (`CUSTOMIZE_HINT`, "customize layout"), and Unpin leaves the open tab
+  only once it is made. The page then runs on the same `ViewsProvider`, controlled (`PageViews`,
   `usePinnedViewSettings`): it never selects the view or writes the working view; changes
   are a draft per view in session storage (`pinned-view-drafts`, the dot on the tab) until Save
-  changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click).
+  changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click). The
+  menu doesn't move the tab: a pinned tab moves only by dragging while the layout is edited (Milan,
+  2026-12-10).
   The pages a view pins from lead their tab with that page's icon; a pinned tab has the same icon,
   smaller and dimmed, so it still says which page it opens wherever it is moved, and its name as
   any tab's (Milan, 2026-11-26: a lighter name was too quiet).
@@ -128,7 +137,9 @@ project" on Home is a plain button (review, 2026-12-03).
   where an arrangement switch lands.
 - **Editing an arrangement** is the module's; the navigation offers its controls while
   `NavArrangementState.edit` is there: the sidebar and the tab rows show every item and tab, hidden
-  ones dimmed, each with an eye, and nothing folds into More or "+N"; drag reorders tabs in their
+  ones dimmed, each with an eye, and nothing folds into More or "+N". A pinned tab has Unpin in the
+  eye's place: pinned shows, unpinned is gone, never pinned and hidden (Milan, 2026-12-10;
+  `arrangeTabs` shows a pin an older edit hid). Drag reorders tabs in their
   row and items and dividers anywhere on the sidebar (the actions get the row as shown); Add
   divider and a button on each divider; the admin area shows every admin page, the Admin menu's
   dimmed, and its eye and drag move them. Right-click on the sidebar offers `customize`. Settings'
@@ -156,8 +167,8 @@ project" on Home is a plain button (review, 2026-12-03).
   items are in More one by one; its tile is active when one of its items is),
   `splitAdminItems` the promoted admin pages and
   `tint` (a `#rrggbb` colour, nothing else is taken) colours its selected item (and a folder's
-  tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project, the
-  project's own colour (its data's `color`, `#rgb` or `#rrggbb`) comes first. The host remembers
+  tile holding it) and Home's icon, not its sheet, where faded items would sink; in a project
+  without one, the project's own colour (its data's `color`, `#rgb` or `#rrggbb`). The host remembers
   each context's tint in this browser, so the sidebar has its colour before the module loads. A hidden page still opens by its link; when another arrangement applies (its id) while a page or
   pinned tab it hides is open (and the one before showed it), the sidebar opens the item's first
   shown tab, or the arrangement's first item when it hides the item too. The first load and another

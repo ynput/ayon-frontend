@@ -242,6 +242,7 @@ const useBuildViewMenuItems = ({
         ...item,
         pin: {
           pinned: viewPins.isPinned(id),
+          hint: viewPins.hint,
           onToggle: () =>
             viewPins.togglePin({
               id,

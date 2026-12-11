@@ -254,7 +254,6 @@ const ProjectPageInner = () => {
   // pinned tabs get their dot and menu
   const pinnedRow = usePinnedTabRow({
     tabs: arranged,
-    itemId: activeItem.id,
     pinnedViews,
     projectName,
     openViewId,

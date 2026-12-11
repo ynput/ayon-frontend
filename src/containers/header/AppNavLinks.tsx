@@ -283,10 +283,11 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
 
         const active = isLinkActive({ path, pinnedView })
         // a tab of the row (by its id in a layout); while the layout is edited it has an eye to
-        // hide or show it, and drags
+        // hide or show it, and drags. A pinned tab is shown or unpinned, never hidden: it has an
+        // unpin instead of the eye
         const rowId = offset === 0 ? tabId({ module: itemModule, pinnedView }) : undefined
         const id = edit ? rowId : undefined
-        const hidden = !!id && !!edit?.hidden.includes(id)
+        const hidden = !!id && !pinnedView && !!edit?.hidden.includes(id)
         const itemProps = {
           'data-shortcut': shortcut,
           'data-tooltip': tooltip,
@@ -322,15 +323,16 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
               {viewType && <Styled.Views id={getViewsPortalId(viewType as any)} />}
               {id && (
                 <Styled.TabEye
-                  icon={hidden ? 'visibility_off' : 'visibility'}
+                  icon={pinnedView ? 'keep_off' : hidden ? 'visibility_off' : 'visibility'}
                   role="button"
-                  aria-label={hidden ? `Show ${name}` : `Hide ${name}`}
-                  data-tooltip={hidden ? 'Show' : 'Hide'}
+                  aria-label={pinnedView ? `Unpin ${name}` : hidden ? `Show ${name}` : `Hide ${name}`}
+                  data-tooltip={pinnedView ? 'Unpin' : hidden ? 'Show' : 'Hide'}
                   onClick={(e) => {
                     // the eye sits inside the tab's link
                     e.preventDefault()
                     e.stopPropagation()
-                    edit?.toggle(id)
+                    if (pinnedView) edit?.unpin(pinnedView)
+                    else edit?.toggle(id)
                   }}
                 />
               )}

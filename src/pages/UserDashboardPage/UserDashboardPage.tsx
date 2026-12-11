@@ -243,7 +243,6 @@ const UserDashboardPage: React.FC = () => {
   const openViewId = searchParams.get('view')
   const pinnedRow = usePinnedTabRow({
     tabs: arranged,
-    itemId: activeItem.id,
     pinnedViews,
     openViewId,
   })
