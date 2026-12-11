@@ -23,6 +23,10 @@ const VideoPlayerControls = ({
   setLoop,
   muted,
   setMuted,
+
+  /* thumbnail */
+  onSetThumbnail,
+  isSettingThumbnail,
 }) => {
   const dispatch = useDispatch()
   const fullscreen = useSelector((state) => state.viewer.fullscreen)
@@ -213,6 +217,14 @@ const VideoPlayerControls = ({
       />
 
       <Spacer />
+      {onSetThumbnail && (
+        <Button
+          onClick={onSetThumbnail}
+          icon="add_photo_alternate"
+          disabled={isSettingThumbnail}
+          data-tooltip="Set frame as version thumbnail"
+        />
+      )}
       <Button
         selected={showOverlay}
         onClick={() => setShowOverlay(!showOverlay)}
