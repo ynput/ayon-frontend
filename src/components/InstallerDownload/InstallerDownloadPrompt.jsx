@@ -3,16 +3,9 @@ import { useNavigate } from 'react-router-dom'
 import { useAfterStartup, useLocalStorage } from '@shared/hooks'
 import { Icon } from '@ynput/ayon-react-components'
 import * as Styled from './InstallerDownloadPrompt.styled'
-import * as CardStyled from './InstallerProdCard/InstallerProdCard.styled'
 import useGetInstallerDownload from './useGetInstallerDownload'
-import PlatformVariantIcon from './PlatformVariantIcon'
-import {
-  getDistroCompatibilityHint,
-  getInstallerVariantLabel,
-  getManifestPlatformTag,
-  getPlatformLabel,
-  INSTALLER_CHOICE_HINTS,
-} from '@helpers/platformTags'
+import InstallerVariantList from './InstallerVariantList'
+import { getPlatformLabel, INSTALLER_CHOICE_HINTS } from '@helpers/platformTags'
 
 const InstallerDownloadPrompt = () => {
   const [installersDownloaded, setInstallersDownloaded] = useLocalStorage(
@@ -105,27 +98,10 @@ const InstallerDownloadPrompt = () => {
                 <span className="hint">{INSTALLER_CHOICE_HINTS[platform]}</span>
               )}
             </Styled.ChoiceTitle>
-            {platformInstallers.map((installer) => {
-              const label = getInstallerVariantLabel(getManifestPlatformTag(installer))
-              const compatibility = getDistroCompatibilityHint(installer.distro)
-              return (
-                <CardStyled.Variant
-                  key={installer.filename}
-                  onClick={() => handleVariantDownload(installer)}
-                  data-tooltip={`Download ${installer.filename}`}
-                  data-tooltip-delay={500}
-                >
-                  <CardStyled.VariantIcon>
-                    <PlatformVariantIcon platform={installer.platform} distro={installer.distro} />
-                  </CardStyled.VariantIcon>
-                  <CardStyled.VariantText>
-                    <span className="label">{label}</span>
-                    {compatibility && <span className="detail">{compatibility}</span>}
-                  </CardStyled.VariantText>
-                  <Icon icon="download" />
-                </CardStyled.Variant>
-              )
-            })}
+            <InstallerVariantList
+              installers={platformInstallers}
+              onSelect={handleVariantDownload}
+            />
             <Styled.ChoiceFooter
               onClick={() => {
                 setIsChoiceOpen(false)

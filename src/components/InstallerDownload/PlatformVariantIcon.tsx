@@ -1,7 +1,8 @@
 // logo of an installer platform variant: the distribution logo for Linux builds
 // of a known distribution, otherwise the platform logo
 import AppleLogo from '@/svg/AppleLogo'
-import DistroLogo, { hasDistroLogo } from '@/svg/DistroLogo'
+import DistroLogo from '@/svg/DistroLogo'
+import { hasDistroLogo } from '@/svg/DistroLogoHelpers'
 import LinuxLogo from '@/svg/LinuxLogo'
 import WindowsLogo from '@/svg/WindowsLogo'
 

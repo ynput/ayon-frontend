@@ -48,25 +48,21 @@ export const Installer = styled.div`
 
 export const Platforms = styled.div`
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--base-gap-small);
   flex: 1;
 `
 
-// one installer of the version: platform or distribution logo with the variant label
+// installers of one platform: the platform logo, a chevron when it opens a list of variants
 export const PlatformButton = styled.button`
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 8px;
+  gap: 2px;
+  padding: 4px 6px;
   border: none;
   border-radius: var(--border-radius-m);
   background-color: transparent;
   color: var(--md-sys-color-outline);
-  font: inherit;
-  font-size: 12px;
-  white-space: nowrap;
   cursor: pointer;
 
   svg {
@@ -75,8 +71,36 @@ export const PlatformButton = styled.button`
     fill: currentColor;
   }
 
-  &:hover {
+  .icon {
+    font-size: 16px;
+  }
+
+  &:hover,
+  &.active {
     background-color: var(--md-sys-color-surface-container-high);
     color: var(--md-sys-color-on-surface);
   }
+`
+
+// list of a platform's variants, rendered in a portal over the page
+export const VariantsPopover = styled.div`
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--padding-s);
+  border-radius: var(--border-radius-l);
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+
+  button:hover {
+    background-color: var(--md-sys-color-surface-container-highest);
+  }
+`
+
+export const PopoverTitle = styled.div`
+  padding: var(--padding-s) var(--padding-m);
+  font-size: 12px;
+  color: var(--md-sys-color-outline);
 `

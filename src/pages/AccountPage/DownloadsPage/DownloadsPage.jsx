@@ -2,13 +2,8 @@ import useGetInstallerDownload from '@components/InstallerDownload/useGetInstall
 import * as Styled from './DownloadsPage.styled'
 import { Panel, Section } from '@ynput/ayon-react-components'
 import InstallerProdCard from '@components/InstallerDownload/InstallerProdCard/InstallerProdCard'
-import PlatformVariantIcon from '@components/InstallerDownload/PlatformVariantIcon'
-import {
-  comparePlatformTags,
-  getInstallerVariantLabel,
-  getManifestPlatformTag,
-  getPlatformTagLabel,
-} from '@helpers/platformTags'
+import PlatformInstallersButton from './PlatformInstallersButton'
+import { comparePlatformTags, getManifestPlatformTag } from '@helpers/platformTags'
 
 const DownloadsPage = () => {
   //  production installers grouped by platform
@@ -49,28 +44,25 @@ const DownloadsPage = () => {
                 <Styled.Installer key={version}>
                   <span className="version">{version}</span>
                   <Styled.Platforms>
-                    {[...installers]
-                      .sort((a, b) =>
-                        comparePlatformTags(getManifestPlatformTag(a), getManifestPlatformTag(b)),
-                      )
-                      .map((installer) => {
-                        const tag = getManifestPlatformTag(installer)
-                        const label = getInstallerVariantLabel(tag)
-                        return (
-                          <Styled.PlatformButton
-                            key={installer.filename}
-                            onClick={() => handleDownload(installer.sources, installer.filename)}
-                            data-tooltip={`${getPlatformTagLabel(tag)}: ${installer.filename}`}
-                            data-tooltip-delay={300}
-                          >
-                            <PlatformVariantIcon
-                              platform={installer.platform}
-                              distro={installer.distro}
-                            />
-                            <span>{label}</span>
-                          </Styled.PlatformButton>
+                    {platforms.map((p) => {
+                      const platformInstallers = installers
+                        .filter((installer) => installer.platform === p)
+                        .sort((a, b) =>
+                          comparePlatformTags(getManifestPlatformTag(a), getManifestPlatformTag(b)),
                         )
-                      })}
+                      if (!platformInstallers.length) return null
+                      return (
+                        <PlatformInstallersButton
+                          key={p}
+                          platform={p}
+                          version={version}
+                          installers={platformInstallers}
+                          onDownload={(installer) =>
+                            handleDownload(installer.sources, installer.filename)
+                          }
+                        />
+                      )
+                    })}
                   </Styled.Platforms>
                 </Styled.Installer>
               ))}
