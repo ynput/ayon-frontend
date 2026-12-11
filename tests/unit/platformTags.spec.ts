@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import {
   buildPlatformTag,
   findClientInstaller,
+  getDistroCompatibilityHint,
+  getInstallerVariantLabel,
   getManifestPlatformTag,
   getPlatformTagLabel,
   isPlatformTagCompatible,
@@ -64,14 +66,30 @@ test('tags are built from manifests', () => {
 })
 
 test('tags have readable labels', () => {
-  expect(getPlatformTagLabel('linux-rocky9-x86_64')).toBe('Linux – Rocky 9 (x86_64)')
-  expect(getPlatformTagLabel('linux-rocky9')).toBe('Linux – Rocky 9')
+  expect(getPlatformTagLabel('linux-rocky9-x86_64')).toBe('Linux – Rocky Linux 9 (x86_64)')
+  expect(getPlatformTagLabel('linux-rocky9')).toBe('Linux – Rocky Linux 9')
   expect(getPlatformTagLabel('linux-x86_64')).toBe('Linux (x86_64)')
   expect(getPlatformTagLabel('darwin-arm64')).toBe('macOS – Apple Silicon')
   expect(getPlatformTagLabel('darwin-x86_64')).toBe('macOS – Intel')
   expect(getPlatformTagLabel('windows-arm64')).toBe('Windows (ARM64)')
   expect(getPlatformTagLabel('windows')).toBe('Windows')
   expect(getPlatformTagLabel('something')).toBe('something')
+})
+
+test('installers are labelled by distribution, Mac type or platform', () => {
+  expect(getInstallerVariantLabel('linux-rocky9-x86_64')).toBe('Rocky Linux 9 (x86_64)')
+  expect(getInstallerVariantLabel('darwin-arm64')).toBe('Apple Silicon')
+  expect(getInstallerVariantLabel('darwin')).toBe('macOS')
+  expect(getInstallerVariantLabel('windows-x86_64')).toBe('Windows (x86_64)')
+  expect(getInstallerVariantLabel('linux')).toBe('Linux')
+})
+
+test('enterprise linux builds name the compatible distributions', () => {
+  expect(getDistroCompatibilityHint('rocky9')).toBe('Also for RHEL 9, AlmaLinux 9 (EL9)')
+  expect(getDistroCompatibilityHint('almalinux8')).toBe('Also for RHEL 8, Rocky Linux 8 (EL8)')
+  expect(getDistroCompatibilityHint('ubuntu22')).toBe('')
+  expect(getDistroCompatibilityHint('rocky')).toBe('')
+  expect(getDistroCompatibilityHint(null)).toBe('')
 })
 
 test('packages fit bundle keys of the same platform without conflicting variants', () => {

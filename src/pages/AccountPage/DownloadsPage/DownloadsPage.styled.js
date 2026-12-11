@@ -5,7 +5,7 @@ export const Container = styled.div`
   flex-direction: column;
   gap: var(--base-gap-large);
 
-  max-width: 800px;
+  max-width: 960px;
   width: 100%;
   padding-top: 16px;
 
@@ -30,34 +30,53 @@ export const All = styled.div`
 export const Installer = styled.div`
   width: 100%;
   display: flex;
+  gap: var(--base-gap-large);
   padding: var(--padding-s) var(--padding-m);
-  justify-content: space-between;
   border-radius: var(--border-radius-m);
   align-items: center;
 
+  .version {
+    flex-shrink: 0;
+    min-width: 80px;
+    font-weight: 600;
+  }
+
   &:hover {
     background-color: var(--md-sys-color-surface-container);
-    svg {
-      fill: var(--md-sys-color-on-surface);
-    }
   }
 `
 
 export const Platforms = styled.div`
   display: flex;
-  flex-direction: row-reverse;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--base-gap-small);
+  flex: 1;
+`
+
+// one installer of the version: platform or distribution logo with the variant label
+export const PlatformButton = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: none;
+  border-radius: var(--border-radius-m);
+  background-color: transparent;
+  color: var(--md-sys-color-outline);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
 
   svg {
     width: 16px;
     height: 16px;
-    fill: var(--md-sys-color-outline);
+    fill: currentColor;
   }
-`
 
-// platform variant next to the platform icon (e.g. Rocky 9, Apple Silicon)
-export const VariantLabel = styled.span`
-  font-size: 11px;
-  color: var(--md-sys-color-outline);
-  white-space: nowrap;
+  &:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+    color: var(--md-sys-color-on-surface);
+  }
 `

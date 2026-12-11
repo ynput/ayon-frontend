@@ -88,7 +88,7 @@ export const getPlatformLabel = (platform?: string | null): string => {
 }
 
 const DISTRO_NAMES: Record<string, string> = {
-  rocky: 'Rocky',
+  rocky: 'Rocky Linux',
   ubuntu: 'Ubuntu',
   debian: 'Debian',
   centos: 'CentOS',
@@ -100,13 +100,32 @@ const DISTRO_NAMES: Record<string, string> = {
   arch: 'Arch',
 }
 
-// rocky9 -> Rocky 9
-export const getDistroLabel = (distro: string): string => {
+// Red Hat Enterprise Linux and its rebuilds are binary compatible within a major version
+const EL_DISTROS = ['rocky', 'alma', 'almalinux', 'rhel', 'centos']
+
+// rocky9 -> ['rocky', '9']
+const splitDistro = (distro: string): [string, string] => {
   const match = distro.match(/^([a-z]+?)(\d+)$/)
-  const name = match ? match[1] : distro
-  const version = match ? match[2] : ''
+  return match ? [match[1], match[2]] : [distro, '']
+}
+
+// rocky9 -> Rocky Linux 9
+export const getDistroLabel = (distro: string): string => {
+  const [name, version] = splitDistro(distro)
   const label = DISTRO_NAMES[name] || name.charAt(0).toUpperCase() + name.slice(1)
   return version ? `${label} ${version}` : label
+}
+
+// which other distributions the build runs on, e.g. rocky9 -> "Also for RHEL 9 and AlmaLinux 9"
+// empty string when there is nothing to add
+export const getDistroCompatibilityHint = (distro?: string | null): string => {
+  if (!distro) return ''
+  const [name, version] = splitDistro(distro)
+  if (!version || !EL_DISTROS.includes(name)) return ''
+  const others = ['RHEL', 'AlmaLinux', 'Rocky Linux'].filter(
+    (other) => other !== DISTRO_NAMES[name],
+  )
+  return `Also for ${others.map((other) => `${other} ${version}`).join(', ')} (EL${version})`
 }
 
 export const getArchLabel = (arch: string, platform?: string | null): string => {
@@ -142,6 +161,24 @@ export const getPlatformTagLabel = (tag: string): string => {
   if (!variantLabel) return platformLabel
   if (platform === 'darwin' || distro) return `${platformLabel} – ${variantLabel}`
   return arch ? `${platformLabel} (${variantLabel})` : platformLabel
+}
+
+// label of an installer next to its platform logo: the distribution or Mac type,
+// otherwise the platform, e.g. "Rocky Linux 9 (x86_64)", "Apple Silicon", "Windows (x86_64)"
+export const getInstallerVariantLabel = (tag: string): string => {
+  const parts = parsePlatformTag(tag)
+  if (!parts) return tag
+  if (parts.distro || (parts.platform === 'darwin' && parts.arch)) {
+    return getPlatformTagVariantLabel(tag)
+  }
+  return getPlatformTagLabel(tag)
+}
+
+// helps to pick an installer variant when the browser can't tell which one fits
+export const INSTALLER_CHOICE_HINTS: Record<string, string> = {
+  linux: 'Pick the build of your Linux distribution.',
+  darwin: 'Not sure? Apple menu → About This Mac shows "Chip: Apple M…" on Apple Silicon.',
+  windows: 'Pick the build for your processor.',
 }
 
 // compact label for small tags, e.g. "macOS arm64", "linux rocky9 x86_64"

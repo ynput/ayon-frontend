@@ -1,21 +1,27 @@
 import useGetInstallerDownload from '@components/InstallerDownload/useGetInstallerDownload'
 import * as Styled from './DownloadsPage.styled'
-import { Button, Panel, Section } from '@ynput/ayon-react-components'
+import { Panel, Section } from '@ynput/ayon-react-components'
 import InstallerProdCard from '@components/InstallerDownload/InstallerProdCard/InstallerProdCard'
-
-import { getPlatformIcon } from './DownloadsPageHelpers'
+import PlatformVariantIcon from '@components/InstallerDownload/PlatformVariantIcon'
 import {
+  comparePlatformTags,
+  getInstallerVariantLabel,
   getManifestPlatformTag,
   getPlatformTagLabel,
-  getPlatformTagVariantLabel,
 } from '@helpers/platformTags'
 
 const DownloadsPage = () => {
   //  production installers grouped by platform
   //  non-production installers grouped by version
   //  each platform can have more variants (Linux distributions, CPU architectures)
-  const { prodInstallers, allInstallers, platform, userInstaller, handleDownload } =
-    useGetInstallerDownload()
+  const {
+    prodInstallers,
+    allInstallers,
+    installerVersion,
+    platform,
+    userInstaller,
+    handleDownload,
+  } = useGetInstallerDownload()
 
   const platforms = ['windows', 'darwin', 'linux']
 
@@ -28,6 +34,7 @@ const DownloadsPage = () => {
               <InstallerProdCard
                 key={p}
                 platform={p}
+                version={installerVersion}
                 isFeatured={p === platform}
                 installers={prodInstallers[p]}
                 recommendedFilename={userInstaller?.filename}
@@ -39,41 +46,33 @@ const DownloadsPage = () => {
             <h2>All versions</h2>
             <Styled.All>
               {Object.entries(allInstallers).map(([version, installers]) => (
-                <div key={version}>
-                  <Styled.Installer variant="text">
-                    <span>
-                      {installers[0] && installers[0].filename?.split(version)[0] + version}
-                    </span>
-                    <Styled.Platforms>
-                      {installers.map((installer) => {
+                <Styled.Installer key={version}>
+                  <span className="version">{version}</span>
+                  <Styled.Platforms>
+                    {[...installers]
+                      .sort((a, b) =>
+                        comparePlatformTags(getManifestPlatformTag(a), getManifestPlatformTag(b)),
+                      )
+                      .map((installer) => {
                         const tag = getManifestPlatformTag(installer)
-                        const variantLabel = getPlatformTagVariantLabel(tag)
+                        const label = getInstallerVariantLabel(tag)
                         return (
-                          <Button
+                          <Styled.PlatformButton
                             key={installer.filename}
                             onClick={() => handleDownload(installer.sources, installer.filename)}
-                            variant="text"
                             data-tooltip={`${getPlatformTagLabel(tag)}: ${installer.filename}`}
                             data-tooltip-delay={300}
-                            style={{
-                              order:
-                                installer.platform === 'windows'
-                                  ? 0
-                                  : installer.platform === 'darwin'
-                                  ? 1
-                                  : 2,
-                            }}
                           >
-                            {getPlatformIcon(installer.platform)}
-                            {variantLabel && (
-                              <Styled.VariantLabel>{variantLabel}</Styled.VariantLabel>
-                            )}
-                          </Button>
+                            <PlatformVariantIcon
+                              platform={installer.platform}
+                              distro={installer.distro}
+                            />
+                            <span>{label}</span>
+                          </Styled.PlatformButton>
                         )
                       })}
-                    </Styled.Platforms>
-                  </Styled.Installer>
-                </div>
+                  </Styled.Platforms>
+                </Styled.Installer>
               ))}
             </Styled.All>
           </Panel>
