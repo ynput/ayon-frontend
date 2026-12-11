@@ -1,17 +1,22 @@
-import { BorderedSection, FormLayout, Dialog, Dropdown } from '@ynput/ayon-react-components'
+import { BorderedSection, FormLayout, Dialog } from '@ynput/ayon-react-components'
 import React, { useMemo, useState } from 'react'
 import BundleDepPackage from './BundleDepPackage'
 import { useUpdateBundleMutation } from '@shared/api'
 import { toast } from 'react-toastify'
+import { getRequestErrorString } from '@shared/util'
 import { useListDependencyPackagesQuery } from '@queries/dependencyPackages/getDependencyPackages'
+import { useListInstallersQuery } from '@queries/installers/getInstallers'
 import BundleDepsPicker from './BundleDepsPicker'
 import {
-  PLATFORMS,
   getManifestPlatformTag,
-  getPlatformTagLabel,
   isGenericPlatformTag,
   sortPlatformTags,
 } from '@helpers/platformTags'
+import styled from 'styled-components'
+
+const Message = styled.span`
+  color: var(--md-sys-color-outline);
+`
 
 const BundleDeps = ({ bundle, onChange }) => {
   const initPackageForm = {
@@ -22,6 +27,8 @@ const BundleDeps = ({ bundle, onChange }) => {
 
   // get dep packages from server
   const { data: { packages = [] } = {} } = useListDependencyPackagesQuery()
+  // same args as the bundles page, so the cached list is used
+  const { data: { installers = [] } = {} } = useListInstallersQuery({})
 
   const [updateBundle, { isLoading: isUpdating }] = useUpdateBundleMutation()
 
@@ -58,38 +65,34 @@ const BundleDeps = ({ bundle, onChange }) => {
       handleCloseForm()
       toast.success('Bundle Dependency Package updated')
     } catch (error) {
-      toast.error('ERROR: Bundle Dependency Package not updated')
+      toast.error(`Bundle Dependency Package not updated: ${getRequestErrorString(error)}`)
     }
   }
 
-  // generic platforms are always shown, variants only when set on the bundle
-  const platforms = useMemo(
+  const installerVersion = bundle?.installerVersion
+
+  // a row for each platform variant (platform, distribution, architecture) the bundle's
+  // launcher version has an installer for; the launcher looks up exactly that tag first
+  const launcherTags = useMemo(
     () =>
-      sortPlatformTags([...PLATFORMS, ...Object.keys(bundle?.dependencyPackages || {})]).map(
-        (tag) => ({
-          id: tag,
-          label: getPlatformTagLabel(tag),
-          isVariant: !isGenericPlatformTag(tag),
-        }),
+      sortPlatformTags(
+        installers
+          .filter((installer) => installerVersion && installer.version === installerVersion)
+          .map((installer) => getManifestPlatformTag(installer)),
       ),
-    [bundle?.dependencyPackages],
+    [installers, installerVersion],
   )
 
-  // variants of uploaded packages that are not on the bundle yet
-  const variantOptions = useMemo(
-    () =>
-      sortPlatformTags(packages.map((p) => getManifestPlatformTag(p)))
-        .filter((tag) => !isGenericPlatformTag(tag) && !platforms.some((p) => p.id === tag))
-        .map((tag) => ({ value: tag, label: getPlatformTagLabel(tag) })),
-    [packages, platforms],
-  )
-
-  const handleAddVariant = (value) => {
-    const tag = value?.[0]
-    if (!tag) return
-    // open the picker for the new variant, it is added once a package is picked
-    setUpdatePackageForm({ platform: tag, file: null })
-  }
+  // packages already set for tags without a launcher stay visible, so they can be removed
+  const platforms = useMemo(() => {
+    const setTags = Object.entries(bundle?.dependencyPackages || {})
+      .filter(([tag, packageName]) => packageName && !launcherTags.includes(tag))
+      .map(([tag]) => tag)
+    return sortPlatformTags([...launcherTags, ...setTags]).map((tag) => ({
+      id: tag,
+      hasLauncher: launcherTags.includes(tag),
+    }))
+  }, [launcherTags, bundle?.dependencyPackages])
 
   return (
     <>
@@ -113,10 +116,24 @@ const BundleDeps = ({ bundle, onChange }) => {
       <BorderedSection title="Dependency packages" autoHeight showHeader withPadding>
         {bundle && (
           <FormLayout>
+            {!launcherTags.length && (
+              <Message>
+                {installerVersion
+                  ? `No installers of launcher ${installerVersion} found.`
+                  : 'Select a launcher version to set its dependency packages.'}
+              </Message>
+            )}
             {platforms.map((platform) => (
               <BundleDepPackage
                 key={platform.id}
-                label={platform.label}
+                tag={platform.id}
+                warning={
+                  platform.hasLauncher
+                    ? undefined
+                    : installerVersion
+                    ? `Launcher ${installerVersion} has no installer for this platform`
+                    : 'No launcher version selected'
+                }
                 onEdit={() =>
                   setUpdatePackageForm({
                     platform: platform.id,
@@ -124,22 +141,14 @@ const BundleDeps = ({ bundle, onChange }) => {
                   })
                 }
                 onRemove={
-                  platform.isVariant ? () => setBundleDepPackage(platform.id, null) : undefined
+                  bundle?.dependencyPackages?.[platform.id]
+                    ? () => setBundleDepPackage(platform.id, null)
+                    : undefined
                 }
               >
                 {bundle?.dependencyPackages?.[platform.id]}
               </BundleDepPackage>
             ))}
-            {!!variantOptions.length && (
-              <Dropdown
-                value={[]}
-                options={variantOptions}
-                onChange={handleAddVariant}
-                placeholder="Add platform variant..."
-                data-tooltip="Use a different dependency package for a Linux distribution or a CPU architecture"
-                widthExpand
-              />
-            )}
           </FormLayout>
         )}
       </BorderedSection>
