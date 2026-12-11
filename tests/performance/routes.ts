@@ -21,7 +21,7 @@ export const ROUTES: PerfRoute[] = [
   { name: 'inbox', path: '/inbox/important', ready: ['[id^="message-"]'] },
   { name: 'projects-manager', path: '/manageProjects/anatomy', ready: ['tbody tr', '[data-schema-id="root_entity_naming"]'] },
   { name: 'project-overview', path: `/projects/${project}/overview`, ready: ['[id^="cell-"][id$="-name"]'] },
-  { name: 'task-progress', path: `/projects/${project}/tasks`, ready: ['[id^="slicer-hierarchy-"]'] },
+  { name: 'task-progress', path: `/projects/${project}/overview?view=task-progress`, ready: ['[id^="cell-"][id$="-name"]'] },
   { name: 'products', path: `/projects/${project}/products`, ready: ['[id^="cell-"][id$="-version"]'] },
   { name: 'lists', path: `/projects/${listsProject}/lists`, ready: ['#lists-table-menu', 'tbody tr'] },
   { name: 'reviews', path: `/projects/${listsProject}/reviews`, ready: ['#lists-table-menu', 'tbody tr'] },

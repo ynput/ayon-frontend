@@ -292,16 +292,23 @@ const ProjectPageInner = () => {
   // the page's views load with the project instead of after it (the page waits for both)
   usePrefetchViews({ viewType: activeLink?.viewType, projectName })
 
+  // a view AYON ships, open on its page: the tab the user is on
+  const openBuiltIn = findBuiltInView(activeLink?.viewType, openViewId)
+  const titleTabs = useMemo(
+    () => (openBuiltIn ? [{ module, name: openBuiltIn.label }] : pageTabs),
+    [openBuiltIn, module, pageTabs],
+  )
+
   const title = useTitle(
     module,
-    pageTabs,
+    titleTabs,
     getProjectDisplayName({ name: projectName, label: projectLabel }) || 'AYON',
   )
 
   const tab = !!addonName ? addonsData?.find((item) => item.name === addonName)?.name : module
   const isAddon = !!addonName // Check if we're on an addon page
   // on a built-in view's tab the address its page had is kept: the next project opens that view
-  const builtInTab = !isAddon && findBuiltInView(activeLink?.viewType, openViewId)?.tabId
+  const builtInTab = !isAddon && openBuiltIn?.tabId
   useEffect(() => {
     trackCurrentTab(builtInTab || (tab ?? ''), isAddon)
   }, [tab, builtInTab, isAddon, trackCurrentTab])

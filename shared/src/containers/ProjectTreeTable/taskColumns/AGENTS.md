@@ -90,12 +90,16 @@ other `ProjectTreeTable` pages can adopt it.
   live in the provider for the visit; "expand all" is the view's `expandRows`.
 - The card is designed for a 34px row. Below that the collapsed card is scaled (`zoom`) instead of clipped.
 
-- **The "Task progress" entry in the Overview's views menu** is a view preset, not a saved view
-  (`ViewPreset` in `Views/types.ts`, built in `src/hoc/useViewPresets.ts`). Views are database rows and
-  none ships with the server, so picking the entry loads its settings into the user's working view: flat
-  folder view, the folder name and a task column per task type with `dynamicTaskColumns` on (so only the
-  types with tasks in the rows loaded show), the page's default columns hidden. It shows with or without saved
-  views.
+- **Task progress is a view of the Overview that AYON ships**, not a saved view: views are database
+  rows and none ships with the server. Its settings come from the project's task types
+  (`src/pages/ProjectOverviewPage/taskProgressView.ts`): flat folder view, the folder name and a task
+  column per task type with `dynamicTaskColumns` on (so only the types with tasks in the rows loaded
+  show), the page's default columns hidden. It is the "Task progress" tab after the Overview's own
+  (`…/overview?view=task-progress`, a built-in view in `src/containers/Navigation/pins`, see that
+  guide); the Task progress page's address (`…/tasks`) opens it. `ViewPreset` (`Views/types.ts`,
+  `src/hoc/useViewPresets.ts`) can also list it in a views menu, where picking it loads the settings
+  into the user's working view; the project page's views menu doesn't list it, the tab is how it
+  opens.
 
 ## Not there yet
 
