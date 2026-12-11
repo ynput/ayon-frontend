@@ -169,6 +169,51 @@ test.describe('viewer', () => {
     await expect.poll(async () => (await viewer.videoState()).paused).toBe(false)
   })
 
+  test('space opens a grid card in the viewer and pauses it after stepping to the next card', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const fileIds: string[] = []
+    for (const name of ['renderA', 'renderB']) {
+      const product = await api.createProduct(projectName, { folderId: shot.id, name })
+      const version = await api.createVersion(projectName, { productId: product.id, version: 1 })
+      fileIds.push(
+        (await api.uploadReviewable(projectName, version.id, MEDIA.navyVideo.path)).fileId,
+      )
+    }
+    await api.setWorkingViewSettings('versions', projectName, {
+      showGrid: true,
+      showProducts: false,
+      latestPerFolder: false,
+    })
+    await page.goto(`/projects/${projectName}/products`)
+    await page.locator('.grid-item .entity-card').getByText('renderA').click()
+
+    await page.keyboard.press(' ')
+
+    const viewer = new ViewerPage(page)
+    await viewer.expectVideo(fileIds[0], MEDIA.navyVideo)
+    await expect(viewer.control('pause')).toBeVisible()
+
+    await page.keyboard.press('ArrowDown')
+
+    await viewer.expectVideo(fileIds[1], MEDIA.navyVideo)
+
+    await page.keyboard.press(' ')
+
+    await expect(viewer.control('pause')).toBeVisible()
+    await expect.poll(async () => (await viewer.videoState()).currentTime).toBeGreaterThan(0.5)
+
+    await page.keyboard.press(' ')
+
+    await expect(viewer.control('play_arrow')).toBeVisible()
+    await expect.poll(async () => (await viewer.videoState()).paused).toBe(true)
+    expect((await viewer.videoState()).currentTime).toBeGreaterThan(0.5)
+    await viewer.expectVideo(fileIds[1], MEDIA.navyVideo)
+  })
+
   // FLAG (app bug): Shift+A / Shift+D (go to start / end) also switch version; useReviewShortcuts ignores Shift
   // fixed in ynput/ayon-frontend#2406, switch back to test() once it is merged
   test.fixme(

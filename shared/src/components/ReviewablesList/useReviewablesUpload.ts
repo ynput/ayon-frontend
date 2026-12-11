@@ -109,6 +109,8 @@ export const useReviewablesUpload = ({
               if (!draft.reviewables) {
                 draft.reviewables = []
               }
+              // a realtime refetch may already have added it
+              if (draft.reviewables.some((r) => r.fileId === data.fileId)) return
               // @ts-ignore
               draft.reviewables.push(data)
             },

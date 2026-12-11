@@ -1,8 +1,8 @@
 // transforms data for the grid tiles
 import { HERO_SYMBOL } from './buildVPRows'
 import { ProductsMap, VersionsMap } from './buildVPMaps'
-import { ProductType } from '@shared/api'
-import { getEntityTypeIcon, getEntityThumbnailUrl, getEntityFilmstripUrl } from '@shared/util'
+import { getEntityThumbnailUrl, getEntityFilmstripUrl } from '@shared/util'
+import type { ProjectContextValue } from '@shared/context'
 
 type EntityGridNode = {
   id: string
@@ -23,10 +23,9 @@ type EntityGridNode = {
 const buildProductsGrid = (
   productsMap: ProductsMap,
   projectName: string,
-  productTypes: ProductType[],
+  getProductType: ProjectContextValue['getProductType'],
 ): EntityGridNode[] => {
   return Array.from(productsMap.values()).map((product) => {
-    const productType = productTypes.find((pt) => pt.name === product.productType)
     const featuredVersion = product.featuredVersion?.name
 
     return {
@@ -35,7 +34,7 @@ const buildProductsGrid = (
       header: product.parents[product.parents.length - 1],
       path: product.parents.slice(0, -1).join('/'),
       title: product.name,
-      icon: productType?.icon || getEntityTypeIcon('product'),
+      icon: getProductType(product.productType).icon,
       status: product.featuredVersion?.status || 'unknown',
       versions: product.versions
         .toSorted((a, b) => {
@@ -69,18 +68,16 @@ const buildProductsGrid = (
 const buildVersionsGrid = (
   versionsMap: VersionsMap,
   projectName: string,
-  productTypes: ProductType[],
+  getProductType: ProjectContextValue['getProductType'],
 ): EntityGridNode[] => {
   return Array.from(versionsMap.values()).map((version) => {
-    const productType = productTypes.find((pt) => pt.name === version.product.productType)
-
     return {
       id: version.id,
       entityType: 'version',
       header: version.parents[version.parents.length - 2],
       path: version.parents.slice(0, -2).join('/'),
       title: version.product.name,
-      icon: productType?.icon || getEntityTypeIcon('product'),
+      icon: getProductType(version.product.productType).icon,
       status: version.status,
       versions: [`${version.name} ${version.heroVersionId ? HERO_SYMBOL : ''}`],
       isPlayable: version.hasReviewables,
@@ -109,7 +106,7 @@ type Props = {
   versionsMap: VersionsMap
   showProducts: boolean
   projectName: string
-  productTypes: ProductType[]
+  getProductType: ProjectContextValue['getProductType']
 }
 
 export const buildVPGrid = ({
@@ -117,11 +114,11 @@ export const buildVPGrid = ({
   versionsMap,
   showProducts,
   projectName,
-  productTypes,
+  getProductType,
 }: Props) => {
   if (showProducts) {
-    return buildProductsGrid(productsMap, projectName, productTypes)
+    return buildProductsGrid(productsMap, projectName, getProductType)
   } else {
-    return buildVersionsGrid(versionsMap, projectName, productTypes)
+    return buildVersionsGrid(versionsMap, projectName, getProductType)
   }
 }
