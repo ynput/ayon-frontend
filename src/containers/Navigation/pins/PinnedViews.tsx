@@ -2,10 +2,16 @@ import { ReactNode, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { Button, Dialog, Icon, InputText, SaveButton } from '@ynput/ayon-react-components'
-import { useCreateViewMutation, useUpdateViewMutation } from '@shared/api'
+import { useCreateViewMutation, useListViewsQuery, useUpdateViewMutation } from '@shared/api'
 import { Menu, MenuContainer } from '@shared/components'
 import { copyToClipboard } from '@shared/util'
-import { generateViewId, Views, ViewsProvider, type ViewSettings } from '@shared/containers/Views'
+import {
+  generateViewId,
+  Views,
+  ViewsProvider,
+  type PinnableView,
+  type ViewSettings,
+} from '@shared/containers/Views'
 import { useAppDispatch } from '@state/store'
 import PageSkeleton from '@components/PageSkeleton'
 import type { NavLinkItem } from '@containers/header/AppNavLinks'
@@ -19,9 +25,10 @@ import {
 } from './pins'
 import type { NavItem } from '../types'
 import type { usePinnedViews } from './usePinnedViews'
-import type { PinnedView } from './types'
+import { BUILT_IN_VIEWS, builtInDraftId, type BuiltInView, type PinnedView } from './types'
 import {
   UPDATE_ACCESS,
+  useBuiltInViewSettings,
   usePinnedView,
   usePinnedViewDrafts,
   usePinnedViewSettings,
@@ -322,6 +329,141 @@ export const PinnedTabMenu = ({
 }
 
 // ---------------------------------------------------------------------------------------------
+// the menu of a tab AYON ships (a built-in view): its changes, and its link
+
+export interface BuiltInTabMenuTarget {
+  view: BuiltInView
+  element: HTMLElement
+}
+
+interface BuiltInTabMenuProps {
+  projectName: string
+  /** the built-in view open on the page, if any */
+  openViewId?: string | null
+  target: BuiltInTabMenuTarget | null
+  onClose: () => void
+  /** pins a saved view as a tab; without it the changes can't be kept as a view */
+  pinView?: (view: PinnableView) => void
+}
+
+export const BuiltInTabMenu = ({
+  projectName,
+  openViewId,
+  target,
+  onClose,
+  pinView,
+}: BuiltInTabMenuProps) => {
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const { drafts, clearDraft, clearSavedDraft } = usePinnedViewDrafts()
+  const [saveAs, setSaveAs] = useState<BuiltInView | null>(null)
+  const [createView] = useCreateViewMutation()
+
+  // the menu's tab, or the dialog's once the menu has closed
+  const view = target?.view ?? saveAs ?? undefined
+  const isOpen = !!view && view.id === openViewId
+  const draftId = view ? builtInDraftId(view, projectName) : ''
+  const draft = view ? drafts[draftId] : undefined
+  // the open tab's; nothing while the menu is closed
+  const shipped = useBuiltInViewSettings(isOpen ? view : undefined)
+  const merged = shipped ? applyDraft(shipped, draft) : undefined
+  const { refetch: refetchList } = useListViewsQuery(
+    { viewType: view?.viewType ?? 'overview', projectName },
+    { skip: !saveAs },
+  )
+
+  const saveAsNew = async (from: BuiltInView, name: string) => {
+    if (!merged || !pinView) return
+    // edits made while it saves stay a draft
+    const submitted = draft
+    const id = generateViewId()
+    try {
+      await createView({
+        viewType: from.viewType,
+        // the project's: its columns are the project's task types
+        projectName,
+        // a saved view: without `working: false` it would replace the user's working view
+        genericViewPostModel: { id, label: name, working: false, settings: merged },
+      }).unwrap()
+    } catch (error: any) {
+      toast.error(error?.data?.detail || "Couldn't save the view")
+      throw error
+    }
+    // a pinned tab shows once the view is in the list
+    await refetchList()
+      .unwrap()
+      .catch(() => undefined)
+    pinView({ id, label: name, viewType: from.viewType, scope: 'project' })
+    clearSavedDraft(builtInDraftId(from, projectName), submitted)
+    navigate(samePageLink(pinnedViewPath(projectName, from.module, id), pathname, search))
+  }
+
+  const link = view ? pinnedViewPath(projectName, view.module, view.id) : ''
+  const items = !view
+    ? []
+    : [
+        ...(isOpen
+          ? [
+              ...(pinView
+                ? [
+                    {
+                      id: 'save-as',
+                      label: 'Save as new view…',
+                      icon: 'add',
+                      disabled: !merged,
+                      onClick: () => setSaveAs(view),
+                    },
+                  ]
+                : []),
+              {
+                id: 'revert',
+                label: 'Revert changes',
+                icon: 'undo',
+                disabled: !draft,
+                onClick: () => clearDraft(draftId),
+              },
+              { id: 'divider' },
+            ]
+          : []),
+        {
+          id: 'copy',
+          label: 'Copy link',
+          icon: 'link',
+          onClick: () => copyToClipboard(window.location.origin + link),
+        },
+        {
+          id: 'new-tab',
+          label: 'Open in new browser tab',
+          icon: 'open_in_new',
+          onClick: () => window.open(link, '_blank'),
+        },
+      ]
+
+  return (
+    <>
+      <MenuContainer
+        id="built-in-tab"
+        isOpen={!!target}
+        onDismiss={onClose}
+        target={target?.element ?? null}
+        align="left"
+      >
+        <Menu menu={items} />
+      </MenuContainer>
+      {saveAs && (
+        <NameDialog
+          header="Save as new view"
+          initial={`${saveAs.label} (copy)`}
+          submitLabel="Save view"
+          onSubmit={(name) => saveAsNew(saveAs, name)}
+          onClose={() => setSaveAs(null)}
+        />
+      )}
+    </>
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
 // what a pinned tab adds after its name: a dot for unsaved changes, the menu on the open tab
 
 interface PinnedTabEndProps {
@@ -387,24 +529,50 @@ interface PinnedTabRowProps {
   projectName?: string
   /** the pinned view open on the page, `?view=` */
   openViewId: string | null
+  /** the page on screen: a built-in view's tab is open only on its own page */
+  module?: string
 }
 
 /**
  * A tab row's pinned tabs with their controls (a dot for unsaved changes, the menu on the open
- * tab and on right-click), and that menu to render with the page.
+ * tab and on right-click), and that menu to render with the page. A view AYON ships (a built-in
+ * view, in a project) gets the same controls and its own menu.
  */
 export const usePinnedTabRow = ({
   tabs,
   pinnedViews,
   projectName,
   openViewId,
+  module,
 }: PinnedTabRowProps) => {
   const { drafts } = usePinnedViewDrafts()
   const [target, setTarget] = useState<PinnedTabMenuTarget | null>(null)
+  const [builtInTarget, setBuiltInTarget] = useState<BuiltInTabMenuTarget | null>(null)
 
   const withControls = useMemo(
     () =>
       tabs.map((tab) => {
+        // a view AYON ships as a tab: its changes are a draft too, kept per project
+        const builtIn = projectName
+          ? BUILT_IN_VIEWS.find((view) => view.id === tab.pinnedView)
+          : undefined
+        if (builtIn && projectName) {
+          const openMenu = (element: HTMLElement) => setBuiltInTarget({ view: builtIn, element })
+          return {
+            ...tab,
+            onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+              e.preventDefault()
+              openMenu(e.currentTarget)
+            },
+            endContent: (
+              <PinnedTabEnd
+                edited={!!drafts[builtInDraftId(builtIn, projectName)]}
+                open={openViewId === builtIn.id && module === builtIn.module}
+                onMenu={openMenu}
+              />
+            ),
+          }
+        }
         const pin = pinnedViews.visible.find((item) => item.pin.id === tab.pinnedView)?.pin
         if (!pin) return tab
         const openMenu = (element: HTMLElement) => setTarget({ pin, element })
@@ -423,20 +591,31 @@ export const usePinnedTabRow = ({
           ),
         }
       }),
-    [tabs, pinnedViews.visible, drafts, openViewId],
+    [tabs, pinnedViews.visible, drafts, openViewId, projectName, module],
   )
 
   const menu = (
-    <PinnedTabMenu
-      projectName={projectName}
-      pins={pinnedViews.visible}
-      openViewId={openViewId}
-      target={target}
-      onClose={() => setTarget(null)}
-      unpin={pinnedViews.unpin}
-      repoint={pinnedViews.repoint}
-      hint={pinnedViews.hint}
-    />
+    <>
+      <PinnedTabMenu
+        projectName={projectName}
+        pins={pinnedViews.visible}
+        openViewId={openViewId}
+        target={target}
+        onClose={() => setTarget(null)}
+        unpin={pinnedViews.unpin}
+        repoint={pinnedViews.repoint}
+        hint={pinnedViews.hint}
+      />
+      {projectName && (
+        <BuiltInTabMenu
+          projectName={projectName}
+          openViewId={BUILT_IN_VIEWS.some((view) => view.module === module) ? openViewId : null}
+          target={builtInTarget}
+          onClose={() => setBuiltInTarget(null)}
+          pinView={pinnedViews.viewPins?.togglePin}
+        />
+      )}
+    </>
   )
 
   return { tabs: withControls, menu }

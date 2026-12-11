@@ -20,11 +20,13 @@ import { placePages, type PageEntry } from './placePages'
 import type { NavItem } from './types'
 import { usePinnedViews } from './pins/usePinnedViews'
 import { withPinnedTabs } from './pins/PinnedViews'
-import { builtInPinPages, PINNED_PAGES } from './pins/types'
+import { pinnedViewPath } from './pins/pins'
+import { builtInPinPages, PINNED_PAGES, TASK_PROGRESS_VIEW } from './pins/types'
 
 export const BROWSER_FLAG = 'enable-legacy-version-browser'
 
 // modules rendered by this repo, they don't need to wait for addon remote modules to load
+// (`tasks`: the Task progress page's address, which opens the Overview's Task progress view)
 export const PROJECT_BUILT_IN_MODULES = [
   'overview',
   'tasks',
@@ -156,11 +158,14 @@ export const useProjectNavigation = (projectName: string) => {
           startContent: pageIcon('overview'),
         },
         {
-          name: 'Task progress',
-          path: path('tasks'),
-          module: 'tasks',
-          viewType: 'taskProgress',
-          uriSync: true,
+          // the Overview with a column per task type, where the Task progress page's tab was: a
+          // view AYON ships, pinned for everyone
+          name: TASK_PROGRESS_VIEW.label,
+          path: pinnedViewPath(projectName, TASK_PROGRESS_VIEW.module, TASK_PROGRESS_VIEW.id),
+          module: TASK_PROGRESS_VIEW.module,
+          pinnedView: TASK_PROGRESS_VIEW.id,
+          arrangedAs: TASK_PROGRESS_VIEW.tabId,
+          startContent: <Icon icon={PINNED_PAGES.overview.icon} className="pin-icon" />,
         },
         {
           name: 'Browser',

@@ -3,9 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
 import { isEqual } from 'lodash'
 import { useGetViewQuery, useListViewsQuery } from '@shared/api'
+import { useOptionalProjectContext } from '@shared/context'
 import { useSessionStorage } from '@shared/hooks'
 import type { ViewSettings, ViewsProviderProps } from '@shared/containers/Views'
+import { getTaskProgressSettings } from '@pages/ProjectOverviewPage/taskProgressView'
 import { applyDraft } from './pins'
+import { builtInDraftId, findBuiltInView, type BuiltInView } from './types'
 
 /** at least this access level saves changes into a view (owner, or shared with update rights) */
 export const UPDATE_ACCESS = 20
@@ -80,6 +83,23 @@ export const usePinnedView = (
 }
 
 /**
+ * A built-in view's settings in a project (`view`: the one that is open, if any), once the
+ * project has loaded. They follow the project's task types.
+ */
+export const useBuiltInViewSettings = (view?: BuiltInView): ViewSettings | undefined => {
+  const project = useOptionalProjectContext()
+  const loaded = !!project && !project.isLoading && !project.isUninitialized
+  // by content: the project info is a new object after every refetch
+  const types = JSON.stringify((project?.taskTypes ?? []).map(({ name }) => name))
+
+  return useMemo(
+    () =>
+      view && loaded ? (getTaskProgressSettings(JSON.parse(types)) as ViewSettings) : undefined,
+    [view, loaded, types],
+  )
+}
+
+/**
  * The settings a pinned view's page runs on (a controlled views provider), or null when no pinned
  * view is open or it hasn't loaded. They are held here instead of in the user's selected view:
  * changes stay a draft for the session until saved, and the page's own view doesn't change.
@@ -91,17 +111,23 @@ export const usePinnedViewSettings = (
 ): ViewsProviderProps['controlled'] | null => {
   const navigate = useNavigate()
   const viewId = pinned?.viewId ?? ''
+  // a view AYON ships: no saved view is loaded, its settings are worked out here
+  const builtIn = pinned ? findBuiltInView(pinned.viewType, viewId) : undefined
   const { views, listed, view, isFetching, isError } = usePinnedView(
     projectName,
     pinned?.viewType ?? 'overview',
     viewId,
-    !pinned,
+    !pinned || !!builtIn,
   )
+  const shipped = useBuiltInViewSettings(builtIn)
+  const saved = builtIn ? shipped : (view?.settings as ViewSettings | undefined)
   const { drafts, mergeDraft } = usePinnedViewDrafts()
-  const draft = pinned ? drafts[viewId] : undefined
+  // a built-in view's draft is the project's: its columns are the project's task types
+  const draftId = builtIn && projectName ? builtInDraftId(builtIn, projectName) : viewId
+  const draft = pinned ? drafts[draftId] : undefined
 
   useEffect(() => {
-    if (!pinned) return
+    if (!pinned || builtIn) return
     // a view just saved may not be in the list yet; a failed request only matters when there is
     // nothing to show
     const failed = isError && !view
@@ -109,7 +135,7 @@ export const usePinnedViewSettings = (
       toast.warning(failed ? "Couldn't open this view" : "You can't open this view")
       navigate(fallbackPath, { replace: true })
     }
-  }, [pinned, views, listed, view, isFetching, isError, fallbackPath, navigate])
+  }, [pinned, builtIn, views, listed, view, isFetching, isError, fallbackPath, navigate])
 
   // pages keep some settings in their own state (Products' grid, grouping, columns): the key tells
   // them to start again from the view on another view, and when the draft is reverted or saved
@@ -120,18 +146,15 @@ export const usePinnedViewSettings = (
     hadDraft.current = !!draft
   }, [draft])
 
-  const settings = useMemo(
-    () => (view ? applyDraft(view.settings as ViewSettings, draft) : undefined),
-    [view, draft],
-  )
+  const settings = useMemo(() => (saved ? applyDraft(saved, draft) : undefined), [saved, draft])
   const onChange = useCallback(
-    (changed: ViewSettings) => mergeDraft(viewId, changed),
-    [mergeDraft, viewId],
+    (changed: ViewSettings) => mergeDraft(draftId, changed),
+    [mergeDraft, draftId],
   )
   // "Reset filters" on a pinned tab clears the filters in its draft
   const onReset = useCallback(
-    () => mergeDraft(viewId, { filter: undefined, folderFilter: undefined } as ViewSettings),
-    [mergeDraft, viewId],
+    () => mergeDraft(draftId, { filter: undefined, folderFilter: undefined } as ViewSettings),
+    [mergeDraft, draftId],
   )
 
   const label = view?.label ?? ''
@@ -142,10 +165,11 @@ export const usePinnedViewSettings = (
             settings,
             onChange,
             onReset,
-            key: `${viewId}:${resets}`,
-            view: { id: viewId, label },
+            key: `${draftId}:${resets}`,
+            // a saved view's: a built-in view has no data of its own for a page to read
+            view: builtIn ? undefined : { id: viewId, label },
           }
         : null,
-    [pinned, settings, onChange, onReset, viewId, resets, label],
+    [pinned, settings, onChange, onReset, draftId, resets, builtIn, viewId, label],
   )
 }
