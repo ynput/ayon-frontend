@@ -80,6 +80,9 @@ export interface SlicerContextValue {
   setSearchMatchesByPanel: React.Dispatch<React.SetStateAction<Record<string, string[]>>>
   getSliceSort: (sliceType: SliceType) => SliceSort
   setSliceSort: (sliceType: SliceType, sort: SliceSort) => void
+  // the folder attribute the hierarchy panel shows the set folders of, stored with the view
+  hierarchyFilter?: string
+  setHierarchyFilter: (attrib: string | undefined) => void
   isViewSyncPending: boolean
   pinnedSlice: PinnedSlice | null
   setPinnedSlice: React.Dispatch<React.SetStateAction<PinnedSlice | null>>
@@ -222,6 +225,17 @@ export const SlicerProvider = ({
       updateViewSettings({ sliceSorts: { ...sliceSorts, [type]: sort } }, noOp, noOp, {})
     },
     [updateViewSettings, sliceSorts],
+  )
+
+  const storedHierarchyFilter = slicerViewSettings?.hierarchyFilter
+  const hierarchyFilter =
+    typeof storedHierarchyFilter === 'string' ? storedHierarchyFilter : undefined
+  const setHierarchyFilter = useCallback(
+    (attrib: string | undefined) => {
+      const noOp = () => {}
+      updateViewSettings({ hierarchyFilter: attrib ?? null }, noOp, noOp, {})
+    },
+    [updateViewSettings],
   )
 
   const togglePanelCollapsed = useCallback(
@@ -434,6 +448,8 @@ export const SlicerProvider = ({
       setSearchMatchesByPanel,
       getSliceSort,
       setSliceSort,
+      hierarchyFilter,
+      setHierarchyFilter,
       // ROW SELECTION
       rowSelection,
       onRowSelectionChange,
@@ -461,6 +477,8 @@ export const SlicerProvider = ({
       searchMatchesByPanel,
       getSliceSort,
       setSliceSort,
+      hierarchyFilter,
+      setHierarchyFilter,
       addSlicePanel,
       removeSlicePanel,
       setPanelSliceType,

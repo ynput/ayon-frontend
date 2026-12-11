@@ -56,6 +56,8 @@ export const useHierarchyTable = ({
       subType: folder.folderType,
       path: folder.path,
       parents: folder.parents,
+      // the slicer filters and sorts the tree by a folder attribute
+      attrib: folder.attrib,
     },
   })
 
