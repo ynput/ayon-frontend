@@ -9,6 +9,13 @@ import { useSetProjectBundleMutation, useUnsetProjectBundleMutation } from '@sha
 import clsx from 'clsx'
 import { InfoMessage } from '@shared/components'
 import { getRequestErrorString } from '@shared/util'
+import {
+  PLATFORMS,
+  getPlatformTagLabel,
+  isGenericPlatformTag,
+  isPlatformTagCompatible,
+  sortPlatformTags,
+} from '@helpers/platformTags'
 
 //
 // Styled Components
@@ -96,6 +103,33 @@ const PerProjectBundleDialog: FC<PerProjectBundleDialogProps> = ({
   const [unsetProjectBundle, { isLoading: isUnsetting, error: unsetError }] =
     useUnsetProjectBundleMutation()
 
+  // generic platforms + platform variants used by the bundle or available as options
+  const dependencyPackageTags = useMemo(
+    () =>
+      sortPlatformTags([
+        ...PLATFORMS,
+        ...Object.keys(formData?.dependencyPackages || {}),
+        ...Object.keys(formData?.dependencyPackageOptions || {}),
+      ]),
+    [formData?.dependencyPackages, formData?.dependencyPackageOptions],
+  )
+
+  // options are grouped by the platform tag of the packages,
+  // a row shows all packages compatible with its tag
+  const getDependencyPackageOptions = (tag: string) => {
+    const options = [{ label: 'None', value: '__none__' }]
+    const added = new Set<string>()
+    for (const [optionTag, filenames] of Object.entries(formData?.dependencyPackageOptions || {})) {
+      if (!isPlatformTagCompatible(optionTag, tag)) continue
+      for (const filename of filenames) {
+        if (added.has(filename)) continue
+        added.add(filename)
+        options.push({ label: filename, value: filename })
+      }
+    }
+    return options
+  }
+
   const isLoading = queryFetching
   const isUpdating = isSetting || isUnsetting
   const error = queryError || setError || unsetError
@@ -132,20 +166,15 @@ const PerProjectBundleDialog: FC<PerProjectBundleDialogProps> = ({
         projectBundle: {
           addons: formData.addons as { [key: string]: string },
           installerVersion: formData.installerVersion || undefined,
-          dependencyPackages: {
-            windows:
-              formData.dependencyPackages.windows === '__none__'
-                ? null
-                : formData.dependencyPackages.windows,
-            linux:
-              formData.dependencyPackages.linux === '__none__'
-                ? null
-                : formData.dependencyPackages.linux,
-            darwin:
-              formData.dependencyPackages.darwin === '__none__'
-                ? null
-                : formData.dependencyPackages.darwin,
-          } as { [key: string]: string },
+          // generic platforms are always sent ('__none__' = null), variants only when set
+          dependencyPackages: Object.fromEntries(
+            dependencyPackageTags
+              .map((tag) => {
+                const value = formData.dependencyPackages?.[tag]
+                return [tag, !value || value === '__none__' ? null : value]
+              })
+              .filter(([tag, value]) => value || isGenericPlatformTag(tag)),
+          ) as { [key: string]: string },
         },
       }).unwrap()
       toast.success(`Project bundle for ${projectName} set successfully`)
@@ -253,18 +282,12 @@ const PerProjectBundleDialog: FC<PerProjectBundleDialogProps> = ({
 
           <h2>Dependency Packages</h2>
           <AddonForm className={clsx({ loading: isLoading })}>
-            {['windows', 'linux', 'darwin'].map((platform) => {
-              const options = [{ label: 'None', value: '__none__' }]
-
-              if (formData?.dependencyPackageOptions[platform]) {
-                for (const option of formData.dependencyPackageOptions[platform]) {
-                  options.push({ label: option, value: option })
-                }
-              }
+            {dependencyPackageTags.map((platform) => {
+              const options = getDependencyPackageOptions(platform)
 
               return (
                 <div className="addon-row" key={platform}>
-                  <label>{platform.charAt(0).toUpperCase() + platform.slice(1)}</label>
+                  <label>{getPlatformTagLabel(platform)}</label>
                   <Dropdown
                     options={options}
                     value={

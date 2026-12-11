@@ -23,7 +23,7 @@ const StyledFormRow = styled(FormRow)`
   }
 `
 
-const BundleDepPackage = ({ children, label, onEdit }) => {
+const BundleDepPackage = ({ children, label, onEdit, onRemove }) => {
   return (
     <StyledFormRow label={label}>
       <Button
@@ -36,6 +36,14 @@ const BundleDepPackage = ({ children, label, onEdit }) => {
         {children || 'None'}
         {/* <span> (author)</span> */}
       </span>
+      {onRemove && (
+        <Button
+          icon="delete"
+          variant="text"
+          onClick={onRemove}
+          data-tooltip="Remove platform variant"
+        />
+      )}
     </StyledFormRow>
   )
 }
