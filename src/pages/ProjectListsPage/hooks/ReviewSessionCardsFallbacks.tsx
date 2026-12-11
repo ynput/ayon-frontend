@@ -15,6 +15,7 @@ export function FallbackReviewCardsProvider({
       folderId: string
       taskId?: string
     }) => void
+    onOpenFolder?: (folderId: string, page: 'products' | 'overview', newTab: boolean) => void
     headerContentStart?: JSX.Element
     headerContentEnd?: JSX.Element
     api?: any
