@@ -2,12 +2,15 @@ import type { BundleModel, DependencyPackage, Installer } from '@shared/api'
 import { useListBundlesQuery } from '@shared/api'
 import { useListDependencyPackagesQuery } from '@queries/dependencyPackages/getDependencyPackages'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
+import { getManifestPlatformTag } from '@helpers/platformTags'
 
 export type UploadedFile = {
   filename: string
   version: string
   platform: 'windows' | 'linux' | 'darwin'
-  size?: number
+  // platform variant, e.g. linux-rocky9-x86_64
+  platformTag: string
+  size?: number | null
   statuses: string[]
 }
 
@@ -36,6 +39,7 @@ const transformInstallers = (installers: Installer[], bundles: BundleModel[]): U
     filename: installer.filename,
     version: installer.version,
     platform: installer.platform,
+    platformTag: getManifestPlatformTag(installer),
     size: installer.size,
     statuses: resolveInstallersStatuses(installer.version, bundles),
   }))
@@ -67,6 +71,7 @@ const transformPackages = (
     filename: p.filename,
     version: p.installerVersion,
     platform: p.platform,
+    platformTag: getManifestPlatformTag(p),
     size: p.size,
     statuses: resolvePackagesStatuses(p.filename, bundles),
   }))
