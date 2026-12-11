@@ -84,16 +84,26 @@ export const Variant = styled.button`
     background-color: var(--md-sys-color-surface-container-high);
   }
 
+  /* the variant matching the user's machine, same colors as a filled button */
   &.recommended {
-    border-color: var(--md-sys-color-primary);
-    background-color: var(--md-sys-color-surface-container-high);
+    background-color: var(--md-sys-color-primary-fixed);
+    color: var(--md-sys-color-on-primary-fixed);
 
-    & > .icon {
-      color: var(--md-sys-color-primary);
+    svg {
+      fill: var(--md-sys-color-on-primary-fixed);
+    }
+
+    .detail,
+    .filename {
+      color: var(--md-sys-color-on-primary-fixed);
+      opacity: 0.75;
     }
 
     &:hover {
-      background-color: var(--md-sys-color-surface-container-highest);
+      background-color: var(--md-sys-color-primary-fixed-hover);
+    }
+    &:active {
+      background-color: var(--md-sys-color-primary-fixed-active);
     }
   }
 `
@@ -115,15 +125,7 @@ export const VariantText = styled.span`
   min-width: 0;
 
   .label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px var(--base-gap-small);
     font-weight: 600;
-  }
-
-  .name {
-    white-space: nowrap;
   }
 
   .detail {
@@ -137,14 +139,4 @@ export const VariantText = styled.span`
     white-space: nowrap;
     color: var(--md-sys-color-outline);
   }
-`
-
-export const Badge = styled.span`
-  padding: 0 6px;
-  border-radius: var(--border-radius-m);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 16px;
-  background-color: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
 `

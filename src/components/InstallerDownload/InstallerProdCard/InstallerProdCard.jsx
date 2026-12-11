@@ -1,10 +1,9 @@
 // shows the production installers available for download for a specific platform
 import clsx from 'clsx'
 import * as Styled from './InstallerProdCard.styled'
-import { Button, Icon } from '@ynput/ayon-react-components'
+import { Button } from '@ynput/ayon-react-components'
 import PlatformVariantIcon from '../PlatformVariantIcon'
 import {
-  getDistroCompatibilityHint,
   getManifestPlatformTag,
   getInstallerVariantLabel,
   getPlatformLabel,
@@ -43,7 +42,6 @@ const InstallerProdCard = ({
           installers.map((installer) => {
             // e.g. Rocky Linux 9 (x86_64), Apple Silicon, Windows (x86_64)
             const label = getInstallerVariantLabel(getManifestPlatformTag(installer))
-            const compatibility = getDistroCompatibilityHint(installer.distro)
             const isRecommended = isFeatured && recommendedFilename === installer.filename
             return (
               <Styled.Variant
@@ -57,16 +55,11 @@ const InstallerProdCard = ({
                   <PlatformVariantIcon platform={installer.platform} distro={installer.distro} />
                 </Styled.VariantIcon>
                 <Styled.VariantText>
-                  <span className="label">
-                    <span className="name">{label}</span>
-                    {isRecommended && <Styled.Badge>Recommended</Styled.Badge>}
-                  </span>
-                  {compatibility && <span className="detail">{compatibility}</span>}
+                  <span className="label">{label}</span>
                   <span className="detail filename">
                     {[installer.filename, formatSize(installer.size)].filter(Boolean).join(' · ')}
                   </span>
                 </Styled.VariantText>
-                <Icon icon="download" />
               </Styled.Variant>
             )
           })
