@@ -859,12 +859,16 @@ export type ProjectNodeActivitiesArgs = {
   changedBefore?: InputMaybe<Scalars['String']['input']>;
   entityIds?: InputMaybe<Array<Scalars['String']['input']>>;
   entityNames?: InputMaybe<Array<Scalars['String']['input']>>;
+  entityStatuses?: InputMaybe<Array<Scalars['String']['input']>>;
   entityType?: InputMaybe<Scalars['String']['input']>;
   filter?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
+  folderIds?: InputMaybe<Array<Scalars['String']['input']>>;
   last?: InputMaybe<Scalars['Int']['input']>;
+  productTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   referenceTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  taskTypes?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 

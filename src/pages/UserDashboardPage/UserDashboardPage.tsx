@@ -36,6 +36,7 @@ import LoadingPage from '@pages/LoadingPage'
 import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
 import { ProjectsPage } from '@pages/ProjectsPage'
+import { StudioFeedbackPage } from '@pages/FeedbackPage'
 import { useGetBundleAddon } from '@shared/hooks'
 import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
 
@@ -70,7 +71,7 @@ const UserDashboardNoProjects = lazy(
 )
 
 // pages rendered by this repo, they don't need to wait for addon remote modules to load
-const BUILT_IN_MODULES = ['tasks', 'projects']
+const BUILT_IN_MODULES = ['tasks', 'feedback', 'projects']
 
 const UserDashboardPage: React.FC = () => {
   const { module, addonName } = useParams<{ module?: string; addonName?: string }>()
@@ -179,6 +180,16 @@ const UserDashboardPage: React.FC = () => {
           />
         ),
         // viewType: 'tasks',
+        showProjectList: true,
+        isMultiSelect: true,
+        requiresProjects: true,
+      },
+      {
+        name: 'Feedback',
+        path: '/dashboard/feedback',
+        module: 'feedback',
+        viewType: 'feedback',
+        component: <StudioFeedbackPage />,
         showProjectList: true,
         isMultiSelect: true,
         requiresProjects: true,

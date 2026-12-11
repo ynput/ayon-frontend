@@ -859,12 +859,16 @@ export type ProjectNodeActivitiesArgs = {
   changedBefore?: InputMaybe<Scalars['String']['input']>;
   entityIds?: InputMaybe<Array<Scalars['String']['input']>>;
   entityNames?: InputMaybe<Array<Scalars['String']['input']>>;
+  entityStatuses?: InputMaybe<Array<Scalars['String']['input']>>;
   entityType?: InputMaybe<Scalars['String']['input']>;
   filter?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
+  folderIds?: InputMaybe<Array<Scalars['String']['input']>>;
   last?: InputMaybe<Scalars['Int']['input']>;
+  productTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   referenceTypes?: InputMaybe<Array<Scalars['String']['input']>>;
   tags?: InputMaybe<Array<Scalars['String']['input']>>;
+  taskTypes?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 
@@ -2264,6 +2268,21 @@ export type PageInfoFragment = { startCursor: string | null, endCursor: string |
 export type VersionBaseFragment = { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
 export type VersionExtendedFragment = { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
+
+export type GetFeedbackCommentsQueryVariables = Exact<{
+  projectName: string;
+  folderIds?: Array<string> | string | null | undefined;
+  entityStatuses?: Array<string> | string | null | undefined;
+  taskTypes?: Array<string> | string | null | undefined;
+  productTypes?: Array<string> | string | null | undefined;
+  authors?: Array<string> | string | null | undefined;
+  filter?: string | null | undefined;
+  last?: number | null | undefined;
+  cursor?: string | null | undefined;
+}>;
+
+
+export type GetFeedbackCommentsQuery = { project: { activities: { pageInfo: { hasPreviousPage: boolean, endCursor: string | null }, edges: Array<{ node: { projectName: string, entityType: string, activityId: string, activityType: string, activityData: string, referenceType: string, referenceId: string, entityId: string | null, body: string, createdAt: unknown, updatedAt: unknown, origin: { subtype: string | null, id: string, name: string, label: string | null, type: string } | null, parents: Array<{ id: string, type: string, subtype: string | null, name: string, label: string | null }>, author: { name: string, deleted: boolean, active: boolean, attrib: unknown } | null, files: Array<{ id: string, name: string | null, size: string, mime: string | null, mediaInfo: unknown }>, reactions: Array<{ fullName: string | null, userName: string, reaction: string, timestamp: unknown }>, version: { thumbnailHash: string, status: string, attrib: unknown } | null } }> } } };
 
 export type GetInboxHasUnreadQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -4484,6 +4503,86 @@ export const GetVersionsColumnStatsDocument = new TypedDocumentString(`
   notCheckedPercentage
   distribution
 }`);
+export const GetFeedbackCommentsDocument = new TypedDocumentString(`
+    query GetFeedbackComments($projectName: String!, $folderIds: [String!], $entityStatuses: [String!], $taskTypes: [String!], $productTypes: [String!], $authors: [String!], $filter: String, $last: Int, $cursor: String) {
+  project(name: $projectName) {
+    activities(
+      activityTypes: ["comment"]
+      referenceTypes: ["origin"]
+      folderIds: $folderIds
+      entityStatuses: $entityStatuses
+      taskTypes: $taskTypes
+      productTypes: $productTypes
+      authors: $authors
+      filter: $filter
+      last: $last
+      before: $cursor
+    ) {
+      pageInfo {
+        hasPreviousPage
+        endCursor
+      }
+      edges {
+        node {
+          ...ActivityFragment
+          projectName
+          entityType
+          origin {
+            subtype
+          }
+          parents {
+            id
+            type
+            subtype
+            name
+            label
+          }
+        }
+      }
+    }
+  }
+}
+    fragment ActivityFragment on ActivityNode {
+  activityId
+  activityType
+  activityData
+  referenceType
+  referenceId
+  entityId
+  body
+  createdAt
+  updatedAt
+  author {
+    name
+    deleted
+    active
+    attrib(names: ["fullName"])
+  }
+  files {
+    id
+    name
+    size
+    mime
+    mediaInfo
+  }
+  origin {
+    id
+    name
+    label
+    type
+  }
+  reactions {
+    fullName
+    userName
+    reaction
+    timestamp
+  }
+  version {
+    thumbnailHash
+    status
+    attrib(names: ["comment"])
+  }
+}`);
 export const GetInboxHasUnreadDocument = new TypedDocumentString(`
     query GetInboxHasUnread {
   inbox(
@@ -4872,6 +4971,9 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     GetVersionsColumnStats: build.query<GetVersionsColumnStatsQuery, GetVersionsColumnStatsQueryVariables>({
       query: (variables) => ({ document: GetVersionsColumnStatsDocument as unknown as string, variables })
+    }),
+    GetFeedbackComments: build.query<GetFeedbackCommentsQuery, GetFeedbackCommentsQueryVariables>({
+      query: (variables) => ({ document: GetFeedbackCommentsDocument as unknown as string, variables })
     }),
     GetInboxHasUnread: build.query<GetInboxHasUnreadQuery, GetInboxHasUnreadQueryVariables | void>({
       query: (variables) => ({ document: GetInboxHasUnreadDocument as unknown as string, variables })
