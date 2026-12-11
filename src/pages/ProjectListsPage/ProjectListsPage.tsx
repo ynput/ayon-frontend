@@ -35,6 +35,7 @@ import {
   SelectionCellsProvider,
   TreeTableExtraColumn,
   useCellEditing,
+  useProjectDataContext,
   type ProjectTreeTableProps,
 } from '@shared/containers/ProjectTreeTable'
 import OverviewActions from '@pages/ProjectOverviewPage/components/OverviewActions'
@@ -188,15 +189,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   }, [resetWorkingView, setPinnedSlice])
   const { SubtasksManager } = useSubtasksModulesContext()
 
-  // merge attribFields with listAttributes
-  const mergedAttribFields = useMemo(
-    () => [
-      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
-      ...attribFields,
-    ],
-    [listAttributes, attribFields, selectedList],
-  )
-
   const { updateEntities, getFoldersTasks } = useTableQueriesHelper({
     projectName: projectName,
   })
@@ -210,6 +202,24 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
     // @ts-expect-error - we do not support product right now
     entityType: selectedList?.entityType,
   })
+
+  // merge attribFields with listAttributes, plus the attributes only folders have for the folder
+  // attribute columns (attribFields has the list entity's attributes only)
+  const { attribFields: projectAttribFields } = useProjectDataContext()
+  const hasFolderColumns = listColumnConfig.includeParents.includes('folder')
+  const mergedAttribFields = useMemo(
+    () => [
+      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
+      ...attribFields,
+      ...(hasFolderColumns
+        ? projectAttribFields.filter(
+            (field) =>
+              field.scope?.includes('folder') && !attribFields.some((a) => a.name === field.name),
+          )
+        : []),
+    ],
+    [listAttributes, attribFields, selectedList, hasFolderColumns, projectAttribFields],
+  )
 
   // list values: column header actions, entity field icons and the compare view columns
   const { isPowerFeature } = useListValuesContext()
