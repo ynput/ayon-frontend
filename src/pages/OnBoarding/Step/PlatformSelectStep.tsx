@@ -1,6 +1,7 @@
 import * as Styled from '../util/OnBoardingStep.styled'
 import { ReleaseInfoModel } from '@shared/api'
 import PlatformSelect from '@components/PlatformSelect/PlatformSelect'
+import { getManifestPlatformTag } from '@helpers/platformTags'
 
 type PlatformSelectStepProps = {
   Header: React.ElementType
@@ -21,8 +22,6 @@ export const PlatformSelectStep = ({
 }: PlatformSelectStepProps) => {
   const { installers = [] } = release
 
-  const sortedInstallers = [...installers].sort((a, b) => a.platform.localeCompare(b.platform))
-
   const handlePlatformClick = (platform: string) => {
     if (selectedPlatforms.includes(platform)) {
       setSelectedPlatforms(selectedPlatforms.filter((p) => p !== platform))
@@ -35,7 +34,7 @@ export const PlatformSelectStep = ({
     <Styled.Section>
       <Header>Pick your Platforms</Header>
       <PlatformSelect
-        platforms={sortedInstallers.map((i) => i.platform)}
+        platforms={(installers || []).map(getManifestPlatformTag)}
         selected={selectedPlatforms}
         onSelect={handlePlatformClick}
         style={{ width: 470, maxWidth: 470 }}

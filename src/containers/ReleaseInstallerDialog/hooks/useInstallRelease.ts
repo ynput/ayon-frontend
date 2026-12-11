@@ -6,6 +6,7 @@ import type {
 } from '@shared/api'
 import { ReleaseForm } from './useReleaseForm'
 import { getReleaseInstallUrls } from '../helpers'
+import { getManifestPlatformTag, getPlatformTagLabel } from '@helpers/platformTags'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { switchDialog } from '@state/releaseInstaller'
 import { useCreateInstallerMutation } from '@queries/installers/updateInstallers'
@@ -103,7 +104,7 @@ export const useInstallRelease = ({
         const promise = createInstaller({ installer, force: true, overwrite: true, url }).unwrap()
         promises.push(promise)
         eventMetaData.push({
-          label: `Installer - ${installer.platform}`,
+          label: `Installer - ${getPlatformTagLabel(getManifestPlatformTag(installer))}`,
           size: installer.size || defaultSize,
         })
       }
@@ -118,7 +119,9 @@ export const useInstallRelease = ({
         }).unwrap()
         promises.push(promise)
         eventMetaData.push({
-          label: `Dependency package - ${dependencyPackage.platform}`,
+          label: `Dependency package - ${getPlatformTagLabel(
+            getManifestPlatformTag(dependencyPackage),
+          )}`,
           size: dependencyPackage.size || defaultSize,
         })
       }
