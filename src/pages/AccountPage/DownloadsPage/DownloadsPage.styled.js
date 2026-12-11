@@ -54,3 +54,10 @@ export const Platforms = styled.div`
     fill: var(--md-sys-color-outline);
   }
 `
+
+// platform variant next to the platform icon (e.g. Rocky 9, Apple Silicon)
+export const VariantLabel = styled.span`
+  font-size: 11px;
+  color: var(--md-sys-color-outline);
+  white-space: nowrap;
+`

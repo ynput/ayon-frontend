@@ -38,3 +38,20 @@ export const DownloadLinks = styled.div`
     white-space: pre-wrap;
   }
 `
+
+// platform variant of an installer (e.g. Linux distribution, macOS Apple Silicon)
+export const Variant = styled.span`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+
+  .label {
+    font-weight: 600;
+  }
+
+  .filename {
+    font-size: 11px;
+    opacity: 0.8;
+  }
+`

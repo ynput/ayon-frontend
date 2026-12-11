@@ -5,8 +5,16 @@ import AppleLogo from '@/svg/AppleLogo'
 import LinuxLogo from '@/svg/LinuxLogo'
 import WindowsLogo from '@/svg/WindowsLogo'
 import { Button } from '@ynput/ayon-react-components'
+import { getManifestPlatformTag, getPlatformTagVariantLabel } from '@helpers/platformTags'
 
-const InstallerProdCard = ({ platform, isFeatured = false, installers = [], onInstall }) => {
+// recommendedFilename: the variant that matches the user's machine (if known)
+const InstallerProdCard = ({
+  platform,
+  isFeatured = false,
+  installers = [],
+  recommendedFilename,
+  onInstall,
+}) => {
   let title, icon
 
   switch (platform) {
@@ -33,16 +41,30 @@ const InstallerProdCard = ({ platform, isFeatured = false, installers = [], onIn
       <h2>{title} installer</h2>
       <Styled.DownloadLinks>
         {installers?.length ? (
-          installers.map((installer) => (
-            <Button
-              key={installer.filename}
-              onClick={() => onInstall(installer)}
-              variant={isFeatured ? 'filled' : 'text'}
-              icon={isFeatured ? 'install_desktop' : null}
-            >
-              {installer.filename}
-            </Button>
-          ))
+          installers.map((installer) => {
+            // e.g. Rocky 9 (x86_64), Apple Silicon. Empty for generic installers
+            const variantLabel = getPlatformTagVariantLabel(getManifestPlatformTag(installer))
+            const isHighlighted =
+              isFeatured && (!recommendedFilename || recommendedFilename === installer.filename)
+            return (
+              <Button
+                key={installer.filename}
+                onClick={() => onInstall(installer)}
+                variant={isHighlighted ? 'filled' : 'text'}
+                icon={isHighlighted ? 'install_desktop' : null}
+                data-tooltip={variantLabel ? installer.filename : undefined}
+              >
+                {variantLabel ? (
+                  <Styled.Variant>
+                    <span className="label">{variantLabel}</span>
+                    <span className="filename">{installer.filename}</span>
+                  </Styled.Variant>
+                ) : (
+                  installer.filename
+                )}
+              </Button>
+            )
+          })
         ) : (
           <Button disabled variant="text">
             None available
