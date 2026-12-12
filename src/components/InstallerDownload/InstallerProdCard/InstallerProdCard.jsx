@@ -1,54 +1,74 @@
 // shows the production installers available for download for a specific platform
 import clsx from 'clsx'
 import * as Styled from './InstallerProdCard.styled'
-import AppleLogo from '@/svg/AppleLogo'
-import LinuxLogo from '@/svg/LinuxLogo'
-import WindowsLogo from '@/svg/WindowsLogo'
 import { Button } from '@ynput/ayon-react-components'
+import PlatformVariantIcon from '../PlatformVariantIcon'
+import {
+  getManifestPlatformTag,
+  getInstallerVariantLabel,
+  getPlatformLabel,
+  INSTALLER_CHOICE_HINTS,
+} from '@helpers/platformTags'
 
-const InstallerProdCard = ({ platform, isFeatured = false, installers = [], onInstall }) => {
-  let title, icon
+// 312000000 -> 312 MB
+const formatSize = (size) => {
+  if (!size) return ''
+  if (size >= 1e9) return `${(size / 1e9).toFixed(1)} GB`
+  return `${Math.round(size / 1e6)} MB`
+}
 
-  switch (platform) {
-    case 'windows':
-      title = 'Windows'
-      icon = <WindowsLogo />
-      break
-    case 'darwin':
-      title = 'macOS'
-      icon = <AppleLogo />
-      break
-    case 'linux':
-      title = 'Linux'
-      icon = <LinuxLogo />
-      break
-    default:
-      title = 'Unknown'
-      icon = null
-  }
+// recommendedFilename: the variant that matches the user's machine (if known)
+const InstallerProdCard = ({
+  platform,
+  version,
+  isFeatured = false,
+  installers = [],
+  recommendedFilename,
+  onInstall,
+}) => {
+  const title = getPlatformLabel(platform) || 'Unknown'
+  const showChoiceHint = isFeatured && installers.length > 1 && !recommendedFilename
 
   return (
     <Styled.Card className={clsx({ featured: isFeatured })}>
-      {icon}
-      <h2>{title} installer</h2>
-      <Styled.DownloadLinks>
+      <Styled.Header>
+        <PlatformVariantIcon platform={platform} />
+        <h2>{title}</h2>
+        {version && <span className="version">Launcher {version}</span>}
+      </Styled.Header>
+      {showChoiceHint && <Styled.Hint>{INSTALLER_CHOICE_HINTS[platform]}</Styled.Hint>}
+      <Styled.Variants>
         {installers?.length ? (
-          installers.map((installer) => (
-            <Button
-              key={installer.filename}
-              onClick={() => onInstall(installer)}
-              variant={isFeatured ? 'filled' : 'text'}
-              icon={isFeatured ? 'install_desktop' : null}
-            >
-              {installer.filename}
-            </Button>
-          ))
+          installers.map((installer) => {
+            // e.g. Rocky Linux 9 (x86_64), Apple Silicon (ARM64), Windows (x86_64)
+            const label = getInstallerVariantLabel(getManifestPlatformTag(installer))
+            const isRecommended = isFeatured && recommendedFilename === installer.filename
+            return (
+              <Styled.Variant
+                key={installer.filename}
+                className={clsx({ recommended: isRecommended })}
+                onClick={() => onInstall(installer)}
+                data-tooltip={`Download ${installer.filename}`}
+                data-tooltip-delay={500}
+              >
+                <Styled.VariantIcon>
+                  <PlatformVariantIcon platform={installer.platform} distro={installer.distro} />
+                </Styled.VariantIcon>
+                <Styled.VariantText>
+                  <span className="label">{label}</span>
+                  <span className="detail filename">
+                    {[installer.filename, formatSize(installer.size)].filter(Boolean).join(' · ')}
+                  </span>
+                </Styled.VariantText>
+              </Styled.Variant>
+            )
+          })
         ) : (
           <Button disabled variant="text">
             None available
           </Button>
         )}
-      </Styled.DownloadLinks>
+      </Styled.Variants>
     </Styled.Card>
   )
 }
