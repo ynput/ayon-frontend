@@ -42,6 +42,8 @@ const ViewerPlayer = ({
       autoplay={autoplay}
       onPlay={onPlay}
       reviewableId={reviewable.activityId}
+      projectName={projectName}
+      fileId={reviewable.fileId}
       // label={reviewable.label}
     />
   )

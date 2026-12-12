@@ -189,7 +189,8 @@ export const useReviewablesUpload = ({
           const fileName = parseFilename(file.name)
           const autoLabel = fileName.split('.').slice(0, -1).join('.') || 'unnamed'
 
-          const url = `/api/projects/${projectName}/versions/${reviewableVersionId}/reviewables?label=${autoLabel}`
+          // applyThumbnailSettings: thumbnail frame from the project anatomy
+          const url = `/api/projects/${projectName}/versions/${reviewableVersionId}/reviewables?label=${autoLabel}&applyThumbnailSettings=true`
           const headers = { 'content-type': file.type, 'x-file-name': fileName }
           return axios
             .post(url, file, { headers, onUploadProgress: progressHandler(file) })

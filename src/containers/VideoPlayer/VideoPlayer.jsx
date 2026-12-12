@@ -14,6 +14,8 @@ import useVideoPlayback from './hooks/useVideoPlayback'
 import useVideoSeeking from './hooks/useVideoSeeking'
 import useVideoSourceTransition from './hooks/useVideoSourceTransition'
 import useVideoDimensions from './hooks/useVideoDimensions'
+import useSetThumbnailFromFrame from './hooks/useSetThumbnailFromFrame'
+import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
 
 import './utils/videoFrameCallbackPolyfill'
 
@@ -68,7 +70,16 @@ const AnnotationsContainer = styled.div`
   inset: 0;
 `
 
-const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewableId }) => {
+const VideoPlayer = ({
+  src,
+  frameRate,
+  aspectRatio,
+  autoplay,
+  onPlay,
+  reviewableId,
+  projectName,
+  fileId,
+}) => {
   const {
     createToolbar,
     AnnotationsEditorProvider,
@@ -140,6 +151,28 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
   useGoToFrame({ setCurrentTime, frameRate, duration, videoElement: videoRef.current })
 
   const { annotations } = useAnnotations()
+
+  const { canSetThumbnail, isSettingThumbnail, setThumbnailFromFrame } = useSetThumbnailFromFrame({
+    projectName,
+    versionId: selectedVersionId,
+    fileId,
+    frameRate,
+  })
+  const getCurrentFrame = () => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)
+  const handleSetThumbnail = () => setThumbnailFromFrame(getCurrentFrame())
+
+  const [ctxMenuShow] = useCreateContextMenu()
+  const handleVideoContextMenu = (e) => {
+    if (!canSetThumbnail || loadError) return
+    ctxMenuShow(e, [
+      {
+        label: 'Set frame as version thumbnail',
+        icon: 'add_photo_alternate',
+        command: handleSetThumbnail,
+        disabled: isSettingThumbnail,
+      },
+    ])
+  }
 
   // let comments link to the current frame, and jump to a comment's frame
   const handleScrubRef = useRef(handleScrub)
@@ -266,6 +299,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
               height: videoDimensions.height,
               position: 'relative',
             }}
+            onContextMenu={handleVideoContextMenu}
           >
             <video
               ref={videoRef}
@@ -323,8 +357,10 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
           seekToFrame={seekToFrame}
           frameCount={frameCount}
           currentFrame={currentFrame}
-          getCurrentFrame={() => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)}
+          getCurrentFrame={getCurrentFrame}
           setMuted={handleMuteToggle}
+          onSetThumbnail={canSetThumbnail && !loadError ? handleSetThumbnail : undefined}
+          isSettingThumbnail={isSettingThumbnail}
           {...{ showOverlay, setShowOverlay, loop, setLoop, muted }}
         />
       </div>
