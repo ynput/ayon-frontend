@@ -1,5 +1,5 @@
 import { Project, useGetProjectQuery, useUpdateProjectMutation } from '@shared/api'
-import { FC, useCallback, useRef, useState } from 'react'
+import { FC, useCallback, useState } from 'react'
 import { Thumbnail } from '@shared/components'
 import { getProjectDisplayName } from '@shared/util'
 import { toast } from 'react-toastify'
@@ -29,16 +29,6 @@ export const ProjectDetailsPanel: FC<ProjectDetailsPanelProps> = ({
   const project = projectData || data
 
   const [currentTab, setCurrentTab] = useState<ProjectDetailsTab>('details')
-
-  // Stabilise thumbnail updatedAt to the value captured when this project is first shown.
-  // Prevents duplicate fetches caused by list re-fetches (triggered by useGetProjectQuery)
-  // returning a slightly different updatedAt for the same thumbnail.
-  const prevProjectNameRef = useRef<string | undefined>(undefined)
-  const thumbnailUpdatedAtRef = useRef<string | undefined>(undefined)
-  if (prevProjectNameRef.current !== projectName) {
-    prevProjectNameRef.current = projectName
-    thumbnailUpdatedAtRef.current = data?.updatedAt
-  }
 
   const displayName = getProjectDisplayName({ name: projectName, label: project?.label })
 
@@ -109,7 +99,7 @@ export const ProjectDetailsPanel: FC<ProjectDetailsPanelProps> = ({
       <Styled.HeaderWrapper>
         <ProjectThumbnailUploader
           projectName={projectName}
-          projectUpdatedAt={thumbnailUpdatedAtRef.current}
+          projectUpdatedAt={data?.updatedAt}
           isFetching={isFetching}
           Thumbnail={renderThumbnail}
         />

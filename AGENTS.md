@@ -13,6 +13,7 @@ Some parts of the codebase have their own `AGENTS.md` next to the code. It expla
 | Navigation: the sidebar, tab rows, the admin area and where addon pages go | [src/containers/Navigation/AGENTS.md](src/containers/Navigation/AGENTS.md) |
 | Markdown editor (Lexical): comments, descriptions, text cells | [shared/src/components/MarkdownEditor/AGENTS.md](shared/src/components/MarkdownEditor/AGENTS.md) |
 | Table export: what pages hand to the Power Pack export dialog | [shared/src/containers/TableExport/AGENTS.md](shared/src/containers/TableExport/AGENTS.md) |
+| Entity picker: hierarchy columns, selection rules, project search, reviewables | [shared/src/containers/EntityPickerDialog/AGENTS.md](shared/src/containers/EntityPickerDialog/AGENTS.md) |
 | Page load benchmarks | [tests/performance/AGENTS.md](tests/performance/AGENTS.md) |
 | Playwright tests: unit and e2e, fixtures, page objects | [tests/AGENTS.md](tests/AGENTS.md) |
 | Lists page: list values vs entity values, powerpack module contract | [src/pages/ProjectListsPage/listValues/AGENTS.md](src/pages/ProjectListsPage/listValues/AGENTS.md) |

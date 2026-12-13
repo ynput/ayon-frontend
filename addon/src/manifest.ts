@@ -22,6 +22,7 @@ export {
   profileSection,
   projectListMenuItem,
   projectPage,
+  projectSearchPick,
   projectTableColumnMenuItem,
   projectTableCustomizeSection,
   projectTableToolbarItem,

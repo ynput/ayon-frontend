@@ -455,12 +455,12 @@ export const markdownStyle = css`
     margin-right: var(--base-size-8, 8px) !important;
   }
 
-  ::before {
+  &::before {
     display: table;
     content: '';
   }
 
-  ::after {
+  &::after {
     display: table;
     clear: both;
     content: '';

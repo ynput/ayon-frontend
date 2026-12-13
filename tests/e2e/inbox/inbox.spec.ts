@@ -157,6 +157,61 @@ test.describe('inbox', () => {
     }
   })
 
+  test('clearing the inbox in one tab removes the unread dot in another', async ({
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+    browser,
+  }, testInfo) => {
+    const artist = await createArtist(createUser, projectName, accessGroup)
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'comp',
+      taskType: 'Compositing',
+    })
+    await api.createComment(
+      projectName,
+      'task',
+      task.id,
+      `[Inbox Artist](user:${artist.name}) please check`,
+    )
+
+    const { context, page } = await signInAs(browser, artist.name, artist.password)
+    const artistApi = await apiAs(testInfo, artist.name, artist.password)
+    try {
+      const otherTab = new InboxPage(page)
+      await otherTab.goto('cleared')
+      // the backend creates the activity from an event, so give it a moment
+      await expect
+        .poll(async () => (await artistApi.listInboxMessages({ active: true })).length, {
+          timeout: 30_000,
+        })
+        .toBe(1)
+      await otherTab.page.reload()
+      await otherTab.expectUnreadDot(true)
+
+      const inbox = new InboxPage(await context.newPage())
+      await inbox.goto('important')
+      await expect(inbox.messages).toHaveCount(1, { timeout: 30_000 })
+      await inbox.clearAll()
+      await expect(inbox.allCaughtUp).toBeVisible()
+      await inbox.expectUnreadDot(false)
+      await expect
+        .poll(async () => (await artistApi.listInboxMessages({ active: true })).length)
+        .toBe(0)
+
+      // switching back to the first tab: headless pages never lose focus, so send the event
+      await otherTab.page.bringToFront()
+      await otherTab.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+      await otherTab.expectUnreadDot(false)
+    } finally {
+      await artistApi.dispose()
+      await context.close()
+    }
+  })
+
   test('search for all words of any comma separated part', async ({
     api,
     projectName,

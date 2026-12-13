@@ -1,3 +1,4 @@
+import ayonClient from '@/ayon'
 import { Section, Panel } from '@ynput/ayon-react-components'
 import { PathField } from '@containers/fieldFormat'
 import NoEntityFound from '@components/NoEntityFound'
@@ -32,14 +33,20 @@ const WorkfileDetail = ({ style }) => {
   )
   const noWorkfilesToPick = !taskIds.length || (!isFetchingWorkfiles && !taskWorkfiles.length)
 
-  const platform = getCurrentPlatform()
-  const { data: rootsData = {} } = useGetSiteRootsQuery({
+  // the server resolves a site's roots for the site's platform, so the path is for that platform
+  const site = ayonClient.settings?.sites?.find((s) => s.id === selectedSite)
+  const platform = site?.platform || getCurrentPlatform()
+  const { currentData: rootsData = {} } = useGetSiteRootsQuery({
     projectName,
     siteId: selectedSite,
     platform,
   })
 
-  let path = Object.keys(rootsData).length ? replaceRoot(data?.path, rootsData) : data?.path
+  let path = data?.path
+  if (Object.keys(rootsData).length) {
+    path = replaceRoot(path, rootsData)
+    if (path && platform === 'windows') path = path.replace(/\//g, '\\')
+  }
 
   if (!firstFocusedWorkfile) {
     return (

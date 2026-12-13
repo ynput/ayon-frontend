@@ -26,6 +26,7 @@ import {
   SearchFilterGroupOption,
 } from '@ynput/ayon-react-components'
 import { customRangeOption, generateDatePresetOptions } from './filterDates'
+import type { EnumFilterOption } from './resolveEnumCustomValues'
 import { isEmpty, upperFirst } from 'lodash'
 import type { SliceFilter } from '@shared/containers/Slicer/types'
 import { FEATURED_VERSION_TYPES } from '../FeaturedVersionOrder'
@@ -619,7 +620,7 @@ export const useBuildFilterOptions = ({
           (isListOf || isDate || isText || isNumber) && !alwaysResolvesToValue
         const enableRelativeValues = supportsNullness ? config?.enableRelativeValues : false
         // for the attribute, get the option root
-        const option = getAttributeFieldOptionRoot(
+        const option: EnumFilterOption = getAttributeFieldOptionRoot(
           attribute,
           {
             ...config,
@@ -629,6 +630,9 @@ export const useBuildFilterOptions = ({
           entityType,
           (attributeScopeCounts.get(attribute.name) || 0) > 1,
         )
+        if (enums?.length && !attribute.data.enumResolver) {
+          option.enumValues = enums.map((item) => item.value.toString())
+        }
         if (attribute.data.enumResolver) {
           const attributeData = attribute.data
           // resolvers are project scoped; a multi project filter uses the first project
@@ -654,7 +658,12 @@ export const useBuildFilterOptions = ({
         // if the attribute type is in the suggestValuesForTypes, get the options based on real values
         if (suggestValuesForTypes.includes(type)) {
           const options = getAttributeOptions(realData, enums, type)
-          optionValues.push(...options)
+          // enum items can also be found by their stored value, as committed typed text is
+          optionValues.push(
+            ...options.map((o) =>
+              option.enumValues?.includes(o.id) ? { ...o, searchTerms: [o.id] } : o,
+            ),
+          )
         }
 
         // if the attribute type is boolean, add yes/no options
