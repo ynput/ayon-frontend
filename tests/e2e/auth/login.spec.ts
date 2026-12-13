@@ -84,6 +84,36 @@ test.describe('login', () => {
     await expect(login.usernameInput).toBeVisible()
   })
 
+  for (const isGuest of [false, true]) {
+    const account = isGuest ? 'a guest' : 'a signed-in user'
+    test(`a Review open link is ${
+      isGuest ? 'discarded' : 'kept in the tab'
+    } for ${account}`, async ({ page }) => {
+      const path = '/projects/Test/reviews/synthetic'
+      const token = 'review.Test.example'
+      await page.route('**/api/info?full=true', (route) => route.fulfill({ json: {} }))
+      await page.route('**/api/auth/tokenauth*', (route) =>
+        route.fulfill({
+          json: {
+            user: { name: 'alex', data: { isGuest } },
+            token: 'synthetic-session',
+            redirectUrl: path,
+          },
+        }),
+      )
+      // Stop before the addon consumes the link.
+      await page.route(`**${path}`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+      )
+
+      await page.goto(`/login/_token?q=${token}`)
+      await expect(page).toHaveURL(path)
+      const link = await page.evaluate(() => sessionStorage.getItem('ayon-review-open-link'))
+      if (isGuest) expect(link).toBeNull()
+      else expect(JSON.parse(link ?? 'null')).toMatchObject({ path, user: 'alex', token })
+    })
+  }
+
   test('opening a deep link while signed out returns there after login', async ({
     page,
     api,
