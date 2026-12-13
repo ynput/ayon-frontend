@@ -50,6 +50,40 @@ test.describe('login', () => {
     ).toBeVisible()
   })
 
+  test('a token link keeps showing the loading page until sign-in finishes', async ({ page }) => {
+    const login = new LoginPage(page)
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/auth/tokenauth*', async (route) => {
+      await released
+      await route.fulfill({ status: 400, json: { detail: 'Invalid or expired token' } })
+    })
+
+    const info = page.waitForResponse('**/api/info?full=true')
+    const signIn = page.waitForRequest('**/api/auth/tokenauth*')
+    try {
+      await page.goto('/login/_token?q=synthetic')
+      await (await info).finished()
+      await signIn
+      // Let the site info render while the token response is still pending.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      await expect(page.locator('[data-loading-page]')).toBeVisible()
+      await expect(login.usernameInput).toBeHidden()
+    } finally {
+      release()
+    }
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Invalid or expired token' }),
+    ).toBeVisible()
+    await expect(login.usernameInput).toBeVisible()
+  })
+
   test('opening a deep link while signed out returns there after login', async ({
     page,
     api,
