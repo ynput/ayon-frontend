@@ -100,4 +100,21 @@ test.describe('login', () => {
 
     await expect(page).toHaveURL(new RegExp(`/projects/${projectName}/overview`))
   })
+
+  test('signed-out deep links keep their query parameters when SSO is enabled', async ({
+    page,
+  }) => {
+    await page.route('**/api/info?full=true', (route) =>
+      route.fulfill({
+        json: {
+          ssoOptions: [{ name: 'Example', url: '/example', redirectKey: 'redirect_uri' }],
+        },
+      }),
+    )
+
+    const path = '/projects/Test/reviews/synthetic?tab=details'
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: /Login with Example/ })).toBeVisible()
+    await expect(page).toHaveURL(path)
+  })
 })
