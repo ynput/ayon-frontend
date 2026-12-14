@@ -13,7 +13,7 @@ import { Button, Icon, SaveButton, type IconType } from '@ynput/ayon-react-compo
 import {
   MarkdownEditor,
   createFeedMentionSource,
-  useProjectMentionSearch,
+  useProjectMentions,
   getInlineMediaFileIds,
   getSourceLink,
   normalizeLegacyMarkdown,
@@ -93,11 +93,11 @@ const isReferenced = (id: string, markdown: string) =>
   !!id && getInlineMediaFileIds(markdown).has(id)
 
 // open the mention picker filtered to one type (same icons and order as its filters), a typed
-// `@` lists them all
-const MENTION_BUTTONS: { filter: string; icon: IconType; tooltip: string }[] = [
+// `@` lists them all. Folders are a power feature.
+const MENTION_BUTTONS: { filter: string; icon: IconType; tooltip: string; power?: boolean }[] = [
   { filter: 'user', icon: 'person', tooltip: 'Mention user' },
   { filter: 'task', icon: 'check_circle', tooltip: 'Mention task' },
-  { filter: 'folder', icon: 'folder', tooltip: 'Mention folder' },
+  { filter: 'folder', icon: 'folder', tooltip: 'Mention folder', power: true },
   { filter: 'version', icon: 'layers', tooltip: 'Mention version' },
 ]
 
@@ -371,12 +371,17 @@ const CommentInput: FC<CommentInputProps> = ({
   // MENTIONS
   // keep the source stable, a new one resets the highlighted option of the picker
   const productTypes = project?.productTypes
-  const mentionSearch = useProjectMentionSearch({
+  const mentionProject = {
     projectName: isGuest ? undefined : projectName,
     productTypes,
     taskTypes: projectInfo?.taskTypes,
     folderTypes: project?.folderTypes,
-  })
+  }
+  const {
+    search: mentionSearch,
+    lookup: mentionLookup,
+    power: powerMentions,
+  } = useProjectMentions(mentionProject)
   const mentions = useMemo(
     () =>
       isGuest
@@ -386,8 +391,10 @@ const CommentInput: FC<CommentInputProps> = ({
               suggestions: mentionSuggestionsData,
               project: { productTypes },
               taskTypes: projectInfo?.taskTypes,
-              folderTypes: project?.folderTypes,
               search: mentionSearch,
+              projectName,
+              lookup: mentionLookup,
+              power: powerMentions,
             }),
             // keep the picker short
             limit: 5,
@@ -397,8 +404,10 @@ const CommentInput: FC<CommentInputProps> = ({
       mentionSuggestionsData,
       productTypes,
       projectInfo?.taskTypes,
-      project?.folderTypes,
       mentionSearch,
+      projectName,
+      mentionLookup,
+      powerMentions,
     ],
   )
 
@@ -966,17 +975,19 @@ const CommentInput: FC<CommentInputProps> = ({
             {(!isGuest || showFrameLink) && (
               <Styled.Buttons>
                 {!isGuest &&
-                  MENTION_BUTTONS.map(({ filter, icon, tooltip }) => (
-                    <Button
-                      key={filter}
-                      icon={icon}
-                      variant="text"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => editorRef.current?.insertMentionTrigger('@', filter)}
-                      data-tooltip={tooltip}
-                      aria-label={tooltip}
-                    />
-                  ))}
+                  MENTION_BUTTONS.filter((button) => powerMentions || !button.power).map(
+                    ({ filter, icon, tooltip }) => (
+                      <Button
+                        key={filter}
+                        icon={icon}
+                        variant="text"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => editorRef.current?.insertMentionTrigger('@', filter)}
+                        data-tooltip={tooltip}
+                        aria-label={tooltip}
+                      />
+                    ),
+                  )}
                 {showFrameLink && (
                   <Styled.FrameLinkControl
                     className={clsx('frame-link', { selected: !!frameLink || frameInputOpen })}

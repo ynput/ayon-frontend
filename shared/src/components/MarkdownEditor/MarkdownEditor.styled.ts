@@ -479,6 +479,10 @@ export const Content = styled.div`
   .mention-team {
     cursor: default;
   }
+  /* a pasted or dropped entity until it is found */
+  .mention-pending {
+    color: var(--md-sys-color-outline);
+  }
   .md-activity-link {
     text-decoration: none;
   }
@@ -631,7 +635,7 @@ export const MentionMenuItem = styled.li`
     flex-shrink: 0;
   }
   .suffix + .type {
-    margin-left: 8px;
+    margin-left: var(--base-gap-small);
   }
   .hint {
     font-family: monospace;

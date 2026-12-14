@@ -14,3 +14,12 @@ export const usePowerpack = () => {
   }
   return context
 }
+
+/**
+ * Whether there is a Power Pack licence, `false` while it is checked or outside the provider
+ * (e.g. an editor rendered by an addon): for power features in shared components.
+ */
+export const useHasPowerLicense = () => {
+  const context = useContext(PowerpackContext)
+  return !!context?.powerLicense && !context.isLoading
+}

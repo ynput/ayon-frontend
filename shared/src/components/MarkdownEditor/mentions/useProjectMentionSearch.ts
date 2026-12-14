@@ -1,4 +1,6 @@
-import { useCallback, useContext } from 'react'
+import { useCallback } from 'react'
+import { useDispatch } from 'react-redux'
+import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { matchSorter, rankings } from 'match-sorter'
 import {
   useContributions,
@@ -7,10 +9,16 @@ import {
   type ProjectSearchPickResult,
 } from '@ynput/ayon-addon'
 import { loadPiece, pieceContext } from '@ynput/ayon-addon/host'
-import type { MentionFolder } from '@shared/api'
-import { PowerpackContext } from '@shared/context/powerpack/PowerpackContextInstance'
+import {
+  mentionSearchQueries,
+  type MentionSearchFolder,
+  type MentionSearchResult,
+  type MentionSearchType,
+} from '@shared/api'
+import { useHasPowerLicense } from '@shared/context/powerpack/PowerpackContextInstance'
 import { getVersionName } from '@shared/containers/EntityPickerDialog/util/searchResultToLink'
 import { getEntityTypeIcon } from '@shared/util'
+import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
 import type { MentionItem, MentionQuery, MentionSource } from '../types'
 
 // search results shown at once
@@ -48,7 +56,7 @@ const getType = (list: TypeIcon[] | undefined, name?: string | null) =>
 
 // a folder to mention, shown with the end of its parent path
 export const getFolderMention = (
-  folder: MentionFolder,
+  folder: MentionSearchFolder,
   folderTypes?: TypeIcon[],
 ): MentionItem & { keywords: string[] } => ({
   type: 'folder',
@@ -58,6 +66,38 @@ export const getFolderMention = (
   icon: getType(folderTypes, folder.folderType)?.icon || getEntityTypeIcon('folder'),
   keywords: [folder.name, folder.label || '', folder.path],
 })
+
+// mention options for found or picked folders, tasks and versions
+export const getEntityMentionItems = (
+  result: MentionSearchResult,
+  { folderTypes, taskTypes, productTypes }: Omit<ProjectMentionSearchOptions, 'projectName'>,
+): MentionItem[] => [
+  ...result.tasks.map((task) => {
+    const taskType = getType(taskTypes, task.taskType)
+    const label = task.label || task.name
+    return {
+      type: 'task',
+      id: task.id,
+      label,
+      mentionLabel: `${folderName(task.folder.path)}/${label}`,
+      context: shortPath(task.folder.path),
+      icon: taskType?.icon || getEntityTypeIcon('task'),
+      color: taskType?.color || undefined,
+    }
+  }),
+  ...result.folders.map((folder) => getFolderMention(folder, folderTypes)),
+  ...result.versions.map((version) => ({
+    type: 'version',
+    id: version.id,
+    label: version.name,
+    context: `${folderName(version.product.folder.path)}/${version.product.name}`,
+    mentionLabel: `${folderName(version.product.folder.path)}/${version.product.name}/${
+      version.name
+    }`,
+    icon: getType(productTypes, version.product.productType)?.icon || getEntityTypeIcon('version'),
+    suffix: getFuzzyDate(new Date(version.createdAt)),
+  })),
+]
 
 // a search result as a mention option, tasks and versions named with their folder (and product)
 const toMentionItem = (
@@ -110,23 +150,35 @@ const SEARCH_TYPES: ProjectSearchPickEntityType[] = ['task', 'folder', 'version'
 const getSearchTypes = ({ filter }: MentionQuery): ProjectSearchPickEntityType[] =>
   filter ? SEARCH_TYPES.filter((type) => type === filter) : SEARCH_TYPES
 
+// mentions of entities of a type by id, in the order of the ids, missing ones left out
+export type ProjectMentionLookup = (
+  type: MentionSearchType,
+  ids: string[],
+) => Promise<MentionItem[]>
+
 /**
- * The project search of the mention picker, from an addon's `projectSearch.query` contribution
+ * The mentions of the project beyond the suggestions of the entity.
+ * `search`: the project search of the picker, from an addon's `projectSearch.query` contribution
  * (Power Pack's is a power feature). `undefined` without one: the picker then lists only the
- * entities next to the one being written about.
+ * users, teams, tasks and versions next to the entity, and folders and the entity picker are off.
  * Every word has to match: `sh010 render v3` (or `sh010/render/v3`) finds version 3 of a render
  * product in sh010. The best `SEARCH_LIMIT` of `SEARCH_LIMIT` per type are returned.
+ * `lookup`: the mentions of picked or linked entities by id, for everyone.
+ * `power`: the other power features of mentions are on (browse, folders, dropped table rows).
  */
-export const useProjectMentionSearch = ({
+export const useProjectMentions = ({
   projectName,
   folderTypes,
   taskTypes,
   productTypes,
-}: ProjectMentionSearchOptions): MentionSource['search'] => {
+}: ProjectMentionSearchOptions): {
+  search?: MentionSource['search']
+  lookup?: ProjectMentionLookup
+  power: boolean
+} => {
+  const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>()
   const { contributions } = useContributions('projectSearch.query')
-  // not `usePowerpack`: editors also render outside the provider, with no power features there
-  const powerpack = useContext(PowerpackContext)
-  const hasPowerLicense = !!powerpack?.powerLicense && !powerpack.isLoading
+  const hasPowerLicense = useHasPowerLicense()
   const contribution = contributions.find((item) => !item.powerFeature || hasPowerLicense)
   const search = useCallback(
     async (query: MentionQuery, signal: AbortSignal): Promise<MentionItem[]> => {
@@ -163,5 +215,23 @@ export const useProjectMentionSearch = ({
     [contribution, projectName, folderTypes, taskTypes, productTypes],
   )
 
-  return projectName && contribution ? search : undefined
+  // not a lazy query hook: its next call would cancel a lookup still running
+  const lookup = useCallback<ProjectMentionLookup>(
+    async (type, ids) => {
+      if (!projectName || !ids.length) return []
+      const result = await dispatch(
+        mentionSearchQueries.endpoints.searchMentionEntities.initiate(
+          { projectName, ids, types: [type], first: ids.length },
+          { subscribe: false, forceRefetch: true },
+        ),
+      ).unwrap()
+      return getEntityMentionItems(result, { folderTypes, taskTypes, productTypes }).sort(
+        (a, b) => ids.indexOf(a.id) - ids.indexOf(b.id),
+      )
+    },
+    [projectName, folderTypes, taskTypes, productTypes, dispatch],
+  )
+
+  if (!projectName) return { power: false }
+  return { search: contribution ? search : undefined, lookup, power: hasPowerLicense }
 }

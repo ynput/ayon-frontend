@@ -66,12 +66,38 @@ export interface MentionSource {
   // the results are listed after the matching options
   // `signal` aborts once the text changes, the picker closes or the editor unmounts
   search?: (query: MentionQuery, signal: AbortSignal) => Promise<MentionItem[]>
-  // show a message instead of options (e.g. version mentions disabled for folders)
-  getError?: (trigger: MentionTrigger) => string | null | undefined
   // limit of options shown at once
   limit?: number
   // optional custom renderer for the image part of an option
   renderOptionImage?: (option: MentionItem) => ReactNode
+  // a dialog to pick from all entities of a type, offered while the picker filters that type
+  browse?: MentionBrowse
+  // the mentions of pasted or dropped entities, in their order, null keeps the link (e.g. an
+  // entity of another project)
+  resolve?: (refs: MentionEntityRef[]) => Promise<(MentionItem | null)[]>
+  // entities dropped from a table become mentions (with `resolve`)
+  drop?: boolean
+}
+
+// an entity a link points to
+export interface MentionEntityRef {
+  projectName: string
+  type: string
+  id: string
+}
+
+export interface MentionBrowseProps {
+  // the filter of the picker, e.g. `task`
+  type: string
+  // the picked entities, mentioned where the trigger was typed
+  onPick: (items: MentionItem[]) => void
+  onClose: () => void
+}
+
+export interface MentionBrowse {
+  // filters the dialog can pick, e.g. folder, task, version
+  types: string[]
+  render: (props: MentionBrowseProps) => ReactNode
 }
 
 export interface MentionEventHandlers {
