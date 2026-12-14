@@ -82,7 +82,7 @@ Every place that reads the markdown needs to know about it:
 | Plugin | Does |
 | --- | --- |
 | `KeyboardPlugin` | Mod+Enter submits. With `submitOnEnter`, Enter submits except in lists and code. Shift+Enter makes a new paragraph line. Escape calls `onEscape`. |
-| `MentionsPlugin` | `@` users and teams, `@@` versions, `@@@` tasks, from a `MentionSource`. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons. |
+| `MentionsPlugin` | One `@` for users, teams, tasks, folders and versions, from a `MentionSource`, with a filter chip per type. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons, with a type filter. |
 | `MentionEventsPlugin` | `onMentionClick` and `onMentionHover`, delegated from the root. |
 | `SlashCommandPlugin` | The `/` menu: headings, lists, blocks, insert (video, media, attachment), mentions, and custom `commands` (shown first). |
 | `EmojiPlugin` | The `:` picker. Usage is stored in frontend preferences (`emoji/useEmojiUsage.ts`). |
@@ -127,8 +127,9 @@ Hosts that listen for keys themselves (table cells, dialogs) must let the editor
 
 ### Mentions
 
-- A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `getError`, `config`, `limit` and `renderOptionImage`.
-- In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions. It uses the same option builders and sorting as the feed. Version mentions show an error on folders.
+- A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `search`, `getError`, `config`, `limit` and `renderOptionImage`. `search` is called debounced from 2 characters; its results fill the last slots after the matching options.
+- In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions (users, teams, sibling tasks and folders, suggested versions) and `useProjectMentionSearch`. The project search comes from an addon's `projectSearch.query` contribution, Power Pack's as a power feature: without it mentions stay scoped to the suggestions.
+- Tasks and versions are written with their folder (and product): `[sh010/comp](task:…)`, `[sh010/renderMain/v001](version:…)` (`MentionItem.mentionLabel`).
 - **Memoize the source.** A new object resets the highlighted option.
 - Guests get no mentions (`mentions={undefined}`).
 - Hover tooltips in the app use `useReferenceTooltip` with `ActivityReferenceTooltip`. The tooltip stays open while moving between references (`[data-mention-value], .reference`), so keep those attributes on any mention markup.
