@@ -1,6 +1,8 @@
 import { Locator, Page } from '@playwright/test'
+import { dialog } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
+import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
 import {
   pagePowerPackVersion,
@@ -86,8 +88,12 @@ const mentionsOf = (api: AyonApi, projectName: string, entityId: string) => asyn
 // one far entity, typed in several ways
 const FAR_QUERIES = ['fxsim', 'sh030', 'sq020', 'renderFar', 'sh030 fxsim']
 
-test.describe('mention picker', () => {
-  test('one @ lists users, tasks, folders and versions together, @@ and @@@ are gone', async ({
+test.describe('mention picker without the Power Pack', () => {
+  test.beforeEach(async ({ page }) => {
+    await withoutPowerLicense(page)
+  })
+
+  test('one @ lists users, tasks and versions together, @@ and @@@ are gone', async ({
     page,
     api,
     projectName,
@@ -101,7 +107,7 @@ test.describe('mention picker', () => {
     await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
     await expect
       .poll(async () => new Set(await panel.mentionOptionTypes()))
-      .toEqual(new Set(['Task', 'Folder', 'Version', 'User']))
+      .toEqual(new Set(['Task', 'Version', 'User']))
 
     // the old version (@@) and task (@@@) pickers
     for (const typed of ['@@v001', '@@@comp']) {
@@ -130,10 +136,6 @@ test.describe('mention picker', () => {
     await expect.poll(onlyType).toEqual(['Task'])
     await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
 
-    await panel.filterMentions('folders')
-    await expect.poll(onlyType).toEqual(['Folder'])
-    await expect(panel.mentionOption('sq010 - sh020')).toBeVisible()
-
     await panel.filterMentions('users')
     await expect.poll(onlyType).toEqual(['User'])
 
@@ -148,25 +150,18 @@ test.describe('mention picker', () => {
     await expect.poll(onlyType).toEqual(['Version'])
   })
 
-  test('without the Power Pack search only entities near the commented one are offered', async ({
+  test('only users, sibling tasks and versions of the commented entity are offered', async ({
     page,
     api,
     projectName,
     createUser,
     accessGroup,
   }) => {
-    await withoutPowerLicense(page)
     await setup(api, projectName)
     await createUser({ fullName: 'Zephyr Quill', accessGroups: { [projectName]: [accessGroup] } })
     const panel = await openLighting(page, projectName)
     await panel.openCommentBox()
 
-    await panel.commentEditor.pressSequentially('@sh0')
-    await expect(panel.mentionOption('sq010 - sh010')).toBeVisible()
-    await expect(panel.mentionOption('sq010 - sh020')).toBeVisible()
-    await expect(panel.mentionOption('sq020 - sh030')).toHaveCount(0)
-
-    await clear(panel.commentEditor)
     await panel.commentEditor.pressSequentially('@Zephyr')
     await expect(panel.mentionOption('Zephyr Quill')).toBeVisible()
 
@@ -174,37 +169,77 @@ test.describe('mention picker', () => {
     await panel.commentEditor.pressSequentially('@v001')
     await expect(panel.mentionOption('renderMain - v001')).toBeVisible()
 
-    for (const query of FAR_QUERIES) {
+    // folders, near or far, and far tasks and versions
+    for (const query of ['sh010', 'sh020', ...FAR_QUERIES]) {
       await clear(panel.commentEditor)
       await panel.commentEditor.pressSequentially(`@${query}`)
       await expect(panel.commentEditor).toHaveText(`@${query}`)
-      await expect(panel.mentionOptions, `"@${query}" offers something`).toHaveCount(0)
+      await expect(
+        panel.mentionOptions.filter({ hasText: /Folder$|fxsim|renderFar|sh030|sq020/ }),
+        `"@${query}" offers a folder or a far entity`,
+      ).toHaveCount(0)
     }
   })
 
-  test('a mention button picks a folder, the comment links it and shows in its feed', async ({
+  test('folders, browsing and dragging rows in are Power Pack features', async ({
     page,
     api,
     projectName,
   }) => {
-    const { lighting, sh020 } = await setup(api, projectName)
+    await setup(api, projectName)
+    const overview = new OverviewPage(page)
     const panel = await openLighting(page, projectName)
     await panel.openCommentBox()
+    await expect(panel.newCommentBox.getByRole('button', { name: 'Mention task' })).toBeVisible()
+    await expect(panel.newCommentBox.getByRole('button', { name: 'Mention folder' })).toHaveCount(0)
 
-    await panel.commentEditor.pressSequentially('Same light as ')
-    await panel.newCommentBox.getByRole('button', { name: 'Mention folder' }).click()
-    await panel.commentEditor.pressSequentially('sh02')
-    await panel.mentionOption('sq010 - sh020').click()
-    await expect(panel.commentEditor).toHaveText(/^Same light as @sh020\s*$/)
+    await panel.commentEditor.pressSequentially('@')
+    await panel.filterMentions('tasks')
+    await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
+    await expect(panel.mentionOptions.filter({ hasText: /Browse/ })).toHaveCount(0)
+    await expect(panel.mentionPicker.getByRole('button', { name: 'Filter folders' })).toHaveCount(0)
+
+    await clear(panel.commentEditor)
+    await overview.entityIcon('comp').dragTo(panel.commentEditor)
+    await panel.commentEditor.pressSequentially('nothing dropped')
+    await expect(panel.commentEditor).toHaveText('nothing dropped')
+    await expect(panel.editorMentions()).toHaveCount(0)
+  })
+
+  test('a pasted link to an entity becomes a mention, with text around it stays text', async ({
+    page,
+    api,
+    projectName,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const { lighting, fxsim } = await setup(api, projectName)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sq020')
+    await overview.expand('sh030')
+    const link = await (await overview.openDetails('fxsim')).copyLink()
+    await overview.expand('sq010')
+    await overview.expand('sh010')
+    const panel = await overview.openDetails('lighting')
+    await panel.openCommentBox()
+
+    await panel.commentEditor.pressSequentially('Same as ')
+    await panel.paste(link)
+    await expect(panel.editorMentions()).toHaveText(['@sh030/fxsim'])
     await panel.submitComment()
 
-    await expect(panel.reference('Same light as', 'sh020')).toBeVisible()
+    await expect(panel.reference('Same as', 'sh030/fxsim')).toBeVisible()
     await expect
       .poll(bodies(api, projectName, lighting.id))
-      .toEqual([`Same light as [sh020](folder:${sh020.id})`])
+      .toEqual([`Same as [sh030/fxsim](task:${fxsim.id})`])
     await expect
-      .poll(mentionsOf(api, projectName, sh020.id))
+      .poll(mentionsOf(api, projectName, fxsim.id))
       .toEqual([{ referenceType: 'mention', origin: 'lighting' }])
+
+    await panel.paste(`see ${link} please`)
+    await expect(panel.commentEditor).toHaveText(`see ${link} please`)
+    await expect(panel.editorMentions()).toHaveCount(0)
   })
 
   test('the description editor offers the same nearby mentions', async ({
@@ -212,7 +247,6 @@ test.describe('mention picker', () => {
     api,
     projectName,
   }) => {
-    await withoutPowerLicense(page)
     const { lighting, comp } = await setup(api, projectName)
     const panel = await openLighting(page, projectName)
     await panel.openTab('details')
@@ -236,7 +270,7 @@ test.describe('mention picker', () => {
   })
 })
 
-test.describe('mention picker with the Power Pack project search', () => {
+test.describe('mention picker with the Power Pack', () => {
   let version: string | undefined
 
   // new entities reach the project search a few seconds after they are created
@@ -259,30 +293,125 @@ test.describe('mention picker with the Power Pack project search', () => {
     version = (await pagePowerPackVersion(api)).version
   })
 
+  test('a mention button picks a folder, the comment links it and shows in its feed', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { lighting, sh020 } = await setup(api, projectName)
+    await searchable(api, projectName, 'sh020', sh020.id)
+    const panel = await openLighting(page, projectName)
+    await panel.openCommentBox()
+
+    await panel.commentEditor.pressSequentially('Same light as ')
+    await panel.newCommentBox.getByRole('button', { name: 'Mention folder' }).click()
+    await panel.commentEditor.pressSequentially('sh02')
+    await panel.mentionOptions.filter({ hasText: /sh020.*Folder$/ }).click()
+    await expect(panel.commentEditor).toHaveText(/^Same light as @sh020\s*$/)
+    await panel.submitComment()
+
+    await expect(panel.reference('Same light as', 'sh020')).toBeVisible()
+    await expect
+      .poll(bodies(api, projectName, lighting.id))
+      .toEqual([`Same light as [sh020](folder:${sh020.id})`])
+    await expect
+      .poll(mentionsOf(api, projectName, sh020.id))
+      .toEqual([{ referenceType: 'mention', origin: 'lighting' }])
+  })
+
+  test('"Browse…" opens the entity picker and mentions the picked entities', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { lighting, comp, fxsim } = await setup(api, projectName)
+    const panel = await openLighting(page, projectName)
+    await panel.openCommentBox()
+    await panel.commentEditor.pressSequentially('Check ')
+
+    await panel.commentEditor.pressSequentially('@')
+    for (const type of ['folders', 'versions', 'tasks'] as const) {
+      await panel.filterMentions(type)
+      await expect(panel.mentionOptions.last()).toHaveText(new RegExp(`Browse ${type}…$`))
+    }
+    await panel.mentionOptions.last().click()
+    const picker = dialog(page, 'Select Task')
+    await picker.getByRole('row', { name: 'sq010 / sh010 / comp' }).click()
+    await picker
+      .getByRole('row', { name: 'sq020 / sh030 / fxsim' })
+      .click({ modifiers: ['ControlOrMeta'] })
+    await picker.getByRole('button', { name: 'Select 2 tasks' }).click()
+    await expect(picker).toBeHidden()
+
+    await expect(panel.editorMentions().filter({ hasText: '@sh010/comp' })).toBeVisible()
+    await expect(panel.editorMentions().filter({ hasText: '@sh030/fxsim' })).toBeVisible()
+    await panel.submitComment()
+    await expect
+      .poll(bodies(api, projectName, lighting.id))
+      .toEqual([
+        expect.stringMatching(
+          new RegExp(
+            `^Check (?=.*\\[sh010/comp\\]\\(task:${comp.id}\\))(?=.*\\[sh030/fxsim\\]\\(task:${fxsim.id}\\))`,
+          ),
+        ),
+      ])
+  })
+
+  test('dragging rows by their icon from the overview mentions them', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { lighting, comp } = await setup(api, projectName)
+    const overview = new OverviewPage(page)
+    const panel = await openLighting(page, projectName)
+    await panel.openCommentBox()
+
+    await panel.commentEditor.pressSequentially('Like ')
+    await overview.entityIcon('comp').dragTo(panel.commentEditor)
+    await expect(panel.editorMentions()).toHaveText(['@sh010/comp'])
+    await panel.submitComment()
+    await expect
+      .poll(bodies(api, projectName, lighting.id))
+      .toEqual([`Like [sh010/comp](task:${comp.id})`])
+
+    // several selected rows: the panel follows the selection, its comment box takes them all
+    await overview.selectRow('comp')
+    await overview.nameCell('sh020').click({ modifiers: ['ControlOrMeta'] })
+    const selection = new DetailsPanel(page)
+    if (!(await selection.commentEditor.isVisible())) await selection.openCommentBox()
+    await clear(selection.commentEditor)
+    await overview.entityIcon('sh020').dragTo(selection.commentEditor)
+    await expect(selection.editorMentions()).toHaveText(['@sh010/comp', '@sh020'])
+  })
+
   test('two characters also offer far entities, after the nearby ones and five at most', async ({
     page,
     api,
     projectName,
   }) => {
     const { sq020 } = await setup(api, projectName)
-    for (const name of ['sh031', 'sh032', 'sh033'])
-      await api.createFolder(projectName, { name, folderType: 'Shot', parentId: sq020.id })
-    const sh034 = await api.createFolder(projectName, {
-      name: 'sh034',
-      folderType: 'Shot',
-      parentId: sq020.id,
-    })
-    await searchable(api, projectName, 'sh034', sh034.id)
+    let last = ''
+    for (const name of ['sh031', 'sh032', 'sh033', 'sh034']) {
+      const folder = await api.createFolder(projectName, {
+        name,
+        folderType: 'Shot',
+        parentId: sq020.id,
+      })
+      last = (await api.createTask(projectName, { folderId: folder.id, name: 'comp' })).id
+    }
+    await searchable(api, projectName, 'sh034 comp', last)
     const panel = await openLighting(page, projectName)
     await panel.openCommentBox()
 
-    await panel.commentEditor.pressSequentially('@sh0')
-    await expect(panel.mentionOption('sq010 - sh020')).toBeVisible()
-    await expect(panel.mentionOptions.filter({ hasText: /sh03\d/ }).first()).toBeVisible()
+    await panel.commentEditor.pressSequentially('@comp')
+    await expect(panel.mentionOptions.filter({ hasText: /sh03\d - comp/ }).first()).toBeVisible()
     const names = await panel.mentionOptionNames()
     expect(names.length).toBeLessThanOrEqual(5)
-    const far = names.map((n) => /sh03\d/.test(n))
-    expect(far.slice(far.indexOf(true)), names.join(', ')).not.toContain(false)
+    expect(names[0]).toMatch(/ sh010 - comp /)
+    expect(names.slice(1), names.join(', ')).toEqual(
+      names.slice(1).map(() => expect.stringMatching(/sh03\d - comp/)),
+    )
   })
 
   test('several words find a far version, picking it writes its folder, product and version', async ({
