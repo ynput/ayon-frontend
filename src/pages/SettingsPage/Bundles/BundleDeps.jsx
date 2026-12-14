@@ -104,7 +104,7 @@ const BundleDeps = ({ bundle, onChange }) => {
   }, [installers, installerVersion, dependencyPackages])
 
   // keys with a package that are not a launcher's own key: fallback keys used by some
-  // launchers (plain platform keys are also read by older launchers) and unused keys
+  // launchers (plain platform keys are also read by older launchers) and unused keys (warning)
   const otherRows = useMemo(() => {
     const launcherTags = launcherRows.map((row) => row.tag)
     const launcherPlatforms = launcherTags.map((tag) => tag.split('-')[0])
@@ -123,16 +123,13 @@ const BundleDeps = ({ bundle, onChange }) => {
       rows.push({
         tag,
         packageName: dependencyPackages[tag],
-        note: users.length ? `For ${users.join(', ')}` : '',
+        note: users.length ? `For ${users.join(', ')}` : 'Not used',
         noteTooltip: allUsers.length ? `Used by ${allUsers.join(', ')}` : '',
         isUsed: usedBy.length > 0 || forOlderLaunchers,
       })
     }
     return rows
   }, [launcherRows, dependencyPackages])
-
-  const fallbackRows = otherRows.filter((row) => row.isUsed)
-  const unusedRows = otherRows.filter((row) => !row.isUsed)
 
   const editPackage = (tag) =>
     setUpdatePackageForm({ platform: tag, file: dependencyPackages[tag] || null })
@@ -193,19 +190,13 @@ const BundleDeps = ({ bundle, onChange }) => {
                 />
               )
             })}
-            {!!fallbackRows.length && <GroupTitle>Fallback keys</GroupTitle>}
-            {fallbackRows.map((row) => renderKeyRow(row))}
-            {!!unusedRows.length && (
-              <GroupTitle>
-                {installerVersion
-                  ? `Not used by launcher ${installerVersion}`
-                  : 'Not used by any launcher'}
-              </GroupTitle>
-            )}
-            {unusedRows.map((row) =>
+            {!!otherRows.length && <GroupTitle>Other keys</GroupTitle>}
+            {otherRows.map((row) =>
               renderKeyRow(
                 row,
-                installerVersion
+                row.isUsed
+                  ? undefined
+                  : installerVersion
                   ? `No installer of launcher ${installerVersion} uses this key`
                   : 'No launcher version selected',
               ),
