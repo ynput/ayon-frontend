@@ -92,11 +92,12 @@ const getProjectFileUrl = (projectName: string, id: string) =>
 const isReferenced = (id: string, markdown: string) =>
   !!id && getInlineMediaFileIds(markdown).has(id)
 
-// open the mention picker filtered to one type, a typed `@` lists them all
-const MENTION_BUTTONS: { filter: string; icon: IconType; tooltip: string; shortcut?: string }[] = [
-  { filter: 'user', icon: 'alternate_email', tooltip: 'Mention user', shortcut: '@' },
-  { filter: 'folder', icon: 'folder', tooltip: 'Mention folder' },
+// open the mention picker filtered to one type (same icons and order as its filters), a typed
+// `@` lists them all
+const MENTION_BUTTONS: { filter: string; icon: IconType; tooltip: string }[] = [
+  { filter: 'user', icon: 'person', tooltip: 'Mention user' },
   { filter: 'task', icon: 'check_circle', tooltip: 'Mention task' },
+  { filter: 'folder', icon: 'folder', tooltip: 'Mention folder' },
   { filter: 'version', icon: 'layers', tooltip: 'Mention version' },
 ]
 
@@ -965,7 +966,7 @@ const CommentInput: FC<CommentInputProps> = ({
             {(!isGuest || showFrameLink) && (
               <Styled.Buttons>
                 {!isGuest &&
-                  MENTION_BUTTONS.map(({ filter, icon, tooltip, shortcut }) => (
+                  MENTION_BUTTONS.map(({ filter, icon, tooltip }) => (
                     <Button
                       key={filter}
                       icon={icon}
@@ -973,7 +974,6 @@ const CommentInput: FC<CommentInputProps> = ({
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => editorRef.current?.insertMentionTrigger('@', filter)}
                       data-tooltip={tooltip}
-                      data-shortcut={shortcut}
                       aria-label={tooltip}
                     />
                   ))}

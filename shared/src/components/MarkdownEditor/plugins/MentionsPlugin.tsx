@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
+import { upperFirst } from 'lodash'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import {
   LexicalTypeaheadMenuPlugin,
@@ -51,8 +52,6 @@ const DEFAULT_CONFIG: Record<MentionTrigger, MentionTriggerConfig> = {
 const SEARCH_DEBOUNCE_MS = 250
 // shorter searches match too much to be useful
 const MIN_SEARCH_LENGTH = 2
-// the entity type shown at the end of an option, e.g. `task` -> `Task`
-const getTypeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1)
 // slots of the limit kept for search results when the given options would fill it
 const MIN_SEARCH_SLOTS = 2
 
@@ -129,15 +128,26 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   // search beyond the given options, debounced, only the latest search is shown
   const search = source.search
   const searchText = query?.trim().toLowerCase() ?? ''
-  const searchKey =
-    search && !error && searchText.length >= MIN_SEARCH_LENGTH
-      ? `${trigger}|${filter ?? ''}|${searchText}`
-      : null
+  const searchScope = `${trigger}|${filter ?? ''}`
   const [searchResult, setSearchResult] = useState<{
     key: string
+    scope: string
+    text: string
     items: MentionItem[]
     error?: string
   } | null>(null)
+  // every word has to match, so a longer search finds nothing once a shorter one found nothing
+  // (e.g. a sentence typed after an unpicked `@name`)
+  const isNarrowingEmpty =
+    !!searchResult &&
+    !searchResult.error &&
+    !searchResult.items.length &&
+    searchResult.scope === searchScope &&
+    searchText.startsWith(searchResult.text)
+  const searchKey =
+    search && !error && !isNarrowingEmpty && searchText.length >= MIN_SEARCH_LENGTH
+      ? `${searchScope}|${searchText}`
+      : null
 
   useEffect(() => {
     if (!search || !searchKey) return
@@ -148,15 +158,23 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
           (items) => ({ items }),
           (err) => ({ items: [], error: getRequestErrorString(err) || 'Search failed' }),
         )
-        .then((result) => !cancelled && setSearchResult({ key: searchKey, ...result }))
+        .then(
+          (result) =>
+            !cancelled &&
+            setSearchResult({ key: searchKey, scope: searchScope, text: searchText, ...result }),
+        )
     }, SEARCH_DEBOUNCE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [search, searchKey, trigger, searchText, filter])
+  }, [search, searchKey, searchScope, trigger, searchText, filter])
 
-  const searchItems = searchResult?.key === searchKey ? searchResult.items : null
+  const searchItems = isNarrowingEmpty
+    ? []
+    : searchResult?.key === searchKey
+    ? searchResult.items
+    : null
   const searchError = searchResult?.key === searchKey ? searchResult.error : undefined
   const isSearching = !!searchKey && !searchItems
 
@@ -327,7 +345,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
                 {item.context && <span className="context">{item.context} - </span>}
                 <span className="label">{item.label}</span>
                 {item.suffix && <span className="suffix">{item.suffix}</span>}
-                <span className="type">{getTypeLabel(item.type)}</span>
+                <span className="type">{upperFirst(item.type)}</span>
               </>
             )}
           />

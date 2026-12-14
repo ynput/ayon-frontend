@@ -1,7 +1,8 @@
 import type { ProjectSearchPickResult } from '@ynput/ayon-addon'
 import type { SearchEntityLink } from '@shared/api'
 
-const getVersionName = (version: number) =>
+/** `v003`, or `HERO` for the hero version (a negative number) */
+export const getVersionName = (version: number) =>
   version < 0 ? 'HERO' : `v${String(version).padStart(3, '0')}`
 
 /** A pick search result as the picker's own rows: name, parents, and its folder and product ids. */

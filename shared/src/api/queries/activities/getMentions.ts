@@ -6,11 +6,19 @@ import type {
   SuggestEntityMentionApiResponse,
   VersionSuggestionItem,
 } from '@shared/api/generated'
-import type { MentionSearchFolder } from './searchMentions'
+
+// a folder that can be mentioned
+export interface MentionFolder {
+  id: string
+  name: string
+  label?: string | null
+  folderType: string
+  path: string
+}
 
 export interface EntityMentionSuggestions extends SuggestEntityMentionApiResponse {
   // the folder of the entity and the folders next to it
-  folders?: MentionSearchFolder[]
+  folders?: MentionFolder[]
 }
 
 // folders next to the entity listed at most
@@ -56,7 +64,7 @@ const VERSION_FOLDERS_QUERY = `
   }
 `
 
-type FolderWithParent = MentionSearchFolder & { parentId?: string | null }
+type FolderWithParent = MentionFolder & { parentId?: string | null }
 
 const enhancedMentionsApi = activityFeedApi.enhanceEndpoints({
   endpoints: {
@@ -72,7 +80,7 @@ const injectedApi = enhancedMentionsApi.injectEndpoints({
         const { entityType, entityId } = suggestRequest
 
         // the folder of the entity first, then the folders next to it. A folder leaves itself out.
-        const getSiblingFolders = async (): Promise<MentionSearchFolder[]> => {
+        const getSiblingFolders = async (): Promise<MentionFolder[]> => {
           if (!['folder', 'task', 'version'].includes(entityType)) return []
           const parent = await baseQuery({
             document: ENTITY_FOLDER_QUERY,
@@ -97,8 +105,7 @@ const injectedApi = enhancedMentionsApi.injectEndpoints({
               first: SIBLING_FOLDERS_LIMIT,
             },
           })
-          const edges: { node: MentionSearchFolder }[] =
-            (res.data as any)?.project?.folders?.edges ?? []
+          const edges: { node: MentionFolder }[] = (res.data as any)?.project?.folders?.edges ?? []
           const siblings = edges.map((e) => e.node).filter((f) => f.id !== folder.id)
           return entityType === 'folder' ? siblings : [folder, ...siblings]
         }
@@ -133,9 +140,7 @@ const injectedApi = enhancedMentionsApi.injectEndpoints({
           return { error: normalizeQueryError(res.error) }
         }
 
-        const versions = await addVersionFolders(res.data?.versions).catch(
-          () => res.data?.versions,
-        )
+        const versions = await addVersionFolders(res.data?.versions).catch(() => res.data?.versions)
         return { data: { ...res.data, versions, folders } }
       },
       providesTags: [{ type: 'team' as const, id: 'LIST' }],

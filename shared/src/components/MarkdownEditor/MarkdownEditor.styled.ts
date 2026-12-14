@@ -603,6 +603,10 @@ export const MentionMenuItem = styled.li`
 
   .context {
     margin-right: -4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .emoji {
     width: 20px;
@@ -612,6 +616,8 @@ export const MentionMenuItem = styled.li`
   }
   .label {
     font-weight: 500;
+    flex-shrink: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
