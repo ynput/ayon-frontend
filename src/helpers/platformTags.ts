@@ -15,10 +15,10 @@ export type PlatformTagParts = {
   arch: Arch | null
 }
 
-// anything with platform, distro and arch (installers, dependency packages, release manifests)
+// anything with platform, distribution and arch (installers, dependency packages, release manifests)
 export type PlatformManifest = {
   platform: string
-  distro?: string | null
+  distroShort?: string | null
   arch?: string | null
   platformTag?: string | null
 }
@@ -70,9 +70,14 @@ export const buildPlatformTag = ({
 }
 
 // platform tag of an installer or dependency package
-// (older servers do not send platformTag, distro or arch)
+// (older servers do not send platformTag, distroShort or arch)
 export const getManifestPlatformTag = (manifest: PlatformManifest): string =>
-  manifest.platformTag || buildPlatformTag(manifest)
+  manifest.platformTag ||
+  buildPlatformTag({
+    platform: manifest.platform,
+    distro: manifest.distroShort,
+    arch: manifest.arch,
+  })
 
 export const getPlatformLabel = (platform?: string | null): string => {
   switch (platform) {
@@ -260,7 +265,7 @@ export const detectClientArch = async (platform: Platform | null): Promise<Arch 
 // variants that can't be told apart give no result.
 export const findClientInstaller = <T extends PlatformManifest>(
   installers: T[],
-  client: { platform: string | null; distro?: string | null; arch?: string | null },
+  client: { platform: string | null; distroShort?: string | null; arch?: string | null },
 ): T | null => {
   if (!client.platform) return null
   const scored: { installer: T; score: number }[] = []
@@ -268,7 +273,7 @@ export const findClientInstaller = <T extends PlatformManifest>(
     if (installer.platform !== client.platform) continue
     let score = 0
     let matches = true
-    for (const field of ['distro', 'arch'] as const) {
+    for (const field of ['distroShort', 'arch'] as const) {
       const value = installer[field] || null
       const clientValue = client[field] || null
       if (!value || !clientValue) continue
@@ -287,6 +292,6 @@ export const findClientInstaller = <T extends PlatformManifest>(
 // prefer packages without arch or x86_64 (older launchers are x86_64 builds), then without distro.
 export const pickGenericManifest = <T extends PlatformManifest>(manifests: T[]): T | null => {
   if (!manifests.length) return null
-  const rank = (m: T) => (m.arch && m.arch !== 'x86_64' ? 2 : 0) + (m.distro ? 1 : 0)
+  const rank = (m: T) => (m.arch && m.arch !== 'x86_64' ? 2 : 0) + (m.distroShort ? 1 : 0)
   return [...manifests].sort((a, b) => rank(a) - rank(b))[0]
 }

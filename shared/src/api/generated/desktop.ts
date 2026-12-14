@@ -63,6 +63,8 @@ const injectedRtkApi = api.injectEndpoints({
           version: queryArg.version,
           platform: queryArg.platform,
           variant: queryArg.variant,
+          arch: queryArg.arch,
+          distroShort: queryArg.distroShort,
         },
       }),
     }),
@@ -142,6 +144,10 @@ export type ListInstallersApiArg = {
   /** Platform of the package */
   platform?: ('windows' | 'linux' | 'darwin') | null
   variant?: ('production' | 'staging') | null
+  /** CPU architecture of the client. Returns installers built for it and generic ones (without arch) */
+  arch?: ('x86_64' | 'arm64') | null
+  /** Linux distribution of the client (e.g. rocky9). Returns installers built for it and generic ones (without distro) */
+  distroShort?: string | null
 }
 export type CreateInstallerApiResponse = /** status 201 Successful Response */ InstallResponseModel
 export type CreateInstallerApiArg = {
@@ -187,11 +193,11 @@ export type DependencyPackage = {
   sources?: SourceModel[]
   /** Used Python version */
   pythonVersion?: string | null
-  /** Linux distribution and major version (e.g. rocky9). Linux only */
-  distro?: string | null
-  /** CPU architecture. Not set means generic (any architecture) */
+  /** Short name of the Linux distribution the package is built for ({distro id}{major version}). Used only for linux. */
+  distroShort?: string | null
+  /** CPU architecture the package is built for */
   arch?: ('x86_64' | 'arm64') | null
-  /** Platform tag built from platform, distro and arch (read only) */
+  /** {platform}[-{distro}][-{arch}]. Read-only, computed by the server (ignored on input) */
   platformTag?: string
   /** Version of the Ayon installer this package is created with */
   installerVersion: string
@@ -239,11 +245,11 @@ export type Installer = {
   sources?: SourceModel[]
   /** Used Python version */
   pythonVersion?: string | null
-  /** Linux distribution and major version (e.g. rocky9). Linux only */
-  distro?: string | null
-  /** CPU architecture. Not set means generic (any architecture) */
+  /** Short name of the Linux distribution the package is built for ({distro id}{major version}). Used only for linux. */
+  distroShort?: string | null
+  /** CPU architecture the package is built for */
   arch?: ('x86_64' | 'arm64') | null
-  /** Platform tag built from platform, distro and arch (read only) */
+  /** {platform}[-{distro}][-{arch}]. Read-only, computed by the server (ignored on input) */
   platformTag?: string
   /** Version of the installer */
   version: string

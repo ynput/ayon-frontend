@@ -211,8 +211,8 @@ export type InstallerManifest = {
   sources?: SourceModel[]
   /** Used Python version */
   pythonVersion?: string | null
-  /** Linux distribution and major version (e.g. rocky9). Linux only */
-  distro?: string | null
+  /** Short name of the Linux distribution */
+  distroShort?: string | null
   /** CPU architecture. Not set means generic (any architecture) */
   arch?: ('x86_64' | 'arm64') | null
   /** Platform tag built from platform, distro and arch (read only) */
@@ -243,8 +243,8 @@ export type DependencyPackageManifest = {
   sources?: SourceModel[]
   /** Used Python version */
   pythonVersion?: string | null
-  /** Linux distribution and major version (e.g. rocky9). Linux only */
-  distro?: string | null
+  /** Short name of the Linux distribution */
+  distroShort?: string | null
   /** CPU architecture. Not set means generic (any architecture) */
   arch?: ('x86_64' | 'arm64') | null
   /** Platform tag built from platform, distro and arch (read only) */

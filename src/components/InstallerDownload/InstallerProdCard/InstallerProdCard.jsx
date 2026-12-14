@@ -52,7 +52,10 @@ const InstallerProdCard = ({
                 data-tooltip-delay={500}
               >
                 <Styled.VariantIcon>
-                  <PlatformVariantIcon platform={installer.platform} distro={installer.distro} />
+                  <PlatformVariantIcon
+                    platform={installer.platform}
+                    distro={installer.distroShort}
+                  />
                 </Styled.VariantIcon>
                 <Styled.VariantText>
                   <span className="label">{label}</span>

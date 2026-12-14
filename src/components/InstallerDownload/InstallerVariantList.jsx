@@ -11,7 +11,7 @@ import {
 const InstallerVariantList = ({ installers = [], onSelect }) =>
   installers.map((installer) => {
     const label = getInstallerVariantLabel(getManifestPlatformTag(installer))
-    const compatibility = getDistroCompatibilityHint(installer.distro)
+    const compatibility = getDistroCompatibilityHint(installer.distroShort)
     return (
       <CardStyled.Variant
         key={installer.filename}
@@ -20,7 +20,7 @@ const InstallerVariantList = ({ installers = [], onSelect }) =>
         data-tooltip-delay={500}
       >
         <CardStyled.VariantIcon>
-          <PlatformVariantIcon platform={installer.platform} distro={installer.distro} />
+          <PlatformVariantIcon platform={installer.platform} distro={installer.distroShort} />
         </CardStyled.VariantIcon>
         <CardStyled.VariantText>
           <span className="label">{label}</span>

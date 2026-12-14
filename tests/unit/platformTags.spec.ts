@@ -60,6 +60,10 @@ test('tags are built from manifests', () => {
     'darwin-arm64',
   )
   expect(getManifestPlatformTag({ platform: 'windows' })).toBe('windows')
+  // manifests name the distribution distroShort
+  expect(getManifestPlatformTag({ platform: 'linux', distroShort: 'rocky9', arch: 'x86_64' })).toBe(
+    'linux-rocky9-x86_64',
+  )
   expect(getManifestPlatformTag({ platform: 'linux', platformTag: 'linux-ubuntu22' })).toBe(
     'linux-ubuntu22',
   )
@@ -111,8 +115,8 @@ test('a client installer is picked only when it is unambiguous', () => {
   const winGeneric = { filename: 'win.exe', platform: 'windows' }
   const macArm = { filename: 'mac-arm.dmg', platform: 'darwin', arch: 'arm64' }
   const macIntel = { filename: 'mac-intel.dmg', platform: 'darwin', arch: 'x86_64' }
-  const rocky = { filename: 'rocky.tar', platform: 'linux', distro: 'rocky9' }
-  const ubuntu = { filename: 'ubuntu.tar', platform: 'linux', distro: 'ubuntu22' }
+  const rocky = { filename: 'rocky.tar', platform: 'linux', distroShort: 'rocky9' }
+  const ubuntu = { filename: 'ubuntu.tar', platform: 'linux', distroShort: 'ubuntu22' }
   const installers = [winGeneric, macArm, macIntel, rocky, ubuntu]
 
   expect(findClientInstaller(installers, { platform: 'windows', arch: 'x86_64' })).toBe(winGeneric)
