@@ -66,9 +66,33 @@ const useVideoSeeking = (
     return false
   }
 
+  // latest scrub target that arrived while a seek was still running
+  const pendingScrubTime = useRef<number | null>(null)
+
   const handleScrub = (newFrame: number) => {
-    videoRef.current?.pause()
-    seekToFrame(newFrame)
+    const videoElement = videoRef.current
+    if (!videoElement) return
+    videoElement.pause()
+    const newTime = newFrame / frameRate
+    // every new seek aborts the running one, so dragging would show almost no
+    // frames: let the running seek finish, then go to the newest target
+    if (!videoElement.seeking) {
+      seekToTime(newTime)
+      return
+    }
+    initialPosition.current = newTime
+    if (pendingScrubTime.current === null) {
+      videoElement.addEventListener(
+        'seeked',
+        () => {
+          const target = pendingScrubTime.current
+          pendingScrubTime.current = null
+          if (target !== null && videoRef.current === videoElement) seekToTime(target)
+        },
+        { once: true },
+      )
+    }
+    pendingScrubTime.current = newTime
   }
 
   const handlePause = () => {
