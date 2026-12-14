@@ -308,6 +308,18 @@ export interface SlotMap {
     context: ProjectSearchPickContext
     pieces: { component: Loader<ComponentType<SlotProps<'projectSearch.pick'>>> }
   }
+  /**
+   * A search of one project whose results AYON shows its own way: the mention picker of comments
+   * and descriptions lists them after the entities next to the one being written about. `search`
+   * loads when it is first used and is called, debounced, while the user types. AYON uses the
+   * first contribution; without one the picker lists only the entities next to it.
+   */
+  'projectSearch.query': {
+    version: 1
+    meta: ProjectSearchQueryMeta
+    context: ProjectSearchQueryContext
+    pieces: { search: Loader<ProjectSearchQueryPiece> }
+  }
 }
 
 /** Description fields of the dialog the host opens for a `dialog` piece. */
@@ -932,6 +944,31 @@ export interface ProjectSearchPickContext extends ProjectNameScope {
   onSubmit: (result: ProjectSearchPickResult) => void
 }
 
+/** Description of a `projectSearch.query` contribution. */
+export interface ProjectSearchQueryMeta {
+  /** unique among the addon's contributions to the slot */
+  id: string
+  /** a Power Pack feature: used only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** Context of a `projectSearch.query` search. */
+export interface ProjectSearchQueryContext extends ProjectNameScope {
+  /** the text the user typed, at least 2 characters */
+  text: string
+  /** the types to search, never empty */
+  entityTypes: ProjectSearchPickEntityType[]
+  /** results of each type at most */
+  limit: number
+  /** aborted once the text changes before the results come */
+  signal: AbortSignal
+}
+
+/** What a `search` piece exports as default: the best matches first. */
+export type ProjectSearchQueryPiece = (
+  context: SlotContext<'projectSearch.query'>,
+) => Promise<ProjectSearchPickResult[]>
+
 /** Description of an `addonSettings.section` contribution. */
 export interface AddonSettingsSectionMeta {
   /** unique among the addon's sections */
@@ -1397,6 +1434,15 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     version: 1,
     required: [],
     pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'projectSearch.query': {
+    version: 1,
+    required: [],
+    pieces: ['search'],
     check: (item) =>
       item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
         ? 'powerFeature must be true or false'

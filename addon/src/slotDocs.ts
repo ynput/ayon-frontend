@@ -15,6 +15,7 @@ export interface SlotDoc {
     | 'first click (component: with the page)'
     | 'key press'
     | 'at startup'
+    | 'first used'
 }
 
 export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
@@ -138,5 +139,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where:
       "the entity picker's search bar, and its results in place of the picker's columns while there is a query",
     loads: 'first shown',
+  },
+  'projectSearch.query': {
+    helper: 'projectSearchQuery',
+    where:
+      'the mention picker of comments and descriptions: its results after the entities next to the one being written about',
+    loads: 'first used',
   },
 }

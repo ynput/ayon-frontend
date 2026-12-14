@@ -1704,3 +1704,33 @@ projectSearchPick({
   component: () => import('./Component'),
 })
 ```
+
+### `projectSearch.query`: `projectSearchQuery`
+
+A search of one project whose results AYON shows its own way: the mention picker of comments and descriptions lists them after the entities next to the one being written about. `search` loads when it is first used and is called, debounced, while the user types. AYON uses the first contribution; without one the picker lists only the entities next to it. Loads: first used.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: used only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'projectSearch.query'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `text` (required) | `string` | the text the user typed, at least 2 characters |
+| `entityTypes` (required) | `ProjectSearchPickEntityType[]` | the types to search, never empty |
+| `limit` (required) | `number` | results of each type at most |
+| `signal` (required) | `AbortSignal` | aborted once the text changes before the results come |
+| `projectName` (required) | `string` |  |
+
+Pieces: `search`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectSearchQuery({
+  id: 'example',
+  search: () => import('./Search'),
+})
+```

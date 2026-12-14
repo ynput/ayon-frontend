@@ -13,6 +13,8 @@ export const exampleInline = () =>
 export const exampleRun = () => import('./exampleRun')
 // a service has no UI: its example renders nothing
 const exampleService = () => Promise.resolve({ default: () => null })
+// a search that finds nothing
+const exampleSearch = () => Promise.resolve({ default: async () => [] })
 
 const icon = 'extension'
 
@@ -41,6 +43,7 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
   'projectSearch.pick': { component: exampleInline },
+  'projectSearch.query': { search: exampleSearch },
 }
 
 /** What a slot's example is filled in from: the parts of its definition or declaration it needs. */
