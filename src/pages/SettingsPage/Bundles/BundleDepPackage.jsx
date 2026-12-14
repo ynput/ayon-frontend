@@ -38,11 +38,21 @@ const StyledRow = styled.div`
       text-overflow: ellipsis;
     }
 
+    .installer,
+    .note {
+      font-size: 12px;
+      color: var(--md-sys-color-outline);
+    }
+
     .package {
       font-size: 12px;
       color: var(--md-sys-color-on-surface-variant);
 
       &.empty {
+        color: var(--md-sys-color-outline);
+      }
+
+      .source {
         color: var(--md-sys-color-outline);
       }
     }
@@ -59,10 +69,25 @@ const StyledRow = styled.div`
   }
 `
 
-// dependency package of one platform variant (platform tag) of the bundle
-// warning: why the row needs attention (e.g. the launcher has no installer for the platform)
-const BundleDepPackage = ({ children, tag, warning, onEdit, onRemove }) => {
+// One bundle key (platform tag) with its dependency package.
+// installer: filename of the launcher installer of the variant (launcher rows)
+// packageName: package the variant uses, packageSource: label of the key it comes from,
+//   when it is not the row's own key (fallback)
+// note: extra line (e.g. which launchers use the key), noteTooltip: its full version
+// warning: why the row needs attention
+const BundleDepPackage = ({
+  tag,
+  installer,
+  packageName,
+  packageSource,
+  note,
+  noteTooltip,
+  warning,
+  onEdit,
+  onRemove,
+}) => {
   const parts = parsePlatformTag(tag)
+  const hasOwnPackage = !!packageName && !packageSource
   return (
     <StyledRow>
       <span className="platform-icon" data-tooltip={getPlatformTagLabel(tag)}>
@@ -70,19 +95,39 @@ const BundleDepPackage = ({ children, tag, warning, onEdit, onRemove }) => {
       </span>
       <span className="text">
         <span data-tooltip={getPlatformTagLabel(tag)}>{getInstallerVariantLabel(tag)}</span>
+        {installer && (
+          <span className="installer" data-tooltip={installer}>
+            {installer}
+          </span>
+        )}
         <span
-          className={children ? 'package' : 'package empty'}
-          data-tooltip={children || undefined}
+          className={packageName ? 'package' : 'package empty'}
+          data-tooltip={
+            packageSource ? `${packageName} (from ${packageSource})` : packageName || undefined
+          }
         >
-          {children || 'None'}
+          {/* the source first, long package names are cut */}
+          {packageSource && <span className="source">From {packageSource}: </span>}
+          {packageName || 'No dependency package'}
         </span>
+        {note && (
+          <span className="note" data-tooltip={noteTooltip || note}>
+            {note}
+          </span>
+        )}
       </span>
       {warning && <Icon icon="warning" className="warning" data-tooltip={warning} />}
       <Button
-        icon={children ? 'edit' : 'add'}
+        icon={hasOwnPackage ? 'edit' : 'add'}
         variant="text"
         onClick={onEdit}
-        data-tooltip={children ? 'Edit dependency package' : 'Add dependency package'}
+        data-tooltip={
+          hasOwnPackage
+            ? 'Edit dependency package'
+            : packageSource
+            ? 'Set a dependency package for this variant'
+            : 'Add dependency package'
+        }
       />
       {onRemove && (
         <Button

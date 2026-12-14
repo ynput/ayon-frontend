@@ -227,6 +227,33 @@ export const isPlatformTagCompatible = (packageTag: string, keyTag: string): boo
 export const isManifestCompatibleWithKey = (manifest: PlatformManifest, keyTag: string): boolean =>
   isPlatformTagCompatible(getManifestPlatformTag(manifest), keyTag)
 
+// Bundle keys a launcher looks up, most specific first (same order as the launcher):
+// linux-rocky9-x86_64 -> linux-rocky9 -> linux-x86_64 -> linux. Never another distro or arch.
+export const getPlatformTagFallbacks = (tag: string): string[] => {
+  const parts = parsePlatformTag(tag)
+  if (!parts) return []
+  const { platform, distro, arch } = parts
+  const tags = [
+    buildPlatformTag({ platform, distro, arch }),
+    buildPlatformTag({ platform, distro }),
+    buildPlatformTag({ platform, arch }),
+    platform,
+  ]
+  return Array.from(new Set(tags))
+}
+
+// The bundle key (and its package) a launcher with `tag` uses, null when none is set
+export const resolveBundleDependencyPackage = (
+  tag: string,
+  dependencyPackages: Record<string, string | null | undefined>,
+): { key: string; packageName: string } | null => {
+  for (const key of getPlatformTagFallbacks(tag)) {
+    const packageName = dependencyPackages[key]
+    if (packageName) return { key, packageName }
+  }
+  return null
+}
+
 //
 // Client (browser) detection
 //

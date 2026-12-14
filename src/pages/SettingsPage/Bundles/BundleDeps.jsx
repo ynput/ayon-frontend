@@ -8,13 +8,23 @@ import { useListDependencyPackagesQuery } from '@queries/dependencyPackages/getD
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
 import BundleDepsPicker from './BundleDepsPicker'
 import {
+  comparePlatformTags,
+  getInstallerVariantLabel,
   getManifestPlatformTag,
+  getPlatformTagLabel,
   isGenericPlatformTag,
+  resolveBundleDependencyPackage,
   sortPlatformTags,
 } from '@helpers/platformTags'
 import styled from 'styled-components'
 
 const Message = styled.span`
+  color: var(--md-sys-color-outline);
+`
+
+const GroupTitle = styled.span`
+  margin-top: var(--base-gap-large);
+  font-size: 12px;
   color: var(--md-sys-color-outline);
 `
 
@@ -71,28 +81,74 @@ const BundleDeps = ({ bundle, onChange }) => {
 
   const installerVersion = bundle?.installerVersion
 
-  // a row for each platform variant (platform, distribution, architecture) the bundle's
-  // launcher version has an installer for; the launcher looks up exactly that tag first
-  const launcherTags = useMemo(
-    () =>
-      sortPlatformTags(
-        installers
-          .filter((installer) => installerVersion && installer.version === installerVersion)
-          .map((installer) => getManifestPlatformTag(installer)),
-      ),
-    [installers, installerVersion],
+  const dependencyPackages = useMemo(
+    () => bundle?.dependencyPackages || {},
+    [bundle?.dependencyPackages],
   )
 
-  // packages already set for tags without a launcher stay visible, so they can be removed
-  const platforms = useMemo(() => {
-    const setTags = Object.entries(bundle?.dependencyPackages || {})
-      .filter(([tag, packageName]) => packageName && !launcherTags.includes(tag))
-      .map(([tag]) => tag)
-    return sortPlatformTags([...launcherTags, ...setTags]).map((tag) => ({
-      id: tag,
-      hasLauncher: launcherTags.includes(tag),
-    }))
-  }, [launcherTags, bundle?.dependencyPackages])
+  // a row for each installer (platform, distribution, architecture) of the bundle's launcher
+  // version with the package it gets: its own key, or the first fallback key with a package
+  const launcherRows = useMemo(() => {
+    const rows = new Map()
+    for (const installer of installers) {
+      if (!installerVersion || installer.version !== installerVersion) continue
+      const tag = getManifestPlatformTag(installer)
+      if (!rows.has(tag)) rows.set(tag, { tag, installer: installer.filename })
+    }
+    return [...rows.values()]
+      .sort((a, b) => comparePlatformTags(a.tag, b.tag))
+      .map((row) => ({
+        ...row,
+        resolved: resolveBundleDependencyPackage(row.tag, dependencyPackages),
+      }))
+  }, [installers, installerVersion, dependencyPackages])
+
+  // keys with a package that are not a launcher's own key: fallback keys used by some
+  // launchers (plain platform keys are also read by older launchers) and unused keys
+  const otherRows = useMemo(() => {
+    const launcherTags = launcherRows.map((row) => row.tag)
+    const launcherPlatforms = launcherTags.map((tag) => tag.split('-')[0])
+    const rows = []
+    for (const tag of sortPlatformTags(Object.keys(dependencyPackages))) {
+      if (!dependencyPackages[tag] || launcherTags.includes(tag)) continue
+      const usedBy = launcherRows
+        .filter((row) => row.resolved?.key === tag)
+        .map((row) => getInstallerVariantLabel(row.tag))
+      const forOlderLaunchers = isGenericPlatformTag(tag) && launcherPlatforms.includes(tag)
+      // the panel is narrow: count in the row, names in the tooltip
+      const users =
+        usedBy.length === 1 ? [usedBy[0]] : usedBy.length ? [`${usedBy.length} variants`] : []
+      if (forOlderLaunchers) users.push('older launchers')
+      const allUsers = [...usedBy, ...(forOlderLaunchers ? ['older launchers'] : [])]
+      rows.push({
+        tag,
+        packageName: dependencyPackages[tag],
+        note: users.length ? `For ${users.join(', ')}` : '',
+        noteTooltip: allUsers.length ? `Used by ${allUsers.join(', ')}` : '',
+        isUsed: usedBy.length > 0 || forOlderLaunchers,
+      })
+    }
+    return rows
+  }, [launcherRows, dependencyPackages])
+
+  const fallbackRows = otherRows.filter((row) => row.isUsed)
+  const unusedRows = otherRows.filter((row) => !row.isUsed)
+
+  const editPackage = (tag) =>
+    setUpdatePackageForm({ platform: tag, file: dependencyPackages[tag] || null })
+
+  const renderKeyRow = (row, warning) => (
+    <BundleDepPackage
+      key={row.tag}
+      tag={row.tag}
+      packageName={row.packageName}
+      note={row.note}
+      noteTooltip={row.noteTooltip}
+      warning={warning}
+      onEdit={() => editPackage(row.tag)}
+      onRemove={() => setBundleDepPackage(row.tag, null)}
+    />
+  )
 
   return (
     <>
@@ -116,39 +172,44 @@ const BundleDeps = ({ bundle, onChange }) => {
       <BorderedSection title="Dependency packages" autoHeight showHeader withPadding>
         {bundle && (
           <FormLayout>
-            {!launcherTags.length && (
+            {!launcherRows.length && (
               <Message>
                 {installerVersion
                   ? `No installers of launcher ${installerVersion} found.`
                   : 'Select a launcher version to set its dependency packages.'}
               </Message>
             )}
-            {platforms.map((platform) => (
-              <BundleDepPackage
-                key={platform.id}
-                tag={platform.id}
-                warning={
-                  platform.hasLauncher
-                    ? undefined
-                    : installerVersion
-                    ? `Launcher ${installerVersion} has no installer for this platform`
-                    : 'No launcher version selected'
-                }
-                onEdit={() =>
-                  setUpdatePackageForm({
-                    platform: platform.id,
-                    file: bundle?.dependencyPackages?.[platform.id] || null,
-                  })
-                }
-                onRemove={
-                  bundle?.dependencyPackages?.[platform.id]
-                    ? () => setBundleDepPackage(platform.id, null)
-                    : undefined
-                }
-              >
-                {bundle?.dependencyPackages?.[platform.id]}
-              </BundleDepPackage>
-            ))}
+            {launcherRows.map(({ tag, installer, resolved }) => {
+              const isOwn = resolved?.key === tag
+              return (
+                <BundleDepPackage
+                  key={tag}
+                  tag={tag}
+                  installer={installer}
+                  packageName={resolved?.packageName}
+                  packageSource={resolved && !isOwn ? getPlatformTagLabel(resolved.key) : null}
+                  onEdit={() => editPackage(tag)}
+                  onRemove={isOwn ? () => setBundleDepPackage(tag, null) : undefined}
+                />
+              )
+            })}
+            {!!fallbackRows.length && <GroupTitle>Fallback keys</GroupTitle>}
+            {fallbackRows.map((row) => renderKeyRow(row))}
+            {!!unusedRows.length && (
+              <GroupTitle>
+                {installerVersion
+                  ? `Not used by launcher ${installerVersion}`
+                  : 'Not used by any launcher'}
+              </GroupTitle>
+            )}
+            {unusedRows.map((row) =>
+              renderKeyRow(
+                row,
+                installerVersion
+                  ? `No installer of launcher ${installerVersion} uses this key`
+                  : 'No launcher version selected',
+              ),
+            )}
           </FormLayout>
         )}
       </BorderedSection>

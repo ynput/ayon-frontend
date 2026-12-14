@@ -5,10 +5,12 @@ import {
   getDistroCompatibilityHint,
   getInstallerVariantLabel,
   getManifestPlatformTag,
+  getPlatformTagFallbacks,
   getPlatformTagLabel,
   isPlatformTagCompatible,
   parsePlatformTag,
   pickGenericManifest,
+  resolveBundleDependencyPackage,
   sortPlatformTags,
 } from '../../src/helpers/platformTags'
 
@@ -142,4 +144,27 @@ test('the generic fallback package prefers x86_64 and no distro', () => {
   expect(pickGenericManifest([arm, intel])).toBe(intel)
   expect(pickGenericManifest([arm])).toBe(arm)
   expect(pickGenericManifest([])).toBeNull()
+})
+
+test('launchers look up bundle keys from the most specific one', () => {
+  expect(getPlatformTagFallbacks('linux-rocky9-x86_64')).toEqual([
+    'linux-rocky9-x86_64',
+    'linux-rocky9',
+    'linux-x86_64',
+    'linux',
+  ])
+  expect(getPlatformTagFallbacks('darwin-arm64')).toEqual(['darwin-arm64', 'darwin'])
+  expect(getPlatformTagFallbacks('windows')).toEqual(['windows'])
+  expect(getPlatformTagFallbacks('invalid')).toEqual([])
+
+  const deps = { linux: 'generic.zip', 'linux-rocky9': 'rocky.zip', darwin: null }
+  expect(resolveBundleDependencyPackage('linux-rocky9-x86_64', deps)).toEqual({
+    key: 'linux-rocky9',
+    packageName: 'rocky.zip',
+  })
+  expect(resolveBundleDependencyPackage('linux-ubuntu22-x86_64', deps)).toEqual({
+    key: 'linux',
+    packageName: 'generic.zip',
+  })
+  expect(resolveBundleDependencyPackage('darwin-arm64', deps)).toBeNull()
 })
