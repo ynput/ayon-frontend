@@ -91,3 +91,31 @@ export const withoutPowerLicense = async (page: Page) => {
     })
   })
 }
+
+/**
+ * The Power Pack version the signed-in user's page loads: the developer bundle's for a user in
+ * developer mode, else the production one
+ */
+export const pagePowerPackVersion = async (api: AyonApi) => {
+  const me = await api.get('/api/users/me')
+  const variant = me.attrib?.developerMode ? 'developer' : 'production'
+  const modules: { addonName: string; addonVersion: string }[] = await api.get(
+    '/api/frontendModules',
+    { variant },
+  )
+  return { variant, version: modules.find((m) => m.addonName === 'powerpack')?.addonVersion }
+}
+
+/**
+ * Why the signed-in user's page gets no Power Pack project search (mentions), or undefined when it
+ * does: it needs a Power Pack license and Power Pack 1.9.2 or newer in the bundle the page loads.
+ */
+export const powerSearchUnavailable = async (api: AyonApi): Promise<string | undefined> => {
+  const reason = await addonUnavailable(api, 'powerpack', { license: true })
+  if (reason) return reason
+  const { variant, version } = await pagePowerPackVersion(api)
+  if (!version) return `needs Power Pack in the ${variant} bundle`
+  if (isOlder(version, '1.9.2'))
+    return `needs Power Pack 1.9.2 or newer for the project search (the ${variant} bundle has ${version})`
+  return undefined
+}

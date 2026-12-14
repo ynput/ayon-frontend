@@ -174,7 +174,7 @@ export class DetailsPanel {
   async addCommentMentioning(text: string, fullName: string) {
     await this.root.getByText(/^(Leave a comment|Comment, or type)/).click()
     await expect(this.commentEditor).toBeVisible()
-    // the mention search stops at whitespace, so type the first name and pick from the list
+    // type the first name and pick the user from the list
     await this.commentEditor.pressSequentially(`${text} @${fullName.split(' ')[0]}`)
     await this.root.getByText(fullName, { exact: true }).click()
     await this.root.getByRole('button', { name: 'Comment', exact: true }).click()
@@ -391,14 +391,49 @@ export class DetailsPanel {
     return this.fileCard(this.comment(commentText), fileName)
   }
 
-  async mention(trigger: '@' | '@@' | '@@@', search: string, label: string, editor?: Locator) {
-    await (editor ?? this.commentEditor).pressSequentially(`${trigger}${search}`)
-    // options read "<icon> <context> - <label> [<age>]", e.g. "image renderMain - v001 Just now"
-    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    await this.page
+  // FLAG: the mention picker is a popover without a role or name, found by its `mention-menu` class
+  get mentionPicker() {
+    return this.page.locator('.mention-menu')
+  }
+
+  get mentionOptions() {
+    return this.mentionPicker.getByRole('option')
+  }
+
+  /**
+   * A picker option by its text. Options read "<icon> <context> - <label> [<age>] <type>",
+   * e.g. "photo_library renderMain - v001 Just now Version" or "layers sh010 - comp Task"; project
+   * search results show the folder's path as context ("sq020/sh030 - fxsim")
+   */
+  mentionOption(text: string) {
+    const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return this.mentionPicker.getByRole('option', { name: new RegExp(`(^|[ /])${escaped}( |$)`) })
+  }
+
+  /** The type each option shows on its right ("Task", "Folder", "Version", "User", ...), in order */
+  async mentionOptionTypes() {
+    return (await this.mentionOptionNames()).map((name) => name.split(' ').pop())
+  }
+
+  /** The accessible names of the picker's options, in order */
+  async mentionOptionNames() {
+    if (!(await this.mentionOptions.count())) return []
+    const snapshot = await this.mentionPicker
       .getByRole('listbox')
-      .getByRole('option', { name: new RegExp(`(^| )${escaped}( |$)`) })
-      .click()
+      .ariaSnapshot({ timeout: 2000 })
+      .catch(() => '')
+    return [...snapshot.matchAll(/- option "(.*?)"(?: \[selected\])?:?$/gm)].map((m) => m[1])
+  }
+
+  /** Filter the open picker to one type with the chips in its header */
+  async filterMentions(type: 'users' | 'teams' | 'tasks' | 'folders' | 'versions') {
+    await this.mentionPicker.getByRole('button', { name: `Filter ${type}` }).click()
+  }
+
+  /** Type `@<search>` and pick the option with this text, e.g. "sh010 - comp" */
+  async mention(search: string, option: string, editor?: Locator) {
+    await (editor ?? this.commentEditor).pressSequentially(`@${search}`)
+    await this.mentionOption(option).click()
   }
 
   // FLAG: references are spans without a role; they are found by their `reference` class
