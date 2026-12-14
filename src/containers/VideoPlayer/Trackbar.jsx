@@ -77,6 +77,7 @@ const Trackbar = ({
   frameCount,
   currentFrame,
   onScrub,
+  onScrubbingChange,
   markIn,
   markOut,
   bufferedRanges,
@@ -87,6 +88,13 @@ const Trackbar = ({
 }) => {
   const canvasRef = useRef(null)
   const [isDragging, setIsDragging] = useState(false)
+  // while dragging, the handle follows the mouse: the video shows the frame a moment later
+  const [dragFrame, setDragFrame] = useState(null)
+  const shownFrame = isDragging && dragFrame !== null ? dragFrame : currentFrame
+
+  useEffect(() => {
+    onScrubbingChange?.(isDragging)
+  }, [isDragging, onScrubbingChange])
 
   const height = 32
   const primaryColor = '#8fceff'
@@ -159,7 +167,7 @@ const Trackbar = ({
     //
 
     let progressX = 0
-    progressX = currentFrame >= frameCount ? width : (currentFrame / frameCount) * width
+    progressX = shownFrame >= frameCount ? width : (shownFrame / frameCount) * width
 
     // Current frame handle
     ctx.fillStyle = primaryContainer
@@ -180,7 +188,7 @@ const Trackbar = ({
     }
 
     // draw blue dot if current frame is highlighted
-    if (highlighted && highlighted.includes(currentFrame + 1)) {
+    if (highlighted && highlighted.includes(shownFrame + 1)) {
       highlightFrame(ctx, {
         color: primaryColor,
         progressX,
@@ -192,7 +200,7 @@ const Trackbar = ({
     drawFrameNumber(ctx, {
       color: onPrimaryContainer,
       bg: primaryContainer,
-      currentFrame,
+      currentFrame: shownFrame,
       progressX,
       handleWidth,
     })
@@ -226,7 +234,7 @@ const Trackbar = ({
     // ctx.moveTo(markInX, height - 1)
     // ctx.lineTo(markOutX, height - 1)
     // ctx.stroke()
-  }, [currentFrame, frameCount, markIn, markOut, isPlaying, highlighted, linkedFrames, bufferedRanges, primaryColor, primaryContainer, onPrimaryContainer, containerLow, containerLowest, linkedColor])
+  }, [shownFrame, frameCount, markIn, markOut, isPlaying, highlighted, linkedFrames, bufferedRanges, primaryColor, primaryContainer, onPrimaryContainer, containerLow, containerLowest, linkedColor])
 
   // Events
 
@@ -244,6 +252,7 @@ const Trackbar = ({
     let newTime = (x / rect.width) * frameCount
     if (newTime < 0) newTime = 0
     if (newTime >= frameCount) newTime = frameCount - 1
+    setDragFrame(Math.floor(newTime))
     onScrub(newTime)
   }
 

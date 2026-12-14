@@ -139,6 +139,18 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
 
   useGoToFrame({ setCurrentTime, frameRate, duration, videoElement: videoRef.current })
 
+  // The annotations editor redraws its layers at full video size whenever the page changes, which
+  // blocks the main thread on large videos. While the timeline is dragged the annotations are
+  // hidden, so they keep the page the drag started on and catch up when it ends.
+  const [isScrubbing, setIsScrubbing] = useState(false)
+  const annotationPage = useRef({ pageNumber: currentFrame, atMediaTime: 0 })
+  if (!isScrubbing) {
+    annotationPage.current = {
+      pageNumber: currentFrame,
+      atMediaTime: videoRef.current?.currentTime || 0,
+    }
+  }
+
   const { annotations } = useAnnotations()
 
   // let comments link to the current frame, and jump to a comment's frame
@@ -249,11 +261,11 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
       <AnnotationsEditorProvider
         backgroundRef={videoRef}
         containerDimensions={actualVideoDimensions}
-        pageNumber={currentFrame}
+        pageNumber={annotationPage.current.pageNumber}
         id={reviewableId}
         src={src}
         mediaType="video"
-        atMediaTime={videoRef.current?.currentTime || 0}
+        atMediaTime={annotationPage.current.atMediaTime}
       >
         <div
           className={clsx('video-row video-container', { 'no-content': loadError })}
@@ -289,7 +301,9 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
               videoRef={videoRef}
             />
             {AnnotationsCanvas && isLoadedAnnotations && (
-              <AnnotationsContainer style={{ visibility: isPlaying ? 'hidden' : 'visible' }}>
+              <AnnotationsContainer
+                style={{ visibility: isPlaying || isScrubbing ? 'hidden' : 'visible' }}
+              >
                 {actualVideoDimensions && (
                   <AnnotationsCanvas
                     width={actualVideoDimensions.width}
@@ -309,6 +323,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
           frameCount={frameCount}
           frameRate={frameRate}
           onScrub={handleScrub}
+          onScrubbingChange={setIsScrubbing}
           bufferedRanges={bufferedRanges}
           isPlaying={isPlaying}
           highlighted={annotatedFrames}
