@@ -45,6 +45,8 @@ export type FeedProps = {
   versionReview?: boolean
   // keep drafts of new comments in local storage
   saveCommentDrafts?: boolean
+  /** no box to write a comment, for a feed that is only looked at */
+  noCommentInput?: boolean
 }
 
 export const Feed = ({
@@ -56,6 +58,7 @@ export const Feed = ({
   isSlideOut,
   versionReview = false,
   saveCommentDrafts = true,
+  noCommentInput = false,
 }: FeedProps) => {
   const {
     projectName,
@@ -118,7 +121,8 @@ export const Feed = ({
     !projectPermissions?.activities?.activities?.includes('comment')
 
   // hide comment input for specific filters or when restricted by permissions
-  const hideCommentInput = isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
+  const hideCommentInput =
+    noCommentInput || isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
 
   const activitiesWithMergedAnnotations = useMemo(
     () => mergeAnnotationAttachments(activitiesData),
