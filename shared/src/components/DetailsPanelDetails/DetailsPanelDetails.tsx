@@ -147,9 +147,9 @@ export const DetailsPanelDetails = ({
   const mentionsContext = useMemo(
     () =>
       projectName && entityId
-        ? { projectName, entityType, entityId, productTypes, taskTypes, folderTypes }
+        ? { projectName, entityType, entityId, productTypes, taskTypes }
         : undefined,
-    [projectName, entityType, entityId, productTypes, taskTypes, folderTypes],
+    [projectName, entityType, entityId, productTypes, taskTypes],
   )
 
   const handleMentionClick = ({ type, id }: { type: string; id: string }) => {
