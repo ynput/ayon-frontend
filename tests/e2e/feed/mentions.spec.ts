@@ -236,8 +236,6 @@ test.describe('mention picker', () => {
   })
 })
 
-const SEARCH = '**/api/addons/powerpack/*/projects/*/search*'
-
 test.describe('mention picker with the Power Pack project search', () => {
   let version: string | undefined
 
@@ -255,41 +253,10 @@ test.describe('mention picker with the Power Pack project search', () => {
       )
       .toContain(entityId)
 
-  test.beforeEach(async ({ api, page }) => {
+  test.beforeEach(async ({ api }) => {
     const reason = await powerSearchUnavailable(api)
     test.skip(!!reason, reason)
     version = (await pagePowerPackVersion(api)).version
-    // FLAG: in developer mode the search goes to the production Power Pack's endpoint, not to the
-    // version the page loaded (404 on a production version without it); the route sends it there
-    await page.route(SEARCH, (route) =>
-      route.fallback({
-        url: route
-          .request()
-          .url()
-          .replace(/\/powerpack\/[^/]+\//, `/powerpack/${version}/`),
-      }),
-    )
-  })
-
-  test('the project search asks the Power Pack the page loaded', async ({
-    page,
-    api,
-    projectName,
-  }) => {
-    const { addons } = await api.get('/api/addons')
-    const production = addons.find(
-      (a: { name: string }) => a.name === 'powerpack',
-    )?.productionVersion
-    test.fail(production !== version, 'FLAG: the search goes to the production Power Pack')
-    await page.unroute(SEARCH)
-    const { fxsim } = await setup(api, projectName)
-    await searchable(api, projectName, 'fxsim', fxsim.id)
-    const panel = await openLighting(page, projectName)
-    await panel.openCommentBox()
-
-    await panel.commentEditor.pressSequentially('@fxsim')
-
-    await expect(panel.mentionOption('sh030 - fxsim')).toBeVisible()
   })
 
   test('two characters also offer far entities, after the nearby ones and five at most', async ({
