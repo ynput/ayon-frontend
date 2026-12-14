@@ -397,7 +397,10 @@ const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
   if (!gridData.length && !groupBy) {
     return (
       <GridContainer>
-        <EmptyPlaceholder message="No versions or products found" />
+        <EmptyPlaceholder
+          style={{ left: '50%', transform: 'translate(-50%, -50%)' }}
+          message="No versions or products found"
+        />
       </GridContainer>
     )
   }
