@@ -64,7 +64,8 @@ export interface MentionSource {
   getOptions: (query: MentionQuery) => MentionItem[]
   // search beyond the given options (e.g. the whole project), called debounced while typing,
   // the results are listed after the matching options
-  search?: (query: MentionQuery) => Promise<MentionItem[]>
+  // `signal` aborts once the text changes, the picker closes or the editor unmounts
+  search?: (query: MentionQuery, signal: AbortSignal) => Promise<MentionItem[]>
   // show a message instead of options (e.g. version mentions disabled for folders)
   getError?: (trigger: MentionTrigger) => string | null | undefined
   // limit of options shown at once

@@ -57,10 +57,9 @@ const MIN_SEARCH_SLOTS = 2
 
 const getItemKey = (item: MentionItem) => `${item.type}:${item.id}`
 
-// `@`, `@@` or `@@@` at the start of a word followed by the search (no whitespace or more @)
-const MENTION_REGEX = /(^|[\s([{"'])(@{1,3})([^\s@]{0,75})$/
-// the same, words separated by single spaces, for a project search: `@sh010 render v3`
-const MENTION_WORDS_REGEX = /(^|[\s([{"'])(@{1,3})((?:[^\s@]+(?: [^\s@]+)* ?)?)$/
+// `@`, `@@` or `@@@` at the start of a word followed by the search, words separated by single
+// spaces: `@john smith`, `@sh010 render v3`
+const MENTION_REGEX = /(^|[\s([{"'])(@{1,3})((?:[^\s@]+(?: [^\s@]+)* ?)?)$/
 const MAX_QUERY_LENGTH = 75
 
 class MentionMenuOption extends MenuOption {
@@ -90,13 +89,11 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   const triggers = source.triggers ?? ALL_TRIGGERS
   const limit = source.limit ?? (placement === 'top' ? 8 : 5)
 
-  // a project search narrows by several words, e.g. the folder, product and version
-  const allowSpaces = !!source.search
   const triggerFn = useCallback(
     (text: string): MenuTextMatch | null => {
       // no mentions while writing code
       if ($isSelectionInCode()) return null
-      const match = (allowSpaces ? MENTION_WORDS_REGEX : MENTION_REGEX).exec(text)
+      const match = MENTION_REGEX.exec(text)
       if (!match || match[3].length > MAX_QUERY_LENGTH) return null
       const typed = match[2] as MentionTrigger
       if (!triggers.includes(typed)) return null
@@ -107,7 +104,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
         replaceableString: match[2] + match[3],
       }
     },
-    [triggers.join(), allowSpaces],
+    [triggers.join()],
   )
 
   const handleQueryChange = useCallback((matchingString: string | null) => {
@@ -130,20 +127,25 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   const searchText = query?.trim().toLowerCase() ?? ''
   const searchScope = `${trigger}|${filter ?? ''}`
   const [searchResult, setSearchResult] = useState<{
+    // the search it came from: another project's search has its own results
+    search: NonNullable<MentionSource['search']>
     key: string
     scope: string
     text: string
     items: MentionItem[]
     error?: string
   } | null>(null)
-  // every word has to match, so a longer search finds nothing once a shorter one found nothing
-  // (e.g. a sentence typed after an unpicked `@name`)
+  const lastResult = searchResult?.search === search ? searchResult : null
+  // every word has to match, so more words find nothing once fewer found nothing (e.g. a
+  // sentence typed after an unpicked `@name`). Only whole words: `v1` and `v12` are different
+  // versions, and commas search alternatives.
   const isNarrowingEmpty =
-    !!searchResult &&
-    !searchResult.error &&
-    !searchResult.items.length &&
-    searchResult.scope === searchScope &&
-    searchText.startsWith(searchResult.text)
+    !!lastResult &&
+    !lastResult.error &&
+    !lastResult.items.length &&
+    lastResult.scope === searchScope &&
+    searchText.startsWith(`${lastResult.text} `) &&
+    !searchText.includes(',')
   const searchKey =
     search && !error && !isNarrowingEmpty && searchText.length >= MIN_SEARCH_LENGTH
       ? `${searchScope}|${searchText}`
@@ -151,31 +153,38 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
 
   useEffect(() => {
     if (!search || !searchKey) return
-    let cancelled = false
+    // aborted when the text changes, the picker closes or the editor unmounts
+    const controller = new AbortController()
     const timer = setTimeout(() => {
-      search({ trigger, search: searchText, filter })
+      search({ trigger, search: searchText, filter }, controller.signal)
         .then(
           (items) => ({ items }),
           (err) => ({ items: [], error: getRequestErrorString(err) || 'Search failed' }),
         )
         .then(
           (result) =>
-            !cancelled &&
-            setSearchResult({ key: searchKey, scope: searchScope, text: searchText, ...result }),
+            !controller.signal.aborted &&
+            setSearchResult({
+              search,
+              key: searchKey,
+              scope: searchScope,
+              text: searchText,
+              ...result,
+            }),
         )
     }, SEARCH_DEBOUNCE_MS)
     return () => {
-      cancelled = true
+      controller.abort()
       clearTimeout(timer)
     }
   }, [search, searchKey, searchScope, trigger, searchText, filter])
 
   const searchItems = isNarrowingEmpty
     ? []
-    : searchResult?.key === searchKey
-    ? searchResult.items
+    : lastResult?.key === searchKey
+    ? lastResult.items
     : null
-  const searchError = searchResult?.key === searchKey ? searchResult.error : undefined
+  const searchError = lastResult?.key === searchKey ? lastResult.error : undefined
   const isSearching = !!searchKey && !searchItems
 
   const options = useMemo(() => {
@@ -191,6 +200,16 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
     const items = [...given.slice(0, givenSlots), ...found].slice(0, limit)
     return items.map((item, i) => new MentionMenuOption(item, i))
   }, [query, searchText, trigger, filter, source, limit, error, searchItems])
+
+  // nothing matches the search, the menu gets out of the way. A filter keeps the menu, it is the
+  // only way to turn the filter off again, until a space shows the mention is done.
+  const isHidden =
+    !options.length &&
+    !error &&
+    !searchError &&
+    !isSearching &&
+    !!query &&
+    (!filter || query.includes(' '))
 
   const onSelectOption = useCallback(
     (option: MentionMenuOption, nodeToReplace: TextNode | null, closeMenu: () => void) => {
@@ -229,13 +248,14 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
               typeof payload === 'string' ? { trigger: payload } : payload
             const selection = $getSelection()
             if (!$isRangeSelection(selection)) return false
-            // replace an open query so buttons can switch between mention types
-            if (query !== null && selection.isCollapsed()) {
+            // replace an open query so buttons can switch between mention types. A hidden one is
+            // text that only looked like a mention (`@nobody please review`): it stays.
+            if (query !== null && !isHidden && selection.isCollapsed()) {
               const anchor = selection.anchor
               const node = anchor.getNode()
               if ($isTextNode(node)) {
                 const text = node.getTextContent().slice(0, anchor.offset)
-                const match = (allowSpaces ? MENTION_WORDS_REGEX : MENTION_REGEX).exec(text)
+                const match = MENTION_REGEX.exec(text)
                 if (match) {
                   const start = match.index + match[1].length
                   node.spliceText(start, anchor.offset - start, '', true)
@@ -257,7 +277,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
           COMMAND_PRIORITY_EDITOR,
         ),
       ),
-    [editor, query, allowSpaces],
+    [editor, query, isHidden],
   )
 
   return (
@@ -277,17 +297,7 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
         // no query: the trigger is gone. Typing fast can leave Lexical's menu open (its close
         // reads a stale state), but the query is already cleared.
         if (!anchor || query === null) return null
-        // nothing matches the search, get out of the way. A filter keeps the menu, it is the
-        // only way to turn the filter off again, until a space shows the mention is done.
-        if (
-          !options.length &&
-          !error &&
-          !searchError &&
-          !isSearching &&
-          query &&
-          (!filter || query.includes(' '))
-        )
-          return null
+        if (isHidden) return null
 
         return (
           <SuggestionMenu

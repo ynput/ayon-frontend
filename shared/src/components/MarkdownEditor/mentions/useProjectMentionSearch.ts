@@ -1,4 +1,4 @@
-import { useCallback, useContext, useRef } from 'react'
+import { useCallback, useContext } from 'react'
 import { matchSorter, rankings } from 'match-sorter'
 import {
   useContributions,
@@ -15,6 +15,8 @@ import type { MentionItem, MentionQuery, MentionSource } from '../types'
 
 // search results shown at once
 const SEARCH_LIMIT = 5
+// shorter searches match too much to be useful
+const MIN_SEARCH_LENGTH = 2
 
 interface TypeIcon {
   name: string
@@ -126,18 +128,13 @@ export const useProjectMentionSearch = ({
   const powerpack = useContext(PowerpackContext)
   const hasPowerLicense = !!powerpack?.powerLicense && !powerpack.isLoading
   const contribution = contributions.find((item) => !item.powerFeature || hasPowerLicense)
-  // only the latest search runs, the picker shows only its results
-  const running = useRef<AbortController>()
-
   const search = useCallback(
-    async (query: MentionQuery): Promise<MentionItem[]> => {
+    async (query: MentionQuery, signal: AbortSignal): Promise<MentionItem[]> => {
       const entityTypes = getSearchTypes(query)
       if (!contribution || !projectName || !entityTypes.length) return []
 
       const terms = query.search.split(/[\s/]+/).filter(Boolean)
-      running.current?.abort()
-      const controller = new AbortController()
-      running.current = controller
+      if (terms.join('').length < MIN_SEARCH_LENGTH) return []
 
       const run = await loadPiece(contribution.search)
       const results = await run(
@@ -146,7 +143,7 @@ export const useProjectMentionSearch = ({
           text: terms.map(toSearchTerm).join(' '),
           entityTypes,
           limit: SEARCH_LIMIT,
-          signal: controller.signal,
+          signal,
         }) as Parameters<typeof run>[0],
       )
 

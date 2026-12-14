@@ -75,13 +75,13 @@ export const createFeedMentionSource = ({
       ).filter(isMentionItem)
     }
 
-    // best matches first, whatever the type. With a project search, loose fuzzy matches would
-    // push its results out, so only real matches (down to acronyms) are kept.
+    // best matches first, whatever the type. Only real matches (down to acronyms): loose fuzzy
+    // ones would keep a sentence typed after `@` matching, and push project results out.
     return getMentionOptions(
       '@',
       { '@': () => [...tasks, ...folders, ...users, ...versions] },
       prefix + text,
-      search ? rankings.ACRONYM : undefined,
+      rankings.ACRONYM,
     ).filter(isMentionItem)
   },
 })
