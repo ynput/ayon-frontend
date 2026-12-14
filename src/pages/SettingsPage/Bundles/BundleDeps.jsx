@@ -190,7 +190,7 @@ const BundleDeps = ({ bundle, onChange }) => {
                 />
               )
             })}
-            {!!otherRows.length && <GroupTitle>Other keys</GroupTitle>}
+            {!!otherRows.length && <GroupTitle>Others</GroupTitle>}
             {otherRows.map((row) =>
               renderKeyRow(
                 row,
