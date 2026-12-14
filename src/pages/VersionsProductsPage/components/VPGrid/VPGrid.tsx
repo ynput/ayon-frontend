@@ -19,6 +19,7 @@ import { VPContextMenuItems } from '../../hooks/useVPContextMenu'
 import { useProjectContext } from '@shared/context'
 
 const GridContainer = styled.div`
+  position: relative;
   width: 100%;
   background-color: var(--md-sys-color-surface-container-low);
   padding: 0 var(--padding-m);
