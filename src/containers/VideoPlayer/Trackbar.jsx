@@ -76,6 +76,7 @@ const markLinkedFrame = (ctx, { color, progressX, handleWidth, height }) => {
 const Trackbar = ({
   frameCount,
   currentFrame,
+  scrubFrame,
   onScrub,
   onScrubbingChange,
   markIn,
@@ -88,13 +89,15 @@ const Trackbar = ({
 }) => {
   const canvasRef = useRef(null)
   const [isDragging, setIsDragging] = useState(false)
-  // while dragging, the handle follows the mouse: the video shows the frame a moment later
-  const [dragFrame, setDragFrame] = useState(null)
-  const shownFrame = isDragging && dragFrame !== null ? dragFrame : currentFrame
+  // the drag has left the frame it started on
+  const [hasMoved, setHasMoved] = useState(false)
+  const pressFrame = useRef(null)
+  // the handle follows the mouse: the video shows the frame a moment later
+  const shownFrame = scrubFrame ?? currentFrame
 
   useEffect(() => {
-    onScrubbingChange?.(isDragging)
-  }, [isDragging, onScrubbingChange])
+    onScrubbingChange?.(isDragging && hasMoved)
+  }, [isDragging, hasMoved, onScrubbingChange])
 
   const height = 32
   const primaryColor = '#8fceff'
@@ -244,20 +247,24 @@ const Trackbar = ({
 
   // Dragging
 
+  const getFrameAt = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const frame = Math.floor((x / rect.width) * frameCount)
+    return Math.max(0, Math.min(frame, frameCount - 1))
+  }
+
   const handleMouseMove = (e) => {
     if (!isDragging) return
     e.preventDefault()
-    const rect = canvasRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    let newTime = (x / rect.width) * frameCount
-    if (newTime < 0) newTime = 0
-    if (newTime >= frameCount) newTime = frameCount - 1
-    setDragFrame(Math.floor(newTime))
-    onScrub(newTime)
+    const frame = getFrameAt(e)
+    if (frame !== pressFrame.current) setHasMoved(true)
+    onScrub(frame)
   }
 
   const handleMouseUp = () => {
     setIsDragging(false)
+    setHasMoved(false)
   }
 
   useEffect(() => {
@@ -277,15 +284,10 @@ const Trackbar = ({
 
   const handleMouseDown = (e) => {
     e.preventDefault()
+    const frame = getFrameAt(e)
+    pressFrame.current = frame
     setIsDragging(true)
-    handleMouseMove(e)
-  }
-
-  const handleClick = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const newTime = (x / rect.width) * frameCount
-    onScrub(newTime)
+    onScrub(frame)
   }
 
   return (
@@ -298,7 +300,6 @@ const Trackbar = ({
         flexGrow: 1,
       }}
       onMouseDown={handleMouseDown}
-      onClick={handleClick}
       onDraw={drawSlider}
     />
   )

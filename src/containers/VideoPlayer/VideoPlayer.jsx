@@ -107,11 +107,16 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
   const {
     seekToFrame,
     handleScrub,
+    scrubFrame,
+    cancelScrub,
     handlePause,
     seekPreferredInitialPosition,
     initialPosition,
     seekedToInitialPosition,
-  } = useVideoSeeking(videoRef, frameRate, isTransitioning, { setIsPlaying })
+  } = useVideoSeeking(videoRef, frameRate, isTransitioning, {
+    setIsPlaying,
+    setCurrentTime,
+  })
 
   // 5. Dimensions (needs showStill from transition)
   // Declared before transition so we can pass setters via onMetadataLoaded
@@ -140,9 +145,10 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
   useGoToFrame({ setCurrentTime, frameRate, duration, videoElement: videoRef.current })
 
   // The annotations editor redraws its layers at full video size whenever the page changes, which
-  // blocks the main thread on large videos. While the timeline is dragged the annotations are
-  // hidden, so they keep the page the drag started on and catch up when it ends.
-  const [isScrubbing, setIsScrubbing] = useState(false)
+  // blocks the main thread on large videos. While the timeline is dragged, and until the video
+  // has reached the frame it was dragged to, the annotations are hidden and keep their page.
+  const [isDragging, setIsDragging] = useState(false)
+  const isScrubbing = isDragging || scrubFrame !== null
   const annotationPage = useRef({ pageNumber: currentFrame, atMediaTime: 0 })
   if (!isScrubbing) {
     annotationPage.current = {
@@ -187,6 +193,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
 
   const handleLoad = () => {
     console.debug('VideoPlayer: handleLoad')
+    cancelScrub()
     if (autoplay) {
       setMuted(true)
       videoRef.current.muted = true
@@ -228,6 +235,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
   }
 
   const handleOnPlay = () => {
+    cancelScrub()
     onPlay && onPlay()
     setIsPlaying(true)
   }
@@ -320,10 +328,11 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
       <div className="trackbar-row">
         <Trackbar
           currentFrame={currentFrame}
+          scrubFrame={scrubFrame}
           frameCount={frameCount}
           frameRate={frameRate}
           onScrub={handleScrub}
-          onScrubbingChange={setIsScrubbing}
+          onScrubbingChange={setIsDragging}
           bufferedRanges={bufferedRanges}
           isPlaying={isPlaying}
           highlighted={annotatedFrames}
