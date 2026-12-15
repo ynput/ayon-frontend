@@ -4,44 +4,28 @@ import { toast } from 'react-toastify'
 
 interface UseSetThumbnailFromFrameProps {
   projectName?: string
-  entityType?: 'folder' | 'product' | 'version' | 'representation' | 'task' | 'workfile'
-  entityId?: string
   fileId?: string
   frameRate: number
 }
 
 interface ThumbnailTarget {
-  entityType: NonNullable<UseSetThumbnailFromFrameProps['entityType']>
+  entityType: 'folder' | 'product' | 'version' | 'representation' | 'task' | 'workfile'
   entityId: string
 }
 
 // Server extracts the frame from the original file, so the thumbnail has full quality
 const useSetThumbnailFromFrame = ({
   projectName,
-  entityType,
-  entityId,
   fileId,
   frameRate,
 }: UseSetThumbnailFromFrameProps) => {
   const [isSettingThumbnail, setIsSettingThumbnail] = useState(false)
-  const canSetThumbnail = !!projectName && !!entityType && !!entityId && !!fileId && frameRate > 0
+  const canSetThumbnail = !!projectName && !!fileId && frameRate > 0
 
-  const setThumbnailFromFrame = async (frame: number, additionalTargets: ThumbnailTarget[] = []) => {
-    if (
-      !canSetThumbnail ||
-      isSettingThumbnail ||
-      !projectName ||
-      !entityType ||
-      !entityId ||
-      !fileId
-    )
-      return
+  const setThumbnailFromFrame = async (frame: number, targets: ThumbnailTarget[]) => {
+    if (!canSetThumbnail || isSettingThumbnail || !projectName || !fileId || !targets.length) return
     setIsSettingThumbnail(true)
     try {
-      const targets: ThumbnailTarget[] = [
-        { entityType, entityId },
-        ...additionalTargets,
-      ]
       await Promise.all(
         targets.map(({ entityType, entityId }) =>
           axios.post(`/api/projects/${projectName}/${entityType}/${entityId}/thumbnail/fromFile`, {

@@ -1,6 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import styled from 'styled-components'
-import { Button, Dialog } from '@ynput/ayon-react-components'
 
 import VideoOverlay from './VideoOverlay'
 import Trackbar from './Trackbar'
@@ -69,12 +68,6 @@ const VideoPlayerContainer = styled.div`
 const AnnotationsContainer = styled.div`
   position: absolute;
   inset: 0;
-`
-
-const ThumbnailDialog = styled(Dialog)`
-  .thumbnail-dialog-body {
-    flex-grow: 0;
-  }
 `
 
 const VideoPlayer = ({
@@ -163,52 +156,52 @@ const VideoPlayer = ({
 
   const { canSetThumbnail, isSettingThumbnail, setThumbnailFromFrame } = useSetThumbnailFromFrame({
     projectName,
-    entityType: 'version',
-    entityId: selectedVersionId,
     fileId,
     frameRate,
   })
   const getCurrentFrame = () => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)
-  const [thumbnailDialogOpen, setThumbnailDialogOpen] = useState(false)
-  const [thumbnailFrame, setThumbnailFrame] = useState(null)
-  const [fullscreenPortalRef, setFullscreenPortalRef] = useState()
 
-  useEffect(() => {
-    const updateFullscreenPortal = () => {
-      const fullscreenElement = document.fullscreenElement
-      setFullscreenPortalRef(
-        fullscreenElement instanceof HTMLElement ? fullscreenElement : undefined,
-      )
-    }
-
-    updateFullscreenPortal()
-    document.addEventListener('fullscreenchange', updateFullscreenPortal)
-    return () => document.removeEventListener('fullscreenchange', updateFullscreenPortal)
-  }, [])
-
-  const handleSetThumbnail = () => {
-    setThumbnailFrame(getCurrentFrame())
-    setThumbnailDialogOpen(true)
-  }
-
-  const updateThumbnailTargets = async (targets = []) => {
-    if (thumbnailFrame === null) return
-    await setThumbnailFromFrame(thumbnailFrame, targets)
-    setThumbnailDialogOpen(false)
-  }
-
+  const versionTarget = selectedVersionId
+    ? { entityType: 'version', entityId: selectedVersionId }
+    : null
   const folderTarget = folderId ? { entityType: 'folder', entityId: folderId } : null
   const taskTarget = taskId ? { entityType: 'task', entityId: taskId } : null
 
   const [ctxMenuShow] = useCreateContextMenu()
   const handleVideoContextMenu = (e) => {
     if (!canSetThumbnail || loadError) return
+    const frame = getCurrentFrame()
     ctxMenuShow(e, [
       {
-        label: 'Set frame as version thumbnail',
+        label: 'Set thumbnail',
         icon: 'add_photo_alternate',
-        command: handleSetThumbnail,
         disabled: isSettingThumbnail,
+        items: [
+          {
+            label: 'Version',
+            disabled: !versionTarget || isSettingThumbnail,
+            command: () => versionTarget && setThumbnailFromFrame(frame, [versionTarget]),
+          },
+          {
+            label: 'Folder',
+            disabled: !folderTarget || isSettingThumbnail,
+            command: () => folderTarget && setThumbnailFromFrame(frame, [folderTarget]),
+          },
+          {
+            label: 'Task',
+            disabled: !taskTarget || isSettingThumbnail,
+            command: () => taskTarget && setThumbnailFromFrame(frame, [taskTarget]),
+          },
+          {
+            label: 'Version, Folder and Task',
+            disabled: !versionTarget || !folderTarget || !taskTarget || isSettingThumbnail,
+            command: () =>
+              versionTarget &&
+              folderTarget &&
+              taskTarget &&
+              setThumbnailFromFrame(frame, [versionTarget, folderTarget, taskTarget]),
+          },
+        ],
       },
     ])
   }
@@ -401,50 +394,6 @@ const VideoPlayer = ({
           {...{ showOverlay, setShowOverlay, loop, setLoop, muted }}
         />
       </div>
-      <ThumbnailDialog
-        isOpen={thumbnailDialogOpen}
-        onClose={() => setThumbnailDialogOpen(false)}
-        header="Set frame as thumbnail"
-        footer={
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Button label="Cancel" onClick={() => setThumbnailDialogOpen(false)} />
-          </div>
-        }
-        classNames={{ body: 'thumbnail-dialog-body' }}
-        portalRef={fullscreenPortalRef}
-        style={{ maxHeight: '90vh' }}
-        size="sm"
-      >
-        <p style={{ margin: 0 }}>The version thumbnail will always be updated. Also update:</p>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Button
-            label="Update version only"
-            disabled={isSettingThumbnail}
-            onClick={() => updateThumbnailTargets()}
-          />
-          {folderTarget && (
-            <Button
-              label="Update folder"
-              disabled={isSettingThumbnail}
-              onClick={() => updateThumbnailTargets([folderTarget])}
-            />
-          )}
-          {taskTarget && (
-            <Button
-              label="Update task"
-              disabled={isSettingThumbnail}
-              onClick={() => updateThumbnailTargets([taskTarget])}
-            />
-          )}
-          {folderTarget && taskTarget && (
-            <Button
-              label="Update both"
-              disabled={isSettingThumbnail}
-              onClick={() => updateThumbnailTargets([folderTarget, taskTarget])}
-            />
-          )}
-        </div>
-      </ThumbnailDialog>
       {loadError && (
         <EmptyPlaceholder
           icon="hide_image"
