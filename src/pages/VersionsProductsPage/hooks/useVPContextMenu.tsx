@@ -8,6 +8,7 @@ import {
   useSelectionCellsContext,
   useProjectTableContext,
   getEntityViewierIds,
+  isProductWithoutVersion,
   useAddonEntityMenuItems,
 } from '@shared/containers'
 import { useProjectTableState } from '@shared/containers/ProjectTreeTable'
@@ -120,6 +121,7 @@ export const useVPContextMenu = (callbacks?: {
         }
       },
       hidden: meta.selectedRows.length > 1 || cell.isGroup,
+      disabled: isProductWithoutVersion(cell.data),
     }),
     [setSelectedCells, selectCell, selectedCells],
   )
