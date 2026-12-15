@@ -360,8 +360,6 @@ const VideoPlayer = ({
           currentFrame={currentFrame}
           getCurrentFrame={getCurrentFrame}
           setMuted={handleMuteToggle}
-          onSetThumbnail={canSetThumbnail && !loadError ? handleSetThumbnail : undefined}
-          isSettingThumbnail={isSettingThumbnail}
           {...{ showOverlay, setShowOverlay, loop, setLoop, muted }}
         />
       </div>
