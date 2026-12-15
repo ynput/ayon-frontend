@@ -417,6 +417,8 @@ const ViewerBody = ({
             <ViewerComponent
               projectName={projectName}
               productId={productId}
+              folderId={entityDetails[0]?.folder?.id}
+              taskId={entityDetails[0]?.task?.id}
               reviewables={reviewables}
               selectedReviewable={selectedReviewable}
               versionIds={versionIds}
