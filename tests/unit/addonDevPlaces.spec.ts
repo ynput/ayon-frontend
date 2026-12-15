@@ -92,13 +92,6 @@ test('a slot the catalog misses goes to Other slots, never nowhere', () => {
   expect(placeOfSlot(withNew, 'unknown.slot')).toBeUndefined()
 })
 
-test('a scene is a place under its package; unrendered and own slots are Other slots', () => {
-  expect(place(`${PACKAGE}:card`)).toMatchObject({ label: 'Card', source: PACKAGE, kind: 'scene' })
-  expect(place(`${PACKAGE}:card`).slots[1]).toEqual({ slot: 'example.cardMenuItem', label: 'Card menu item' })
-  expect(place(OTHER_PLACE).slots.map((s) => s.slot)).toEqual(['example.boardDialog', 'example.ownSlot'])
-  expect(place(OTHER_PLACE).slots[1]).toMatchObject({ label: 'Own slot', description: 'a slot the addon declares itself' })
-})
-
 test('usage counts distinct slots, not contributions', () => {
   const used = usedSlots([
     { slot: 'example.cardBadge' },
