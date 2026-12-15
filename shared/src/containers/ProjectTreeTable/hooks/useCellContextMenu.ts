@@ -13,7 +13,12 @@ import { ProjectTableAttribute, TableRow } from '../types'
 import { UseHistoryReturn } from './useHistory'
 import { GROUP_BY_ID } from './useBuildGroupByTableData'
 import { ColumnDef } from '@tanstack/react-table'
-import { EntityMap, getCompareViewerIds, getEntityViewierIds } from '../utils'
+import {
+  EntityMap,
+  getCompareViewerIds,
+  getEntityViewierIds,
+  isProductWithoutVersion,
+} from '../utils'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
@@ -214,15 +219,16 @@ const useCellContextMenu = ({
       meta.selectedRows.length > 1 ||
       cell.isGroup ||
       isEntityRestricted(cell.entityType),
+    disabled: isProductWithoutVersion(cell.data),
   })
 
   const openViewerItem: ContextMenuItemConstructor = (_e, cell, _selected, meta) => {
-    console.log('compareIds!')
-
     const hidden =
       (cell.columnId !== 'thumbnail' && cell.columnId !== 'name') ||
       cell.isGroup ||
-      cell.entityType === 'unknown'
+      cell.entityType === 'unknown' ||
+      isProductWithoutVersion(cell.data)
+
     const compareIds = getCompareViewerIds(
       meta.selectedRows.flatMap((id) => getEntityById(id) ?? []),
     )
