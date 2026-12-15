@@ -119,6 +119,7 @@ export type FormFieldPatch = {
     [key: string]: any
   }
   read_only?: boolean
+  required?: boolean
   hidden?: boolean
   disabled?: boolean
   highlight?: 'info' | 'warning' | 'error'
@@ -152,6 +153,7 @@ export type SimpleFormField = {
   max?: number | number
   valid_extensions?: string[]
   read_only?: boolean
+  required?: boolean
   disabled?: boolean
   hidden?: boolean
   enum_resolver?: string
