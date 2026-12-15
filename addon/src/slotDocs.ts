@@ -13,6 +13,7 @@ export interface SlotDoc {
     | 'first click'
     | 'menu open / click'
     | 'first click (component: with the page)'
+    | 'first click (component: with the tab)'
     | 'key press'
     | 'at startup'
 }
