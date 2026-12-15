@@ -16,7 +16,7 @@ export const studioPage = (page: ContributionFields<'studio.page'>) =>
 export const projectRoute = (route: ContributionFields<'project.route'>) =>
   contribute('project.route', route)
 
-/** A full-page view at studio level, at `/dashboard/<path>`, without AYON's header. */
+/** A full-page view at studio level, at `/<path>`, without AYON's header. */
 export const studioRoute = (route: ContributionFields<'studio.route'>) =>
   contribute('studio.route', route)
 

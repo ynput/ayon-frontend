@@ -7,7 +7,6 @@ import { matchPath, useLocation } from 'react-router-dom'
 import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
 import { BUILT_IN_MODULES as PROJECT_MODULES } from '@pages/ProjectPage/ProjectPageHelpers'
-import { BUILT_IN_MODULES as DASHBOARD_MODULES } from '@pages/UserDashboardPage/UserDashboardPageHelpers'
 
 type RouteSlot = 'project.route' | 'studio.route'
 
@@ -33,9 +32,39 @@ const warnOnce = (route: Contribution<RouteSlot>, reason: string) => {
 // the review addon's; AppRoutes keeps a route there that waits for it
 const OWNED_PROJECT_SEGMENTS: Record<string, string> = { reviews: 'review' }
 
+// first segments a studio route (at the root) can't take, lowercase as the router matches without
+// case: AppRoutes' top-level routes, the pages outside it, and what the server serves itself.
+// A new top-level route in AppRoutes goes here too.
+const RESERVED_ROOT_SEGMENTS = [
+  'dashboard',
+  'projects',
+  'manageprojects',
+  'settings',
+  'services',
+  'market',
+  'inbox',
+  'explorer',
+  'doc',
+  'account',
+  'events',
+  'dev',
+  'login',
+  'passwordreset',
+  'acceptinvite',
+  'onboarding',
+  'api',
+  'ws',
+  'addons',
+  'graphql',
+  'graphiql',
+  'docs',
+  'static',
+  'openapi',
+]
+
 /**
- * The routes that get registered. A route's first segment can't be one of AYON's tabs or another
- * addon's page id under the same base, which it would take over (a static segment outranks the
+ * The routes that get registered. A route's first segment can't be one of AYON's tabs (or, at the
+ * root, AYON's own URLs) or another addon's page id under the same base, which it would take over (a static segment outranks the
  * pages' `:module`); the addon's own page id, or a tab its addon owns, is fine. Of two routes with
  * the same path, the first wins.
  */
@@ -54,7 +83,7 @@ const allowedRoutes = <S extends RouteSlot>(
         warnOnce(route, `"${segment}" is addon ${owned[segment]}'s`)
         return false
       }
-      if (!owned[segment] && (builtIn.includes(segment) || segment === 'addon')) {
+      if (!owned[segment] && (builtIn.includes(segment.toLowerCase()) || segment === 'addon')) {
         warnOnce(route, `"${segment}" is AYON's own page`)
         return false
       }
@@ -82,7 +111,6 @@ export const useAddonRoutes = () => {
   const projectRoutes = useContributions('project.route')
   const studioRoutes = useContributions('studio.route')
   const { contributions: projectPages } = useContributions('project.page')
-  const { contributions: studioPages } = useContributions('studio.page')
 
   return useMemo(
     () => ({
@@ -95,14 +123,15 @@ export const useAddonRoutes = () => {
       ),
       studioRoutes: allowedRoutes(
         studioRoutes.contributions,
-        '/dashboard/',
-        DASHBOARD_MODULES,
-        studioPages,
+        '/',
+        RESERVED_ROOT_SEGMENTS,
+        // studio pages are under /dashboard, so a route at the root can't take their URLs
+        [],
       ),
       // the manifests are still loading: an addon route may not be registered yet
       isLoading: projectRoutes.isLoading || studioRoutes.isLoading,
     }),
-    [projectRoutes, studioRoutes, projectPages, studioPages],
+    [projectRoutes, studioRoutes, projectPages],
   )
 }
 

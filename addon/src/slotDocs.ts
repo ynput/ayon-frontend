@@ -36,7 +36,7 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
   },
   'studio.route': {
     helper: 'studioRoute',
-    where: "a full-page view at studio level, /dashboard/<path>, without AYON's header",
+    where: "a full-page view at studio level, /<path>, without AYON's header",
     loads: 'when the route opens',
   },
   'header.item': {

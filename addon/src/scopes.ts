@@ -227,11 +227,12 @@ export interface RouteMeta {
   /** unique among the addon's routes of the slot */
   id: string
   /**
-   * The route's path below `/projects/<project>/` (`project.route`) or `/dashboard/`
+   * The route's path below `/projects/<project>/` (`project.route`) or from the root, `/`
    * (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`,
-   * e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs
-   * (`overview`, `tasks`, ...) and another addon's page id there are not shown. Your own page's id
-   * is fine. Read the params with `useParams`.
+   * e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there
+   * (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs
+   * (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine.
+   * Read the params with `useParams`.
    */
   path: string
 }

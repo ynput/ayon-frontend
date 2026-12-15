@@ -222,11 +222,13 @@ projectRoute({
 })
 ```
 
-- `path` is below `/projects/<project>/` (`projectRoute`) or `/dashboard/` (`studioRoute`),
-  in React Router's syntax. Read its params with `useParams` (`projectName` too, in a project
-  route). Its first part is a name: usually your own page's id, so the route sits under your page
-  (`storyboards` and `storyboards/:sessionId`). AYON's tabs and other addons' page ids there are
-  not shown.
+- `path` is below `/projects/<project>/` (`projectRoute`) or from the root, `/`
+  (`studioRoute`), in React Router's syntax. Read its params with `useParams` (`projectName`
+  too, in a project route). Its first part is a name: in a project route usually your own page's
+  id, so the route sits under your page (`storyboards` and `storyboards/:sessionId`); in a
+  studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
+  a project, and AYON's own URLs at the root (`dashboard`, `projects`, `settings`, `api`, ...)
+  are not shown.
 - The component fills the window with `height: 100%` (or `flex: 1`). Link back to a page with
   `Link` or `navigate`: there is no header to leave by.
 - A project route has the project page's providers around it, without its tabs: the project, its
@@ -992,7 +994,7 @@ A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no he
 | Description field | Type | |
 |---|---|---|
 | `id` (required) | `string` | unique among the addon's routes of the slot |
-| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or `/dashboard/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs (`overview`, `tasks`, ...) and another addon's page id there are not shown. Your own page's id is fine. Read the params with `useParams`. |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1017,12 +1019,12 @@ projectRoute({
 
 ### `studio.route`: `studioRoute`
 
-A full-page view at studio level, at `/dashboard/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's providers around it, so `<StudioPageLayout>` and `<ProjectList>` work. Loads: when the route opens.
+A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's providers around it, so `<StudioPageLayout>` and `<ProjectList>` work. Loads: when the route opens.
 
 | Description field | Type | |
 |---|---|---|
 | `id` (required) | `string` | unique among the addon's routes of the slot |
-| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or `/dashboard/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs (`overview`, `tasks`, ...) and another addon's page id there are not shown. Your own page's id is fine. Read the params with `useParams`. |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|

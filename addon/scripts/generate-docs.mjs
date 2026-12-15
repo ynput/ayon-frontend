@@ -356,11 +356,13 @@ projectRoute({
 })
 \`\`\`
 
-- \`path\` is below \`/projects/<project>/\` (\`projectRoute\`) or \`/dashboard/\` (\`studioRoute\`),
-  in React Router's syntax. Read its params with \`useParams\` (\`projectName\` too, in a project
-  route). Its first part is a name: usually your own page's id, so the route sits under your page
-  (\`storyboards\` and \`storyboards/:sessionId\`). AYON's tabs and other addons' page ids there are
-  not shown.
+- \`path\` is below \`/projects/<project>/\` (\`projectRoute\`) or from the root, \`/\`
+  (\`studioRoute\`), in React Router's syntax. Read its params with \`useParams\` (\`projectName\`
+  too, in a project route). Its first part is a name: in a project route usually your own page's
+  id, so the route sits under your page (\`storyboards\` and \`storyboards/:sessionId\`); in a
+  studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
+  a project, and AYON's own URLs at the root (\`dashboard\`, \`projects\`, \`settings\`, \`api\`, ...)
+  are not shown.
 - The component fills the window with \`height: 100%\` (or \`flex: 1\`). Link back to a page with
   \`Link\` or \`navigate\`: there is no header to leave by.
 - A project route has the project page's providers around it, without its tabs: the project, its

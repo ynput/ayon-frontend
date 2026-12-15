@@ -69,7 +69,7 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'project.route'>>> }
   }
   /**
-   * A full-page view at studio level, at `/dashboard/<path>`: AYON shows no header or tabs, so the
+   * A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the
    * component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's
    * providers around it, so `<StudioPageLayout>` and `<ProjectList>` work.
    */
