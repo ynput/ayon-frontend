@@ -154,7 +154,8 @@ const VideoPlayer = ({
 
   const { canSetThumbnail, isSettingThumbnail, setThumbnailFromFrame } = useSetThumbnailFromFrame({
     projectName,
-    versionId: selectedVersionId,
+    entityType: 'version',
+    entityId: selectedVersionId,
     fileId,
     frameRate,
   })
