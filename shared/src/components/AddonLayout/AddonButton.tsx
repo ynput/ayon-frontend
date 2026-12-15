@@ -1,7 +1,8 @@
-// The host's button for header.item and projectTable.toolbarItem contributions (@ynput/ayon-addon).
-// The addon picks what a click does; the host draws the button (renderButton), the menu and the
-// popover, so they look like AYON's own; the dialog opens in AddonDialogOutlet. Used by the app's
-// header and toolbars and by the dev shell.
+// The host's button for header.item, projectTable.toolbarItem and activityFeed.headerItem
+// contributions (@ynput/ayon-addon). The addon picks what a click does; the host draws the button
+// (renderButton), the menu and the popover, so they look like AYON's own; the dialog opens in
+// AddonDialogOutlet. Used by the app's header and toolbars, the activity feed's header and the
+// dev shell.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ContributionView, prefetchPiece, runContribution } from '@ynput/ayon-addon'

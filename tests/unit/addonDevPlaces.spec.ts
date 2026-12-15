@@ -113,7 +113,7 @@ test('usage counts distinct slots, not contributions', () => {
   expect(placeSummary(place('background'), used, 2)).toBe('2 services')
   // a slot listed twice in one place counts once
   const twice = { ...place('details-panel'), slots: [...place('details-panel').slots, place('details-panel').slots[0]] }
-  expect(placeUsage(twice, usedSlots([{ slot: 'detailsPanel.tab' }]))).toEqual({ used: 1, total: 2 })
+  expect(placeUsage(twice, usedSlots([{ slot: 'detailsPanel.tab' }]))).toEqual({ used: 1, total: 3 })
 })
 
 test('the panel lists used places and slots; Show all lists all of them', () => {
@@ -129,7 +129,7 @@ test('the panel lists used places and slots; Show all lists all of them', () => 
 test('search finds places by name or package, and slots by label, name or contribution', () => {
   const ids = (query: string, titles?: (slot: string) => string[]) =>
     searchPlaces(places, query, titles).map(({ place, slots }) => [place.id, slots.map((s) => s.slot)])
-  expect(ids('details panel')).toEqual([['details-panel', ['detailsPanel.tab', 'detailsPanel.menuItem']]])
+  expect(ids('details panel')).toEqual([['details-panel', ['detailsPanel.tab', 'detailsPanel.menuItem', 'activityFeed.headerItem']]])
   expect(ids('@example/')[0][0]).toBe(`${PACKAGE}:card`)
   expect(ids('end item')).toEqual([[`${PACKAGE}:card`, ['example.cardEndItem']]])
   expect(ids('status light', (slot) => (slot === 'header.item' ? ['Status light'] : []))).toEqual([['app-header', ['header.item']]])
@@ -147,7 +147,7 @@ test('a search lists what it matches, used or not; without one the panel follows
   // an unused slot of a partly used place: the place and that slot, with the toggle off
   expect(list('end item')).toEqual([[`${PACKAGE}:card`, ['example.cardEndItem']]])
   // an unused place: listed too
-  expect(list('details panel')).toEqual([['details-panel', ['detailsPanel.tab', 'detailsPanel.menuItem']]])
+  expect(list('details panel')).toEqual([['details-panel', ['detailsPanel.tab', 'detailsPanel.menuItem', 'activityFeed.headerItem']]])
   // the selected place that doesn't match isn't listed
   expect(list('end item', false, 'account').map(([id]) => id)).toEqual([`${PACKAGE}:card`])
   expect(list('', false, 'account').map(([id]) => id)).toEqual(['account', `${PACKAGE}:card`])

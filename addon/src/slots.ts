@@ -10,6 +10,7 @@ import type {
   ProjectFoldersScope,
   ProjectNameScope,
   ProjectScope,
+  QueryFilter,
   SlicerScope,
   UserScope,
   UsersScope,
@@ -88,6 +89,19 @@ export interface SlotMap {
     meta: DetailsPanelMenuItemMeta
     context: DetailsPanelMenuItemContext
     pieces: MenuItemPieces<'detailsPanel.menuItem'>
+  }
+  /**
+   * A button in the header of the details panel's Activity tab, next to its search button, drawn
+   * by the host like the header's own. It shows from the description, for `entityTypes`. What a
+   * click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu
+   * (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with
+   * the tab). Set exactly one, except that `component` may draw the button of a `popover`.
+   */
+  'activityFeed.headerItem': {
+    version: 1
+    meta: ActivityFeedHeaderItemMeta
+    context: ActivityFeedHeaderItemContext
+    pieces: ButtonPieces<'activityFeed.headerItem'>
   }
   /**
    * A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's
@@ -521,6 +535,24 @@ export interface DetailsPanelMenuItemMeta extends MenuItemMeta, DialogMeta {
 
 /** Context of a details panel menu item. */
 export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntityScope {}
+
+/** Description of an `activityFeed.headerItem` contribution. */
+export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
+  /** unique among the addon's activity header items */
+  id: string
+  /** the button's tooltip */
+  label: string
+  /** entity types it shows for; all when not set */
+  entityTypes?: string[]
+  /** order among addon items, lowest first */
+  order?: number
+}
+
+/** Context of an activity feed header item. */
+export interface ActivityFeedHeaderItemContext extends ProjectNameScope, EntityScope, ButtonScope {
+  /** the feed's filter, as its search and filter bar sets it */
+  filter: QueryFilter
+}
 
 /** Description of a `listDetails.tab` contribution. */
 export interface ListDetailsTabMeta extends PanelTabMeta {
@@ -1271,6 +1303,14 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
       item.pinned !== undefined && typeof item.pinned !== 'boolean'
         ? 'pinned must be true or false'
         : checkRunOrDialog(item),
+  },
+  'activityFeed.headerItem': {
+    version: 1,
+    required: ['label'],
+    pieces: [],
+    optionalPieces: buttonPieces,
+    optional: buttonFields,
+    check: checkButton,
   },
   tableColumn: {
     version: 1,

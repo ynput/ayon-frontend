@@ -23,6 +23,7 @@ import type { DetailsPanelEntityType } from '@shared/api'
 import mergeAnnotationAttachments from './helpers/mergeAnnotationAttachments'
 import type { SavedAnnotationMetadata } from './index'
 import FeedSearchFilter from './components/FeedSearchFilter'
+import { FeedHeaderItems } from './components/FeedHeaderItems'
 import { PanelTabHeader } from '@shared/components/PanelTabs'
 import { useLastVersionReview } from './hooks/useLastVersionReview'
 import { isValid } from 'date-fns'
@@ -394,6 +395,14 @@ export const Feed = ({
         {title ? (
           <PanelTabHeader
             title={title}
+            menu={
+              <FeedHeaderItems
+                projectName={projectName}
+                entityType={entityType}
+                entities={entities}
+                filter={feedFilter}
+              />
+            }
             search={searchFilter}
             searchActive={!!feedFilter.conditions?.length || !!searchText}
           />

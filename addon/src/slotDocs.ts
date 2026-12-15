@@ -48,6 +48,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "an item in the details panel's more menu",
     loads: 'menu open / click',
   },
+  'activityFeed.headerItem': {
+    helper: 'activityFeedHeaderItem',
+    where: "a button in the header of the details panel's Activity tab, for the entity types listed",
+    loads: 'first click (component: with the tab)',
+  },
   tableColumn: {
     helper: 'tableColumn',
     where: "a read-only column in the Overview, Products and Lists tables",
