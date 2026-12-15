@@ -1,6 +1,7 @@
 import { useCallback, useEffect, RefObject, useRef } from 'react'
 import { getCellId, parseCellId } from '@shared/containers/ProjectTreeTable/utils/cellUtils'
 import {
+  getCompareViewerIds,
   getEntitiesViewerIds,
   getEntityViewierIds,
   useProjectTableContext,
@@ -295,6 +296,22 @@ export const useGridKeyboardNavigation = ({
           }
           openPlayerWithId(entityId)
 
+          break
+        }
+
+        case 'c': {
+          // the two selected items' versions, compared in the viewer; Ctrl/Cmd+C copies
+          if (playerOpen || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) break
+          if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) break
+          const selectedIds = new Set(Array.from(selectedCells, (id) => parseCellId(id)?.rowId))
+          const compareIds = getCompareViewerIds(
+            gridData
+              .filter((item) => selectedIds.has(item.id))
+              .flatMap((item) => getEntityById(item.id) ?? []),
+          )
+          if (!compareIds) break
+          e.preventDefault()
+          onOpenPlayer(compareIds)
           break
         }
 

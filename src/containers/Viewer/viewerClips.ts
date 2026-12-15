@@ -1,3 +1,4 @@
+import { compareDesc } from 'date-fns'
 import { clipWithReviewable, versionToClip } from '@ynput/ayon-player/utils'
 import type { Clip } from '@ynput/ayon-player/model'
 import type {
@@ -64,3 +65,14 @@ export const versionClip = (
     },
   }
 }
+
+// the newest reviewable of a version, to pick the product with the latest review
+export const latestReviewableDate = (version: GetReviewablesResponse) =>
+  (version.reviewables ?? []).reduce(
+    (latest, r) =>
+      compareDesc(latest, new Date(r.createdAt || 0)) === 1 ? new Date(r.createdAt || 0) : latest,
+    new Date(0),
+  )
+
+export const byVersionNumber = (a: GetReviewablesResponse, b: GetReviewablesResponse) =>
+  parseInt(a.version, 10) - parseInt(b.version, 10)

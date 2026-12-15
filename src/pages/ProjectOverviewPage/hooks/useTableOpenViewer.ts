@@ -2,6 +2,7 @@ import { ProjectTableProviderProps } from '@shared/containers'
 import { useAppDispatch } from '@state/store'
 import { openViewer, ViewerState } from '@state/viewer'
 import { useCallback } from 'react'
+import { useCompareInViewer } from '@containers/Viewer/useCompareInViewer'
 
 export interface TableOpenViewerProps {
   projectName: string
@@ -9,9 +10,15 @@ export interface TableOpenViewerProps {
 
 const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
   const dispatch = useAppDispatch()
+  const compareInViewer = useCompareInViewer()
 
   const openPlayer = useCallback<NonNullable<ProjectTableProviderProps['onOpenPlayer']>>(
     (targetIds, config) => {
+      if (targetIds.compareTargets) {
+        compareInViewer(projectName, targetIds.compareTargets)
+        return
+      }
+
       const payload: Partial<ViewerState> = {
         projectName,
         quickView: config?.quickView ?? false,
@@ -51,7 +58,7 @@ const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
 
       dispatch(openViewer(payload))
     },
-    [dispatch, projectName], // Ensure openPlayer is memoized,
+    [dispatch, projectName, compareInViewer], // Ensure openPlayer is memoized,
   )
 
   return openPlayer

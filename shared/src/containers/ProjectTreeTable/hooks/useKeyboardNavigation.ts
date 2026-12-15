@@ -6,8 +6,9 @@ import { parseCellId, getCellId } from '../utils/cellUtils'
 import { useProjectTableContext } from '../context/project-table'
 import { useProjectDataContext } from '../context/project-data'
 import { useDetailsPanelEntityContext } from '../context/details-panel-entity'
-import { getEntitiesViewerIds, getEntityViewierIds } from '../utils'
+import { getCompareViewerIds, getEntitiesViewerIds, getEntityViewierIds } from '../utils'
 import { isEntityRestricted, READ_ONLY } from '../utils/restrictedEntity'
+import { useGetBundleAddon } from '@shared/hooks'
 
 export default function useKeyboardNavigation() {
   const { attribFields, getEntityById, onOpenPlayer, playerOpen, isRowReadOnly, tableId } =
@@ -36,6 +37,9 @@ export default function useKeyboardNavigation() {
     },
     [focusCell],
   )
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -252,6 +256,29 @@ export default function useKeyboardNavigation() {
           openPlayer(rowId)
           break
         }
+        case 'c': {
+          if (!hasReviewAddon) return
+          // the two selected rows' versions, compared in the viewer; Ctrl/Cmd+C copies
+          if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) return
+
+          const compareRowIds = new Set<string>()
+          selectedCells.forEach((cellId) => {
+            const selectedRowId = parseCellId(cellId)?.rowId
+            if (selectedRowId && gridMap.rowIdToIndex.has(selectedRowId)) {
+              compareRowIds.add(selectedRowId)
+            }
+          })
+          const compareIds = getCompareViewerIds(
+            [...compareRowIds]
+              .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)
+              .flatMap((selectedRowId) => getEntityById(selectedRowId) ?? []),
+          )
+
+          if (!compareIds) return
+          e.preventDefault()
+          onOpenPlayer(compareIds)
+          break
+        }
         case 'r': {
           // Don't prevent default if Ctrl/Cmd is held (allow page reload)
           if (e.ctrlKey || e.metaKey) {
@@ -286,6 +313,7 @@ export default function useKeyboardNavigation() {
       setSelectedEntity,
       canOpenRenameDialog,
       tableId,
+      hasReviewAddon,
     ],
   )
 

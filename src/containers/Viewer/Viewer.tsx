@@ -6,14 +6,14 @@ import { useAppDispatch, useAppSelector } from '@state/store'
 import { Button, Icon } from '@ynput/ayon-react-components'
 import { Player, ClipHeaderThumbnail, clearMemoizedPlayables } from '@ynput/ayon-player'
 import type { PlayerInitialState, PlayerViewState } from '@ynput/ayon-player'
-import type { PlayerPlugins } from '@ynput/ayon-player/plugins'
+import type { Comparisons, PlayerPlugins } from '@ynput/ayon-player/plugins'
 import type { Clip } from '@ynput/ayon-player/model'
 import { updateSelection, updateProduct } from '@state/viewer'
 import ViewerEmpty from './ViewerEmpty'
 import ViewerSidebarProviders from './ViewerSidebarProviders'
 import { ViewerCloseContext } from './ViewerCloseContextInstance'
 import useViewerPlayerPlugins, { type UseViewerPlayerPlugins } from './useViewerPlayerPlugins'
-import { isPlayable, versionClip } from './viewerClips'
+import { byVersionNumber, isPlayable, latestReviewableDate, versionClip } from './viewerClips'
 import * as Styled from './Viewer.styled'
 
 // shared
@@ -49,14 +49,6 @@ const ViewerDetails = lazy(() => import('./ViewerDetails'))
 
 const playerRouter = { useLocation, useNavigate, useParams, useSearchParams }
 
-// the newest reviewable of a version, to pick the product with the latest review
-const latestReviewableDate = (version: GetReviewablesResponse) =>
-  (version.reviewables ?? []).reduce(
-    (latest, r) =>
-      compareDesc(latest, new Date(r.createdAt || 0)) === 1 ? new Date(r.createdAt || 0) : latest,
-    new Date(0),
-  )
-
 // the reviewable to show after switching to `version`: the one with the label shown now, else the first ready one
 const matchingReviewableId = (version: GetReviewablesResponse, label?: string | null) => {
   const ready = version.reviewables?.filter((r) => r.availability === 'ready') ?? []
@@ -74,9 +66,6 @@ const versionOptions = (versions: GetReviewablesResponse[]) =>
     })
     .map(({ id, name }) => ({ value: id, label: name }))
 
-const byVersionNumber = (a: GetReviewablesResponse, b: GetReviewablesResponse) =>
-  parseInt(a.version, 10) - parseInt(b.version, 10)
-
 const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins | null }) => {
   const {
     productId,
@@ -86,6 +75,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     versionIds = [],
     reviewableIds = [],
     selectedProductId,
+    compare,
   } = useAppSelector((state) => state.viewer)
   const user = useAppSelector((state) => state.user)
   const project = useProjectContext()
@@ -227,6 +217,18 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     shownClips.current = clips
   }, [clips])
 
+  // opened to compare: the player gets the first clip only, compared against the second; the
+  // comparison is set once so later clip updates don't reset it, after the details loaded: they
+  // give the compared clip its folder, which the comparison's version picker lists
+  const playerClips = useMemo(() => (compare ? clips.slice(0, 1) : clips), [compare, clips])
+  const [initialComparisons, setInitialComparisons] = useState<Comparisons>()
+
+  useEffect(() => {
+    if (compare && !initialComparisons && !isLoadingDetails && clips.length > 1) {
+      setInitialComparisons({ 0: clips[1] })
+    }
+  }, [compare, initialComparisons, isLoadingDetails, clips])
+
   // ---- the clip on screen: what the header pickers act on ----
   // Only its place: the version and reviewable in it come from the clips, which change when the
   // user picks another reviewable without the player reporting a clip change.
@@ -304,10 +306,10 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     'viewer-player-view',
     {},
   )
-  // a timeline opens in timeline view, a single version in clip view
+  // a timeline opens in timeline view, a single version (or a comparison) in clip view
   const [initial] = useState<Partial<PlayerInitialState>>(() => ({
     ...savedView,
-    clipView: !isTimeline,
+    clipView: !isTimeline || compare,
     audio: true,
     loop: false,
   }))
@@ -458,7 +460,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
         <ViewerCloseContext.Provider value={onClose}>
           <Styled.ThemeScope data-theme="dark">
             <Player
-              clips={clips}
+              clips={playerClips}
               context={playerContext}
               user={user as any}
               theatreContainerRef={containerRef}
@@ -471,6 +473,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
               clipAside={clipAside}
               onCurrentClipChange={handleCurrentClipChange}
+              initialComparisons={initialComparisons}
             />
           </Styled.ThemeScope>
         </ViewerCloseContext.Provider>

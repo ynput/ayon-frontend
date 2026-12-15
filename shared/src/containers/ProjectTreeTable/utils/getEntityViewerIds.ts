@@ -24,6 +24,9 @@ export type ViewerTargetIds = {
   versionId?: string
   // several versions, played one after another on the viewer's timeline
   versionIds?: string[]
+  // two entities compared in the viewer, the first against the second; the host picks the
+  // version of a task, folder or product without a featured version
+  compareTargets?: ViewerTargetIds[]
 }
 
 // the version a selected entity plays on a timeline: a version itself, or a product's featured
@@ -45,4 +48,14 @@ export const getEntitiesViewerIds = (entities: EntityMap[]): ViewerTargetIds | u
   const versions = entities.flatMap((entity) => getPlayedVersion(entity) ?? [])
   if (versions.length < 2) return entities[0] && getEntityViewierIds(entities[0])
   return { ...versions[0], versionIds: versions.flatMap((version) => version.versionId ?? []) }
+}
+
+/** The viewer target comparing exactly two entities, the first against the second. */
+export const getCompareViewerIds = (entities: EntityMap[]): ViewerTargetIds | undefined => {
+  if (entities.length !== 2) return undefined
+  return {
+    compareTargets: entities.map(
+      (entity) => getPlayedVersion(entity) ?? getEntityViewierIds(entity),
+    ),
+  }
 }

@@ -8,7 +8,7 @@ import { TimestampField } from '@containers/fieldFormat'
 import usePubSub from '@hooks/usePubSub'
 // shared
 import { DetailsDialog, EmptyPlaceholder, ValuePill } from '@shared/components'
-import { useLocalStorage, useScopedStatuses } from '@shared/hooks'
+import { useGetBundleAddon, useLocalStorage, useScopedStatuses } from '@shared/hooks'
 import api, { useUpdateEntitiesMutation } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { groupResult, confirmDelete, getEntityTypeIcon } from '@shared/util'
@@ -37,6 +37,11 @@ import ProductsGrid from './ProductsGrid'
 import { toast } from 'react-toastify'
 import * as Styled from './Products.styled'
 import { openViewer } from '@state/viewer'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
 import { useVersionUploadContext } from '@shared/components'
 import { useDeleteVersionMutation } from '@shared/api'
 import { useDeleteProductMutation } from '@queries/product/updateProduct'
@@ -566,6 +571,13 @@ const Products = () => {
   // viewer open
   const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
 
+  const compareInViewer = useCompareInViewer()
+  const compareVersions = (versionIds) =>
+    compareInViewer(
+      projectName,
+      versionIds.map((versionId) => ({ versionId })),
+    )
+
   const handleOpenViewer = (productId, quickView) => {
     // find the version id of the product
     const product = listData.find((s) => s.id === productId) || {}
@@ -620,6 +632,9 @@ const Products = () => {
     })
   }
 
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
+
   const ctxMenuItems = (id, selectedProducts, selectedVersions) => {
     const selectedProductsData = productsData.filter((p) => selectedProducts.includes(p.id))
     const firstProductData = selectedProductsData[0] || {}
@@ -630,6 +645,11 @@ const Products = () => {
         command: () => handleOpenViewer(id),
         icon: 'play_circle',
         shortcut: 'Spacebar',
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareVersions(selectedVersions),
+        hidden: !hasReviewAddon || selectedVersions.length !== 2,
       },
       {
         label: 'Upload version',
@@ -684,6 +704,11 @@ const Products = () => {
   }
 
   const handleKeyDown = (e) => {
+    if (isCompareKey(e) && focusedVersions.length === 2) {
+      e.preventDefault()
+      compareVersions(focusedVersions)
+      return
+    }
     if (e.key === ' ') {
       e.preventDefault()
       const firstSelected = Object.keys(selection)[0]

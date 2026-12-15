@@ -42,10 +42,12 @@ const ViewerDialog = () => {
   const productId = useAppSelector((state) => state.viewer.productId)
   const taskId = useAppSelector((state) => state.viewer.taskId)
   const folderId = useAppSelector((state) => state.viewer.folderId)
+  // a comparison has only its two versions
+  const compare = useAppSelector((state) => state.viewer.compare)
   const projectName = useAppSelector((state) => state.viewer.projectName)
   const fullscreen = useAppSelector((state) => state.viewer.fullscreen)
   const dialogRef = useRef<HTMLDivElement>(null)
-  const isOpen = Boolean((productId || taskId || folderId) && projectName)
+  const isOpen = Boolean((productId || taskId || folderId || compare) && projectName)
 
   const openerRef = useRef<HTMLElement | null>(null)
 
@@ -72,7 +74,7 @@ const ViewerDialog = () => {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       // check viewer is actually open, if not, do nothing
-      if (!productId && !taskId && !folderId) return
+      if (!productId && !taskId && !folderId && !compare) return
 
       // Check if e.target is an HTMLElement before accessing tagName or isContentEditable
       if (isHTMLElement(e.target)) {
@@ -96,7 +98,7 @@ const ViewerDialog = () => {
 
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [productId, taskId, folderId, fullscreen, slideOut?.entityId])
+  }, [productId, taskId, folderId, compare, fullscreen, slideOut?.entityId])
 
   if (!isOpen) {
     return null

@@ -41,6 +41,14 @@ import { taskStatusSortFunction } from '@containers/TasksProgress/helpers/taskSt
 import clsx from 'clsx'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useScopedDetailsPanel } from '@shared/context'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
+import { useGetBundleAddon } from '@shared/hooks'
+
+const MIN_REVIEW_VERSION = '1.0.18'
 
 export type TaskFieldChange = (
   task: string,
@@ -194,6 +202,16 @@ export const TasksProgressTable = ({
 
   const { openAddToListDialog } = useEntityListsContext()
 
+  const compareInViewer = useCompareInViewer()
+  const compareTasks = (taskIds: string[]) =>
+    compareInViewer(
+      projectName,
+      taskIds.map((id) => ({ taskId: id })),
+    )
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: MIN_REVIEW_VERSION })
+
   const buildContextMenu = (selection: string[], taskId: string) => {
     const selectedEntities = selection.map((id) => ({ entityId: id, entityType: 'task' }))
     return [
@@ -208,6 +226,11 @@ export const TasksProgressTable = ({
         icon: 'play_circle',
         shortcut: 'Spacebar',
         command: () => onOpenViewer({ taskId, quickView: true }),
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareTasks(selection),
+        hidden: !hasReviewAddon || selection.length !== 2,
       },
       {
         label: 'Add to list',
@@ -468,6 +491,10 @@ export const TasksProgressTable = ({
                     if (e.key === ' ') {
                       e.preventDefault()
                       onOpenViewer({ taskId: task.id, quickView: true })
+                    }
+                    if (isCompareKey(e) && selectedTasks.length === 2) {
+                      e.preventDefault()
+                      compareTasks(selectedTasks)
                     }
                   }
 

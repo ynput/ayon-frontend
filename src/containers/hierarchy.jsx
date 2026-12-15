@@ -14,9 +14,15 @@ import { setFocusedFolders, setExpandedFolders, setSelectedVersions } from '@sta
 import HierarchyExpandFolders from './HierarchyExpandFolders'
 import { FlatHeaderTablePanel } from './FlatHeaderTablePanel.styled'
 import { openViewer } from '@/features/viewer'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
 import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
+import { useGetBundleAddon } from '@shared/hooks'
 
 // the placeholder reads like the filter input next to it, on the same baseline
 const FolderTypeSelect = styled(MultiSelect)`
@@ -305,6 +311,13 @@ const Hierarchy = (props) => {
     }
   }
 
+  const compareInViewer = useCompareInViewer()
+  const compareFolders = (folderIds) =>
+    compareInViewer(
+      projectName,
+      folderIds.map((folderId) => ({ folderId })),
+    )
+
   const tableRef = useRef(null)
 
   const handleTableKeyDown = useTableKeyboardNavigation({
@@ -325,9 +338,18 @@ const Hierarchy = (props) => {
       return
     }
 
+    if (isCompareKey(event) && Object.keys(selectedFolders).length === 2) {
+      event.preventDefault()
+      compareFolders(Object.keys(selectedFolders))
+      return
+    }
+
     // if using arrow keys change selection
     handleTableKeyDown(event)
   }
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
 
   // Context Menu
   // const {openContext, useCreateContextMenu} = useContextMenu()
@@ -339,6 +361,11 @@ const Hierarchy = (props) => {
         icon: 'play_circle',
         shortcut: 'Spacebar',
         command: () => openInViewer(selected[0], false),
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareFolders(selected),
+        hidden: !hasReviewAddon || selected.length !== 2,
       },
       {
         label: 'Upload version',

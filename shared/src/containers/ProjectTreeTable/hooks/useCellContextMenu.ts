@@ -13,7 +13,7 @@ import { ProjectTableAttribute, TableRow } from '../types'
 import { UseHistoryReturn } from './useHistory'
 import { GROUP_BY_ID } from './useBuildGroupByTableData'
 import { ColumnDef } from '@tanstack/react-table'
-import { EntityMap, getEntityViewierIds } from '../utils'
+import { EntityMap, getCompareViewerIds, getEntityViewierIds } from '../utils'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
@@ -216,24 +216,41 @@ const useCellContextMenu = ({
       isEntityRestricted(cell.entityType),
   })
 
-  const openViewerItem: ContextMenuItemConstructor = (e, cell) => ({
-    label: 'Open in viewer',
-    icon: 'play_circle',
-    shortcut: 'Spacebar',
-    command: () => {
-      if (onOpenPlayer) {
-        const entity = getEntityById(cell.entityId)
-        if (entity) {
-          const targetIds = getEntityViewierIds(entity)
-          onOpenPlayer(targetIds, { quickView: true })
-        }
-      }
-    },
-    hidden:
+  const openViewerItem: ContextMenuItemConstructor = (_e, cell, _selected, meta) => {
+    console.log('compareIds!')
+
+    const hidden =
       (cell.columnId !== 'thumbnail' && cell.columnId !== 'name') ||
       cell.isGroup ||
-      cell.entityType === 'unknown',
-  })
+      cell.entityType === 'unknown'
+    const compareIds = getCompareViewerIds(
+      meta.selectedRows.flatMap((id) => getEntityById(id) ?? []),
+    )
+    return [
+      {
+        label: 'Open in viewer',
+        icon: 'play_circle',
+        shortcut: 'Spacebar',
+        command: () => {
+          if (onOpenPlayer) {
+            const entity = getEntityById(cell.entityId)
+            if (entity) {
+              const targetIds = getEntityViewierIds(entity)
+              onOpenPlayer(targetIds, { quickView: true })
+            }
+          }
+        },
+        hidden,
+      },
+      {
+        label: 'Compare in viewer',
+        icon: 'compare',
+        shortcut: 'C',
+        command: () => compareIds && onOpenPlayer?.(compareIds),
+        hidden: hidden || !compareIds || !onOpenPlayer,
+      },
+    ]
+  }
 
   const expandCollapseChildrenItems: ContextMenuItemConstructor = (e, cell, selected, meta) => [
     {
