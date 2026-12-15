@@ -13,12 +13,12 @@ import { Button, Icon, SaveButton, type IconType } from '@ynput/ayon-react-compo
 import {
   MarkdownEditor,
   createFeedMentionSource,
-  useProjectMentions,
   getInlineMediaFileIds,
   getSourceLink,
   normalizeLegacyMarkdown,
   type EditorCommand,
   type MarkdownEditorHandle,
+  type MentionTrigger,
   type UploadMedia,
 } from '@shared/components/MarkdownEditor'
 import FilesGrid from '../FilesGrid'
@@ -92,13 +92,10 @@ const getProjectFileUrl = (projectName: string, id: string) =>
 const isReferenced = (id: string, markdown: string) =>
   !!id && getInlineMediaFileIds(markdown).has(id)
 
-// open the mention picker filtered to one type (same icons and order as its filters), a typed
-// `@` lists them all
-const MENTION_BUTTONS: { filter: string; icon: IconType; tooltip: string }[] = [
-  { filter: 'user', icon: 'person', tooltip: 'Mention user' },
-  { filter: 'task', icon: 'check_circle', tooltip: 'Mention task' },
-  { filter: 'folder', icon: 'folder', tooltip: 'Mention folder' },
-  { filter: 'version', icon: 'layers', tooltip: 'Mention version' },
+const MENTION_BUTTONS: { trigger: MentionTrigger; icon: IconType; tooltip: string }[] = [
+  { trigger: '@', icon: 'person', tooltip: 'Mention user' },
+  { trigger: '@@', icon: 'layers', tooltip: 'Mention version' },
+  { trigger: '@@@', icon: 'check_circle', tooltip: 'Mention task' },
 ]
 
 const CommentInput: FC<CommentInputProps> = ({
@@ -369,15 +366,9 @@ const CommentInput: FC<CommentInputProps> = ({
   }, [isOpen, isEditing, isChecklistsFilter])
 
   // MENTIONS
+  const entityType = entities[0]?.entityType
   // keep the source stable, a new one resets the highlighted option of the picker
   const productTypes = project?.productTypes
-  const mentionProject = {
-    projectName: isGuest ? undefined : projectName,
-    productTypes,
-    taskTypes: projectInfo?.taskTypes,
-    folderTypes: project?.folderTypes,
-  }
-  const { search: mentionSearch, lookup: mentionLookup } = useProjectMentions(mentionProject)
   const mentions = useMemo(
     () =>
       isGuest
@@ -387,24 +378,12 @@ const CommentInput: FC<CommentInputProps> = ({
               suggestions: mentionSuggestionsData,
               project: { productTypes },
               taskTypes: projectInfo?.taskTypes,
-              folderTypes: project?.folderTypes,
-              search: mentionSearch,
-              projectName,
-              lookup: mentionLookup,
+              entityType,
             }),
             // keep the picker short
             limit: 5,
           },
-    [
-      isGuest,
-      mentionSuggestionsData,
-      productTypes,
-      projectInfo?.taskTypes,
-      project?.folderTypes,
-      mentionSearch,
-      projectName,
-      mentionLookup,
-    ],
+    [isGuest, mentionSuggestionsData, productTypes, projectInfo?.taskTypes, entityType],
   )
 
   const handleMentionClick = ({ type, id }: { type: string; id: string }) => {
@@ -971,15 +950,15 @@ const CommentInput: FC<CommentInputProps> = ({
             {(!isGuest || showFrameLink) && (
               <Styled.Buttons>
                 {!isGuest &&
-                  MENTION_BUTTONS.map(({ filter, icon, tooltip }) => (
+                  MENTION_BUTTONS.map(({ trigger, icon, tooltip }) => (
                     <Button
-                      key={filter}
+                      key={trigger}
                       icon={icon}
                       variant="text"
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => editorRef.current?.insertMentionTrigger('@', filter)}
+                      onClick={() => editorRef.current?.insertMentionTrigger(trigger)}
                       data-tooltip={tooltip}
-                      aria-label={tooltip}
+                      data-shortcut={trigger}
                     />
                   ))}
                 {showFrameLink && (

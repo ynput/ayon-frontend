@@ -15,12 +15,7 @@ import {
   teamsApi,
   useGetEntitiesChecklistsQuery,
 } from '@shared/api'
-import type {
-  ActivityCategory,
-  ChecklistCount,
-  EntityMentionSuggestions,
-  SuggestRequest,
-} from '@shared/api'
+import type { ActivityCategory, ChecklistCount, SuggestRequest, SuggestResponse } from '@shared/api'
 import { ActivityUser } from '../../helpers/groupMinorActivities'
 import { useDetailsPanelContext, type FeedFilter } from '@shared/context'
 import { getFilterActivityTypes } from '@shared/api'
@@ -89,7 +84,7 @@ export interface FeedContextType extends Omit<FeedContextProps, 'children'> {
   // team membership for current user
   userTeamNames: string[]
   // mentions data
-  mentionSuggestionsData: EntityMentionSuggestions
+  mentionSuggestionsData: SuggestResponse
   // categories data
   categories: ActivityCategory[]
   // checklists count

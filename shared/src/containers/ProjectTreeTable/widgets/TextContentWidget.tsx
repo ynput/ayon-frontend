@@ -234,20 +234,13 @@ export const TextContentWidget: FC<TextContentWidgetProps> = ({
   }, [handleSave, onCancelEdit])
 
   // mention the users, sibling tasks and versions of the row entity
-  const { projectName, productTypes, taskTypes, folderTypes } = useProjectContext()
+  const { projectName, productTypes, taskTypes } = useProjectContext()
   const mentionsContext = useMemo(
     () =>
       mentionEntity?.entityId && mentionEntity.entityType && projectName
-        ? { projectName, ...mentionEntity, productTypes, taskTypes, folderTypes }
+        ? { projectName, ...mentionEntity, productTypes, taskTypes }
         : undefined,
-    [
-      mentionEntity?.entityId,
-      mentionEntity?.entityType,
-      projectName,
-      productTypes,
-      taskTypes,
-      folderTypes,
-    ],
+    [mentionEntity?.entityId, mentionEntity?.entityType, projectName, productTypes, taskTypes],
   )
   const mentions = useDescriptionMentions(mentionsContext, { skip: isPreview || !isRichText })
 

@@ -14,7 +14,7 @@ import { ProjectTableAttribute, TableRow } from '../types'
 import { UseHistoryReturn } from './useHistory'
 import { GROUP_BY_ID } from './useBuildGroupByTableData'
 import { ColumnDef } from '@tanstack/react-table'
-import { EntityMap, getEntityViewierIds } from '../utils'
+import { EntityMap, getEntityViewierIds, isProductWithoutVersion } from '../utils'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
@@ -215,6 +215,7 @@ const useCellContextMenu = ({
       meta.selectedRows.length > 1 ||
       cell.isGroup ||
       isEntityRestricted(cell.entityType),
+    disabled: isProductWithoutVersion(cell.data),
   })
 
   const openViewerItem: ContextMenuItemConstructor = (e, cell) => ({
@@ -233,7 +234,8 @@ const useCellContextMenu = ({
     hidden:
       (cell.columnId !== 'thumbnail' && cell.columnId !== 'name') ||
       cell.isGroup ||
-      cell.entityType === 'unknown',
+      cell.entityType === 'unknown' ||
+      isProductWithoutVersion(cell.data),
   })
 
   const expandCollapseChildrenItems: ContextMenuItemConstructor = (e, cell, selected, meta) => [

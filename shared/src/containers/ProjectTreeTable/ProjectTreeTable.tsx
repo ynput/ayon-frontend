@@ -2098,9 +2098,6 @@ const TD = ({
     [cellMark, rowReadOnly, cellRowNumber],
   )
 
-  // a press on the drag handle of a selected cell, which selects on mouseup unless it drags
-  const handleClickRef = useRef<{ additive: boolean; range: boolean } | null>(null)
-
   return (
     <Styled.TD
       {...props}
@@ -2136,7 +2133,6 @@ const TD = ({
       onMouseDown={(e) => {
         // Only process left clicks (button 0), ignore right clicks
         if (e.button !== 0) return
-        handleClickRef.current = null
 
         const target = e.target as HTMLElement
 
@@ -2230,14 +2226,6 @@ const TD = ({
           return
         }
 
-        // a drag handle (the entity icon of the name) drags the selected rows, so pressing it in
-        // a selected cell keeps the selection until mouseup, and the default is kept to start the drag
-        const isDragHandle = !!target.closest('[draggable="true"]')
-        if (isDragHandle && isCellSelected(cellId)) {
-          handleClickRef.current = { additive: e.metaKey || e.ctrlKey, range: e.shiftKey }
-          return
-        }
-
         // a press on a picker of a selected task card keeps the selection: the edit goes to the
         // tasks of every selected task cell
         if (
@@ -2279,7 +2267,7 @@ const TD = ({
           }
 
           // Prevent default browser behavior to ensure focus stays on the cell
-          if (!isDragHandle) e.preventDefault()
+          e.preventDefault()
         }
       }}
       onMouseOver={(e) => {
@@ -2295,15 +2283,7 @@ const TD = ({
         }
       }}
       onMouseUp={() => {
-        // a click on the drag handle that did not drag
-        const handleClick = handleClickRef.current
-        handleClickRef.current = null
-        if (handleClick?.range) selectCell(cellId, handleClick.additive, true)
-        else if (handleClick) startSelection(cellId, handleClick.additive)
         endSelection(cellId)
-      }}
-      onDragStartCapture={() => {
-        handleClickRef.current = null
       }}
       onDoubleClick={(e) => {
         // Double-click is primarily handled in onMouseDown via e.detail === 2.
