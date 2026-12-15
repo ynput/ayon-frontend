@@ -116,10 +116,11 @@ export interface SlicerSelection {
   /**
    * Every panel of the slicer (`<Slicer enableSplit>` lets the user add more), the first one is
    * `sliceType` and `selection`. Only the panels the user's license shows; filter by all of them
-   * (AND). Not set by an older AYON frontend.
+   * (AND). A page without `enableSplit` uses `sliceType` and `selection` instead. Not set by an
+   * older AYON frontend.
    */
   panels?: SlicerPanel[]
-  /** the host still resolves which panels apply (the license): wait before the first fetch */
+  /** the saved view or the license is still loading: wait before the first fetch */
   isLoadingPanels?: boolean
 }
 
