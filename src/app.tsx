@@ -121,7 +121,9 @@ const App = () => {
   const user = useAppSelector((state) => state.user) // NOTE: careful, this does not contain uiExposureLevel on first login!!
   const viewer = useAppSelector((state) => state.viewer) || []
   const dispatch = useAppDispatch()
-  const [loading, setLoading] = useState(false)
+  // Mount LoginPage only after the initial site check. Otherwise it consumes
+  // the link, unmounts and loses its pending sign-in state.
+  const [loading, setLoading] = useState(true)
   const [serverError, setServerError] = useState(false)
   const [isOnboarding, setIsOnboarding] = useState(false)
   const [noAdminUser, setNoAdminUser] = useState(false)

@@ -1,5 +1,5 @@
 <!-- Generated from src/slots.ts by scripts/generate-docs.mjs. Edit those, not this file. -->
-# @ynput/ayon-addon 2.3.0
+# @ynput/ayon-addon 2.4.0
 
 The API for AYON addon frontends. An addon declares what it puts into AYON's **slots** (places in the
 web UI) in one manifest module; AYON reads the descriptions at startup and loads each piece of code
@@ -1643,6 +1643,7 @@ A section above the settings in the settings editor (Studio settings, Project se
 | `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
 | `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
 | `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `isLoading` (required) | `boolean` | the editor is still loading the settings of an addon it shows: requests of your own wait until it is done, so the settings don't wait on them |
 | `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
 | `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
 | `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
@@ -1683,6 +1684,7 @@ A tab in the settings editor's side panel (Studio settings, Project settings), a
 | `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
 | `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
 | `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `isLoading` (required) | `boolean` | the editor is still loading the settings of an addon it shows: requests of your own wait until it is done, so the settings don't wait on them |
 | `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
 | `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
 | `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
@@ -1752,6 +1754,41 @@ Example (what developer mode's Show slots renders here):
 
 ```ts
 appService({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
+### `projectSearch.pick`: `projectSearchPick`
+
+A search of one project that picks entities instead of opening them: the entity picker's search bar, and the results that replace its columns while there is a query. `component` loads when the picker opens. AYON uses the first contribution; without one the picker has no search bar. AYON owns the query and the selection, the component draws the field, results and preview. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: used only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'projectSearch.pick'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `entityTypes` (required) | `ProjectSearchPickEntityType[]` | the types to search, never empty; the picker passes one |
+| `query` (required) | `string` | the text in the field: AYON's state, set it with `onQueryChange` |
+| `onQueryChange` (required) | `(query: string) => void` | the field's text changed. Focus the field when it mounts. Escape with text clears it (`''`) and stops there; Escape in an empty field reaches the picker, which closes |
+| `reviewablesOnly` (required) | `boolean` | leave out versions without reviewables (the picker's "Show reviewables only" switch) |
+| `multiSelect` (required) | `boolean` | more than one result can be selected; otherwise selecting one replaces the selection |
+| `selectedIds` (required) | `string[]` | ids of the selected entities, also ones selected outside the search |
+| `getDisabledReason` (required) | `(result: ProjectSearchPickResult) => string \| undefined` | why a result can't be selected, `undefined` when it can: show it dimmed, with the reason |
+| `onToggle` (required) | `(result: ProjectSearchPickResult) => void` | a click on a result: selects it, or deselects a selected one |
+| `onSubmit` (required) | `(result: ProjectSearchPickResult) => void` | Enter or double-click on a result: selects it and confirms the picker |
+| `projectName` (required) | `string` |  |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectSearchPick({
   id: 'example',
   component: () => import('./Component'),
 })

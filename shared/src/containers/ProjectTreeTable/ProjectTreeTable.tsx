@@ -133,7 +133,7 @@ import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { EDIT_TRIGGER_CLASS } from './widgets/CellWidget'
 import { toast } from 'react-toastify'
 import { ColumnsConfig, getColumnConfig } from './types/columnConfig'
-import { getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import { getEnumOptionVisual, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
 import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
@@ -392,6 +392,15 @@ export const ProjectTreeTable = ({
         scopes,
       }),
     [users, statuses, folderTypes, taskTypes, scopes, tags],
+  )
+
+  // Power Pack before #141 reads assignee avatars as url strings
+  const summaryFieldOptions: BuiltInFieldOptions = useMemo(
+    () => ({
+      ...options,
+      assignee: options.assignee.map((o) => ({ ...o, icon: getEnumOptionVisual(o).img ?? o.icon })),
+    }),
+    [options],
   )
 
   //The virtualizer needs to know the scrollable container element
@@ -1021,7 +1030,7 @@ export const ProjectTreeTable = ({
                     hiddenItems={columnSummaryHidden[columnId]}
                     onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
                     mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
+                    fieldOptions={summaryFieldOptions}
                     parentScopeApplicable={parentScopeApplicable}
                     selectedCount={selectedRowCount}
                     mainBreakdownFields={mainBreakdownFields}
@@ -1463,7 +1472,7 @@ const TableHeadCell = ({
                 icon="sort"
                 className={clsx('sort-button', { visible: sorting })}
                 style={{
-                  transform: sorting === 'desc' ? 'rotate(180deg) scaleX(-1)' : 'none',
+                  transform: sorting === 'asc' ? 'rotate(180deg) scaleX(-1)' : 'none',
                 }}
                 onClick={handleToggleSort}
                 selected={!!column.getIsSorted()}

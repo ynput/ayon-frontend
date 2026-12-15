@@ -46,6 +46,7 @@ import SettingsListHeader from './SettingsListHeader'
 import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import ayonClient from '@/ayon'
 import { attachLabels } from './searchTools'
+import { matchesFilterKeys } from '@containers/SettingsEditor/FormTemplates/searchMatcher'
 import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
 import LoadingPage from '@pages/LoadingPage'
 import PerProjectBundleConfig, {
@@ -132,6 +133,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [changedKeys, setChangedKeys] = useState({})
   const [unpinnedKeys, setUnpinnedKeys] = useState({})
   const [currentSelection, setCurrentSelection] = useState(null)
+  // bumped by the changes panel, so the editor scrolls even to the setting already selected
+  const [scrollRequest, setScrollRequest] = useState(0)
   const [selectedSites, setSelectedSites] = useState([])
 
   const siteId = showSites ? selectedSites[0] || '_' : undefined
@@ -148,6 +151,8 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const [loadedBundleName, setLoadedBundleName] = useState('????')
 
   const [addonSchemas, setAddonSchemas] = useState({})
+  // keys of the addons whose settings the editor has loaded
+  const [loadedKeys, setLoadedKeys] = useState(() => new Set())
 
   const [showCopySettings, setShowCopySettings] = useState(false)
   const [showRawEdit, setShowRawEdit] = useState(false)
@@ -165,7 +170,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
   const projectKey = projectName || '_'
 
-  const onAddonFocus = ({ addonName, addonVersion, siteId, path }) => {
+  const onAddonFocus = ({ addonName, addonVersion, siteId, path, scrollToSetting }) => {
+    if (scrollToSetting) setScrollRequest((request) => request + 1)
+
     if (!path?.length) {
       setCurrentSelection(null)
       return
@@ -182,6 +189,34 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       path,
       fieldId,
     })
+  }
+
+  // from the changes panel
+  const onFocusChange = (target) => {
+    // changes survive a variant switch, the editor only shows the current one
+    if (target.variant !== selectedBundle.variant || target.projectKey !== projectKey) {
+      toast.info('This change belongs to another variant or project')
+      return
+    }
+
+    // a changed group opens too: a section opens by itself only for a setting below it
+    const panelId = ['root', ...target.path].join('_')
+    const expanded = readSessionStorage('expanded-settings-keys', [])
+    if (!expanded.includes(panelId))
+      writeSessionStorage('expanded-settings-keys', [...expanded, panelId])
+
+    // an addon that is not open is added next to the open ones
+    if (!selectedAddons.some((addon) => addon.name === target.addonName)) {
+      const addon = addonList?.addons.find(
+        (a) => a.name === target.addonName && a.version === target.addonVersion,
+      )
+      if (!addon) return
+      // the same shape the addon list selects
+      const key = `${addon.name}|${addon.version}|${target.variant}|_|${target.projectKey}`
+      onSelectAddon([...selectedAddons, { ...addon, variant: target.variant, key }])
+    }
+    // after onSelectAddon, which clears the selection
+    onAddonFocus({ ...target, scrollToSetting: true })
   }
 
   const devBundles = useMemo(() => {
@@ -202,6 +237,14 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     }
     return storedBundle
   }, [storedBundle, devBundles, isDeveloper])
+
+  // same args as SettingsAddonList, so both read one cached request
+  const { data: addonList } = useGetAddonSettingsListQuery({
+    projectName,
+    variant: selectedBundle.variant,
+    bundleName: selectedBundle.bundleName,
+    projectBundleName: selectedBundle.projectBundleName ?? null,
+  })
 
   const shownAddons = useMemo(
     () => selectedAddons.filter((addon) => !addon.isBroken).reverse(),
@@ -278,6 +321,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
   const onSettingsLoad = (addonName, addonVersion, variant, siteId, data) => {
     const key = `${addonName}|${addonVersion}|${variant}|${siteId}|${projectKey}`
+    setLoadedKeys((loaded) => (loaded.has(key) ? loaded : new Set(loaded).add(key)))
     if (key in originalData) return
     setOriginalData((localData) => {
       localData[key] = data
@@ -779,6 +823,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     ),
   )
   const changedPaths = useMemo(() => JSON.parse(changedPathsJson), [changedPathsJson])
+  const settingsLoading = shownAddons.some(
+    (addon) => !loadedKeys.has(`${addon.name}|${addon.version}|${addon.variant}|_|${projectKey}`),
+  )
   const slotContext = useMemo(
     () => ({
       ...slotActions,
@@ -787,6 +834,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       schemas: addonSchemas,
       selected: selectedSetting,
       hasChanges: canCommit,
+      isLoading: settingsLoading,
       changedPaths,
     }),
     [
@@ -796,12 +844,18 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       addonSchemas,
       selectedSetting,
       canCommit,
+      settingsLoading,
       changedPaths,
     ],
   )
 
   const changesTable = (
-    <SettingsChangesTable changes={changedKeys} unpins={unpinnedKeys} onRevert={onRevertChange} />
+    <SettingsChangesTable
+      changes={changedKeys}
+      unpins={unpinnedKeys}
+      onRevert={onRevertChange}
+      onFocus={onFocusChange}
+    />
   )
 
   const addonListHeader = useMemo(() => {
@@ -994,24 +1048,26 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
         <Section className={showHelp && 'settings-help-visible'}>
-          <SettingsListHeader
-            addonsData={selectedAddons || []}
-            searchTreeData={searchTree}
-            addonSchemas={addonSchemas || {}}
-            showHelp={showHelp}
-            setShowHelp={setShowHelp}
-            projectName={projectName}
-            searchCallback={(searchText, filterKeys) => {
-              if (searchText === undefined) {
-                setSearchText('')
-                setFilterKeys([])
-                return
-              }
+          {!!selectedAddons.length && (
+            <SettingsListHeader
+              addonsData={selectedAddons}
+              searchTreeData={searchTree}
+              addonSchemas={addonSchemas || {}}
+              showHelp={showHelp}
+              setShowHelp={setShowHelp}
+              projectName={projectName}
+              searchCallback={(searchText, filterKeys) => {
+                if (searchText === undefined) {
+                  setSearchText('')
+                  setFilterKeys([])
+                  return
+                }
 
-              setSearchText(searchText)
-              setFilterKeys(filterKeys)
-            }}
-          />
+                setSearchText(searchText)
+                setFilterKeys(filterKeys)
+              }}
+            />
+          )}
           <AddonSettingsSections sections={addonSlots.sections} context={slotContext} />
           <Section style={{ position: 'relative' }}>
             {showSites && !ayonClient.settings.sites.length ? (
@@ -1042,18 +1098,18 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               )
             )}
             <StyledScrollPanel className="nopad" style={{ flexGrow: 1 }} id="settings-scroll-panel">
+              {shownAddons.length > 0 &&
+                !shownAddons.some((addon) =>
+                  matchesFilterKeys(searchText, filterKeys, addon.name, 'root'),
+                ) && (
+                  <StyledEmptyPlaceholder
+                    icon="filter_list"
+                    message="No settings found for the current search"
+                  />
+                )}
               {shownAddons.map((addon) => {
                 const sites = showSites ? (selectedSites.length ? selectedSites : []) : ['_']
 
-                if (filterKeys.length === 0 && searchText !== '') {
-                  return (
-                    <StyledEmptyPlaceholder
-                      key={addon.name}
-                      icon="filter_list"
-                      message="No settings found for the current search"
-                    />
-                  )
-                }
                 return sites.map((siteId) => {
                   const key = `${addon.name}|${addon.version}|${addon.variant}|${siteId}|${projectKey}`
 
@@ -1087,6 +1143,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
                         localData={localData[key]}
                         changedKeys={changedKeys[key]}
                         currentSelection={currentSelection}
+                        scrollRequest={scrollRequest}
                         onSelect={setCurrentSelection}
                         projectName={projectName}
                         includeStudioScope={addon.isProjectBundle}

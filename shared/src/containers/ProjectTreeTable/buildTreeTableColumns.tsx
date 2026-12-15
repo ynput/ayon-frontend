@@ -44,6 +44,7 @@ import {
   getEntityTypeIcon,
   hasEnumOptions,
   toDropdownErrorText,
+  userAvatarIcon,
 } from '@shared/util'
 import type { NameWidgetData } from '@shared/components/RenameForm/RenameForm'
 import { isEntityRestricted, READ_ONLY } from './utils/restrictedEntity'
@@ -1388,7 +1389,7 @@ const buildTreeTableColumns = ({
                 {
                   value,
                   label: value,
-                  icon: `/api/users/${encodeURIComponent(value)}/avatar`,
+                  icon: userAvatarIcon(value),
                 },
               ]
             : assignees

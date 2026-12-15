@@ -16,6 +16,7 @@ import { MENTION_REF_TYPES } from '@shared/components/MarkdownEditor'
 import ActivityReference from '@shared/containers/Feed/components/ActivityReference/ActivityReference'
 import { StyledBaseTextWidget } from './TextWidget.styled'
 import { useRehypeRaw } from './useRehypeRaw'
+import { getEnumOptionVisual } from '@shared/util/attributeEnum'
 
 // ── Styled components ──────────────────────────────────────────────
 
@@ -411,6 +412,8 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
       regular: isRegularText,
     })
 
+    const { icon: optionIcon, color: optionColor } = getEnumOptionVisual(option ?? {})
+
     return (
       <>
         <StyledBaseTextWidget
@@ -424,14 +427,7 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
             else if (ref) (ref as React.MutableRefObject<HTMLSpanElement | null>).current = node
           }}
         >
-          {option?.icon && (
-            <Icon
-              icon={option.icon as string}
-              style={{
-                color: option.color,
-              }}
-            />
-          )}
+          {optionIcon && <Icon icon={optionIcon} style={{ color: optionColor }} />}
           {renderContent()}
         </StyledBaseTextWidget>
 
