@@ -1,5 +1,6 @@
 import type { ProductType } from '@shared/api'
 import { labelCollator } from '@shared/util/sortLists'
+import { userAvatarIcon } from '@shared/util/attributeEnum'
 import type { BuiltInFieldOptions } from '../types'
 import type { FolderType, Status, Tag, TaskType } from '../types/project'
 
@@ -45,7 +46,7 @@ export const getTableFieldOptions = ({
       .map(({ name, fullName, hidden }) => ({
         value: name,
         label: fullName?.trim() || name,
-        icon: `/api/users/${name}/avatar`,
+        icon: userAvatarIcon(name),
         hidden,
       }))
       .sort((a, b) => labelCollator.compare(a.label, b.label)),

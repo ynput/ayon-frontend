@@ -52,6 +52,8 @@ const PanelHeader = styled.div`
 
   small {
     margin-left: 20px;
+    /* long descriptions stop short of the title; the tooltip shows the full text */
+    max-width: 50%;
     /* supporting text: readable, but quieter than the section title and the fields */
     opacity: 0.65;
     white-space: nowrap;
@@ -154,7 +156,7 @@ const SettingsPanel = ({
       {enabledToggler}
       <h4>{title}</h4>
       <div style={{ flex: 1 }}></div>
-      <small>{description}</small>
+      <small data-tooltip={description || undefined}>{description}</small>
     </>
   )
 

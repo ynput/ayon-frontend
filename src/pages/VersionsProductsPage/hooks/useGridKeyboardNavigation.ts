@@ -279,6 +279,8 @@ export const useGridKeyboardNavigation = ({
 
         case ' ': {
           e.preventDefault()
+          // the open player plays and pauses with space; opening it again restarts the video
+          if (playerOpen) break
 
           const entityId = gridData[currentIndex].id
           // several selected items, this one among them: the viewer plays their versions in

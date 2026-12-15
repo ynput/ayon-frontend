@@ -108,6 +108,8 @@ export type IconModel = {
   color?: string | null
   /** The URL of the icon (for type url) */
   url?: string | null
+  /** Set to circle for people (avatars), for type url. Not set: plain image */
+  shape?: 'circle' | null
 }
 export type FormFileData = {
   filename: string
@@ -170,6 +172,7 @@ export type FormFieldPatch = {
     [key: string]: any
   }
   read_only?: boolean
+  required?: boolean
   hidden?: boolean
   disabled?: boolean
   highlight?: 'info' | 'warning' | 'error'
@@ -203,6 +206,7 @@ export type SimpleFormField = {
   max?: number | number
   valid_extensions?: string[]
   read_only?: boolean
+  required?: boolean
   disabled?: boolean
   hidden?: boolean
   enum_resolver?: string

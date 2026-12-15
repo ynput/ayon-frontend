@@ -133,4 +133,10 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
       'a section on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
     loads: 'with the page',
   },
+  'projectSearch.pick': {
+    helper: 'projectSearchPick',
+    where:
+      "the entity picker's search bar, and its results in place of the picker's columns while there is a query",
+    loads: 'first shown',
+  },
 }
