@@ -344,7 +344,8 @@ projectTableColumnMenuItem({
 ## Dialogs without AYON's header: \`dialogHeader: false\`
 
 A \`dialog\` piece (\`header.item\`, \`projectTable.toolbarItem\`, \`projectTable.columnMenuItem\`,
-\`table.shortcut\`, \`entityMenuItem\`, \`detailsPanel.menuItem\`, \`slicer.menuItem\`) sits in AYON's dialog with a header: the title and a close button. With
+\`table.shortcut\`, \`entityMenuItem\`, \`detailsPanel.menuItem\`, \`activityFeed.headerItem\`,
+\`slicer.menuItem\`) sits in AYON's dialog with a header: the title and a close button. With
 \`dialogHeader: false\` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling \`close\`. Escape and a click outside still close it.
 

@@ -33,6 +33,7 @@ interface ActivityVersionsProps {
   onReferenceClick?: (ref: any) => void
   filter?: any
   statuses: Status[]
+  readOnly?: boolean
 }
 
 const ActivityVersions: React.FC<ActivityVersionsProps> = ({
@@ -42,6 +43,7 @@ const ActivityVersions: React.FC<ActivityVersionsProps> = ({
   onReferenceClick,
   filter,
   statuses = [],
+  readOnly,
 }) => {
   const { onOpenViewer } = useDetailsPanelContext()
   let { authorName, authorFullName, createdAt, versions = [] } = activity
@@ -85,7 +87,10 @@ const ActivityVersions: React.FC<ActivityVersionsProps> = ({
         const status = statuses.find((s) => s.name === version.status)
         return (
           (index < limit || showAll) && (
-            <Styled.Card onClick={(e) => handleClick(e, id, productId)} key={id}>
+            <Styled.Card
+              onClick={readOnly ? undefined : (e) => handleClick(e, id, productId)}
+              key={id}
+            >
               <Styled.Content>
                 <div>
                   <Styled.Title>
