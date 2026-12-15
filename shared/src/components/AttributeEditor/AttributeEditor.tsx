@@ -330,17 +330,18 @@ export const AttributeEditor: FC<AttributeEditorProps> = ({
     setUiType(newUiType)
     setData('type', uiTypeToBackend(newUiType, isDecimal))
 
-    // Clear enum when switching away from select
+    // Clear the fields of other types (enum, regex, lengths, min and max), they are hidden
+    // now but would still be saved, and the server rejects every value against them
+    Object.values(UI_TYPE_FIELDS)
+      .flat()
+      .filter((field) => !UI_TYPE_FIELDS[newUiType].includes(field))
+      .forEach((field) => setData(field, undefined))
+
     if (newUiType !== 'select') {
-      setData('enum', undefined)
       setData('enumResolver', undefined)
       setData('enumResolverSettings', undefined)
       setData('minItems', undefined)
       setData('maxItems', undefined)
-    }
-    // Clear regex if not supported by the new type
-    if (newUiType !== 'text' && formData?.data?.regex) {
-      setData('regex', '')
     }
 
     // Clear widget
