@@ -417,8 +417,8 @@ export const Feed = ({
                   key={activity.activityId}
                   activity={activity}
                   annotationFrameStart={originFrameStarts[activity.origin?.id]}
-                  onCheckChange={handleCommentChecked}
-                  onDelete={deleteComment}
+                  onCheckChange={readOnly ? undefined : handleCommentChecked}
+                  onDelete={readOnly ? undefined : deleteComment}
                   onUpdate={async (value, files, _refs, data) =>
                     await updateComment(activity, value, files, data)
                   }
@@ -426,7 +426,7 @@ export const Feed = ({
                   projectInfo={projectInfo}
                   projectName={projectName}
                   entityType={entityType}
-                  onReferenceClick={handleRefClick}
+                  onReferenceClick={readOnly ? undefined : handleRefClick}
                   createdAts={entities.map((e) => e.createdAt)}
                   onFileExpand={handleFileExpand}
                   showOrigin={entities.length > 1}

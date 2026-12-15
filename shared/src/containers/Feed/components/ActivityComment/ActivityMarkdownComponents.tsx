@@ -50,7 +50,7 @@ interface ATagOptions {
   projectName?: string
   userName?: string
   userTeamNames?: string[]
-  onReferenceClick: (data: {
+  onReferenceClick?: (data: {
     entityId: string
     entityType: string
     projectName?: string
@@ -175,7 +175,7 @@ export const aTag = (
       variant={isHighlighted ? 'filled' : 'surface'}
       onClick={() => {
         if (type !== 'user' && type !== 'team') {
-          onReferenceClick({ entityId: id, entityType: type, projectName, activityId })
+          onReferenceClick?.({ entityId: id, entityType: type, projectName, activityId })
         }
       }}
       onMouseEnter={(e, pos) => onReferenceTooltip({ type, id: domSafeId, label, name: id, pos })}
@@ -207,6 +207,7 @@ export const inputTag = (
     return (
       <ActivityCheckbox
         checked={!!checked}
+        disabled={!onCheckChange}
         onChange={(e) => onCheckChange && onCheckChange(e, activity)}
       />
     )
