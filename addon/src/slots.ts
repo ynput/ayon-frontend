@@ -335,6 +335,8 @@ export interface DialogMeta {
    * its own, with a close button calling `close`. Escape and a click outside still close it
    */
   dialogHeader?: boolean
+  /** Provide a portal target in the fixed footer of the dialog. */
+  dialogFooter?: boolean
 }
 
 /** Description fields of a button the host draws (header and toolbar items). */
@@ -355,6 +357,8 @@ export interface ButtonScope {
 
 /** What a `dialog` piece gets besides the slot context. */
 export interface DialogScope {
+  /** Portal target when dialogFooter is enabled, null until mounted. */
+  footerTarget?: HTMLElement | null
   /** closes the dialog */
   close: () => void
 }
@@ -1178,10 +1182,12 @@ const selectionField = /^(single|multi)$/
 const BUTTON_ACTIONS = ['to', 'run', 'dialog', 'menu', 'popover', 'component'] as const
 const buttonPieces = ['run', 'dialog', 'menu', 'popover', 'component']
 const buttonFields = { to: /^\//, dialogSize: /^(sm|md|lg|full)$/ }
-const checkDialogHeader = (item: Readonly<Record<string, unknown>>) =>
-  item.dialogHeader !== undefined && typeof item.dialogHeader !== 'boolean'
-    ? 'dialogHeader must be true or false'
-    : undefined
+const checkDialogOptions = (item: Readonly<Record<string, unknown>>) => {
+  for (const key of ['dialogHeader', 'dialogFooter']) {
+    if (item[key] !== undefined && typeof item[key] !== 'boolean')
+      return `${key} must be true or false`
+  }
+}
 const checkButton = (item: Readonly<Record<string, unknown>>) => {
   const actions = BUTTON_ACTIONS.filter((action) => item[action] !== undefined)
   const clicks =
@@ -1192,7 +1198,7 @@ const checkButton = (item: Readonly<Record<string, unknown>>) => {
     })`
   }
   if (item.component === undefined && typeof item.icon !== 'string') return 'missing icon'
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 
 // menu items, column menu items and table shortcuts: `run` or `dialog`
@@ -1200,7 +1206,7 @@ const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
   const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
   if (actions.length !== 1)
     return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
 
