@@ -1,15 +1,7 @@
 import { toast } from 'react-toastify'
 import { useState, useMemo, useEffect } from 'react'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
-import {
-  TablePanel,
-  Button,
-  Section,
-  Toolbar,
-  Spacer,
-  SaveButton,
-} from '@ynput/ayon-react-components'
-import SearchInput from '@components/SearchInput'
+import { TablePanel, Button, Section, Toolbar, SaveButton } from '@ynput/ayon-react-components'
 import { arrayMove } from '@dnd-kit/sortable'
 import {
   AttributeEditor,
@@ -18,8 +10,10 @@ import {
   AttributesTable,
 } from '@shared/components'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
-import useSearchFilter from '@hooks/useSearchFilter'
-import { isEqual } from 'lodash'
+import { isEqual, omit } from 'lodash'
+import { JsonParam, useQueryParam } from 'use-query-params'
+import AttributesFilter from './AttributesFilter'
+import { filterAttributes } from './filterAttributes'
 
 const TABLE_COLUMNS = [
   'title',
@@ -46,6 +40,8 @@ const Attributes = () => {
   // by name: edits replace the row object, the selection stays on it
   const [selectedName, setSelectedName] = useState(null)
   const [showCreate, setShowCreate] = useState(false)
+  // names of the rows dragged since the last save
+  const [movedNames, setMovedNames] = useState([])
   const { data, isLoading, isError, error, isFetching } = useGetAttributeListQuery()
 
   const [updateAttributes, { isLoading: updateLoading }] = useSetAttributeListMutation()
@@ -54,6 +50,7 @@ const Attributes = () => {
   useEffect(() => {
     if (data && !updateLoading && !isFetching) {
       setAttributes(data)
+      setMovedNames([])
     }
   }, [data, isLoading, isFetching, updateLoading])
 
@@ -75,6 +72,21 @@ const Attributes = () => {
     if (!data || !attributes) return false
     return !isEqual(data, attributes)
   }, [data, attributes])
+
+  // marks the rows with unsaved changes. Moving one row shifts the position of others: only the
+  // dragged ones are marked, and only while they are away from their saved place
+  const changedNames = useMemo(() => {
+    const saved = new Map(
+      (data ?? []).map((attribute, index) => [attribute.name, { attribute, index }]),
+    )
+    const isChanged = (attribute, index) => {
+      const before = saved.get(attribute.name)
+      if (!before) return true
+      if (movedNames.includes(attribute.name) && before.index !== index) return true
+      return !isEqual(omit(before.attribute, 'position'), omit(attribute, 'position'))
+    }
+    return new Set(attributes.filter(isChanged).map((attribute) => attribute.name))
+  }, [data, attributes, movedNames])
 
   if (isError) {
     toast.error('Unable to load attribute list')
@@ -107,13 +119,20 @@ const Attributes = () => {
   }
 
   // by name: the table may show a filtered part of the list
-  const onReorder = (name, targetName) =>
+  const onReorder = (name, targetName) => {
+    setMovedNames((names) => [...names, name])
     setAttributes((attrs) => {
       const from = attrs.findIndex((a) => a.name === name)
       const to = attrs.findIndex((a) => a.name === targetName)
       if (from < 0 || to < 0) return attrs
       return arrayMove(attrs, from, to).map((a, position) => ({ ...a, position }))
     })
+  }
+
+  const onClear = () => {
+    setAttributes(data)
+    setMovedNames([])
+  }
 
   const onNewAttribute = () => setShowCreate(true)
 
@@ -124,23 +143,13 @@ const Attributes = () => {
     })
   }
 
-  const searchableFields = ['name', 'data.title', 'scope', 'data.type']
-
-  const [search, setSearch, filteredData] = useSearchFilter(
-    searchableFields,
-    attributes,
-    'attributes',
-  )
+  const [urlFilters, setUrlFilters] = useQueryParam('filter-attributes', JsonParam)
+  const filters = useMemo(() => (Array.isArray(urlFilters) ? urlFilters : []), [urlFilters])
+  const filteredData = useMemo(() => filterAttributes(attributes, filters), [attributes, filters])
 
   const getContextMenu = ([name]) => {
     const selected = attributes.find((a) => a.name === name)
     return [
-      {
-        label: 'Edit',
-        icon: 'edit',
-        // the panel shows the selected attribute
-        command: () => setSelectedName(selected?.name ?? null),
-      },
       {
         label: 'Delete',
         icon: 'delete',
@@ -166,27 +175,14 @@ const Attributes = () => {
         )}
         <Section>
           <Toolbar>
-            <Button label="Add attribute" icon="add" onClick={onNewAttribute} />
-            <Button
-              label="Delete attribute"
-              icon="delete"
-              disabled={!selectedAttribute || selectedAttribute.builtin}
-              onClick={() => onDelete(selectedAttribute)}
+            <Button label="Add attribute" icon="add" variant="filled" onClick={onNewAttribute} />
+            <AttributesFilter
+              attributes={attributes}
+              filters={filters}
+              onChange={(next) => setUrlFilters(next.length ? next : undefined)}
             />
-            <SearchInput
-              style={{ flex: '0 1 320px', minWidth: 160 }}
-              placeholder="Filter attributes"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <Spacer />
             {isChanges && 'Unsaved changes'}
-            <Button
-              label="Clear changes"
-              icon="clear"
-              disabled={!isChanges}
-              onClick={() => setAttributes(data)}
-            />
+            <Button label="Clear changes" icon="clear" disabled={!isChanges} onClick={onClear} />
             <SaveButton
               label="Save changes"
               onClick={onSave}
@@ -212,6 +208,7 @@ const Attributes = () => {
                   onSelectionChange={(names) => setSelectedName(names[0] ?? null)}
                   onReorder={onReorder}
                   getContextMenu={getContextMenu}
+                  getIsRowChanged={(attribute) => changedNames.has(attribute.name)}
                   sizingKey="settings-attributes-column-sizing"
                 />
               </TablePanel>

@@ -152,7 +152,7 @@ test.describe('smoke: studio settings', () => {
     {
       name: 'attributes',
       path: () => '/settings/attributes',
-      ready: (page) => visible(page.getByPlaceholder('Filter attributes'), column(page, 'Scopes')),
+      ready: (page) => visible(page.getByPlaceholder('Search and filter'), column(page, 'Scopes')),
     },
     {
       name: 'users',

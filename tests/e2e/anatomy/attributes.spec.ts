@@ -172,7 +172,10 @@ test.describe('project anatomy: attributes and roots', () => {
 })
 
 test.describe('attribute library', () => {
-  test('edit an attribute that is not selected from its context menu', async ({ page, api }) => {
+  test('the context menu keeps the selection, the panel closes without changes', async ({
+    page,
+    api,
+  }) => {
     const { attributes } = await api.get('/api/attributes')
     const titleOf = (name: string) => attributes.find((a: any) => a.name === name).data.title
     const library = new AttributesPage(page)
@@ -181,20 +184,44 @@ test.describe('attribute library', () => {
     await library.select('resolutionHeight')
 
     await library.row('resolutionWidth').click({ button: 'right' })
-
-    await expect(menuItem(page, 'Edit')).toBeVisible()
+    await expect(menuItem(page, 'Delete')).toBeVisible()
     await library.expectSelected('resolutionHeight')
     await library.expectSelected('resolutionWidth', false)
+    await page.keyboard.press('Escape')
 
-    await menuItem(page, 'Edit').click()
-
-    await library.expectSelected('resolutionWidth')
+    await library.select('resolutionWidth')
     const editor = library.editor
     await expect(editor.getByRole('heading', { name: titleOf('resolutionWidth') })).toBeVisible()
     await expect(editor.getByRole('textbox').first()).toHaveValue(titleOf('resolutionWidth'))
     await editor.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
+    await library.expectUnsaved('resolutionWidth', false)
+  })
+
+  test('filter attributes by scope, type, origin and inherit', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+
+    await library.filters.add('Scope', 'User')
+    await library.filters.close()
+    await expect(library.row('fullName')).toBeVisible()
+    await expect(library.row('resolutionWidth')).toBeHidden()
+
+    await library.filters.add('Type', 'Checkbox')
+    await library.filters.close()
+    await expect(library.row('developerMode')).toBeVisible()
+    await expect(library.row('fullName')).toBeHidden()
+
+    await library.filters.add('Origin', 'Custom')
+    await library.filters.close()
+    await expect(library.row('developerMode')).toBeHidden()
+
+    for (const label of ['Scope', 'Type', 'Origin']) await library.filters.remove(label)
+    await library.filters.add('Inherit', 'Not inherited')
+    await library.filters.close()
+    await expect(library.row('description')).toBeVisible()
+    await expect(library.row('resolutionWidth')).toBeHidden()
   })
 
   test('selecting an attribute opens it in the panel, edits wait for save', async ({
@@ -219,7 +246,10 @@ test.describe('attribute library', () => {
     await title.fill('Height edited')
     await expect(library.row('resolutionHeight')).toContainText('Height edited')
     await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await library.expectUnsaved('resolutionHeight')
+    await library.expectUnsaved('resolutionWidth', false)
     await page.getByRole('button', { name: 'Clear changes' }).click()
+    await library.expectUnsaved('resolutionHeight', false)
     await expect(title).toHaveValue(titleOf('resolutionHeight'))
   })
 
