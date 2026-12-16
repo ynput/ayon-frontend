@@ -347,7 +347,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     }
 
     return config
-  }, [plugins, isTimeline])
+  }, [plugins, playerClips.length, isTimeline])
 
   // the clips' versions in an unsaved review session, like "Open in review" in the tables
   const { getBundleAddonVersion } = useGetBundleAddon()
