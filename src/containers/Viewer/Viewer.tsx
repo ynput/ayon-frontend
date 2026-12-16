@@ -496,6 +496,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               headerStart={headerStart}
               theater={theaterEnabled}
               autoPlay
+              controls={{ saveFrame: true }}
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
               clipAside={clipAside}
               onCurrentClipChange={handleCurrentClipChange}
