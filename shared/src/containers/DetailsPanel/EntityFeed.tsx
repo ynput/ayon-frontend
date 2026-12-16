@@ -1,4 +1,4 @@
-import { ReactNode } from 'react'
+import { ReactNode, useMemo } from 'react'
 import {
   detailsPanelEntityTypes,
   useGetEntitiesDetailsPanelQuery,
@@ -34,10 +34,19 @@ export const EntityFeed = ({
   children,
 }: EntityFeedProps) => {
   const { data: projectsInfo = {} } = useGetProjectsInfoQuery({ projects: [projectName] })
-  const { data: entities = [] } = useGetEntitiesDetailsPanelQuery(
+  // entity details load one by one. A read-only feed of several entities (all items of a list)
+  // only needs their ids
+  const isIdsOnly = readOnly && entityIds.length > 1
+  const { data: loadedEntities = [] } = useGetEntitiesDetailsPanelQuery(
     { entityType, entities: entityIds.map((id) => ({ id, projectName })) },
-    { skip: !entityIds.length || !detailsPanelEntityTypes.includes(entityType) },
+    { skip: isIdsOnly || !entityIds.length || !detailsPanelEntityTypes.includes(entityType) },
   )
+  const idsKey = entityIds.join()
+  const idEntities = useMemo(
+    () => idsKey.split(',').map((id) => ({ id, projectName, entityType })),
+    [idsKey, projectName, entityType],
+  )
+  const entities = isIdsOnly ? idEntities : loadedEntities
 
   return (
     <FeedWrapper
