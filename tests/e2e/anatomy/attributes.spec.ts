@@ -192,7 +192,7 @@ test.describe('attribute library', () => {
     const editor = library.editor
     await expect(editor.getByRole('heading', { name: titleOf('resolutionWidth') })).toBeVisible()
     await expect(editor.getByRole('textbox').first()).toHaveValue(titleOf('resolutionWidth'))
-    await editor.getByRole('button', { name: 'close', exact: true }).click()
+    await editor.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
   })
