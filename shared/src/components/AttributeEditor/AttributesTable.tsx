@@ -55,6 +55,8 @@ export interface AttributesTableProps<T> {
   isFetchingNextPage?: boolean
   fetchNextPage?: () => void
   getIsRowInactive?: (row: T) => boolean
+  /** marks a row with unsaved changes, for pages that save with a button */
+  getIsRowChanged?: (row: T) => boolean
   /** local storage key for the column widths */
   sizingKey?: string
   ariaLabel?: string
@@ -192,6 +194,7 @@ export const AttributesTable = <T,>({
   isFetchingNextPage,
   fetchNextPage,
   getIsRowInactive,
+  getIsRowChanged,
   sizingKey = 'attributes-table-column-sizing',
   ariaLabel = 'Attributes',
 }: AttributesTableProps<T>) => {
@@ -289,6 +292,9 @@ export const AttributesTable = <T,>({
       onReorderRows={canReorder ? handleReorder : undefined}
       rowContextMenuBuilders={contextMenuBuilders}
       getIsRowInactive={getIsRowInactive}
+      getRowClassName={(row) =>
+        !isPlaceholder(row) && getIsRowChanged?.(row) ? 'changed' : undefined
+      }
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}

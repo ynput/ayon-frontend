@@ -308,9 +308,6 @@ export const TableContainer = styled.div`
   /* 'grid' variant: the project tree table look. Cells carry the colour and a line on their left
      and bottom; the inner cell stays clear so the 'data' hover and selection colours don't show. */
   &.grid {
-    padding: 4px;
-    padding-top: 0;
-
     thead {
       min-height: var(--size-header);
       background-color: var(--color-table-header);
@@ -360,6 +357,12 @@ export const TableContainer = styled.div`
 
       &.selected:hover td {
         background-color: var(--md-sys-color-primary-container-hover);
+      }
+
+      /* a row with unsaved changes */
+      &.changed td:first-child {
+        box-shadow: inset 1px -1px 0 0 var(--md-sys-color-surface-container),
+          inset 3px 0 0 0 var(--color-changed);
       }
 
       &.placeholder-row td {
