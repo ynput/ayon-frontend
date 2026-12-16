@@ -320,7 +320,7 @@ const ActivityComment = ({
                   frameLink,
                   formatFrame,
                   onFrameLinkClick,
-                  canNavigateToFrame: !!commentFrameLink || !!onGoToFrame,
+                  canNavigateToFrame: !readOnly && (!!commentFrameLink || !!onGoToFrame),
                   isGuest,
                 })}
               />
@@ -396,7 +396,7 @@ const ActivityComment = ({
                 projectName={projectName}
                 isDownloadable
                 onExpand={onFileExpand}
-                onAnnotationClick={onAnnotationClick}
+                onAnnotationClick={readOnly ? undefined : onAnnotationClick}
                 pt={{ file: { annotationFrameStart } }}
                 onRemove={undefined}
               />
