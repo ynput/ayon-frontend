@@ -253,11 +253,17 @@ export const HeaderCell = styled.th`
 
   /* a task column: the task type's colour as a top line and a faint tint */
   &.task-column {
-    background-image: linear-gradient(
+    --task-column-tint: linear-gradient(
       color-mix(in srgb, var(--task-type-color) 14%, transparent),
       color-mix(in srgb, var(--task-type-color) 14%, transparent)
     );
+    background-image: var(--task-column-tint);
     box-shadow: ${headerSeparator}, inset 0 2px 0 var(--task-type-color);
+
+    /* the action buttons cover the title with a solid header colour: tint them too */
+    .actions {
+      background-image: var(--task-column-tint);
+    }
   }
 
   /* the pin icon stays visible, keep the title out from under it */
