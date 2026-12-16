@@ -33,6 +33,8 @@ import { useGetBundleAddon, useLocalStorage } from '@shared/hooks'
 import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSession'
 import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
 import { useViewerPowerPackPlugins } from './useViewerPowerPackPlugins'
+import useFrameContextMenu, { ThumbnailTarget } from './hooks/useFrameContextMenu'
+import { ContextMenuItemType } from '@shared/containers'
 
 interface ViewerProps {
   onClose?: () => void
@@ -473,6 +475,10 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
   const isFetching = isTimeline ? isFetchingTimeline : isFetchingReviewables
   const noVersions = !isTimeline && !versionsAndReviewables.length && !isFetchingReviewables
 
+  const { frameContextMenuBuilder } = useFrameContextMenu({
+    projectName: projectName ?? undefined,
+  })
+
   if (clips.length && !isLoadingDetails) {
     return (
       <Styled.Container ref={containerRef}>
@@ -496,6 +502,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               onCurrentClipChange={handleCurrentClipChange}
               initialComparisons={initialComparisons}
               initialComparisonStyle={ComparisonRenderStyle.SIDE_BY_SIDE}
+              frameContextMenuBuilder={frameContextMenuBuilder}
             />
           </Styled.ThemeScope>
         </ViewerCloseContext.Provider>
