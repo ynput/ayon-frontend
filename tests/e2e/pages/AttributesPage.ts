@@ -1,4 +1,4 @@
-import { expect, Page } from '@playwright/test'
+import { expect, Locator, Page } from '@playwright/test'
 
 /** /settings/attributes — the studio attribute library. Tests must never save it. */
 export class AttributesPage {
@@ -26,6 +26,11 @@ export class AttributesPage {
   /** the panel that edits the selected attribute */
   get editor() {
     return this.page.getByRole('complementary', { name: 'Attribute editor' })
+  }
+
+  /** a field of the attribute form, in the panel or the new attribute dialog, by its label */
+  field(form: Locator, label: string) {
+    return form.locator(`div:has(> label:text-is("${label}"))`)
   }
 
   async select(name: string) {

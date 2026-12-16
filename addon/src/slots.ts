@@ -10,6 +10,7 @@ import type {
   ProjectFoldersScope,
   ProjectNameScope,
   ProjectScope,
+  QueryFilter,
   SlicerScope,
   UserScope,
   UsersScope,
@@ -88,6 +89,19 @@ export interface SlotMap {
     meta: DetailsPanelMenuItemMeta
     context: DetailsPanelMenuItemContext
     pieces: MenuItemPieces<'detailsPanel.menuItem'>
+  }
+  /**
+   * A button in the header of the details panel's Activity tab, next to its search button, drawn
+   * by the host like the header's own. It shows from the description, for `entityTypes`. What a
+   * click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu
+   * (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with
+   * the tab). Set exactly one, except that `component` may draw the button of a `popover`.
+   */
+  'activityFeed.headerItem': {
+    version: 1
+    meta: ActivityFeedHeaderItemMeta
+    context: ActivityFeedHeaderItemContext
+    pieces: ButtonPieces<'activityFeed.headerItem'>
   }
   /**
    * A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's
@@ -296,6 +310,18 @@ export interface SlotMap {
     context: AppServiceContext
     pieces: { component: Loader<ComponentType<SlotProps<'app.service'>>> }
   }
+  /**
+   * A search of one project that picks entities instead of opening them: the entity picker's search
+   * bar, and the results that replace its columns while there is a query. `component` loads when
+   * the picker opens. AYON uses the first contribution; without one the picker has no search bar.
+   * AYON owns the query and the selection, the component draws the field, results and preview.
+   */
+  'projectSearch.pick': {
+    version: 1
+    meta: ProjectSearchPickMeta
+    context: ProjectSearchPickContext
+    pieces: { component: Loader<ComponentType<SlotProps<'projectSearch.pick'>>> }
+  }
 }
 
 /** Description fields of the dialog the host opens for a `dialog` piece. */
@@ -309,6 +335,8 @@ export interface DialogMeta {
    * its own, with a close button calling `close`. Escape and a click outside still close it
    */
   dialogHeader?: boolean
+  /** Provide a portal target in the fixed footer of the dialog. */
+  dialogFooter?: boolean
 }
 
 /** Description fields of a button the host draws (header and toolbar items). */
@@ -329,6 +357,8 @@ export interface ButtonScope {
 
 /** What a `dialog` piece gets besides the slot context. */
 export interface DialogScope {
+  /** Portal target when dialogFooter is enabled, null until mounted. */
+  footerTarget?: HTMLElement | null
   /** closes the dialog */
   close: () => void
 }
@@ -509,6 +539,24 @@ export interface DetailsPanelMenuItemMeta extends MenuItemMeta, DialogMeta {
 
 /** Context of a details panel menu item. */
 export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntityScope {}
+
+/** Description of an `activityFeed.headerItem` contribution. */
+export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
+  /** unique among the addon's activity header items */
+  id: string
+  /** the button's tooltip */
+  label: string
+  /** entity types it shows for; all when not set */
+  entityTypes?: string[]
+  /** order among addon items, lowest first */
+  order?: number
+}
+
+/** Context of an activity feed header item. */
+export interface ActivityFeedHeaderItemContext extends ProjectNameScope, EntityScope, ButtonScope {
+  /** the feed's filter, as its search and filter bar sets it */
+  filter: QueryFilter
+}
 
 /** Description of a `listDetails.tab` contribution. */
 export interface ListDetailsTabMeta extends PanelTabMeta {
@@ -872,6 +920,54 @@ export interface ProfileSectionMeta {
 /** Context of a profile section: nothing besides `user`, the signed-in user it is about. */
 export type ProfileSectionContext = Record<never, never>
 
+/** Description of a `projectSearch.pick` contribution. */
+export interface ProjectSearchPickMeta {
+  /** unique among the addon's contributions to the slot */
+  id: string
+  /** a Power Pack feature: used only with a Power Pack licence. `false` by default */
+  powerFeature?: boolean
+}
+
+/** The entity types a pick search finds. */
+export type ProjectSearchPickEntityType = 'folder' | 'task' | 'product' | 'version'
+
+/** A search result as the picker keeps it: the entity, with its folder (and product for versions). */
+export interface ProjectSearchPickResult {
+  entityType: ProjectSearchPickEntityType
+  entityId: string
+  /** the entity's folder, the folder itself for a folder; `path` without the project, `/`-separated */
+  folder: { id: string; name: string; label?: string | null; folderType?: string; path: string }
+  task?: { id: string; name: string; label?: string | null; taskType?: string | null } | null
+  product?: { id: string; name: string; productType?: string | null } | null
+  /** `version` is negative for the hero version */
+  version?: { id: string; version: number; hasReviewables?: boolean } | null
+}
+
+/** Context of a `projectSearch.pick` component. */
+export interface ProjectSearchPickContext extends ProjectNameScope {
+  /** the types to search, never empty; the picker passes one */
+  entityTypes: ProjectSearchPickEntityType[]
+  /** the text in the field: AYON's state, set it with `onQueryChange` */
+  query: string
+  /**
+   * the field's text changed. Focus the field when it mounts. Escape with text clears it (`''`)
+   * and stops there; Escape in an empty field reaches the picker, which closes
+   */
+  onQueryChange: (query: string) => void
+  /** leave out versions without reviewables (the picker's "Show reviewables only" switch) */
+  reviewablesOnly: boolean
+  /** more than one result can be selected; otherwise selecting one replaces the selection */
+  multiSelect: boolean
+  /** ids of the selected entities, also ones selected outside the search */
+  selectedIds: string[]
+  /** why a result can't be selected, `undefined` when it can: show it dimmed, with the reason */
+  getDisabledReason: (result: ProjectSearchPickResult) => string | undefined
+  /** a click on a result: selects it, or deselects a selected one */
+  onToggle: (result: ProjectSearchPickResult) => void
+  /** Enter or double-click on a result: selects it and confirms the picker */
+  onSubmit: (result: ProjectSearchPickResult) => void
+}
+
 /** Description of an `addonSettings.section` contribution. */
 export interface AddonSettingsSectionMeta {
   /** unique among the addon's sections */
@@ -1086,10 +1182,12 @@ const selectionField = /^(single|multi)$/
 const BUTTON_ACTIONS = ['to', 'run', 'dialog', 'menu', 'popover', 'component'] as const
 const buttonPieces = ['run', 'dialog', 'menu', 'popover', 'component']
 const buttonFields = { to: /^\//, dialogSize: /^(sm|md|lg|full)$/ }
-const checkDialogHeader = (item: Readonly<Record<string, unknown>>) =>
-  item.dialogHeader !== undefined && typeof item.dialogHeader !== 'boolean'
-    ? 'dialogHeader must be true or false'
-    : undefined
+const checkDialogOptions = (item: Readonly<Record<string, unknown>>) => {
+  for (const key of ['dialogHeader', 'dialogFooter']) {
+    if (item[key] !== undefined && typeof item[key] !== 'boolean')
+      return `${key} must be true or false`
+  }
+}
 const checkButton = (item: Readonly<Record<string, unknown>>) => {
   const actions = BUTTON_ACTIONS.filter((action) => item[action] !== undefined)
   const clicks =
@@ -1100,7 +1198,7 @@ const checkButton = (item: Readonly<Record<string, unknown>>) => {
     })`
   }
   if (item.component === undefined && typeof item.icon !== 'string') return 'missing icon'
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 
 // menu items, column menu items and table shortcuts: `run` or `dialog`
@@ -1108,7 +1206,7 @@ const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
   const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
   if (actions.length !== 1)
     return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
 
@@ -1211,6 +1309,14 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
       item.pinned !== undefined && typeof item.pinned !== 'boolean'
         ? 'pinned must be true or false'
         : checkRunOrDialog(item),
+  },
+  'activityFeed.headerItem': {
+    version: 1,
+    required: ['label'],
+    pieces: [],
+    optionalPieces: buttonPieces,
+    optional: buttonFields,
+    check: checkButton,
   },
   tableColumn: {
     version: 1,
@@ -1325,6 +1431,15 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'bundles.section': {
+    version: 1,
+    required: [],
+    pieces: ['component'],
+    check: (item) =>
+      item.powerFeature !== undefined && typeof item.powerFeature !== 'boolean'
+        ? 'powerFeature must be true or false'
+        : undefined,
+  },
+  'projectSearch.pick': {
     version: 1,
     required: [],
     pieces: ['component'],

@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { menuItem, toast } from '@ynput/ayon-e2e'
+import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
@@ -221,5 +221,32 @@ test.describe('attribute library', () => {
     await expect(page.getByText('Unsaved changes')).toBeVisible()
     await page.getByRole('button', { name: 'Clear changes' }).click()
     await expect(title).toHaveValue(titleOf('resolutionHeight'))
+  })
+
+  test('a new attribute saves only the settings of its final type', async ({ page }) => {
+    const saved = new Promise<any[]>((resolve) =>
+      page.route('**/api/attributes', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        resolve(route.request().postDataJSON().attributes)
+        await route.fulfill({ status: 204 })
+      }),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await page.getByRole('button', { name: 'Add attribute' }).click()
+    await dialog(page, 'New attribute').getByRole('textbox').first().fill('Shot length')
+    const editor = dialog(page, 'Shot length')
+
+    await library.field(editor, 'MaxLength').getByRole('textbox').fill('10')
+    await library.field(editor, 'Field type').getByRole('button').first().click()
+    await page.locator('.options [data-value="number"]').click()
+    await expect(library.field(editor, 'MaxLength')).toBeHidden()
+    await editor.getByRole('button', { name: 'Create attribute' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    const attribute = (await saved).find((a) => a.name === 'shotLength')
+    expect(attribute.data.type).toBe('integer')
+    expect(attribute.data).not.toHaveProperty('maxLength')
+    await expect(toast(page, 'Attribute set saved')).toBeVisible()
   })
 })

@@ -1,4 +1,9 @@
-import { BuildFilterOptions, useBuildFilterOptions, ScopeWithFilterTypes } from '@shared/components'
+import {
+  BuildFilterOptions,
+  useBuildFilterOptions,
+  ScopeWithFilterTypes,
+  resolveEnumCustomValues,
+} from '@shared/components'
 import { FC, useMemo, useState, useEffect, useRef } from 'react'
 import {
   Filter,
@@ -189,6 +194,8 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
       const deduped = Array.from(new Map(expanded.map((v) => [String((v as any).id), v])).values())
       return { ...f, values: deduped }
     })
+
+    validFilters = resolveEnumCustomValues(validFilters, options)
 
     // Merge multiple text search filters (SEARCH_FILTER_ID) into one filter
     const searchFilters = validFilters.filter((f) => f.id.startsWith(SEARCH_FILTER_ID))

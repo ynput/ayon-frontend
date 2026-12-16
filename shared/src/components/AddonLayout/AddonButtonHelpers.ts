@@ -2,8 +2,11 @@ import type { AddonMenuItem, AnyContribution } from '@ynput/ayon-addon'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import type { CommandEvent, ContextMenuItemType } from '@shared/containers/ContextMenu'
 
-/** The slots whose contributions are buttons: header.item, projectTable.toolbarItem. */
-export type ButtonSlot = 'header.item' | 'projectTable.toolbarItem'
+/**
+ * The slots whose contributions are buttons: header.item, projectTable.toolbarItem,
+ * activityFeed.headerItem.
+ */
+export type ButtonSlot = 'header.item' | 'projectTable.toolbarItem' | 'activityFeed.headerItem'
 
 /**
  * What a button contribution does on click: exactly one is set (checked when the manifest loads),

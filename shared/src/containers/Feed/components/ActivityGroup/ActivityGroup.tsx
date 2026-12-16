@@ -10,6 +10,7 @@ interface ActivityGroupProps {
     isLoading?: boolean
   }
   projectInfo?: Record<string, any>
+  readOnly?: boolean
 }
 
 const ActivityGroup = ({ activities, editProps, ...props }: ActivityGroupProps) => {

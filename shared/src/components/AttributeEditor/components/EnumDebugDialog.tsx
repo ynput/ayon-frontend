@@ -259,7 +259,7 @@ export const EnumDebugDialog: FC<EnumDebugDialogProps> = ({ resolver, settings, 
     if (!filteredItems.length) return <Message>No items match "{search}".</Message>
 
     return filteredItems.map((item) => (
-      <ItemRow key={String(item.value)} title={item.description}>
+      <ItemRow key={String(item.value)} title={item.description ?? undefined}>
         <EnumItemChip item={item} />
         <span className="value">{String(item.value)}</span>
       </ItemRow>

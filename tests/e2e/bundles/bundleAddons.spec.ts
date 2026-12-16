@@ -3,14 +3,16 @@ import { expect, test } from '../fixtures'
 import { requireAddon } from '../support/addons'
 
 // Bundles are studio wide, so the tests don't change them. The page alone sees the user in
-// another bundle mode, two made up addons with a project page, and (for developer mode) a dev
-// bundle. The addon modules are the server's real ones, the page only treats them as coming
-// from the user's bundle.
+// another bundle mode, made up addons with project and settings pages, and (for developer mode)
+// a dev bundle. The addon modules are the server's real ones, the page only treats them as
+// coming from the user's bundle.
 
 type Mode = 'production' | 'staging' | 'developer'
 
 const PROD_ONLY = { name: 'e2e_prod_only', title: 'E2E Prod Only' }
 const BUNDLE_ONLY = { name: 'e2e_bundle_only', title: 'E2E Bundle Only' }
+const TWO_VERSIONS = { name: 'e2e_two_versions', title: 'E2E Two Versions' }
+const frontendScopes = { project: {}, settings: {} }
 
 const fakeAddon = (
   addon: { name: string; title: string },
@@ -21,7 +23,7 @@ const fakeAddon = (
   description: '',
   addonType: 'server',
   ...versions,
-  versions: { '1.0.0': { frontendScopes: { project: {} } } },
+  versions: { '1.0.0': { frontendScopes }, '2.0.0': { frontendScopes } },
 })
 
 const isPath = (path: string) => (url: URL) => url.pathname === path
@@ -31,6 +33,7 @@ const openInBundleMode = async (
   projectName: string,
   mode: Mode,
   devBundleOwner: 'me' | 'someone else' = 'me',
+  path = `/projects/${projectName}/overview`,
 ) => {
   let userName = ''
 
@@ -61,6 +64,7 @@ const openInBundleMode = async (
       fakeAddon(PROD_ONLY, { productionVersion: '1.0.0' }),
       // only in staging (and the dev bundle below)
       fakeAddon(BUNDLE_ONLY, { stagingVersion: '1.0.0' }),
+      fakeAddon(TWO_VERSIONS, { productionVersion: '1.0.0', stagingVersion: '2.0.0' }),
     ]
     await route.fulfill({ response, json: data })
   })
@@ -70,9 +74,14 @@ const openInBundleMode = async (
     const response = await route.fetch()
     const data = await response.json()
     const production = data.bundles.find((b: { isProduction?: boolean }) => b.isProduction)
-    const addons = { ...production?.addons, [BUNDLE_ONLY.name]: '1.0.0' }
+    const addons = {
+      ...production?.addons,
+      [BUNDLE_ONLY.name]: '1.0.0',
+      [TWO_VERSIONS.name]: '2.0.0',
+    }
     data.bundles = [
-      ...data.bundles,
+      // the admin may have a real dev bundle, which would be used instead of the one below
+      ...data.bundles.filter((b: { isDev?: boolean }) => !b.isDev),
       {
         name: 'e2e_dev_bundle',
         addons,
@@ -92,7 +101,7 @@ const openInBundleMode = async (
     await route.continue({ url: url.toString() })
   })
 
-  await page.goto(`/projects/${projectName}/overview`)
+  await page.goto(path)
 }
 
 const navTab = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
@@ -161,4 +170,26 @@ test.describe('addons follow the user bundle', () => {
     await expect(page).toHaveURL(/\/scheduler/)
     await expect(bundleDot(page)).toHaveCount(0)
   })
+
+  for (const [mode, version] of [
+    ['production', '1.0.0'],
+    ['staging', '2.0.0'],
+    ['developer', '2.0.0'],
+  ] as const) {
+    test(`settings addon pages use the ${mode} bundle`, async ({ page, projectName }) => {
+      const path = `/settings/addon/${TWO_VERSIONS.name}`
+      await openInBundleMode(page, projectName, mode, 'me', path)
+
+      await expect(page.locator('iframe')).toHaveAttribute(
+        'src',
+        new RegExp(`/addons/${TWO_VERSIONS.name}/${version}/frontend/`),
+      )
+      await expect(page).toHaveURL(new RegExp(path))
+
+      const [shown, hidden] =
+        mode === 'production' ? [PROD_ONLY, BUNDLE_ONLY] : [BUNDLE_ONLY, PROD_ONLY]
+      await expect(navTab(page, shown.title)).toBeVisible()
+      await expect(navTab(page, hidden.title)).toBeHidden()
+    })
+  }
 })
