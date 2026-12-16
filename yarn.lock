@@ -2890,10 +2890,10 @@
   dependencies:
     tslib "^2.6.3"
 
-"@ynput/ayon-player@^1.4.2":
-  version "1.4.2"
-  resolved "https://registry.yarnpkg.com/@ynput/ayon-player/-/ayon-player-1.4.2.tgz#8d02619963e0d5ddad74cb5e78bf612ab21cde3c"
-  integrity sha512-5D/P2nhfobMgODgSkhJpjnL+KdJG2w/yoNJqH6ClkpT9TAJN1POq/OIZFfh597qQ9i+RGgvVU57ZNS6iIJNRNg==
+"@ynput/ayon-player@^1.4.3":
+  version "1.4.3"
+  resolved "https://registry.yarnpkg.com/@ynput/ayon-player/-/ayon-player-1.4.3.tgz#febc5dcba136c65b7a8485f2bc17905a35b144e4"
+  integrity sha512-a3afgXoJ4pgN64j1eo+3hGholYWoqQ2s9QoiYyRF+8TaJ0Ghloxobc58v+1xRqEr4O95Al1/LhU1jnFyzHNNVw==
   dependencies:
     "@dnd-kit/core" "6.3.1"
     "@dnd-kit/sortable" "^10.0.0"
