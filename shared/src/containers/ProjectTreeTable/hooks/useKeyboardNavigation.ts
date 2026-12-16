@@ -244,6 +244,7 @@ export default function useKeyboardNavigation() {
               selectedRowIds.add(selectedRowId)
             }
           })
+
           if (onOpenPlayer && selectedRowIds.size > 1 && selectedRowIds.has(rowId)) {
             const entities = [...selectedRowIds]
               .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)

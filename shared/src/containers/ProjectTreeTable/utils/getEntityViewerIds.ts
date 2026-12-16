@@ -24,6 +24,9 @@ export type ViewerTargetIds = {
   versionId?: string
   // several versions, played one after another on the viewer's timeline
   versionIds?: string[]
+  // several entities to play the same way; the host picks the version of a task, folder or
+  // product without a featured version
+  timelineTargets?: ViewerTargetIds[]
   // two entities compared in the viewer, the first against the second; the host picks the
   // version of a task, folder or product without a featured version
   compareTargets?: ViewerTargetIds[]
@@ -39,14 +42,24 @@ const getPlayedVersion = (entity: EntityMap): ViewerTargetIds | undefined => {
   return { versionId: featured.id, productId: entity.entityId, folderId: entity.folderId }
 }
 
+const getPlayedTarget = (entity: EntityMap): ViewerTargetIds =>
+  getPlayedVersion(entity) ?? getEntityViewierIds(entity)
+
 /**
  * The viewer target for several entities, given in table order. With two or more versions among
  * them (or products with a featured version), those versions, which the viewer plays one after
- * another on a timeline. Otherwise the first entity.
+ * another on a timeline. Otherwise (e.g. folders or tasks) the first entity, with all of them as
+ * `timelineTargets` for the host to find their versions.
  */
 export const getEntitiesViewerIds = (entities: EntityMap[]): ViewerTargetIds | undefined => {
   const versions = entities.flatMap((entity) => getPlayedVersion(entity) ?? [])
-  if (versions.length < 2) return entities[0] && getEntityViewierIds(entities[0])
+  if (versions.length < 2) {
+    if (entities.length < 2) return entities[0] && getEntityViewierIds(entities[0])
+    return {
+      ...getEntityViewierIds(entities[0]),
+      timelineTargets: entities.map(getPlayedTarget),
+    }
+  }
   return { ...versions[0], versionIds: versions.flatMap((version) => version.versionId ?? []) }
 }
 
@@ -54,8 +67,6 @@ export const getEntitiesViewerIds = (entities: EntityMap[]): ViewerTargetIds | u
 export const getCompareViewerIds = (entities: EntityMap[]): ViewerTargetIds | undefined => {
   if (entities.length !== 2) return undefined
   return {
-    compareTargets: entities.map(
-      (entity) => getPlayedVersion(entity) ?? getEntityViewierIds(entity),
-    ),
+    compareTargets: entities.map(getPlayedTarget),
   }
 }

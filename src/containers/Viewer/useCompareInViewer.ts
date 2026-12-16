@@ -7,7 +7,7 @@ import { useAppDispatch } from '@state/store'
 import { openViewer } from '@state/viewer'
 import { byVersionNumber, latestReviewableDate } from './viewerClips'
 
-/** An entity to compare: a version, or a task, folder or product the viewer picks a version of. */
+/** An entity to compare or play: a version, or a task, folder or product the viewer picks a version of. */
 export type CompareTarget = {
   versionId?: string | null
   taskId?: string
@@ -32,14 +32,13 @@ export const isCompareKey = (e: {
 }
 
 /**
- * Opens the viewer with the first target's version compared to the second's. A task, folder or
- * product gets the version "Open in viewer" would show: the last version of the product reviewed
- * last.
+ * Finds the version of a target. A task, folder or product gets the version "Open in viewer" would
+ * show: the last version of the product reviewed last. Undefined when it has none.
  */
-export const useCompareInViewer = () => {
+export const useVersionOfTarget = () => {
   const dispatch = useAppDispatch()
 
-  const versionOf = useCallback(
+  return useCallback(
     async (projectName: string, { versionId, ...target }: CompareTarget) => {
       if (versionId) return versionId
       const query = dispatch(
@@ -65,6 +64,12 @@ export const useCompareInViewer = () => {
     },
     [dispatch],
   )
+}
+
+/** Opens the viewer with the first target's version compared to the second's. */
+export const useCompareInViewer = () => {
+  const dispatch = useAppDispatch()
+  const versionOf = useVersionOfTarget()
 
   return useCallback(
     async (projectName: string | undefined, targets: CompareTarget[]) => {

@@ -6,11 +6,11 @@ import { useAppDispatch, useAppSelector } from '@state/store'
 import { Button, Icon } from '@ynput/ayon-react-components'
 import { Player, ClipHeaderThumbnail, clearMemoizedPlayables } from '@ynput/ayon-player'
 import type { PlayerInitialState, PlayerViewState } from '@ynput/ayon-player'
-import type { Comparisons, PlayerPlugins } from '@ynput/ayon-player/plugins'
+import { ComparisonRenderStyle, Comparisons, PlayerPlugins } from '@ynput/ayon-player/plugins'
 import type { Clip } from '@ynput/ayon-player/model'
 import { updateSelection, updateProduct } from '@state/viewer'
 import ViewerEmpty from './ViewerEmpty'
-import ViewerSidebarProviders from './ViewerSidebarProviders'
+import ViewerSidebarProviders, { VIEWER_AUDIO_KEY } from './ViewerSidebarProviders'
 import { ViewerCloseContext } from './ViewerCloseContextInstance'
 import useViewerPlayerPlugins, { type UseViewerPlayerPlugins } from './useViewerPlayerPlugins'
 import { byVersionNumber, isPlayable, latestReviewableDate, versionClip } from './viewerClips'
@@ -306,13 +306,20 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     'viewer-player-view',
     {},
   )
+  // saved by ViewerSidebarProviders: the player doesn't report audio in onChangeView
+  const [audio] = useLocalStorage(VIEWER_AUDIO_KEY, true)
+  const [loop, setLoop] = useLocalStorage('AY_V_LO', false)
+  const handleViewChange = (view: PlayerViewState) => {
+    setSavedView(view)
+    setLoop(view.loop)
+  }
   // a timeline opens in timeline view, a single version (or a comparison) in clip view
-  const [initial] = useState<Partial<PlayerInitialState>>(() => ({
+  const [initialView] = useState<Partial<PlayerInitialState>>(() => ({
     ...savedView,
     clipView: !isTimeline || compare,
-    audio: true,
-    loop: false,
   }))
+  // not frozen like the view: the player can remount while the viewer stays open
+  const initial = useMemo(() => ({ ...initialView, audio, loop }), [initialView, audio, loop])
 
   const playerContext = useMemo(
     () => ({
@@ -328,12 +335,12 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
   const allPlugins: PlayerPlugins = useMemo(() => {
     const config = { ...plugins, Sidebar: sidebarPlugin }
 
-    if (!isTimeline) {
+    if (!isTimeline || playerClips.length < 2) {
       delete config.SessionTimeline
     }
 
     return config
-  }, [plugins, isTimeline])
+  }, [plugins, isTimeline, playerClips.length])
 
   // the clips' versions in an unsaved review session, like "Open in review" in the tables
   const { getBundleAddonVersion } = useGetBundleAddon()
@@ -468,12 +475,13 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               isSubscribed={!!plugins}
               onChangeReviewable={handleReviewableChange}
               initial={initial}
-              onChangeView={setSavedView}
+              onChangeView={handleViewChange}
               headerStart={headerStart}
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
               clipAside={clipAside}
               onCurrentClipChange={handleCurrentClipChange}
               initialComparisons={initialComparisons}
+              initialComparisonStyle={ComparisonRenderStyle.SIDE_BY_SIDE}
             />
           </Styled.ThemeScope>
         </ViewerCloseContext.Provider>
@@ -537,7 +545,6 @@ const ViewerWithPlugins = ({
 }: ViewerProps & { useReviewPlugins: UseViewerPlayerPlugins }) => {
   const review = useReviewPlugins()
   const powerpack = useViewerPowerPackPlugins()
-  console.log('plugins', review, powerpack)
   // the player's plugin set can't change once it is mounted: a licence change (site info
   // refetched) mounts a new one
   if (review.isLoading || powerpack.isLoading) return null
