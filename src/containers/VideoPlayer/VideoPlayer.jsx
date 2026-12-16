@@ -14,6 +14,8 @@ import useVideoPlayback from './hooks/useVideoPlayback'
 import useVideoSeeking from './hooks/useVideoSeeking'
 import useVideoSourceTransition from './hooks/useVideoSourceTransition'
 import useVideoDimensions from './hooks/useVideoDimensions'
+import useSetThumbnailFromFrame from './hooks/useSetThumbnailFromFrame'
+import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
 
 import './utils/videoFrameCallbackPolyfill'
 
@@ -68,7 +70,18 @@ const AnnotationsContainer = styled.div`
   inset: 0;
 `
 
-const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewableId }) => {
+const VideoPlayer = ({
+  src,
+  frameRate,
+  aspectRatio,
+  autoplay,
+  onPlay,
+  reviewableId,
+  projectName,
+  folderId,
+  taskId,
+  fileId,
+}) => {
   const {
     createToolbar,
     AnnotationsEditorProvider,
@@ -158,6 +171,58 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
   }
 
   const { annotations } = useAnnotations()
+
+  const { canSetThumbnail, isSettingThumbnail, setThumbnailFromFrame } = useSetThumbnailFromFrame({
+    projectName,
+    fileId,
+    frameRate,
+  })
+  const getCurrentFrame = () => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)
+
+  const versionTarget = selectedVersionId
+    ? { entityType: 'version', entityId: selectedVersionId }
+    : null
+  const folderTarget = folderId ? { entityType: 'folder', entityId: folderId } : null
+  const taskTarget = taskId ? { entityType: 'task', entityId: taskId } : null
+
+  const [ctxMenuShow] = useCreateContextMenu()
+  const handleVideoContextMenu = (e) => {
+    if (!canSetThumbnail || loadError) return
+    const frame = currentFrame
+    ctxMenuShow(e, [
+      {
+        label: 'Set thumbnail',
+        icon: 'add_photo_alternate',
+        disabled: isSettingThumbnail,
+        items: [
+          {
+            label: 'Version',
+            disabled: !versionTarget || isSettingThumbnail,
+            command: () => versionTarget && setThumbnailFromFrame(frame, [versionTarget]),
+          },
+          {
+            label: 'Folder',
+            disabled: !folderTarget || isSettingThumbnail,
+            command: () => folderTarget && setThumbnailFromFrame(frame, [folderTarget]),
+          },
+          {
+            label: 'Task',
+            disabled: !taskTarget || isSettingThumbnail,
+            command: () => taskTarget && setThumbnailFromFrame(frame, [taskTarget]),
+          },
+          {
+            label: 'Version, Folder and Task',
+            disabled: !versionTarget || !folderTarget || !taskTarget || isSettingThumbnail,
+            command: () =>
+              versionTarget &&
+              folderTarget &&
+              taskTarget &&
+              setThumbnailFromFrame(frame, [versionTarget, folderTarget, taskTarget]),
+          },
+        ],
+      },
+    ])
+  }
 
   // let comments link to the current frame, and jump to a comment's frame
   const handleScrubRef = useRef(handleScrub)
@@ -286,6 +351,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
               height: videoDimensions.height,
               position: 'relative',
             }}
+            onContextMenu={handleVideoContextMenu}
           >
             <video
               ref={videoRef}
@@ -347,7 +413,7 @@ const VideoPlayer = ({ src, frameRate, aspectRatio, autoplay, onPlay, reviewable
           seekToFrame={seekToFrame}
           frameCount={frameCount}
           currentFrame={currentFrame}
-          getCurrentFrame={() => Math.round((videoRef.current?.currentTime ?? 0) * frameRate)}
+          getCurrentFrame={getCurrentFrame}
           setMuted={handleMuteToggle}
           {...{ showOverlay, setShowOverlay, loop, setLoop, muted }}
         />
