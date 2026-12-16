@@ -71,12 +71,12 @@ const useFrameContextMenu = ({ projectName }: UseSetThumbnailFromFrameProps) => 
           items: [
             {
               label: 'Version',
-              disabled: !versionTarget || isSettingThumbnail,
+              disabled: isSettingThumbnail,
               command: () => versionTarget && setThumbnailFromFrame(clip, frame, [versionTarget]),
             },
             {
               label: 'Folder',
-              disabled: !folderTarget || isSettingThumbnail,
+              disabled: isSettingThumbnail,
               command: () => folderTarget && setThumbnailFromFrame(clip, frame, [folderTarget]),
             },
             {
@@ -86,10 +86,8 @@ const useFrameContextMenu = ({ projectName }: UseSetThumbnailFromFrameProps) => 
             },
             {
               label: 'Version, Folder and Task',
-              disabled: !versionTarget || !folderTarget || !taskTarget || isSettingThumbnail,
+              disabled: !taskTarget || isSettingThumbnail,
               command: () =>
-                versionTarget &&
-                folderTarget &&
                 taskTarget &&
                 setThumbnailFromFrame(clip, frame, [versionTarget, folderTarget, taskTarget]),
             },

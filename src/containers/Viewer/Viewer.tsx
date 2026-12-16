@@ -33,8 +33,7 @@ import { useGetBundleAddon, useLocalStorage } from '@shared/hooks'
 import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSession'
 import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
 import { useViewerPowerPackPlugins } from './useViewerPowerPackPlugins'
-import useFrameContextMenu, { ThumbnailTarget } from './hooks/useFrameContextMenu'
-import { ContextMenuItemType } from '@shared/containers'
+import useFrameContextMenu from './hooks/useFrameContextMenu'
 
 interface ViewerProps {
   onClose?: () => void
