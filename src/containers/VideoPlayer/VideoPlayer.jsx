@@ -170,7 +170,7 @@ const VideoPlayer = ({
   const [ctxMenuShow] = useCreateContextMenu()
   const handleVideoContextMenu = (e) => {
     if (!canSetThumbnail || loadError) return
-    const frame = getCurrentFrame()
+    const frame = currentFrame
     ctxMenuShow(e, [
       {
         label: 'Set thumbnail',

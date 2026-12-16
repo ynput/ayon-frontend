@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getRequestErrorString } from '@shared/util'
 import axios from 'axios'
 import { toast } from 'react-toastify'
 
@@ -26,7 +27,7 @@ const useSetThumbnailFromFrame = ({
     if (!canSetThumbnail || isSettingThumbnail || !projectName || !fileId || !targets.length) return
     setIsSettingThumbnail(true)
     try {
-      await Promise.all(
+      const results = await Promise.allSettled(
         targets.map(({ entityType, entityId }) =>
           axios.post(`/api/projects/${projectName}/${entityType}/${entityId}/thumbnail/fromFile`, {
             fileId,
@@ -34,10 +35,19 @@ const useSetThumbnailFromFrame = ({
           }),
         ),
       )
-      toast.success(`Thumbnail${targets.length > 1 ? 's' : ''} set from frame ${frame + 1}`)
-    } catch (error: any) {
-      console.error(error)
-      toast.error(error?.response?.data?.detail || 'Failed to set thumbnail')
+      const failures = results.flatMap((result, index) => {
+        if (result.status === 'fulfilled') return []
+        const error = result.reason
+        const message = getRequestErrorString(
+          axios.isAxiosError(error) ? error.response?.data?.detail ?? error : error,
+        )
+        return [`${targets[index].entityType}: ${message}`]
+      })
+      if (failures.length) {
+        toast.error(`Failed to set thumbnail for ${failures.join(', ')}`)
+      } else {
+        toast.success(`Thumbnail${targets.length > 1 ? 's' : ''} set from frame ${frame + 1}`)
+      }
     } finally {
       setIsSettingThumbnail(false)
     }

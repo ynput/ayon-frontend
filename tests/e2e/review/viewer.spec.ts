@@ -58,6 +58,8 @@ test.describe('viewer', () => {
       await expect(menuItem(page, 'Set thumbnail')).not.toHaveClass(/p-disabled/)
       await menuItem(page, 'Set thumbnail').hover()
       await menuItem(page, label).click()
+      if (label === 'Version')
+        await expect(page.getByText('Thumbnail set from frame 87')).toBeVisible()
       await expect
         .poll(async () => {
           const after = await thumbnailIds()
