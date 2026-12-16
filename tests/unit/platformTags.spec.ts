@@ -159,12 +159,44 @@ test('launchers look up bundle keys from the most specific one', () => {
 
   const deps = { linux: 'generic.zip', 'linux-rocky9': 'rocky.zip', darwin: null }
   expect(resolveBundleDependencyPackage('linux-rocky9-x86_64', deps)).toEqual({
-    key: 'linux-rocky9',
-    packageName: 'rocky.zip',
+    match: { key: 'linux-rocky9', packageName: 'rocky.zip' },
+    skipped: [],
   })
   expect(resolveBundleDependencyPackage('linux-ubuntu22-x86_64', deps)).toEqual({
-    key: 'linux',
-    packageName: 'generic.zip',
+    match: { key: 'linux', packageName: 'generic.zip' },
+    skipped: [],
   })
-  expect(resolveBundleDependencyPackage('darwin-arm64', deps)).toBeNull()
+  expect(resolveBundleDependencyPackage('darwin-arm64', deps)).toEqual({
+    match: null,
+    skipped: [],
+  })
+})
+
+test('bundle dependency packages of other variants are skipped', () => {
+  const packages = [
+    { filename: 'generic.zip', platform: 'linux' },
+    { filename: 'rocky-x86.zip', platform: 'linux', distroShort: 'rocky9', arch: 'x86_64' },
+    { filename: 'mac-x86.zip', platform: 'darwin', arch: 'x86_64' },
+  ]
+  const deps = { linux: 'generic.zip', 'linux-rocky9': 'rocky-x86.zip', darwin: 'mac-x86.zip' }
+
+  expect(resolveBundleDependencyPackage('linux-rocky9-x86_64', deps, packages)).toEqual({
+    match: { key: 'linux-rocky9', packageName: 'rocky-x86.zip' },
+    skipped: [],
+  })
+  expect(resolveBundleDependencyPackage('linux-rocky9-arm64', deps, packages)).toEqual({
+    match: { key: 'linux', packageName: 'generic.zip' },
+    skipped: [
+      { key: 'linux-rocky9', packageName: 'rocky-x86.zip', packageTag: 'linux-rocky9-x86_64' },
+    ],
+  })
+  expect(resolveBundleDependencyPackage('darwin-arm64', deps, packages)).toEqual({
+    match: null,
+    skipped: [{ key: 'darwin', packageName: 'mac-x86.zip', packageTag: 'darwin-x86_64' }],
+  })
+  // unknown package (not loaded) is not checked
+  expect(resolveBundleDependencyPackage('darwin-arm64', deps).match).toEqual({
+    key: 'darwin',
+    packageName: 'mac-x86.zip',
+  })
 })

@@ -242,16 +242,31 @@ export const getPlatformTagFallbacks = (tag: string): string[] => {
   return Array.from(new Set(tags))
 }
 
-// The bundle key (and its package) a launcher with `tag` uses, null when none is set
+export type BundleDependencyPackageMatch = { key: string; packageName: string }
+export type SkippedBundleDependencyPackage = BundleDependencyPackageMatch & { packageTag: string }
+
+// The bundle key (and its package) a launcher with `tag` uses, `match` is null when none fits.
+// Same as the launcher, a key is skipped when its package is built for another distribution or
+// architecture (e.g. an x86_64 package on the plain "darwin" key for an arm64 launcher).
+// Packages that are not in `packages` (not loaded yet) are not checked.
 export const resolveBundleDependencyPackage = (
   tag: string,
   dependencyPackages: Record<string, string | null | undefined>,
-): { key: string; packageName: string } | null => {
+  packages: (PlatformManifest & { filename: string })[] = [],
+): { match: BundleDependencyPackageMatch | null; skipped: SkippedBundleDependencyPackage[] } => {
+  const skipped: SkippedBundleDependencyPackage[] = []
   for (const key of getPlatformTagFallbacks(tag)) {
     const packageName = dependencyPackages[key]
-    if (packageName) return { key, packageName }
+    if (!packageName) continue
+    const manifest = packages.find((p) => p.filename === packageName)
+    const packageTag = manifest ? getManifestPlatformTag(manifest) : null
+    if (packageTag && !isPlatformTagCompatible(packageTag, tag)) {
+      skipped.push({ key, packageName, packageTag })
+      continue
+    }
+    return { match: { key, packageName }, skipped }
   }
-  return null
+  return { match: null, skipped }
 }
 
 //

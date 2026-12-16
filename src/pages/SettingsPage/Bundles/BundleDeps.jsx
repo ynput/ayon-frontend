@@ -88,6 +88,7 @@ const BundleDeps = ({ bundle, onChange }) => {
 
   // a row for each installer (platform, distribution, architecture) of the bundle's launcher
   // version with the package it gets: its own key, or the first fallback key with a package
+  // built for it (keys with a package of another distribution or architecture are skipped)
   const launcherRows = useMemo(() => {
     const rows = new Map()
     for (const installer of installers) {
@@ -97,11 +98,15 @@ const BundleDeps = ({ bundle, onChange }) => {
     }
     return [...rows.values()]
       .sort((a, b) => comparePlatformTags(a.tag, b.tag))
-      .map((row) => ({
-        ...row,
-        resolved: resolveBundleDependencyPackage(row.tag, dependencyPackages),
-      }))
-  }, [installers, installerVersion, dependencyPackages])
+      .map((row) => {
+        const { match, skipped } = resolveBundleDependencyPackage(
+          row.tag,
+          dependencyPackages,
+          packages,
+        )
+        return { ...row, resolved: match, skipped }
+      })
+  }, [installers, installerVersion, dependencyPackages, packages])
 
   // keys with a package that are not a launcher's own key: fallback keys used by some
   // launchers (plain platform keys are also read by older launchers) and unused keys (warning)
@@ -130,6 +135,19 @@ const BundleDeps = ({ bundle, onChange }) => {
     }
     return rows
   }, [launcherRows, dependencyPackages])
+
+  // packages of fallback keys built for another variant, the launcher does not use them
+  const getSkippedWarning = (skipped) =>
+    skipped.length
+      ? skipped
+          .map(
+            ({ key, packageTag }) =>
+              `Package of ${getPlatformTagLabel(
+                key,
+              )} is skipped, it is built for ${getPlatformTagLabel(packageTag)}`,
+          )
+          .join('. ')
+      : undefined
 
   const editPackage = (tag) =>
     setUpdatePackageForm({ platform: tag, file: dependencyPackages[tag] || null })
@@ -176,7 +194,7 @@ const BundleDeps = ({ bundle, onChange }) => {
                   : 'Select a launcher version to set its dependency packages.'}
               </Message>
             )}
-            {launcherRows.map(({ tag, installer, resolved }) => {
+            {launcherRows.map(({ tag, installer, resolved, skipped }) => {
               const isOwn = resolved?.key === tag
               return (
                 <BundleDepPackage
@@ -185,6 +203,7 @@ const BundleDeps = ({ bundle, onChange }) => {
                   installer={installer}
                   packageName={resolved?.packageName}
                   packageSource={resolved && !isOwn ? getPlatformTagLabel(resolved.key) : null}
+                  warning={getSkippedWarning(skipped)}
                   onEdit={() => editPackage(tag)}
                   onRemove={isOwn ? () => setBundleDepPackage(tag, null) : undefined}
                 />
