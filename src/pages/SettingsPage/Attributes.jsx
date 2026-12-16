@@ -1,19 +1,20 @@
 import { toast } from 'react-toastify'
 import { useState, useMemo, useEffect } from 'react'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from 'primereact/splitter'
 import { TablePanel, Button, Section, Toolbar, SaveButton } from '@ynput/ayon-react-components'
 import { arrayMove } from '@dnd-kit/sortable'
 import {
   AttributeEditor,
   AttributeEditorForm,
   AttributeEditorPanel,
+  AttributesFilter,
   AttributesTable,
+  filterAttributes,
 } from '@shared/components'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
 import { isEqual, omit } from 'lodash'
 import { JsonParam, useQueryParam } from 'use-query-params'
-import AttributesFilter from './AttributesFilter'
-import { filterAttributes } from './filterAttributes'
+import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 
 const TABLE_COLUMNS = [
   'title',
@@ -26,6 +27,8 @@ const TABLE_COLUMNS = [
   'inherit',
 ]
 const getAttribute = (attribute) => attribute
+const FILTER_FIELDS = ['scope', 'type', 'origin', 'inherit']
+const FILTER_SOURCE = { getAttribute }
 
 // Validation errors point at an index (loc: ['body', 'attributes', 44, 'name']), not a name
 const getSaveErrorReason = (err, attributes) => {
@@ -145,7 +148,10 @@ const Attributes = () => {
 
   const [urlFilters, setUrlFilters] = useQueryParam('filter-attributes', JsonParam)
   const filters = useMemo(() => (Array.isArray(urlFilters) ? urlFilters : []), [urlFilters])
-  const filteredData = useMemo(() => filterAttributes(attributes, filters), [attributes, filters])
+  const filteredData = useMemo(
+    () => filterAttributes(attributes, filters, FILTER_SOURCE),
+    [attributes, filters],
+  )
 
   const getContextMenu = ([name]) => {
     const selected = attributes.find((a) => a.name === name)
@@ -177,7 +183,9 @@ const Attributes = () => {
           <Toolbar>
             <Button label="Add attribute" icon="add" variant="filled" onClick={onNewAttribute} />
             <AttributesFilter
-              attributes={attributes}
+              data={attributes}
+              source={FILTER_SOURCE}
+              fields={FILTER_FIELDS}
               filters={filters}
               onChange={(next) => setUrlFilters(next.length ? next : undefined)}
             />
@@ -190,7 +198,7 @@ const Attributes = () => {
               saving={updateLoading}
             />
           </Toolbar>
-          <Splitter
+          <DetailsPanelSplitter
             // flex, not height 100%: the toolbar takes room above, a full height splitter overflows
             style={{ width: '100%', flex: 1, minHeight: 0 }}
             layout="horizontal"
@@ -214,12 +222,9 @@ const Attributes = () => {
               </TablePanel>
             </SplitterPanel>
             <SplitterPanel
+              className="details"
               size={35}
-              style={{
-                minWidth: 400,
-                overflow: 'hidden',
-                display: selectedAttribute ? 'block' : 'none',
-              }}
+              style={{ minWidth: 400, overflow: 'hidden' }}
             >
               {selectedAttribute && (
                 <AttributeEditorPanel
@@ -247,7 +252,7 @@ const Attributes = () => {
                 </AttributeEditorPanel>
               )}
             </SplitterPanel>
-          </Splitter>
+          </DetailsPanelSplitter>
         </Section>
       </main>
     </>

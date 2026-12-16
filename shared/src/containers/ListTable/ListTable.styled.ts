@@ -280,6 +280,11 @@ export const TableContainer = styled.div`
       background-color: var(--md-sys-color-outline-variant);
     }
 
+    /* without padding a handle past the last column makes the table scroll sideways */
+    th:last-child .resize-handle {
+      right: 0;
+    }
+
     .table-list-row {
       height: ${DATA_ROW_HEIGHT}px;
       border-radius: 0;
