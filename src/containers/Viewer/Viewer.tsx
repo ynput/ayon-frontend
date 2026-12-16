@@ -332,6 +332,12 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     [project, projectName, user],
   )
 
+  const [theaterEnabled, setTheaterEnabled] = useState(false)
+
+  const toggleTheater = useCallback(() => {
+    setTheaterEnabled((v) => !v)
+  }, [])
+
   const allPlugins: PlayerPlugins = useMemo(() => {
     const config = { ...plugins, Sidebar: sidebarPlugin }
 
@@ -340,7 +346,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     }
 
     return config
-  }, [plugins, isTimeline, playerClips.length])
+  }, [plugins, isTimeline])
 
   // the clips' versions in an unsaved review session, like "Open in review" in the tables
   const { getBundleAddonVersion } = useGetBundleAddon()
@@ -452,6 +458,12 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
           Create review
         </Button>
       )}
+      <Button
+        icon="aspect_ratio"
+        label="Theater"
+        onClick={toggleTheater}
+        selected={theaterEnabled}
+      />
       {showClose && onClose && (
         <Button onClick={onClose} icon="close" variant="text" data-tooltip="Close" />
       )}
@@ -477,6 +489,8 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               initial={initial}
               onChangeView={handleViewChange}
               headerStart={headerStart}
+              theater={theaterEnabled}
+              autoPlay
               headerEnd={renderHeaderEnd(!(savedView.sidebarShown ?? true))}
               clipAside={clipAside}
               onCurrentClipChange={handleCurrentClipChange}
