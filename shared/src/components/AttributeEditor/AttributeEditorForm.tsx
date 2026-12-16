@@ -497,6 +497,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
           if (['gt', 'lt'].includes(field)) return null
           fieldComp = (
             <MinMaxField
+              key={definitionKey}
               value={{
                 ge: formData.data.ge ?? undefined,
                 gt: formData.data.gt ?? undefined,

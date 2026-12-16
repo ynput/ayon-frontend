@@ -37,14 +37,18 @@ export const MinMaxField = ({ value = {}, isMin, isFloat = false, onChange }: Mi
   const fieldValue = isMin ? min : max
   const fieldKey = isMin ? 'g' : 'l'
   const equalsKey = (fieldKey + 'e') as 'ge' | 'le'
-  const moreThanKey = fieldKey + 't'
+  const moreThanKey = (fieldKey + 't') as 'gt' | 'lt'
 
-  const [isEqual, setIsEqual] = useState(value[equalsKey] != undefined || !isFloat)
+  const [isEqual, setIsEqual] = useState(value[moreThanKey] == undefined || !isFloat)
 
   //   when changing from float to integer
   //   ensure all values are equals: ge or le
   // convert all values to integers
+  // only on a change: showing a saved attribute must not turn its "more than" into "equals"
+  const lastIsFloat = useRef(isFloat)
   useEffect(() => {
+    if (lastIsFloat.current === isFloat) return
+    lastIsFloat.current = isFloat
     if (!isFloat) {
       onChange({ [equalsKey]: parseInt(String(fieldValue))?.toString(), [moreThanKey]: undefined })
       setIsEqual(true)
