@@ -224,7 +224,7 @@ const Attributes = () => {
             <SplitterPanel
               className="details"
               size={35}
-              style={{ minWidth: 400, overflow: 'hidden' }}
+              style={{ minWidth: 50, overflow: 'hidden' }}
             >
               {selectedAttribute && (
                 <AttributeEditorPanel
