@@ -45,6 +45,62 @@ test.describe('products', () => {
     await new DetailsPanel(page).expectOpenFor('renderMain')
   })
 
+  test('edit a folder attribute of several selected products in different folders at once', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shots: { id: string; row: string }[] = []
+    for (const [name, frameStart] of [
+      ['sh010', 1001],
+      ['sh020', 1002],
+      ['sh030', 1003],
+    ] as const) {
+      const folder = await api.createFolder(projectName, {
+        name,
+        folderType: 'Shot',
+        attrib: { frameStart },
+      })
+      const product = await api.createProduct(projectName, {
+        folderId: folder.id,
+        name: `render_${name}`,
+        productType: 'render',
+      })
+      await api.createVersion(projectName, { productId: product.id, version: 1 })
+      shots.push({ id: folder.id, row: `render_${name} - v001` })
+    }
+    const column = 'folder_attrib_frameStart'
+    await api.setWorkingViewColumns('versions', projectName, ['name', column])
+
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await expect(products.columnHeader(column)).toContainText('Folder Start frame')
+    for (const [i, { row }] of shots.entries())
+      await expect(products.cell(row, column)).toContainText(String(1001 + i))
+
+    const [first, , last] = shots
+    // click the left edge of the cells, as a user selecting cells rather than opening an editor
+    await products.cell(first.row, column).click({ position: { x: 4, y: 4 } })
+    await products.cell(last.row, column).click({ position: { x: 4, y: 4 }, modifiers: ['Shift'] })
+    await expect(products.table.locator(`td.${column}.selected`)).toHaveCount(3)
+
+    // Enter edits the first selected cell
+    await page.keyboard.press('Enter')
+    const input = products.cell(first.row, column).locator('input')
+    await expect(input).toBeFocused()
+    await input.fill('1100')
+    await input.press('Enter')
+
+    for (const { row } of shots) await expect(products.cell(row, column)).toContainText('1100')
+    await expect
+      .poll(async () =>
+        Promise.all(
+          shots.map(async ({ id }) => (await api.getFolder(projectName, id)).attrib.frameStart),
+        ),
+      )
+      .toEqual([1100, 1100, 1100])
+  })
+
   test('right-clicking another card in the grid keeps the selection', async ({
     page,
     api,

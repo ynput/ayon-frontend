@@ -82,7 +82,7 @@ import { useProjectDataContext } from './context/project-data'
 
 // Utility function imports
 import { isGroupId } from './hooks/useBuildGroupByTableData'
-import { CellId, getCellId, parseCellId } from './utils/cellUtils'
+import { CellId, getCellId, parseCellId, parseScopedColumnId } from './utils/cellUtils'
 import { generateLoadingRows, generateDummyAttributes } from './utils/loadingUtils'
 import { isEntityRestricted, isTargetReadOnly } from './utils/restrictedEntity'
 import { createPortal } from 'react-dom'
@@ -149,7 +149,8 @@ import type { ProjectTablePage } from '@ynput/ayon-addon'
 
 type CellUpdate = (
   entity: Omit<EntityUpdate, 'id'> & { id?: string },
-  config?: { selection?: string[]; listChange?: ListChange },
+  // columnId: the edited column when it is not the field's own column (folder_attrib_* on products)
+  config?: { selection?: string[]; listChange?: ListChange; columnId?: string },
 ) => Promise<void>
 
 // rendered while the powerpack summaries remote is unavailable (no license / old addon)
@@ -449,16 +450,33 @@ export const ProjectTreeTable = ({
   const { selectedCells } = useSelectionCellsContext()
   const { updateEntities } = useCellEditing()
 
+  // rows by id (including sub rows), to find the parent entity a parent column edits
+  const rowsById = useMemo(() => {
+    const map = new Map<string, TableRow>()
+    const walk = (rows: TableRow[]) => {
+      for (const row of rows) {
+        map.set(row.id, row)
+        if (row.subRows?.length) walk(row.subRows)
+      }
+    }
+    walk(tableData || [])
+    return map
+  }, [tableData])
+
   const handleCellUpdate: CellUpdate = useCallback(
     async (entity, config) => {
-      const { selection = [], listChange } = config || {}
+      const { selection = [], listChange, columnId } = config || {}
       const { field, value, isAttrib } = entity
-      const fieldColumnId = isAttrib
-        ? `attrib_${field}`
-        : ['folderType', 'taskType', 'productType'].includes(field)
-        ? 'subType'
-        : field
+      const fieldColumnId =
+        columnId ||
+        (isAttrib
+          ? `attrib_${field}`
+          : ['folderType', 'taskType', 'productType'].includes(field)
+          ? 'subType'
+          : field)
       const isFieldColumn = (colId?: string) => colId === fieldColumnId
+      // a parent column (folder_attrib_*) edits the row's parent, not the row's own entity
+      const { scope } = parseScopedColumnId(fieldColumnId)
       // an editor closed by clicking another cell saves after that click has moved the selection,
       // so the edit only applies to the selection while the edited cell is still part of it
       const isEditedCellSelected = [...selectedCells].some((cellId) => {
@@ -489,29 +507,47 @@ export const ProjectTreeTable = ({
         entitiesToUpdate.push({ ...entity, id: entity.id || entity.rowId })
       } else {
         // update all the selected cells with the same columnId
+        const updatedIds = new Set<string>()
         for (const cellId of selectedCells) {
           const { colId, rowId } = parseCellId(cellId) || {}
 
           // ignore row selection column
           if (colId === ROW_SELECTION_COLUMN_ID) continue
+          if (!isFieldColumn(colId) || !rowId) continue
 
-          const entity = getEntityById(rowId || '')
+          if (scope !== 'primary') {
+            // rows under the same parent edit it once
+            const parent = rowsById.get(rowId)?.parents?.[scope]
+            if (!parent || updatedIds.has(parent.id)) continue
+            if (isAttrib && isAttribLocked(parent.entityType, field)) continue
+            updatedIds.add(parent.id)
+            entitiesToUpdate.push({
+              field,
+              rowId,
+              id: parent.id,
+              value,
+              isAttrib,
+              type: parent.entityType,
+              entityData: parent,
+            })
+            continue
+          }
+
+          const entity = getEntityById(rowId)
           if (!entity) {
             console.warn(`Entity with ID ${rowId} not found for cell update.`)
             continue
           }
 
           if (isAttrib && isAttribLocked(entity.entityType, field)) continue
-          if (isFieldColumn(colId) && rowId) {
-            entitiesToUpdate.push({
-              field: field,
-              rowId: rowId,
-              id: entity.entityId,
-              value: value,
-              isAttrib: isAttrib,
-              type: entity.entityType,
-            })
-          }
+          entitiesToUpdate.push({
+            field: field,
+            rowId: rowId,
+            id: entity.entityId,
+            value: value,
+            isAttrib: isAttrib,
+            type: entity.entityType,
+          })
         }
       }
 
@@ -523,7 +559,7 @@ export const ProjectTreeTable = ({
 
       await updateEntities(entitiesToUpdate, true)
     },
-    [updateEntities, getEntityById, selectedCells, isAttribLocked],
+    [updateEntities, getEntityById, selectedCells, isAttribLocked, rowsById],
   )
 
   const columnAttribs = useMemo(

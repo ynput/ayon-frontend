@@ -585,15 +585,26 @@ const createParentAttributeColumn = (
           isReadOnly={isReadOnly}
           onChange={(nextValue) =>
             !isReadOnly &&
-            meta?.updateEntities?.({
-              id: entity.id,
-              rowId: row.id,
-              type: entity.entityType,
-              field: attribute.name,
-              value: nextValue,
-              entityData: entity,
-              isAttrib: true,
-            })
+            meta?.updateEntities?.(
+              {
+                id: entity.id,
+                rowId: row.id,
+                type: entity.entityType,
+                field: attribute.name,
+                value: nextValue,
+                entityData: entity,
+                isAttrib: true,
+              },
+              {
+                columnId: id,
+                // the selected cells of this column update their rows' parents (list values
+                // are added or removed per cell, which parent columns don't support yet)
+                selection:
+                  supportsMultiCellEdit(attribute.data) && attribute.data.type !== 'list_of_strings'
+                    ? meta?.selection
+                    : undefined,
+              },
+            )
           }
         />
       )
