@@ -271,8 +271,26 @@ export class DetailsPanel {
     return this.root.locator('.feed .search-filter-item[data-tooltip^="Category"]')
   }
 
+  get entityTypeFilterChip() {
+    return this.root.locator('.feed .search-filter-item[data-tooltip^="Entity type"]')
+  }
+
   /** Filter the feed by one or more categories ("No category" included); several match any of them */
-  async filterFeedByCategory(first: string, ...more: string[]) {
+  filterFeedByCategory(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Category', this.categoryFilterChip, first, ...more)
+  }
+
+  /** Filter the feed by the type of entity the activities were made on */
+  filterFeedByEntityType(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Entity type', this.entityTypeFilterChip, first, ...more)
+  }
+
+  private async filterFeedByValues(
+    filter: string,
+    chip: Locator,
+    first: string,
+    ...more: string[]
+  ) {
     const feed = this.root.locator('.feed')
     const option = (label: string) =>
       feed
@@ -288,15 +306,15 @@ export class DetailsPanel {
 
     await this.openSearch(feed)
     await feed.getByRole('textbox', { name: 'Search and filter' }).click()
-    await option('Category').click()
+    await option(filter).click()
     // the first value applies at once
     let done = reloaded()
     await option(first).click()
     await done
     if (!more.length) return
     // the chip reopens the values as a multi-select that applies on Confirm
-    await this.categoryFilterChip.click()
-    for (const category of more) await option(category).click()
+    await chip.click()
+    for (const value of more) await option(value).click()
     done = reloaded()
     await feed.getByRole('button', { name: 'Confirm' }).click()
     await done

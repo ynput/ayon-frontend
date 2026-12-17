@@ -9,7 +9,11 @@ import {
 import styled from 'styled-components'
 import type { QueryFilter, ActivityCategory, ChecklistCount } from '@shared/api'
 import { ActivityUser } from '../helpers/groupMinorActivities'
-import { feedFilterToClientFilters, clientFiltersToFeedFilter } from '../helpers/feedFilterAdapter'
+import {
+  feedFilterToClientFilters,
+  clientFiltersToFeedFilter,
+  ORIGIN_TYPE_OPTION,
+} from '../helpers/feedFilterAdapter'
 import {
   ANY_REVIEW_SESSION,
   NO_REVIEW_SESSION,
@@ -72,6 +76,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
         boolean('updates', 'Updates', 'arrow_circle_right'),
         boolean('checklists', 'Checklists', 'check_circle'),
         boolean('has_attachments', 'Attachments', 'attach_file'),
+        ORIGIN_TYPE_OPTION,
         ...(supportsReviewSession
           ? [
               {
