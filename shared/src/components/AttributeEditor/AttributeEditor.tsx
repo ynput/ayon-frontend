@@ -1,12 +1,12 @@
 import { FC, useEffect, useState } from 'react'
 import { SaveButton, Spacer, Dialog, Button } from '@ynput/ayon-react-components'
-import { camelCase } from 'lodash'
 import type { AttributeData } from '@shared/api'
 import {
   AttributeEditorForm,
   AttributeEditorFormProps,
   AttributeEditorExcludes,
   AttributeForm,
+  toAttributeName,
   validateAttributeName,
 } from './AttributeEditorForm'
 
@@ -112,7 +112,7 @@ export const AttributeEditor: FC<AttributeEditorProps> = ({
   onHide,
   onEdit,
   onDelete,
-  formatName = camelCase,
+  formatName = toAttributeName,
   ...formProps
 }) => {
   const [formData, setFormData] = useState<AttributeForm>(() => {

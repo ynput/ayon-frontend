@@ -279,4 +279,69 @@ test.describe('attribute library', () => {
     expect(attribute.data).not.toHaveProperty('maxLength')
     await expect(toast(page, 'Attribute set saved')).toBeVisible()
   })
+  test('a name typed by hand is kept as typed', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await page.getByRole('button', { name: 'Add attribute' }).click()
+    await dialog(page, 'New attribute').getByRole('textbox').first().fill('Test')
+    const editor = dialog(page, 'Test')
+    const typeName = async (name: string) => {
+      await editor.getByRole('button', { name: 'Edit Name' }).click()
+      await editor.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
+      await page.keyboard.press('Enter')
+    }
+
+    await typeName('test HDR')
+    await expect(editor.getByText('Invalid attribute name')).toBeVisible()
+    await typeName('testHDR')
+    await expect(editor.getByText('Invalid attribute name')).toBeHidden()
+    await editor.getByRole('button', { name: 'Create attribute' }).click()
+
+    await expect(library.row('testHDR')).toBeVisible()
+  })
+
+  test('clear changes resets the limits of the open attribute', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.select('fps')
+    const orEqual = library.field(library.editor, 'Min').getByRole('button', { name: '≥' })
+    await expect(orEqual).not.toHaveClass(/\bselected\b/)
+
+    await orEqual.click()
+    await expect(orEqual).toHaveClass(/\bselected\b/)
+    await page.getByRole('button', { name: 'Clear changes' }).click()
+
+    await expect(orEqual).not.toHaveClass(/\bselected\b/)
+    await library.expectUnsaved('fps', false)
+  })
+
+  test('a failed save keeps the edits, an emptied limit is removed', async ({ page }) => {
+    let fail = true
+    let saved: any[] = []
+    await page.route('**/api/attributes', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      saved = route.request().postDataJSON().attributes
+      await route.fulfill(fail ? { status: 500, json: { detail: 'Nope' } } : { status: 204 })
+    })
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.select('fps')
+    const min = library.field(library.editor, 'Min').getByRole('spinbutton')
+    await min.fill('')
+    const refetched = page.waitForResponse(
+      (r) => r.url().endsWith('/api/attributes') && r.request().method() === 'GET',
+    )
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page, 'Unable to set attributes: Nope')).toBeVisible()
+    await refetched
+
+    await library.expectUnsaved('fps')
+    await expect(min).toHaveValue('')
+    fail = false
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page, 'Attribute set saved')).toBeVisible()
+    const { data } = saved.find((a) => a.name === 'fps')
+    expect(data.gt ?? null).toBeNull()
+    expect(data.ge ?? null).toBeNull()
+  })
 })

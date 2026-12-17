@@ -7,7 +7,7 @@ test.describe('list attributes', () => {
     test.skip(!(await hasPowerpack(api)), 'list attributes need the powerpack addon')
   })
 
-  test('add an attribute to a list', async ({ page, api, projectName }) => {
+  test('add an attribute to a list and rename it', async ({ page, api, projectName }) => {
     const listId = await api.createEntityList(projectName, { label: 'Client picks' })
     const lists = new ListsPage(page)
     await lists.goto(projectName)
@@ -24,6 +24,12 @@ test.describe('list attributes', () => {
           data: expect.objectContaining({ type: 'string', title: 'Client note' }),
         },
       ])
+
+    await lists.renameListAttribute('Client note', 'Client remark')
+
+    await expect
+      .poll(() => api.getEntityListAttributes(projectName, listId))
+      .toEqual([{ name: 'clientNote', data: expect.objectContaining({ title: 'Client remark' }) }])
   })
 
   test('set a list attribute on an item', async ({ page, api, projectName }) => {

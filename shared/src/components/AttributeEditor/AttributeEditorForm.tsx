@@ -88,6 +88,10 @@ export const AttributeEditorField: FC<AttributeEditorFieldProps> = ({
 // Must match the server's ATTRIBUTE_NAME_REGEX, one invalid name rejects the whole attribute set
 export const ATTRIBUTE_NAME_REGEX = /^[a-zA-Z0-9]{2,64}$/
 
+/** the default name of a new attribute: camelCase, a label that is a valid one already stays as is */
+export const toAttributeName = (title: string): string =>
+  /^[a-z][a-zA-Z0-9]*$/.test(title) ? title : camelCase(title)
+
 export interface AttributeScopeOption {
   value: string
   label: string
@@ -189,7 +193,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
   isNew,
   excludes = [],
   scopeOptions = ATTRIBUTE_SCOPE_OPTIONS,
-  formatName = camelCase,
+  formatName = toAttributeName,
   error,
   renderAccess,
   children,
@@ -339,6 +343,17 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
     [setFormData],
   )
 
+  // without a name field the name still follows the label
+  const handleLabelChange = (title: string) => {
+    setData('title', title)
+    if (isNew) setTopLevelData('name', formatName(title))
+  }
+
+  // LabelWithNameField sends names typed by hand through the format too: keep those as typed, the
+  // validation tells the user when one is not allowed
+  const formatLabelOnly = (text: string) =>
+    text === (formData.data.title ?? '') ? formatName(text) : text.trim()
+
   const handleUiTypeChange = (v: string[]) => {
     const newUiType = v[0] as UIAttributeType
     setUiType(newUiType)
@@ -380,7 +395,7 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
           <LabelWithNameField
             labelValue={formData.data.title ?? ''}
             nameValue={formData.name}
-            nameFormat={formatName}
+            nameFormat={formatLabelOnly}
             nameLocked={!isNew}
             labelPlaceholder="Attribute label"
             nameInfo={
@@ -395,6 +410,17 @@ export const AttributeEditorForm: FC<AttributeEditorFormProps> = ({
             onNameCommit={commitNext}
           />
         </div>
+      )}
+      {!excludes.includes('title') && excludes.includes('name') && (
+        <AttributeEditorField label="Label">
+          <InputText
+            aria-label="Label"
+            value={formData.data.title ?? ''}
+            placeholder="Attribute label"
+            onChange={(e) => handleLabelChange(e.target.value)}
+            autoFocus={autoFocus}
+          />
+        </AttributeEditorField>
       )}
       {!excludes.includes('scope') && (
         <AttributeEditorField label="Scope">

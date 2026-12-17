@@ -45,17 +45,21 @@ const Attributes = () => {
   const [showCreate, setShowCreate] = useState(false)
   // names of the rows dragged since the last save
   const [movedNames, setMovedNames] = useState([])
+  // "Clear changes" remounts the open form, its fields hold state of their own
+  const [clearCount, setClearCount] = useState(0)
   const { data, isLoading, isError, error, isFetching } = useGetAttributeListQuery()
 
-  const [updateAttributes, { isLoading: updateLoading }] = useSetAttributeListMutation()
+  const [updateAttributes, { isLoading: updateLoading, isError: saveFailed, reset: resetSave }] =
+    useSetAttributeListMutation()
 
   // when new data is loaded come in update local state
+  // not after a failed save: the unsaved edits stay, to correct them and save again
   useEffect(() => {
-    if (data && !updateLoading && !isFetching) {
+    if (data && !updateLoading && !isFetching && !saveFailed) {
       setAttributes(data)
       setMovedNames([])
     }
-  }, [data, isLoading, isFetching, updateLoading])
+  }, [data, isLoading, isFetching, updateLoading, saveFailed])
 
   const selectedAttribute = useMemo(
     () => attributes.find((a) => a.name === selectedName) ?? null,
@@ -135,6 +139,8 @@ const Attributes = () => {
   const onClear = () => {
     setAttributes(data)
     setMovedNames([])
+    setClearCount((count) => count + 1)
+    resetSave()
   }
 
   const onNewAttribute = () => setShowCreate(true)
@@ -243,7 +249,7 @@ const Attributes = () => {
                   }
                 >
                   <AttributeEditorForm
-                    key={selectedAttribute.name}
+                    key={`${selectedAttribute.name}-${clearCount}`}
                     value={selectedAttribute}
                     onChange={updateSelected}
                     isNew={false}

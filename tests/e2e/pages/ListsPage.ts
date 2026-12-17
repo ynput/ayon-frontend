@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test'
-import { confirmDialog, dialog, formRow, menuItem, toast } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { ImportDialog } from './ImportDialog'
 
@@ -326,9 +326,19 @@ export class ListsPage {
     const create = this.page.getByRole('button', { name: /Create attribute$/i })
     const editor = this.page.locator('.dialog').filter({ has: create })
     await expect(editor).toBeVisible()
-    await formRow(editor, 'Title').getByRole('textbox').fill(title)
+    await editor.getByRole('textbox', { name: 'Label', exact: true }).fill(title)
     await create.click()
     await expect(editor).toBeHidden()
+  }
+
+  /** with the list attributes settings still open */
+  async renameListAttribute(title: string, newTitle: string) {
+    await this.page.getByText(title, { exact: true }).last().click()
+    const editor = dialog(this.page, title)
+    const label = editor.getByRole('textbox', { name: 'Label', exact: true })
+    await expect(label).toHaveValue(title)
+    await label.fill(newTitle)
+    await this.page.getByRole('button', { name: /Save attribute$/i }).click()
   }
 
   private async importDialog(header: string | RegExp) {

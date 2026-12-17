@@ -63,7 +63,8 @@ export const MinMaxField = ({ value = {}, isMin, isFloat = false, onChange }: Mi
   }, [isFloat])
 
   const handleOnChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const inputValue = e.target.value
+    // empty removes the limit, the server rejects an empty string
+    const inputValue = e.target.value === '' ? undefined : Number(e.target.value)
     if (isFloat) {
       if (isEqual) {
         onChange({ [equalsKey]: inputValue, [moreThanKey]: undefined })
