@@ -14,9 +14,8 @@ export const isFolderInScope = (
     return false
   }
 
-  // if no list types are specified or the folder doesn't specify scopes,
-  // then we always show it.
-  if (entityListTypes.length < 1 || scope.length < 1) {
+  // if the folder doesn't specify scopes, then we always show it.
+  if (scope.length < 1) {
     return true
   }
 

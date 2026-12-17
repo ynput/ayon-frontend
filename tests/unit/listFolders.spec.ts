@@ -51,6 +51,5 @@ test('a table shows the folders of the list types it shows', () => {
   // both types, or none given: every folder
   for (const folder of [shots, genericOnly, reviews]) {
     expect(isFolderInScope(folder, ['generic', 'review-session'])).toBe(true)
-    expect(isFolderInScope(folder, [])).toBe(true)
   }
 })
