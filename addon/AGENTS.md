@@ -1089,6 +1089,7 @@ A button in the header of the details panel's Activity tab, next to its search b
 | `slot` (required) | `'activityFeed.headerItem'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
 | `filter` (required) | `QueryFilter` | the feed's filter, as its search and filter bar sets it |
+| `entityListId` | `string \| undefined` | the list or review session the entities are shown in, when one is open |
 | `projectName` (required) | `string` |  |
 | `entityType` (required) | `string` | the type of every entity in `entities` |
 | `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |

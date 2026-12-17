@@ -302,6 +302,26 @@ export class DetailsPanel {
     await done
   }
 
+  /** Open the values of the feed's review session filter, returns the values' labels */
+  async openReviewSessionFilter() {
+    const feed = this.root.locator('.feed')
+    await this.openSearch(feed)
+    await feed.getByRole('textbox', { name: 'Search and filter' }).click()
+    await feed.locator('li[id="in_review_session"]').click()
+    const values = feed.getByRole('listitem').filter({ hasText: /^(Any|This|No) review session$/ })
+    await expect(values.first()).toBeVisible()
+    return values.allInnerTexts()
+  }
+
+  async filterFeedByReviewSession(value: string) {
+    const feed = this.root.locator('.feed')
+    const chip = feed.locator('.search-filter-item').filter({ hasText: 'review session' })
+    if (await chip.count()) await chip.getByRole('button', { name: 'close', exact: true }).click()
+    await this.openReviewSessionFilter()
+    await feed.getByRole('listitem').filter({ hasText: value }).click()
+    await expect(chip).toContainText(value)
+  }
+
   async searchFeed(text: string) {
     const reloaded = this.page.waitForResponse(
       (res) =>
