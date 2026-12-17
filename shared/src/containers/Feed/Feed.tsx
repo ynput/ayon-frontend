@@ -381,6 +381,8 @@ export const Feed = ({
       setFeedFilter={setFeedFilter}
       users={users}
       categories={categories}
+      // useTransformActivities hides a version's related activity (of its task)
+      supportsRelated={entityType !== 'version'}
       supportsReviewSession={supportsReviewSession}
       reviewSessionId={reviewSessionId}
       isLoading={isLoadingNew}

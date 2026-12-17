@@ -9,11 +9,7 @@ import {
 import styled from 'styled-components'
 import type { QueryFilter, ActivityCategory, ChecklistCount } from '@shared/api'
 import { ActivityUser } from '../helpers/groupMinorActivities'
-import {
-  feedFilterToClientFilters,
-  clientFiltersToFeedFilter,
-  ORIGIN_TYPE_OPTION,
-} from '../helpers/feedFilterAdapter'
+import { feedFilterToClientFilters, clientFiltersToFeedFilter } from '../helpers/feedFilterAdapter'
 import {
   ANY_REVIEW_SESSION,
   NO_REVIEW_SESSION,
@@ -39,6 +35,8 @@ interface FeedSearchFilterProps {
   setFeedFilter: (filter: QueryFilter) => void
   users: ActivityUser[]
   categories: ActivityCategory[]
+  /** the feed has activity of related entities, like a folder's versions */
+  supportsRelated: boolean
   supportsReviewSession: boolean
   /** the open review session, for "This review session" */
   reviewSessionId?: string
@@ -53,6 +51,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
     setFeedFilter,
     users,
     categories,
+    supportsRelated,
     supportsReviewSession,
     reviewSessionId,
     isLoading,
@@ -76,7 +75,20 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
         boolean('updates', 'Updates', 'arrow_circle_right'),
         boolean('checklists', 'Checklists', 'check_circle'),
         boolean('has_attachments', 'Attachments', 'attach_file'),
-        ORIGIN_TYPE_OPTION,
+        {
+          // how an activity belongs to the feed's entities. reference_type is the backend's name
+          id: 'reference_type',
+          label: 'Origin',
+          icon: 'conversion_path',
+          type: 'list_of_strings' as const,
+          operator: 'OR' as const,
+          // no icons: the compact chip shows only the icon of a value that has one
+          values: [
+            { id: 'origin', label: 'Made here' },
+            ...(supportsRelated ? [{ id: 'relation', label: 'Related' }] : []),
+            { id: 'mention', label: 'Mentioned' },
+          ],
+        },
         ...(supportsReviewSession
           ? [
               {
@@ -138,7 +150,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
       ]
 
       return opts
-    }, [users, categories, supportsReviewSession, reviewSessionId])
+    }, [users, categories, supportsRelated, supportsReviewSession, reviewSessionId])
 
     let checklistsLabel: string = ''
     if (checklistCount?.total && checklistCount.total > 0) {

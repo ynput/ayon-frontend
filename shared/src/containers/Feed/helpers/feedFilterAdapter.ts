@@ -20,20 +20,6 @@ export const FEED_BOOLEAN_KEYS = [
   'has_attachments',
 ]
 
-// The type of the entity an activity was made on, of the feed's and the inbox's filter bars
-export const ORIGIN_TYPE_OPTION: Option = {
-  id: 'origin_type',
-  label: 'Entity type',
-  icon: 'category',
-  type: 'list_of_strings',
-  operator: 'OR',
-  values: [
-    { id: 'task', label: 'Task', icon: 'check_circle' },
-    { id: 'version', label: 'Version', icon: 'layers' },
-    { id: 'folder', label: 'Folder', icon: 'folder' },
-  ],
-}
-
 const isCondition = (c: QueryCondition | QueryFilter): c is QueryCondition => !!c && 'key' in c
 
 // QueryFilter (feedFilter) -> Filter[] for SearchFilter.

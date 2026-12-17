@@ -271,8 +271,8 @@ export class DetailsPanel {
     return this.root.locator('.feed .search-filter-item[data-tooltip^="Category"]')
   }
 
-  get entityTypeFilterChip() {
-    return this.root.locator('.feed .search-filter-item[data-tooltip^="Entity type"]')
+  get originFilterChip() {
+    return this.root.locator('.feed .search-filter-item[data-tooltip^="Origin"]')
   }
 
   /** Filter the feed by one or more categories ("No category" included); several match any of them */
@@ -280,9 +280,9 @@ export class DetailsPanel {
     return this.filterFeedByValues('Category', this.categoryFilterChip, first, ...more)
   }
 
-  /** Filter the feed by the type of entity the activities were made on */
-  filterFeedByEntityType(first: string, ...more: string[]) {
-    return this.filterFeedByValues('Entity type', this.entityTypeFilterChip, first, ...more)
+  /** Filter the feed by how activities belong to its entity: Made here, Related or Mentioned */
+  filterFeedByOrigin(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Origin', this.originFilterChip, first, ...more)
   }
 
   private async filterFeedByValues(
