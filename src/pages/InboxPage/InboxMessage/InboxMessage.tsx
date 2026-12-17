@@ -344,7 +344,6 @@ const InboxMessage = ({
               id={'clear-' + id}
               icon={clearIcon}
               className="clear"
-              variant="text"
               onClick={onClear}
               shortcut={{ children: 'C' }}
             >

@@ -226,10 +226,19 @@ export const Date = styled.span`
 
 // a row action, not the page's main one: compact and quiet
 export const ClearButton = styled(Button)`
-  height: 24px;
-  min-height: 24px;
-  padding: 0 6px;
-  gap: 4px;
+  height: 28px;
+  min-height: 28px;
+  gap: var(--base-gap-small);
+
+  &.hasIcon {
+    padding: 0 6px;
+  }
+
+  /* shorter than the button, so it reads as a tag inside it */
+  .shortcut {
+    padding: 0 4px;
+    line-height: 18px;
+  }
 `
 
 /* number of unread messages in the thread, as a small badge */
