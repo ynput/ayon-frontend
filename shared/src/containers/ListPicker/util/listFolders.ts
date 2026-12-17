@@ -8,7 +8,10 @@ export const isFolderInScope = (
   entityListTypes?: string[],
 ): boolean => {
   const scope = folder.data?.scope
-  if (!scope || scope.length === 0 || !entityListTypes?.length) return true
+  // if scope isn't an array, then this folder
+  // isn't intended to be displayed in the list picker at all
+  if (!scope) return false
+  if (!entityListTypes?.length) return true
   const folderListType = scope.includes('review-session') ? 'review-session' : 'generic'
   return entityListTypes.includes(folderListType)
 }
