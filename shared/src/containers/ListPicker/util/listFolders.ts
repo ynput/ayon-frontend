@@ -5,15 +5,22 @@ import type { EntityList, EntityListFolderModel } from '@shared/api'
 // the folders of the list types it shows (no types: every folder).
 export const isFolderInScope = (
   folder: EntityListFolderModel,
-  entityListTypes?: string[],
+  entityListTypes = ['generic'],
 ): boolean => {
   const scope = folder.data?.scope
-  // if scope isn't an array, then this folder
-  // isn't intended to be displayed in the list picker at all
-  if (!scope) return false
-  if (!entityListTypes?.length) return true
-  const folderListType = scope.includes('review-session') ? 'review-session' : 'generic'
-  return entityListTypes.includes(folderListType)
+  if (!scope) {
+    // if scope isn't an array, then this folder
+    // isn't intended to be displayed in the list picker at all
+    return false
+  }
+
+  // if no list types are specified or the folder doesn't specify scopes,
+  // then we always show it.
+  if (entityListTypes.length < 1 || scope.length < 1) {
+    return true
+  }
+
+  return entityListTypes.some((entityListType) => scope.includes(entityListType))
 }
 
 // folder a new list starts in: the first selected folder, else the folder of the first selected list
