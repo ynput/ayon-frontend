@@ -23,6 +23,7 @@ export {
   projectListMenuItem,
   projectPage,
   projectSearchPick,
+  projectSearchQuery,
   projectTableColumnMenuItem,
   projectTableCustomizeSection,
   projectTableToolbarItem,

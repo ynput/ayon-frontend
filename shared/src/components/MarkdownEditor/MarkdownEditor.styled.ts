@@ -479,6 +479,10 @@ export const Content = styled.div`
   .mention-team {
     cursor: default;
   }
+  /* a pasted or dropped entity until it is found */
+  .mention-pending {
+    color: var(--md-sys-color-outline);
+  }
   .md-activity-link {
     text-decoration: none;
   }
@@ -603,6 +607,10 @@ export const MentionMenuItem = styled.li`
 
   .context {
     margin-right: -4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .emoji {
     width: 20px;
@@ -612,12 +620,22 @@ export const MentionMenuItem = styled.li`
   }
   .label {
     font-weight: 500;
+    flex-shrink: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .suffix {
     color: var(--md-sys-color-outline);
     margin-left: auto;
+  }
+  .type {
+    color: var(--md-sys-color-outline);
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .suffix + .type {
+    margin-left: var(--base-gap-small);
   }
   .hint {
     font-family: monospace;

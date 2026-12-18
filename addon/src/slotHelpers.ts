@@ -134,3 +134,7 @@ export const bundlesSection = (section: ContributionFields<'bundles.section'>) =
 /** A project search that picks entities instead of opening them: the entity picker's search. */
 export const projectSearchPick = (search: ContributionFields<'projectSearch.pick'>) =>
   contribute('projectSearch.pick', search)
+
+/** A project search whose results AYON shows its own way: the mention picker's search. */
+export const projectSearchQuery = (search: ContributionFields<'projectSearch.query'>) =>
+  contribute('projectSearch.query', search)

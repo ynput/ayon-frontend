@@ -53,6 +53,11 @@ export class OverviewPage {
     return panel
   }
 
+  // FLAG: the entity icon of the name column has no role or name, found inside `.entity-drag-source`
+  entityIcon(label: string) {
+    return this.nameCell(label).locator('.entity-drag-source .icon').first()
+  }
+
   async expand(label: string) {
     const expander = this.nameCell(label).locator('.expander')
     if ((await expander.textContent())?.includes('chevron_right')) await expander.click()

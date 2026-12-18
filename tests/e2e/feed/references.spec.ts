@@ -44,11 +44,11 @@ test.describe('references in comments', () => {
     await panel.openCommentBox()
 
     await panel.commentEditor.pressSequentially('Match the edges of ')
-    await panel.mention('@@@', 'comp', 'comp')
+    await panel.mention('comp', 'sh010 - comp')
     await panel.submitComment()
 
-    await expect(panel.reference('Match the edges of', 'comp')).toBeVisible()
-    const body = `Match the edges of [comp](task:${comp.id})`
+    await expect(panel.reference('Match the edges of', 'sh010/comp')).toBeVisible()
+    const body = `Match the edges of [sh010/comp](task:${comp.id})`
     await expect
       .poll(async () =>
         (await api.listActivities(projectName, 'task', lighting.id)).map((a) => a.body.trim()),
@@ -69,15 +69,15 @@ test.describe('references in comments', () => {
     await panel.openCommentBox()
 
     await panel.commentEditor.pressSequentially('Fixed in ')
-    await panel.mention('@@', 'v001', 'v001')
+    await panel.mention('v001', 'renderMain - v001')
     await panel.submitComment()
 
-    await expect(panel.reference('Fixed in', 'v001')).toBeVisible()
+    await expect(panel.reference('Fixed in', 'sh010/renderMain/v001')).toBeVisible()
     await expect
       .poll(async () =>
         (await api.listActivities(projectName, 'task', lighting.id)).map((a) => a.body.trim()),
       )
-      .toEqual([`Fixed in [v001](version:${version.id})`])
+      .toEqual([`Fixed in [sh010/renderMain/v001](version:${version.id})`])
     await expect
       .poll(mentionsOf(api, projectName, version.id))
       .toContainEqual(expect.objectContaining({ referenceType: 'mention', origin: 'lighting' }))
