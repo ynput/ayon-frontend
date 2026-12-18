@@ -4,6 +4,7 @@ import styled from 'styled-components'
 import type { AttributeModel } from '@shared/api'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import { useBuildFilterOptions } from '@shared/components/SearchFilter/useBuildFilterOptions'
+import { resolveEnumCustomValues } from '@shared/components/SearchFilter/resolveEnumCustomValues'
 import type { BuildFilterOptions } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import {
   clientFilterToQueryFilter,
@@ -82,7 +83,11 @@ const SlicerHierarchyFilter = forwardRef<SearchFilterRef, SlicerHierarchyFilterP
     }, [JSON.stringify(filters)])
 
     const handleFinish = (newFilters: Filter[]) => {
-      const queryFilter = clientFilterToQueryFilter(newFilters)
+      // text typed into an enum attribute filter becomes the enum items it matches
+      const resolvedFilters = resolveEnumCustomValues(newFilters, options)
+      // the saved query may not change (text resolving to values already selected)
+      setLocalFilters(resolvedFilters)
+      const queryFilter = clientFilterToQueryFilter(resolvedFilters)
       onChange(queryFilter.conditions?.length ? queryFilter : undefined)
     }
 
