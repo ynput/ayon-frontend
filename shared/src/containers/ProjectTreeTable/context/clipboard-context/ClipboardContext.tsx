@@ -51,10 +51,18 @@ const getParentLink = (colId: string) => {
     : undefined
 }
 
-// parent attribute columns (e.g. folder_attrib_*) edit that attribute on the row's parent
-const getParentAttrib = (colId: string) => {
+// parent columns pasted into the row's parent (e.g. folder_status, folder_attrib_*), as the row's
+// own column they match; the other parent columns (names, dates, links) are never pasted into
+const PASTED_PARENT_FIELDS = ['status', 'tags', 'assignees', 'subType']
+const isParentColumn = (colId: string) => parseScopedColumnId(colId).scope !== 'primary'
+const getParentColumn = (colId: string) => {
   const { scope, field, isAttrib } = parseScopedColumnId(colId)
-  return scope !== 'primary' && isAttrib ? { scope, field } : undefined
+  if (scope === 'primary' || (!isAttrib && !PASTED_PARENT_FIELDS.includes(field))) return undefined
+  return {
+    scope,
+    ownColId: isAttrib ? `attrib_${field}` : field,
+    updateField: isAttrib ? field : field === 'subType' ? `${scope}Type` : field,
+  }
 }
 
 const DISPLAY_PREFERRED_COLS = new Set([
@@ -529,25 +537,32 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         // Validate each mapped value
         for (const colId of selectedColIds) {
           if (colId === 'subType' && isProductType) continue
-          if (getParentLink(colId)) continue
+          const parentColumn = getParentColumn(colId)
+          if (isParentColumn(colId) && !parentColumn) continue
           const pasteValue = mappedValues[colId] || ''
-          // a parent attribute column is checked like the attribute's own column, on the parent
-          const parentAttrib = getParentAttrib(colId)
-          const attribName = parentAttrib
-            ? parentAttrib.field
-            : colId.startsWith('attrib_') && colId.replace('attrib_', '')
-          const lockType = parentAttrib ? parentAttrib.scope : rowEntityType
+          // a parent column is checked like the row's own column, on the parent
+          if (pasteValue && parentColumn && columnReadOnly.includes(colId)) {
+            clipboardError(`This column is read-only: "${colId}". Paste operation cancelled.`)
+            return
+          }
+          const ownColId = parentColumn?.ownColId ?? colId
+          const attribName = ownColId.startsWith('attrib_') && ownColId.replace('attrib_', '')
+          const lockType = parentColumn ? parentColumn.scope : rowEntityType
           if (pasteValue && attribName && isAttribLocked?.(lockType, attribName)) {
             clipboardError(`"${attribName}" is read-only on ${lockType}s. Paste cancelled.`)
             return
           }
 
           const isValid = validateClipboardData({
-            colId: parentAttrib ? `attrib_${parentAttrib.field}` : colId,
-            isFolder,
+            colId: ownColId,
+            isFolder: parentColumn ? parentColumn.scope === 'folder' : isFolder,
             pasteValue,
             parsedData,
-            columnEnums,
+            // a parent's status is one of its own type's statuses
+            columnEnums:
+              parentColumn && ownColId === 'status'
+                ? { ...columnEnums, status: columnEnums[`${parentColumn.scope}Status`] || [] }
+                : columnEnums,
             columnReadOnly,
             rowIndex,
             colIndex: selectedColIds.indexOf(colId),
@@ -579,7 +594,9 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         const colId = selectedColIds[colIndex]
 
         // Skip special handling for 'name' which we don't want to paste
-        if (colId === 'name' || getParentLink(colId)) continue
+        const parentColumn = getParentColumn(colId)
+        if (colId === 'name' || (isParentColumn(colId) && !parentColumn)) continue
+        const ownColId = parentColumn?.ownColId ?? colId
 
         // Special handling for subtasks column
         if (colId === 'subtasks') {
@@ -748,7 +765,6 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           continue
         }
 
-        const parentAttrib = getParentAttrib(colId)
         // Check if this is an attribute field by examining the first entity
         let isAttrib = false,
           isLink = false
@@ -759,21 +775,21 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           const firstRowId = sortedRows[0]
           const entity = getEntityById(firstRowId)
           if (entity) {
-            isAttrib = colId.startsWith('attrib_') || !!parentAttrib
+            isAttrib = ownColId.startsWith('attrib_')
             isLink = colId.startsWith('link_')
 
             // Determine field type based on type or attrib type
-            if (colId === 'status' || colId === 'subType') {
+            if (ownColId === 'status' || ownColId === 'subType') {
               // status and subType are strings
               fieldValueType = 'string'
               // special case to avoid treating subType as attrib (not sure if this is needed)
               isAttrib = false
-            } else if (colId === 'tags' || colId === 'assignees') {
+            } else if (ownColId === 'tags' || ownColId === 'assignees') {
               // tags and assignees are always arrays
               fieldValueType = 'array'
             } else if (isAttrib) {
               // find type based on attribFields
-              const fieldName = parentAttrib?.field ?? colId.replace('attrib_', '')
+              const fieldName = ownColId.replace('attrib_', '')
               const attribField = attribFields.find((f) => f.name === fieldName)
               if (attribField) {
                 const dataType = attribField.data.type
@@ -863,7 +879,9 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
             }
           }
 
-          let fieldToUpdate = parentAttrib?.field ?? (colId.split('_').pop() || colId)
+          let fieldToUpdate = parentColumn?.updateField ?? (colId.split('_').pop() || colId)
+          // Skip empty values for enum fields
+          if (parentColumn && ownColId === 'subType' && !pasteValue) continue
 
           // Special handling for subType (convert to folderType or taskType)
           if (colId === 'subType') {
@@ -878,9 +896,9 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           // Process the value based on its type
           const processedValue = processFieldValue(pasteValue, fieldValueType)
 
-          // a parent attribute column writes to the row's parent, once for all its rows
-          const parent = parentAttrib && getRowById(rowId)?.parents?.[parentAttrib.scope]
-          if (parentAttrib && !parent) continue
+          // a parent column writes to the row's parent, once for all its rows
+          const parent = parentColumn && getRowById(rowId)?.parents?.[parentColumn.scope]
+          if (parentColumn && !parent) continue
 
           // Get entity to access entityId (important for list items where rowId is list item ID)
           const entity = getEntityById(rowId)
@@ -1048,6 +1066,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
       getRowById,
       isRowReadOnly,
       isAttribLocked,
+      columnReadOnly,
       visibleColumns,
       attribFields,
       projectName,

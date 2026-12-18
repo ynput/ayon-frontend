@@ -11,6 +11,7 @@ import useUpdateTableData, {
 } from '../../hooks/useUpdateTableData'
 import { useProjectTableContext } from '../project-table/ProjectTableContextInstance'
 import { useProjectContext } from '@shared/context'
+import { useOptionalProjectFoldersContext } from '@shared/context/project-folders/ProjectFoldersContextInstance'
 import { useUpdateSubtasksMutation } from '@shared/api'
 import validateUpdateEntities from '../../utils/validateUpdateEntities'
 import { toast } from 'react-toastify'
@@ -54,6 +55,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
   const { attribFields, getEntityById, getRowById, isRowReadOnly, tableId } =
     useProjectTableContext()
   const { projectName } = useProjectContext()
+  const projectFolders = useOptionalProjectFoldersContext()
   const [updateSubtasks] = useUpdateSubtasksMutation()
 
   // Every edit (typing, multi-cell, paste, clear, undo) comes through here, so read-only rows
@@ -174,16 +176,16 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
         }
         if (isRowReadOnly(rowId)) continue
 
-        // a parent attribute column (folder_attrib_*) clears the attribute of the row's parent
+        // a parent column (folder_tags, folder_attrib_*) clears the value of the row's parent
         const scoped = parseScopedColumnId(colId)
-        const parent =
-          scoped.scope !== 'primary' && scoped.isAttrib
-            ? getRowById(rowId)?.parents?.[scoped.scope]
+        if (scoped.scope !== 'primary') {
+          const parent = getRowById(rowId)?.parents?.[scoped.scope]
+          const attribField = scoped.isAttrib
+            ? attribFields.find((f) => f.name === scoped.field)
             : undefined
-        if (parent) {
-          const attribField = attribFields.find((f) => f.name === scoped.field)
-          if (!attribField) continue
-          if (attribField.data.inherit) {
+          const isListField = !scoped.isAttrib && ['tags', 'assignees'].includes(scoped.field)
+          if (!parent || (!attribField && !isListField)) continue
+          if (attribField?.data.inherit) {
             const existingInherit = entityInheriting.find((e) => e.entityId === parent.id)
             if (existingInherit) {
               if (!existingInherit.attribs.includes(scoped.field))
@@ -195,6 +197,11 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
                 entityType: parent.entityType,
                 ownAttrib: parent.ownAttrib || [],
                 rowId,
+                // the row only has the folder, the folder list knows its parent to inherit from
+                folderId:
+                  parent.entityType === 'folder'
+                    ? projectFolders?.getFolderById(parent.id)?.parentId || undefined
+                    : undefined,
               })
             }
           } else if (!entityUpdates.some((u) => u.id === parent.id && u.field === scoped.field)) {
@@ -202,8 +209,10 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
               id: parent.id,
               rowId,
               field: scoped.field,
-              value: attribField.data.default || getTypeDefaultValue(attribField.data.type),
-              isAttrib: true,
+              value: attribField
+                ? attribField.data.default || getTypeDefaultValue(attribField.data.type)
+                : getTypeDefaultValue('list_of_strings'),
+              isAttrib: scoped.isAttrib,
               type: parent.entityType,
             })
           }
@@ -363,6 +372,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
       pushHistory,
       getEntityById,
       getRowById,
+      projectFolders,
     ],
   )
 

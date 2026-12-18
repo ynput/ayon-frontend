@@ -468,9 +468,19 @@ const createEntityColumn = (
   }
 }
 
+export const getParentColumnId = (definition: ParentColumnDefinition) =>
+  definition.id || getScopedColumnId(definition.scope, definition.field)
+
+// a parent column's cells are read-only (paste checks the same)
+export const isParentColumnReadOnly = (definition: ParentColumnDefinition, readOnly?: string[]) =>
+  definition.readOnly === true ||
+  !!readOnly?.includes(getParentColumnId(definition)) ||
+  (definition.readOnly !== false &&
+    !!readOnly?.includes(definition.updateField || definition.field))
+
 const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<TableRow> => {
   const { scope, field } = definition
-  const id = definition.id || getScopedColumnId(scope, field)
+  const id = getParentColumnId(definition)
   const getEntity = (row: TableRow) => {
     if (row.group) return undefined
     return (
@@ -503,10 +513,7 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
       const value = getValue(row.original)
       const meta = table.options.meta
       const updateField = definition.updateField || field
-      const isReadOnly =
-        definition.readOnly === true ||
-        meta?.readOnly?.includes(column.id) ||
-        (definition.readOnly !== false && meta?.readOnly?.includes(updateField))
+      const isReadOnly = isParentColumnReadOnly(definition, meta?.readOnly)
 
       return (
         <CellWidget
@@ -522,16 +529,20 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
           }
           isCollapsed={!!row.original.childOnlyMatch}
           isReadOnly={isReadOnly}
-          onChange={(nextValue) =>
+          onChange={(nextValue, _key, listChange) =>
             !isReadOnly &&
-            meta?.updateEntities?.({
-              id: entity.id,
-              rowId: row.id,
-              type: entity.entityType,
-              field: updateField,
-              value: nextValue,
-              entityData: entity,
-            })
+            meta?.updateEntities?.(
+              {
+                id: entity.id,
+                rowId: row.id,
+                type: entity.entityType,
+                field: updateField,
+                value: nextValue,
+                entityData: entity,
+              },
+              // the selected cells of this column update their rows' parents
+              { columnId: id, selection: meta?.selection, listChange },
+            )
           }
         />
       )
@@ -583,7 +594,7 @@ const createParentAttributeColumn = (
           options={attribute.data.enum || []}
           isInherited={isInherited}
           isReadOnly={isReadOnly}
-          onChange={(nextValue) =>
+          onChange={(nextValue, _key, listChange) =>
             !isReadOnly &&
             meta?.updateEntities?.(
               {
@@ -595,14 +606,11 @@ const createParentAttributeColumn = (
                 entityData: entity,
                 isAttrib: true,
               },
+              // the selected cells of this column update their rows' parents
               {
                 columnId: id,
-                // the selected cells of this column update their rows' parents (list values
-                // are added or removed per cell, which parent columns don't support yet)
-                selection:
-                  supportsMultiCellEdit(attribute.data) && attribute.data.type !== 'list_of_strings'
-                    ? meta?.selection
-                    : undefined,
+                selection: supportsMultiCellEdit(attribute.data) ? meta?.selection : undefined,
+                listChange,
               },
             )
           }
