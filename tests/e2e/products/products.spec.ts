@@ -97,6 +97,7 @@ test.describe('products', () => {
 
 test.describe('products folder columns', () => {
   const FRAME_START = 'folder_attrib_frameStart'
+  const FRAME_END = 'folder_attrib_frameEnd'
   const STATUS = 'folder_status'
   const TAGS = 'folder_tags'
 
@@ -351,6 +352,75 @@ test.describe('products folder columns', () => {
       { frameStart: 1001, own: true, status: 'In progress', tags: ['keep'] },
     ])
     expect(await versionStatuses(api, projectName, shots)).toEqual(statusesBefore)
+  })
+
+  test('paste two folder attributes into a folder that inherits both makes both its own', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const { shots } = await seedShots(api, projectName)
+    // sh010 has its own start and end frames, sh040 inherits both from sq010
+    const sq010 = (await api.getFolder(projectName, shots[0].id)).parentId
+    await api.updateFolder(projectName, sq010, { attrib: { frameEnd: 1200 } })
+    await api.updateFolder(projectName, shots[0].id, { attrib: { frameEnd: 1101 } })
+    const sh040 = await api.createFolder(projectName, {
+      name: 'sh040',
+      folderType: 'Shot',
+      parentId: sq010,
+    })
+    const product = await api.createProduct(projectName, {
+      folderId: sh040.id,
+      name: 'render_sh040',
+      productType: 'render',
+    })
+    await api.createVersion(projectName, { productId: product.id, version: 1 })
+    await api.setWorkingViewColumns('versions', projectName, [
+      'name',
+      FRAME_START,
+      FRAME_END,
+      STATUS,
+      TAGS,
+    ])
+    const products = await openProducts(page, projectName)
+    const [sh010, sh040Row] = [shots[0].row, 'render_sh040 - v001']
+    const inherited = () =>
+      Promise.all(
+        [FRAME_START, FRAME_END].map(
+          async (columnId) =>
+            (await products.cell(sh040Row, columnId).locator('.inherited').count()) > 0,
+        ),
+      )
+    await expect(products.cell(sh040Row, FRAME_START)).toHaveText('990')
+    await expect(products.cell(sh040Row, FRAME_END)).toHaveText('1200')
+    await expect.poll(inherited).toEqual([true, true])
+
+    await products.clickCell(sh010, FRAME_START)
+    await products.clickCell(sh010, FRAME_END, { shift: true })
+    await page.keyboard.press('ControlOrMeta+c')
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toBe('1001\t1101\n')
+    await products.clickCell(sh040Row, FRAME_START)
+    await products.clickCell(sh040Row, FRAME_END, { shift: true })
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(products.cell(sh040Row, FRAME_START)).toHaveText('1001')
+    await expect(products.cell(sh040Row, FRAME_END)).toHaveText('1101')
+
+    // straight away, without a reload: both cells hold the folder's own value, not an inherited one
+    await softExpect.poll(inherited).toEqual([false, false])
+    await expect
+      .poll(async () => {
+        const folder = await api.getFolder(projectName, sh040.id)
+        return {
+          frameStart: folder.attrib.frameStart,
+          frameEnd: folder.attrib.frameEnd,
+          own: ['frameStart', 'frameEnd'].filter((name) => folder.ownAttrib.includes(name)),
+        }
+      })
+      .toEqual({ frameStart: 1001, frameEnd: 1101, own: ['frameStart', 'frameEnd'] })
   })
 
   test('undo a folder attribute edit gives the folder its own value back', async ({

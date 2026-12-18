@@ -351,14 +351,39 @@ test.describe('list items', () => {
     const lists = await openVersionRows(page, projectName)
     const toasts = page.locator('.Toastify__toast')
 
-    // the version's status and its folder's status
-    await copyItemRange(lists, 'render_sh010', 'status', 'folder_status', /^Approved\t/)
+    // from the version's status to its folder's status, which list rows don't load: the last cell
+    // is empty (the version's tags are in between)
+    await copyItemRange(lists, 'render_sh010', 'status', 'folder_status', /^Approved\t(.*\t)?\n?$/)
     await pasteItemRange(lists, 'plate_sh020', 'status', 'folder_status')
     expect(await toasts.allInnerTexts()).toEqual([])
     await expect(lists.itemCell('plate_sh020', 'status')).toContainText('Approved')
     await expect.poll(() => versionStatus(api, projectName, rows.sh020)).toBe('Approved')
     // both folders are In progress, so the folder keeps it whether its status is pasted or skipped
     await expect.poll(() => folderStatus(api, projectName, rows.sh020)).toBe('In progress')
+    expect(await toasts.allInnerTexts()).toEqual([])
+  })
+
+  test('pasting a version row keeps the folder tags the list does not load', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const rows = await seedVersionRows(api, projectName, ['name', 'status', 'folder_tags'])
+    // both folders have the same tags, so they are kept whether the paste skips or writes them
+    for (const row of [rows.sh010, rows.sh020])
+      await api.updateFolder(projectName, row.folderId, { tags: ['keep'] })
+    const folderTags = async () => (await api.getFolder(projectName, rows.sh020.folderId)).tags
+    const lists = await openVersionRows(page, projectName)
+    const toasts = page.locator('.Toastify__toast')
+
+    await copyItemRange(lists, 'render_sh010', 'status', 'folder_tags', /^Approved\t/)
+    await pasteItemRange(lists, 'plate_sh020', 'status', 'folder_tags')
+    expect(await toasts.allInnerTexts()).toEqual([])
+    // the version and its folder are updated in one request: once the status is in, so are the tags
+    await expect.poll(() => versionStatus(api, projectName, rows.sh020)).toBe('Approved')
+    expect(await folderTags()).toEqual(['keep'])
     expect(await toasts.allInnerTexts()).toEqual([])
   })
 })
