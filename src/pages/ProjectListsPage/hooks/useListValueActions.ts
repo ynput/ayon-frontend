@@ -5,7 +5,13 @@ import { parseCellId } from '@shared/containers/ProjectTreeTable'
 import type { OperationWithRowId } from '@shared/containers/ProjectTreeTable'
 import type { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable/hooks/useCellContextMenu'
 import type { ColumnMenuItemType } from '@shared/components/ColumnHeaderMenuUI'
-import { confirmDelete, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import {
+  confirmDelete,
+  confirmProtectedAttribEdits,
+  getRequestErrorString,
+  isEntityAttribLocked,
+} from '@shared/util'
+import { useGlobalContext } from '@shared/context'
 import useTableQueriesHelper from '@pages/ProjectOverviewPage/hooks/useTableQueriesHelper'
 import { useListValuesContext } from '../context/list-values'
 import { toListValuesItem } from '../listValues/listItemValueSources'
@@ -41,14 +47,16 @@ const useListValueActions = ({
   const [getListItems] = useLazyGetListItemsQuery()
   const { updateEntities } = useTableQueriesHelper({ projectName })
 
-  // attributes that can't be applied to the list's entities (a version's built-in ones)
+  const isAdmin = !!useGlobalContext().user?.data?.isAdmin
+  // version built-ins can't be applied, except by admins after a warning
   const isAttribLocked = useCallback(
     (attrib: string) =>
       isEntityAttribLocked(
         entityType,
         attribFields.find((field) => field.name === attrib),
+        isAdmin,
       ),
-    [entityType, attribFields],
+    [entityType, attribFields, isAdmin],
   )
 
   const host = useMemo<ListValueActionsHost | undefined>(() => {
@@ -89,6 +97,15 @@ const useListValueActions = ({
           ...new Set(items.flatMap((item) => Object.keys(item.attrib).filter(isAttribLocked))),
         ]
         if (locked.length) throw new Error(`Read-only on ${entityType}s: ${locked.join(', ')}`)
+        const edits = items.flatMap((item) =>
+          Object.keys(item.attrib).map((attrib) => ({
+            entityType: item.entityType,
+            entityId: item.entityId,
+            attrib,
+          })),
+        )
+        if (!(await confirmProtectedAttribEdits(edits, attribFields)))
+          throw new Error('Cancelled, the versions were not changed')
         const operations: OperationWithRowId[] = items.map((item) => ({
           type: 'update',
           entityType: item.entityType as OperationWithRowId['entityType'],
@@ -125,6 +142,7 @@ const useListValueActions = ({
   }, [
     listId,
     entityType,
+    attribFields,
     isAttribLocked,
     canEditList,
     rules,
