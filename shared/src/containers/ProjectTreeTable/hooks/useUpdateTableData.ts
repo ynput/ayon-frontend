@@ -234,8 +234,14 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
 
           // @ts-ignore
           if (existingOperation.data?.attrib && data.attrib) {
-            // @ts-ignore
-            newData = { ...newData, attrib: { ...existingOperation.data.attrib, ...data.attrib } }
+            newData = {
+              ...newData,
+              // @ts-ignore
+              attrib: { ...existingOperation.data.attrib, ...data.attrib },
+              // each attribute added itself to ownAttrib, keep all of them
+              // @ts-ignore
+              ownAttrib: [...new Set([...existingOperation.data.ownAttrib, ...data.ownAttrib])],
+            }
           }
 
           operations[existingOperationIndex] = {
