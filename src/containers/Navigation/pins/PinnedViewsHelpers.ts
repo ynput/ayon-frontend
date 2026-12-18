@@ -88,7 +88,9 @@ export const usePinnedView = (
  */
 export const useBuiltInViewSettings = (view?: BuiltInView): ViewSettings | undefined => {
   const project = useOptionalProjectContext()
-  const loaded = !!project && !project.isLoading && !project.isUninitialized
+  // not isLoading: it is also true on a refetch, and dropping the settings then remounts the table.
+  // The name check keeps another project's types out while switching projects.
+  const loaded = !!project?.isSuccess && project.name === project.projectName
   // by content: the project info is a new object after every refetch
   const types = JSON.stringify((project?.taskTypes ?? []).map(({ name }) => name))
 

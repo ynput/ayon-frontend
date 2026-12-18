@@ -3,7 +3,7 @@ import { shallowEqual } from 'react-redux'
 import { toast } from 'react-toastify'
 import { getRequestErrorString } from '@shared/util'
 import { viewsQueries } from '@shared/api'
-import type { ViewPins } from '@shared/containers/Views'
+import type { PinnableView, ViewPins } from '@shared/containers/Views'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { useNavArrangement } from '../NavArrangement'
 import { visiblePins } from './pins'
@@ -98,6 +98,8 @@ export const usePinnedViews = (pages: PinPage[], projectName?: string) => {
     /** how a pin change happens outside editing, for its buttons */
     hint: edit ? undefined : CUSTOMIZE_HINT,
     unpin: (id: string) => (pins ? report(pins.unpin(id)) : Promise.resolve()),
+    /** pins a view just saved; resolves false when it wasn't pinned (declined, or failed) */
+    pinNew: viewPins ? (view: PinnableView) => report(pins!.toggle(view, projectName)) : undefined,
     // Save as new reports its own failure
     repoint: (id: string, view: PinnedView) => (pins ? pins.repoint(id, view) : Promise.resolve()),
   }

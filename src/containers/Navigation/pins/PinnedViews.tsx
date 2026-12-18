@@ -342,8 +342,11 @@ interface BuiltInTabMenuProps {
   openViewId?: string | null
   target: BuiltInTabMenuTarget | null
   onClose: () => void
-  /** pins a saved view as a tab; without it the changes can't be kept as a view */
-  pinView?: (view: PinnableView) => void
+  /**
+   * pins a saved view as a tab, resolving false when it wasn't (outside editing the user may
+   * decline to customize the layout); without it the changes can't be kept as a view
+   */
+  pinView?: (view: PinnableView) => Promise<unknown>
 }
 
 export const BuiltInTabMenu = ({
@@ -393,7 +396,12 @@ export const BuiltInTabMenu = ({
     await refetchList()
       .unwrap()
       .catch(() => undefined)
-    pinView({ id, label: name, viewType: from.viewType, scope: 'project' })
+    const pinned = await pinView({ id, label: name, viewType: from.viewType, scope: 'project' })
+    // not pinned: the changes stay on Task progress, the saved view is in the views menu
+    if (pinned === false) {
+      toast.info(`"${name}" is saved, but not pinned as a tab. Open it from the views menu.`)
+      return
+    }
     clearSavedDraft(builtInDraftId(from, projectName), submitted)
     navigate(samePageLink(pinnedViewPath(projectName, from.module, id), pathname, search))
   }
@@ -612,7 +620,7 @@ export const usePinnedTabRow = ({
           openViewId={BUILT_IN_VIEWS.some((view) => view.module === module) ? openViewId : null}
           target={builtInTarget}
           onClose={() => setBuiltInTarget(null)}
-          pinView={pinnedViews.viewPins?.togglePin}
+          pinView={pinnedViews.pinNew}
         />
       )}
     </>

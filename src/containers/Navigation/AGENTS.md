@@ -92,9 +92,13 @@ project" on Home is a plain button (review, 2026-12-03).
   project's task types; its columns follow the rows in scope), its draft is kept per project
   (`builtInDraftId`: its columns are the project's task types), and its menu (`BuiltInTabMenu`)
   has Revert, the link, and Save as new view when views can be pinned (the copy is a project view,
-  pinned). It can't be unpinned: while the layout is edited it has the eye and hides as a page's
-  tab does (`isSavedPin` is false for it). `/projects/<name>/tasks` redirects to it, and on its tab
-  the remembered project tab is `tasks`, so the next project opens it too.
+  pinned; when the user declines to customize the layout the copy stays saved, unpinned, and the
+  draft stays on the tab). It can't be unpinned: while the layout is edited it has the eye and
+  hides as a page's tab does (`isSavedPin` is false for it). `/projects/<name>/tasks` redirects to
+  it, and on its tab the remembered project tab is `tasks`, so the next project opens it too; the
+  project menu keeps `?view=` of a built-in view when switching project, and Help opens the
+  `tasks` article. It is the Overview's flat folder view (`groupBy: 'folder'`): Go to URI keeps
+  that layout and selects the folder row (a task is a card there).
   The pages a view pins from lead their tab with that page's icon; a pinned tab has the same icon,
   smaller and dimmed, so it still says which page it opens wherever it is moved, and its name as
   any tab's (Milan, 2026-11-26: a lighter name was too quiet).

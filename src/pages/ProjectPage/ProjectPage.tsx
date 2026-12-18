@@ -259,28 +259,6 @@ const ProjectPageInner = () => {
     openViewId,
     module,
   })
-  const links: NavLinkItem[] = useMemo(
-    () => [
-      ...pinnedRow.tabs,
-      { node: 'spacer' },
-      {
-        node: <HelpButton module={addonName || module} />,
-      },
-      {
-        node: (
-          <Button
-            icon="more_horiz"
-            onClick={() => {
-              setShowContextDialog(true)
-            }}
-            variant="text"
-          />
-        ),
-      },
-    ],
-    [pinnedRow.tabs, addonName, module],
-  )
-
   // the page's own tabs, as AYON has them: the page is found there also when the layout hides
   // its tab or puts a pinned tab of it first
   const pageTabs = useMemo(() => activeItem.tabs.filter((tab) => !tab.pinnedView), [activeItem])
@@ -312,6 +290,29 @@ const ProjectPageInner = () => {
   useEffect(() => {
     trackCurrentTab(builtInTab || (tab ?? ''), isAddon)
   }, [tab, builtInTab, isAddon, trackCurrentTab])
+
+  // Help on a built-in view's tab is that page's article (Task progress, not the Overview)
+  const links: NavLinkItem[] = useMemo(
+    () => [
+      ...pinnedRow.tabs,
+      { node: 'spacer' },
+      {
+        node: <HelpButton module={builtInTab || addonName || module} />,
+      },
+      {
+        node: (
+          <Button
+            icon="more_horiz"
+            onClick={() => {
+              setShowContextDialog(true)
+            }}
+            variant="text"
+          />
+        ),
+      },
+    ],
+    [pinnedRow.tabs, builtInTab, addonName, module],
+  )
 
   const getPageByModuleAndAddonData = (module: string, addonName?: string) => {
     let component: JSX.Element | null = <div>Module Not Found</div>,

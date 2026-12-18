@@ -10,6 +10,7 @@ import { useProjectSelectDispatcher } from './hooks/useProjectSelectDispatcher'
 import { updateUserPreferences as updateUserPreferencesAction } from '@state/user'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { BUILT_IN_VIEWS } from '@containers/Navigation/pins/types'
 import {
   ProjectsTable,
   buildProjectsTableData,
@@ -198,13 +199,25 @@ const ProjectMenu = ({ isOpen, onHide }) => {
       const defaultTab = getDefaultTab()
       const pathSegments = location.pathname.split('/')
       const currentModule = pathSegments[3]
-      const link = location.pathname.includes('projects')
-        ? `/projects/${projectName}/${currentModule || defaultTab}`
-        : `/projects/${projectName}/${defaultTab}`
+      // a built-in view (Task progress) exists in every project: stay on its tab
+      const viewId = new URLSearchParams(location.search).get('view')
+      const builtIn = BUILT_IN_VIEWS.find((v) => v.id === viewId && v.module === currentModule)
+      const link = !location.pathname.includes('projects')
+        ? `/projects/${projectName}/${defaultTab}`
+        : builtIn
+        ? `/projects/${projectName}/${builtIn.module}?view=${builtIn.id}`
+        : `/projects/${projectName}/${currentModule || defaultTab}`
 
       navigate(link)
     },
-    [handleHide, handleProjectSelectionDispatches, getDefaultTab, location.pathname, navigate],
+    [
+      handleHide,
+      handleProjectSelectionDispatches,
+      getDefaultTab,
+      location.pathname,
+      location.search,
+      navigate,
+    ],
   )
 
   const handleRowSelectionChange = (newSelection) => {
