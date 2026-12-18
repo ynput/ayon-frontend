@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isFromOtherTable } from '../../utils/tableOwnership'
-import { CellId, getTypeDefaultValue, parseCellId } from '../../utils'
+import { CellId, getTypeDefaultValue, parseCellId, parseScopedColumnId } from '../../utils'
 import useHistory from '../../hooks/useHistory'
 import { useSelectionCellsContext } from '../selection-cells/SelectionCellsContext'
 import useUpdateTableData, {
@@ -51,7 +51,8 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
     pushHistory,
     removeHistoryEntries,
   })
-  const { attribFields, getEntityById, isRowReadOnly, tableId } = useProjectTableContext()
+  const { attribFields, getEntityById, getRowById, isRowReadOnly, tableId } =
+    useProjectTableContext()
   const { projectName } = useProjectContext()
   const [updateSubtasks] = useUpdateSubtasksMutation()
 
@@ -172,6 +173,42 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
           continue
         }
         if (isRowReadOnly(rowId)) continue
+
+        // a parent attribute column (folder_attrib_*) clears the attribute of the row's parent
+        const scoped = parseScopedColumnId(colId)
+        const parent =
+          scoped.scope !== 'primary' && scoped.isAttrib
+            ? getRowById(rowId)?.parents?.[scoped.scope]
+            : undefined
+        if (parent) {
+          const attribField = attribFields.find((f) => f.name === scoped.field)
+          if (!attribField) continue
+          if (attribField.data.inherit) {
+            const existingInherit = entityInheriting.find((e) => e.entityId === parent.id)
+            if (existingInherit) {
+              if (!existingInherit.attribs.includes(scoped.field))
+                existingInherit.attribs.push(scoped.field)
+            } else {
+              entityInheriting.push({
+                entityId: parent.id,
+                attribs: [scoped.field],
+                entityType: parent.entityType,
+                ownAttrib: parent.ownAttrib || [],
+                rowId,
+              })
+            }
+          } else if (!entityUpdates.some((u) => u.id === parent.id && u.field === scoped.field)) {
+            entityUpdates.push({
+              id: parent.id,
+              rowId,
+              field: scoped.field,
+              value: attribField.data.default || getTypeDefaultValue(attribField.data.type),
+              isAttrib: true,
+              type: parent.entityType,
+            })
+          }
+          continue
+        }
 
         // get the entity from the rowId
         const entity = getEntityById(rowId)
@@ -325,6 +362,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
       updateSubtasks,
       pushHistory,
       getEntityById,
+      getRowById,
     ],
   )
 

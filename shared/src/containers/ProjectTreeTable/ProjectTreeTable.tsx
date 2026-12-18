@@ -329,6 +329,7 @@ export const ProjectTreeTable = ({
     fetchNextPage,
     scopes, // or entityTypes
     getEntityById,
+    getRowById,
     onResetView,
     overrideGroupBy,
     loadingLinksEntityIds,
@@ -450,19 +451,6 @@ export const ProjectTreeTable = ({
   const { selectedCells } = useSelectionCellsContext()
   const { updateEntities } = useCellEditing()
 
-  // rows by id (including sub rows), to find the parent entity a parent column edits
-  const rowsById = useMemo(() => {
-    const map = new Map<string, TableRow>()
-    const walk = (rows: TableRow[]) => {
-      for (const row of rows) {
-        map.set(row.id, row)
-        if (row.subRows?.length) walk(row.subRows)
-      }
-    }
-    walk(tableData || [])
-    return map
-  }, [tableData])
-
   const handleCellUpdate: CellUpdate = useCallback(
     async (entity, config) => {
       const { selection = [], listChange, columnId } = config || {}
@@ -517,7 +505,7 @@ export const ProjectTreeTable = ({
 
           if (scope !== 'primary') {
             // rows under the same parent edit it once
-            const parent = rowsById.get(rowId)?.parents?.[scope]
+            const parent = getRowById(rowId)?.parents?.[scope]
             if (!parent || updatedIds.has(parent.id)) continue
             if (isAttrib && isAttribLocked(parent.entityType, field)) continue
             updatedIds.add(parent.id)
@@ -559,7 +547,7 @@ export const ProjectTreeTable = ({
 
       await updateEntities(entitiesToUpdate, true)
     },
-    [updateEntities, getEntityById, selectedCells, isAttribLocked, rowsById],
+    [updateEntities, getEntityById, selectedCells, isAttribLocked, getRowById],
   )
 
   const columnAttribs = useMemo(

@@ -20,7 +20,7 @@ import { isAddonColumnId } from '../../addonColumns/addonColumnsHelpers'
 import { getAddonColumnText } from '../../addonColumns/addonColumnValues'
 
 // Types
-import { TableRow, getScopedEntity } from '../../types/table'
+import { getScopedEntity } from '../../types/table'
 import { EntityUpdate } from '../../hooks/useUpdateTableData'
 import usePasteLinks, { LinkUpdate } from '../../hooks/usePasteLinks'
 import { downloadUrl, getCsvFileName } from '../../../TableExport/csvFile'
@@ -51,6 +51,12 @@ const getParentLink = (colId: string) => {
     : undefined
 }
 
+// parent attribute columns (e.g. folder_attrib_*) edit that attribute on the row's parent
+const getParentAttrib = (colId: string) => {
+  const { scope, field, isAttrib } = parseScopedColumnId(colId)
+  return scope !== 'primary' && isAttrib ? { scope, field } : undefined
+}
+
 const DISPLAY_PREFERRED_COLS = new Set([
   'version',
   'version_entity',
@@ -76,20 +82,8 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
   const { selectedCells, gridMap, focusedCellId } = useSelectionCellsContext()
   const { updateEntities, history } = useCellEditing()
   const { pasteTableLinks } = usePasteLinks()
-  const { getEntityById, attribFields, tableData, isRowReadOnly, tableId } =
+  const { getEntityById, getRowById, attribFields, isRowReadOnly, tableId } =
     useProjectTableContext()
-
-  const displayRowsById = useMemo(() => {
-    const map = new Map<string, TableRow>()
-    const walk = (rows: TableRow[]) => {
-      for (const row of rows) {
-        map.set(row.id, row)
-        if (row.subRows?.length) walk(row.subRows as TableRow[])
-      }
-    }
-    walk(tableData || [])
-    return map
-  }, [tableData])
   const { projectName } = useProjectContext()
   const [updateSubtasks] = useUpdateSubtasksMutation()
 
@@ -193,7 +187,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
             continue
           }
 
-          const displayRow = displayRowsById.get(rowId)
+          const displayRow = getRowById(rowId)
 
           // Get all column IDs for this row, sorted by their index in the grid
           const colIds = Array.from(cellsByRow.get(rowId) || []).sort((a, b) => {
@@ -335,15 +329,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         console.error('Failed to copy to clipboard:', error)
       }
     },
-    [
-      selectedCells,
-      focusedCellId,
-      gridMap,
-      entitiesMap,
-      getEntityById,
-      visibleColumns,
-      displayRowsById,
-    ],
+    [selectedCells, focusedCellId, gridMap, entitiesMap, getEntityById, visibleColumns, getRowById],
   )
 
   const doesClipboardContainId = async () => {
@@ -545,14 +531,19 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           if (colId === 'subType' && isProductType) continue
           if (getParentLink(colId)) continue
           const pasteValue = mappedValues[colId] || ''
-          const attribName = colId.startsWith('attrib_') && colId.replace('attrib_', '')
-          if (pasteValue && attribName && isAttribLocked?.(rowEntityType, attribName)) {
-            clipboardError(`"${attribName}" is read-only on ${rowEntityType}s. Paste cancelled.`)
+          // a parent attribute column is checked like the attribute's own column, on the parent
+          const parentAttrib = getParentAttrib(colId)
+          const attribName = parentAttrib
+            ? parentAttrib.field
+            : colId.startsWith('attrib_') && colId.replace('attrib_', '')
+          const lockType = parentAttrib ? parentAttrib.scope : rowEntityType
+          if (pasteValue && attribName && isAttribLocked?.(lockType, attribName)) {
+            clipboardError(`"${attribName}" is read-only on ${lockType}s. Paste cancelled.`)
             return
           }
 
           const isValid = validateClipboardData({
-            colId,
+            colId: parentAttrib ? `attrib_${parentAttrib.field}` : colId,
             isFolder,
             pasteValue,
             parsedData,
@@ -757,6 +748,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           continue
         }
 
+        const parentAttrib = getParentAttrib(colId)
         // Check if this is an attribute field by examining the first entity
         let isAttrib = false,
           isLink = false
@@ -767,7 +759,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           const firstRowId = sortedRows[0]
           const entity = getEntityById(firstRowId)
           if (entity) {
-            isAttrib = colId.startsWith('attrib_')
+            isAttrib = colId.startsWith('attrib_') || !!parentAttrib
             isLink = colId.startsWith('link_')
 
             // Determine field type based on type or attrib type
@@ -781,7 +773,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
               fieldValueType = 'array'
             } else if (isAttrib) {
               // find type based on attribFields
-              const fieldName = colId.replace('attrib_', '')
+              const fieldName = parentAttrib?.field ?? colId.replace('attrib_', '')
               const attribField = attribFields.find((f) => f.name === fieldName)
               if (attribField) {
                 const dataType = attribField.data.type
@@ -871,7 +863,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
             }
           }
 
-          let fieldToUpdate = colId.split('_').pop() || colId
+          let fieldToUpdate = parentAttrib?.field ?? (colId.split('_').pop() || colId)
 
           // Special handling for subType (convert to folderType or taskType)
           if (colId === 'subType') {
@@ -886,17 +878,22 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           // Process the value based on its type
           const processedValue = processFieldValue(pasteValue, fieldValueType)
 
+          // a parent attribute column writes to the row's parent, once for all its rows
+          const parent = parentAttrib && getRowById(rowId)?.parents?.[parentAttrib.scope]
+          if (parentAttrib && !parent) continue
+
           // Get entity to access entityId (important for list items where rowId is list item ID)
           const entity = getEntityById(rowId)
-          const actualEntityId = entity?.entityId || rowId
+          const actualEntityId = parent ? parent.id : entity?.entityId || rowId
+          const targetType = parent ? parent.entityType : entityType
 
           // Get or create entity entry in the map
-          const entityKey = `${rowId}-${entityType}`
-          if (!entitiesToUpdateMap.has(entityKey) && entityType) {
+          const entityKey = parent ? `${parent.id}-${parent.entityType}` : `${rowId}-${entityType}`
+          if (!entitiesToUpdateMap.has(entityKey) && targetType) {
             entitiesToUpdateMap.set(entityKey, {
               rowId,
               id: actualEntityId,
-              type: entityType,
+              type: targetType,
               fields: {},
               attrib: {},
               links: {},
@@ -1048,6 +1045,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
       pasteTableLinks,
       columnEnums,
       getEntityById,
+      getRowById,
       isRowReadOnly,
       isAttribLocked,
       visibleColumns,
