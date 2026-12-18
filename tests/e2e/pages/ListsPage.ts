@@ -300,6 +300,15 @@ export class ListsPage {
     await expect(this.page.locator('td.editing')).toHaveCount(0)
   }
 
+  /** Type into a number or text item cell and press Enter; leaves it to the caller to wait for the result */
+  async typeInItemCell(cell: Locator, value: string) {
+    await cell.dblclick()
+    const input = cell.locator('input')
+    await expect(input).toBeFocused()
+    await input.fill(value)
+    await input.press('Enter')
+  }
+
   /** Power Pack 1.8.2: the "List values" switch, off by default, shows the items' values instead of the entities' */
   async showListValues() {
     const toggle = this.page.getByRole('button', { name: 'List values', exact: true })
