@@ -172,6 +172,7 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   const {
     selectedListId,
     contextMenuItems,
+    openFolder,
     attribFields,
     columns,
     onUpdateColumns,
@@ -310,6 +311,10 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
                 onOpenPlayer={handleOpenPlayer}
                 onResetView={(selectedList?.count || 0) > 0 ? handleResetView : undefined}
                 hiddenListIds={hiddenListIds}
+                // double-clicking a shot in the Folder column opens it on Products
+                onOpenFolder={(folderId, e) =>
+                  openFolder(folderId, 'products', e.metaKey || e.ctrlKey)
+                }
                 SubtasksManager={SubtasksManager}
                 useParams={useParams}
                 useNavigate={useNavigate}
@@ -381,6 +386,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
     deleteListItemAction,
     refetch: refetchListItems,
     onSyncData,
+    openFolder,
   } = useListItemsDataContext()
 
   const { selectedCells, setSelectedCells, setFocusedCellId, setAnchorCell, clearSelection } =
@@ -580,6 +586,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
                 onOpenInViewer={(state) => {
                   handleOpenPlayer(state, { quickView: true })
                 }}
+                onOpenFolder={openFolder}
                 onItemsChanged={(clips, promise, type) => {
                   // backwards compatibility for old review addon versions
                   if (!clips) {
