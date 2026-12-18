@@ -20,7 +20,7 @@ import { isAddonColumnId } from '../../addonColumns/addonColumnsHelpers'
 import { getAddonColumnText } from '../../addonColumns/addonColumnValues'
 
 // Types
-import { getScopedEntity } from '../../types/table'
+import { EntityData, getScopedEntity } from '../../types/table'
 import { EntityUpdate } from '../../hooks/useUpdateTableData'
 import usePasteLinks, { LinkUpdate } from '../../hooks/usePasteLinks'
 import { downloadUrl, getCsvFileName } from '../../../TableExport/csvFile'
@@ -880,8 +880,8 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           }
 
           let fieldToUpdate = parentColumn?.updateField ?? (colId.split('_').pop() || colId)
-          // Skip empty values for enum fields (a list row has no folder status to copy)
-          if (parentColumn && ['subType', 'status'].includes(ownColId) && !pasteValue) continue
+          // Skip empty values for enum fields
+          if (parentColumn && ownColId === 'subType' && !pasteValue) continue
 
           // Special handling for subType (convert to folderType or taskType)
           if (colId === 'subType') {
@@ -899,6 +899,10 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           // a parent column writes to the row's parent, once for all its rows
           const parent = parentColumn && getRowById(rowId)?.parents?.[parentColumn.scope]
           if (parentColumn && !parent) continue
+          // a parent field the table didn't load (list rows only know their folder's name and type)
+          // was copied as a blank cell and must not overwrite the real value
+          const parentField = ownColId.startsWith('attrib_') ? 'attrib' : ownColId
+          if (parent && parent[parentField as keyof EntityData] === undefined) continue
 
           // Get entity to access entityId (important for list items where rowId is list item ID)
           const entity = getEntityById(rowId)
