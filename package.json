@@ -112,7 +112,7 @@
     "remove-markdown": "0.6.3",
     "sass": "1.99.0",
     "searchhash": "1.2.13",
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "styled-components": "6.4.0",
     "use-query-params": "2.2.2",
     "uuid": "14.0.1"
@@ -178,7 +178,9 @@
     "**/@eslint/config-array/minimatch": "11.0.10",
     "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10",
     "**/graphql-config/minimatch": "11.0.10",
-    "**/@microsoft/api-extractor/minimatch": "11.0.10"
+    "**/@microsoft/api-extractor/minimatch": "11.0.10",
+    "**/@microsoft/api-extractor/semver": "7.8.6",
+    "**/@rushstack/node-core-library/semver": "7.8.6"
   },
   "lint-staged": {
     "src/**/*.{js,jsx}": [
