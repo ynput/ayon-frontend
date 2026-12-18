@@ -217,13 +217,24 @@ export function ListTable<TData extends RowData>({
   const { rows } = table.getRowModel()
 
   // --- Virtualization ---
-  const isDataVariant = variant === 'data'
+  // 'grid' is the 'data' layout with the tree table's colours, so it keeps the 'data' class too
+  const isDataVariant = variant === 'data' || variant === 'grid'
+  const isGridVariant = variant === 'grid'
+  const rowHeight = isGridVariant
+    ? Styled.GRID_ROW_HEIGHT
+    : isDataVariant
+    ? Styled.DATA_ROW_HEIGHT
+    : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
-    estimateSize: () => (isDataVariant ? Styled.DATA_ROW_HEIGHT : 44),
+    estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: isDataVariant ? Styled.DATA_HEADER_HEIGHT : 0,
+    scrollPaddingEnd: isGridVariant
+      ? Styled.GRID_HEADER_HEIGHT
+      : isDataVariant
+      ? Styled.DATA_HEADER_HEIGHT
+      : 0,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -357,7 +368,7 @@ export function ListTable<TData extends RowData>({
   return (
     <Styled.TableContainer
       ref={tableContainerRef}
-      className={clsx(isDataVariant && 'data')}
+      className={clsx(isDataVariant && 'data', isGridVariant && 'grid')}
       role="grid"
       aria-label={ariaLabel}
       aria-multiselectable={multiSelection || undefined}
@@ -483,18 +494,14 @@ export function ListTable<TData extends RowData>({
               })}
             </SortableContext>
           </Styled.TBody>
-          <DragOverlay
-            dropAnimation={{
-              sideEffects: defaultDropAnimationSideEffects({
-                styles: { active: { opacity: '0.4' } },
-              }),
-            }}
-          >
+          {/* no drop animation: the row is already where it was dropped, as in the tree table */}
+          <DragOverlay dropAnimation={null}>
             {activeRow ? (
               <table style={{ width: '100%' }}>
                 <Styled.TBody>
                   <Styled.OverlayTR
                     className={clsx({ inactive: getIsRowInactive?.(activeRow.original) })}
+                    style={{ height: rowHeight }}
                   >
                     <RowCells
                       row={activeRow}
