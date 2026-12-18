@@ -69,6 +69,42 @@ export class ProductsPage {
     await menuItem(this.page, item).click()
   }
 
+  // FLAG: the sort button is icon-only and only shows while the header is hovered
+  async toggleSort(columnId: string) {
+    const header = this.columnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'sort', exact: true }).click()
+  }
+
+  async openSortSettings() {
+    await this.page.getByRole('button', { name: 'settings Customize', exact: true }).click()
+    await this.page.locator('.setting-option').filter({ hasText: 'Sort' }).click()
+    await expect(this.page.locator('.sort-settings')).toBeVisible()
+  }
+
+  availableSortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .available [data-sort-id="${columnId}"]`)
+  }
+
+  sortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .sorted [data-sort-id="${columnId}"]`)
+  }
+
+  async addSortKey(columnId: string) {
+    await this.availableSortKey(columnId).click()
+    await expect(this.sortKey(columnId)).toBeVisible()
+  }
+
+  async flipSortKey(columnId: string) {
+    await this.sortKey(columnId)
+      .getByRole('button', { name: /^arrow_(up|down)ward$/ })
+      .click()
+  }
+
+  nameCells() {
+    return this.table.locator('tbody td.name')
+  }
+
   async groupBy(label: string) {
     await this.page.getByRole('button', { name: /^Group by/ }).click()
     await this.page.locator('.options').getByText(label, { exact: true }).click()
