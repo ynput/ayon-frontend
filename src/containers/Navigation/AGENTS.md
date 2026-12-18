@@ -86,7 +86,8 @@ project" on Home is a plain button (review, 2026-12-03).
   menu doesn't move the tab: a pinned tab moves only by dragging while the layout is edited (Milan,
   2026-12-10).
   **Task progress is a view AYON ships** (`BUILT_IN_VIEWS` in `pins/types.ts`): the Overview with
-  a column per task type, as a tab where the Task progress page's was, for everyone and without an
+  the folder's thumbnail, name and status pinned and a column per task type (Milan,
+  2026-12-18), as a tab where the Task progress page's was, for everyone and without an
   arrangement. It is a pinned tab in everything but where it comes from: no saved view is loaded
   (`usePinnedViewSettings` takes its settings from `useBuiltInViewSettings`, made from the
   project's task types; its columns follow the rows in scope), its draft is kept per project

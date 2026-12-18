@@ -46,9 +46,13 @@ export const isTaskRowExpandable = (row: TableRow) =>
   row.primary.entityType === 'folder' &&
   !!row.primary.hasTasks
 
+/** the folder's own columns Task progress shows, pinned on the left before the task columns */
+const TASK_PROGRESS_FOLDER_COLUMNS = ['thumbnail', 'name', 'status']
+
 /**
- * View settings of the Task progress layout: every folder with tasks as a row, its name and a
- * task column per given task type, the columns without tasks in the rows loaded left out.
+ * View settings of the Task progress layout: every folder with tasks as a row, its thumbnail, name
+ * and status and a task column per given task type, the columns without tasks in the rows loaded
+ * left out.
  *
  * @param hiddenColumns the columns the page shows unless a view says otherwise
  */
@@ -57,9 +61,11 @@ export const getTaskProgressViewSettings = (taskTypes: string[], hiddenColumns: 
   groupBy: 'folder',
   dynamicTaskColumns: true,
   columns: [
-    { name: 'name', visible: true, pinned: true },
+    ...TASK_PROGRESS_FOLDER_COLUMNS.map((name) => ({ name, visible: true, pinned: true })),
     ...taskTypes.map((name) => ({ name: getTaskColumnId(name), visible: true })),
-    ...hiddenColumns.filter((name) => name !== 'name').map((name) => ({ name, visible: false })),
+    ...hiddenColumns
+      .filter((name) => !TASK_PROGRESS_FOLDER_COLUMNS.includes(name))
+      .map((name) => ({ name, visible: false })),
   ],
 })
 
