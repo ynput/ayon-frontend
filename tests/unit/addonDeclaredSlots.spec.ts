@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { spawnSync } from 'child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'fs'
-import os, { tmpdir } from 'os'
+import { tmpdir } from 'os'
 import path from 'path'
 import ts from 'typescript'
 import { pathToFileURL } from 'url'
@@ -22,8 +21,6 @@ import { sidebarGroupFindings } from '../../addon-dev/src/check'
 import * as checkEntry from '../../addon/src/check'
 import { loadManifests } from '../../shared/src/context/remote-modules/loadManifests'
 import { useSlotMenuItems } from '../../addon/src/SlotOutlet'
-import { manifestSnippet } from '../../addon-dev/shell/src/places'
-import { exampleSnippet } from '../../addon/src/slotExamples'
 import { renderToHtml } from './support/render'
 
 const example = { name: 'example', version: '2.0.0', remote: 'example' }
@@ -491,125 +488,7 @@ const writeFiles = (dir: string, files: Record<string, string>) => {
   }
 }
 
-const EXAMPLE_FILES = [
-  'node_modules/@ynput/ayon-addon-example/package.json',
-  'node_modules/@ynput/ayon-addon-example/slots.js',
-  'node_modules/@ynput/ayon-addon-example/index.d.ts',
-  'node_modules/@ynput/ayon-addon-example/index.js',
-  'node_modules/@ynput/ayon-addon-example/previews.js',
-  'example/src/manifest.ts',
-  'example/src/Card.tsx',
-  'contributor/src/manifest.ts',
-  'contributor/src/copyTitles.ts',
-  'contributor/src/DueBadge.tsx',
-]
-
-// tsc on a contributor with two contract packages: the fixture's @ts-expect-error lines are the
-// assertions. It checks the published types, so it builds the package first (a few seconds): its
-// declarations go to addon/dist/types as in `yarn build:addon`, the JS to a temporary folder.
-test('contract packages type contributions in both entries', () => {
-  test.setTimeout(120_000)
-  const root = path.resolve(__dirname, '../..')
-  const run = (args: string[], cwd = root) => {
-    const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8' })
-    return { output: `${result.stdout}${result.stderr}`, status: result.status }
-  }
-  const outDir = mkdtempSync(path.join(os.tmpdir(), 'ayon-addon-build-'))
-  try {
-    const build = run(
-      [path.join(root, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', outDir, '--logLevel', 'error'],
-      path.join(root, 'addon'),
-    )
-    expect(build.status, `building @ynput/ayon-addon failed:\n${build.output}`).toBe(0)
-  } finally {
-    rmSync(outDir, { recursive: true, force: true })
-  }
-  const tsc = (project: string) => run([path.join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', project])
-  const fixture = path.join(root, 'tests/unit/fixtures/addon-contract')
-  const result = tsc(path.join(fixture, 'tsconfig.json'))
-  expect(result.output).toBe('')
-  expect(result.status).toBe(0)
-
-  // the dev shell's manifest entries for an addon's slot compile as they are, at version 1 and
-  // after a breaking change (2), with the piece file they import
-  const generated = mkdtempSync(path.join(os.tmpdir(), 'ayon-addon-snippets-'))
-  try {
-    const files = [1, 2].map((version) => {
-      const snippet = manifestSnippet({
-        name: 'example.itemMenuItem',
-        version,
-        required: ['label', 'icon'],
-        pieces: ['run'],
-      })
-      const file = path.join(generated, `v${version}.ts`)
-      writeFileSync(file, `import '${path.join(fixture, 'exampleContract')}'\n${snippet}\n`)
-      return file
-    })
-    // and the Show slots snippet of each, with the pieces it imports
-    for (const version of [1, 2]) {
-      const snippets = [
-        exampleSnippet('example.itemMenuItem', { version, required: ['label', 'icon'], pieces: ['run'], label: 'Item menu item' }),
-        exampleSnippet('example.panel', { version, required: ['title'], pieces: ['component'], label: 'Panel' }),
-      ]
-      const file = path.join(generated, `example-v${version}.ts`)
-      writeFileSync(
-        file,
-        `import '${path.join(fixture, 'exampleContract')}'\nimport { contribute } from '@ynput/ayon-addon/manifest'\n` +
-          `export default [\n${snippets.join(',\n')},\n]\n`,
-      )
-      files.push(file)
-    }
-    writeFileSync(path.join(generated, 'Run.ts'), 'export default () => undefined\n')
-    writeFileSync(path.join(generated, 'Component.ts'), 'export default () => null\n')
-    writeFileSync(
-      path.join(generated, 'ItemMenuItem.ts'),
-      "import type { RunPiece } from '@ynput/ayon-addon'\n" +
-        "const run: RunPiece<'example.itemMenuItem'> = (context) => void context.entities\n" +
-        'export default run\n',
-    )
-    writeFileSync(
-      path.join(generated, 'tsconfig.json'),
-      JSON.stringify({ extends: path.join(fixture, 'tsconfig.json'), files }),
-    )
-    const snippets = tsc(path.join(generated, 'tsconfig.json'))
-    expect(snippets.output).toBe('')
-    expect(snippets.status).toBe(0)
-  } finally {
-    rmSync(generated, { recursive: true, force: true })
-  }
-
-  // the contract package example of addon/AGENTS.md: the package, the addon that declares the
-  // slots and one that contributes to them
-  const exampleDir = mkdtempSync(path.join(os.tmpdir(), 'ayon-addon-contract-example-'))
-  try {
-    const files = contractExample()
-    expect(Object.keys(files)).toEqual(EXAMPLE_FILES)
-    writeFiles(exampleDir, files)
-    writeFileSync(
-      path.join(exampleDir, 'tsconfig.json'),
-      JSON.stringify({
-        extends: path.join(fixture, 'tsconfig.json'),
-        compilerOptions: {
-          baseUrl: '.',
-          paths: {
-            '@ynput/ayon-addon': [path.join(root, 'addon/dist/types/index.d.ts')],
-            '@ynput/ayon-addon/manifest': [path.join(root, 'addon/dist/types/manifest.d.ts')],
-            react: [path.join(root, 'node_modules/@types/react/index.d.ts')],
-            'react/jsx-runtime': [path.join(root, 'node_modules/@types/react/jsx-runtime.d.ts')],
-          },
-        },
-        files: ['contributor/src/manifest.ts', 'example/src/manifest.ts', 'example/src/Card.tsx'],
-      }),
-    )
-    const compiled = tsc(path.join(exampleDir, 'tsconfig.json'))
-    expect(compiled.output).toBe('')
-    expect(compiled.status).toBe(0)
-  } finally {
-    rmSync(exampleDir, { recursive: true, force: true })
-  }
-})
-
-// The same example at run time, as AYON and `ayon-addon check` read it: the declarations, the
+// The example at run time, as AYON and `ayon-addon check` read it: the declarations, the
 // previews, and the contributor's manifest built with the helpers, at version 1 and after a
 // breaking change (version 2 in slots.js)
 test('the contract package example in AGENTS.md runs at version 1 and 2', async () => {

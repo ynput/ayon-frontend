@@ -34,7 +34,11 @@ const Reactions = ({
           {...categoryColors}
         />
       )}
-      <ExistingReactions reactions={reactions} changeHandler={changeHandler} {...categoryColors} />
+      <ExistingReactions
+        reactions={reactions}
+        changeHandler={readOnly ? undefined : changeHandler}
+        {...categoryColors}
+      />
     </Styled.ReactionsWrapper>
   )
 }

@@ -21,7 +21,7 @@ const hasActiveSub = (subs) => {
 
 /**
  * The server's Ynput Cloud connection. Connecting goes to Ynput Cloud, which sends the user back to
- * `redirect` with a `key`; the hook exchanges it. `enabled: false` turns all of it off.
+ * `redirect` with a `key` or a one-time `code`; the hook exchanges it. `enabled: false` turns all of it off.
  */
 export const useYnputCloud = ({
   redirect,
@@ -34,6 +34,8 @@ export const useYnputCloud = ({
   const location = useLocation()
   const currentUser = useSelector((state) => state.user)
   const [queryKey, setQueryKey] = useQueryParam('key', withDefault(StringParam, ''))
+  // one-time code from Ynput Cloud, exchanged for a refresh token by the backend
+  const [queryCode, setQueryCode] = useQueryParam('code', withDefault(StringParam, ''))
   const {
     data: connectData,
     isLoading,
@@ -44,18 +46,19 @@ export const useYnputCloud = ({
   const [disconnect] = useDiscountYnputMutation()
 
   useEffect(() => {
-    if (enabled && queryKey) {
+    if (enabled && (queryKey || queryCode)) {
       setQueryKey(undefined)
-      onRedirect && onRedirect(queryKey)
+      setQueryCode(undefined)
+      onRedirect && onRedirect(queryKey || queryCode)
 
-      connect({ key: queryKey })
+      connect(queryCode ? { code: queryCode } : { key: queryKey })
         .unwrap()
         .then((res) => {
           console.log('ynput account connected', res)
           onConnection && onConnection(res, hasActiveSub(res.subscriptions))
         })
     }
-  }, [queryKey])
+  }, [queryKey, queryCode])
 
   useEffect(() => {
     if (!isLoading && onConnection) {

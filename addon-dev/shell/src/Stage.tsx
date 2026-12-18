@@ -454,7 +454,8 @@ const HeaderStage = ({ selection }: StageProps) => {
   )
 }
 
-// detailsPanel.tab and detailsPanel.menuItem: AYON's details panel for the picked entities
+// detailsPanel.tab, detailsPanel.menuItem and activityFeed.headerItem: AYON's details panel for the
+// picked entities
 const DetailsPanelStage = ({ selection }: StageProps) => {
   const projectName = selection.projectName!
   const { entities, entityType = 'task' } = selection
@@ -465,6 +466,9 @@ const DetailsPanelStage = ({ selection }: StageProps) => {
   const tabContext = useMemo<Context>(() => ({ ...menuContext, scope: DETAILS_SCOPE }), [menuContext])
   useSlotReport('detailsPanel.tab', tabContext)
   useSlotReport('detailsPanel.menuItem', menuContext)
+  // the feed starts unfiltered
+  const feedContext = useMemo<Context>(() => ({ ...menuContext, filter: {} }), [menuContext])
+  useSlotReport('activityFeed.headerItem', feedContext)
   useStageReady(!!project && entities.length > 0)
 
   if (!project) return <Hint>Loading {projectName}…</Hint>

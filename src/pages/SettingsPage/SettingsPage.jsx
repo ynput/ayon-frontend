@@ -3,11 +3,11 @@ import { Navigate, useParams } from 'react-router-dom'
 
 import SettingsAddon from './SettingsAddon'
 import AppNavLinks from '@containers/header/AppNavLinks'
-import { useSelector } from 'react-redux'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 import HelpButton from '@components/HelpButton/HelpButton'
 import { useSettingsNavigation } from '@containers/Navigation'
+import LoadingPage from '@pages/LoadingPage'
 
 const AnatomyPresets = lazy(() => import('./AnatomyPresets/AnatomyPresets'))
 const Bundles = lazy(() => import('./Bundles'))
@@ -23,7 +23,7 @@ const ServerConfig = lazy(() => import('./ServerConfig/ServerConfig'))
 const SettingsPage = () => {
   const { module, addonName } = useParams()
   // the settings sub-pages and the classic addons' settings, from the navigation registry
-  const { item, addonsData, isManager } = useSettingsNavigation()
+  const { item, addonsData, isLoadingAddons, isManager } = useSettingsNavigation()
 
   useEffect(() => {
     //document.title = 'Settings'
@@ -34,6 +34,9 @@ const SettingsPage = () => {
 
   const moduleComponent = useMemo(() => {
     if (addonName) {
+      // without the list the addon looks missing, which redirects away from its page
+      if (isLoadingAddons) return <LoadingPage style={{ position: 'absolute' }} />
+
       for (const addon of addonsData || []) {
         if (addon.name === addonName) {
           return (
@@ -74,7 +77,7 @@ const SettingsPage = () => {
       default:
         return <Navigate to="/settings" />
     }
-  }, [module, addonName, addonsData, isManager])
+  }, [module, addonName, addonsData, isLoadingAddons, isManager])
 
   const links = useMemo(() => {
     if (!addonsData) return item.tabs

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useGetSettingsAddonsQuery } from '@shared/api'
 import { useGlobalContext } from '@shared/context'
+import { useGetBundleAddon } from '@shared/hooks'
 import type { NavLinkItem } from '@containers/header/AppNavLinks'
 import type { NavItem } from './types'
 
@@ -83,7 +84,13 @@ const settingsItem = (tabs: NavLinkItem[]): NavItem => ({
 /** Studio settings: its sub-pages, and the classic addons' settings pages after them. */
 export const useSettingsNavigation = () => {
   const isManager = useIsManager()
-  const { data: addonsData } = useGetSettingsAddonsQuery({})
+  // addons in the bundle the user's addon modules come from (production, staging or dev)
+  const { getBundleAddonVersion, isLoading: isLoadingBundleAddons } = useGetBundleAddon()
+  const { data: addonsData, isLoading: isLoadingAddonsList } = useGetSettingsAddonsQuery(
+    { getVersion: getBundleAddonVersion },
+    { skip: isLoadingBundleAddons },
+  )
+  const isLoadingAddons = isLoadingBundleAddons || isLoadingAddonsList
 
   const item = useMemo(
     () =>
@@ -99,7 +106,12 @@ export const useSettingsNavigation = () => {
     [addonsData, isManager],
   )
 
-  return { item, addonsData: addonsData as SettingsAddon[] | undefined, isManager }
+  return {
+    item,
+    addonsData: addonsData as SettingsAddon[] | undefined,
+    isLoadingAddons,
+    isManager,
+  }
 }
 
 /**

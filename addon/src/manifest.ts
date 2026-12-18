@@ -9,6 +9,7 @@ export { EXPOSURE } from './exposure'
 export type { SidebarGroup } from './sidebarGroups'
 export type { SlotDeclaration } from './slots'
 export {
+  activityFeedHeaderItem,
   addonSettingsSection,
   addonSettingsTab,
   appService,
