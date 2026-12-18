@@ -880,8 +880,8 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
           }
 
           let fieldToUpdate = parentColumn?.updateField ?? (colId.split('_').pop() || colId)
-          // Skip empty values for enum fields
-          if (parentColumn && ownColId === 'subType' && !pasteValue) continue
+          // Skip empty values for enum fields (a list row has no folder status to copy)
+          if (parentColumn && ['subType', 'status'].includes(ownColId) && !pasteValue) continue
 
           // Special handling for subType (convert to folderType or taskType)
           if (colId === 'subType') {
