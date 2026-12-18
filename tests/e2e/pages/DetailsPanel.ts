@@ -271,8 +271,26 @@ export class DetailsPanel {
     return this.root.locator('.feed .search-filter-item[data-tooltip^="Category"]')
   }
 
+  get originFilterChip() {
+    return this.root.locator('.feed .search-filter-item[data-tooltip^="Origin"]')
+  }
+
   /** Filter the feed by one or more categories ("No category" included); several match any of them */
-  async filterFeedByCategory(first: string, ...more: string[]) {
+  filterFeedByCategory(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Category', this.categoryFilterChip, first, ...more)
+  }
+
+  /** Filter the feed by how activities belong to its entity: Made here, Related or Mentioned */
+  filterFeedByOrigin(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Origin', this.originFilterChip, first, ...more)
+  }
+
+  private async filterFeedByValues(
+    filter: string,
+    chip: Locator,
+    first: string,
+    ...more: string[]
+  ) {
     const feed = this.root.locator('.feed')
     const option = (label: string) =>
       feed
@@ -288,18 +306,38 @@ export class DetailsPanel {
 
     await this.openSearch(feed)
     await feed.getByRole('textbox', { name: 'Search and filter' }).click()
-    await option('Category').click()
+    await option(filter).click()
     // the first value applies at once
     let done = reloaded()
     await option(first).click()
     await done
     if (!more.length) return
     // the chip reopens the values as a multi-select that applies on Confirm
-    await this.categoryFilterChip.click()
-    for (const category of more) await option(category).click()
+    await chip.click()
+    for (const value of more) await option(value).click()
     done = reloaded()
     await feed.getByRole('button', { name: 'Confirm' }).click()
     await done
+  }
+
+  /** Open the values of the feed's review session filter, returns the values' labels */
+  async openReviewSessionFilter() {
+    const feed = this.root.locator('.feed')
+    await this.openSearch(feed)
+    await feed.getByRole('textbox', { name: 'Search and filter' }).click()
+    await feed.locator('li[id="in_review_session"]').click()
+    const values = feed.getByRole('listitem').filter({ hasText: /^(Any|This|No) review session$/ })
+    await expect(values.first()).toBeVisible()
+    return values.allInnerTexts()
+  }
+
+  async filterFeedByReviewSession(value: string) {
+    const feed = this.root.locator('.feed')
+    const chip = feed.locator('.search-filter-item').filter({ hasText: 'review session' })
+    if (await chip.count()) await chip.getByRole('button', { name: 'close', exact: true }).click()
+    await this.openReviewSessionFilter()
+    await feed.getByRole('listitem').filter({ hasText: value }).click()
+    await expect(chip).toContainText(value)
   }
 
   async searchFeed(text: string) {

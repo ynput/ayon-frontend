@@ -10,6 +10,11 @@ import styled from 'styled-components'
 import type { QueryFilter, ActivityCategory, ChecklistCount } from '@shared/api'
 import { ActivityUser } from '../helpers/groupMinorActivities'
 import { feedFilterToClientFilters, clientFiltersToFeedFilter } from '../helpers/feedFilterAdapter'
+import {
+  ANY_REVIEW_SESSION,
+  NO_REVIEW_SESSION,
+  REVIEW_SESSION_FILTER_KEY,
+} from '../helpers/reviewSessionFilter'
 import { generateDateOptions } from '@shared/components/SearchFilter/filterDates'
 import { useDateRangeFilter } from '@shared/components/SearchFilter/useDateRangeFilter'
 import { CustomDateRangeDialog } from '@shared/components/SearchFilter/CustomDateRangeDialog'
@@ -30,7 +35,11 @@ interface FeedSearchFilterProps {
   setFeedFilter: (filter: QueryFilter) => void
   users: ActivityUser[]
   categories: ActivityCategory[]
+  /** the feed has activity of related entities, like a folder's versions */
+  supportsRelated: boolean
   supportsReviewSession: boolean
+  /** the open review session, for "This review session" */
+  reviewSessionId?: string
   isLoading?: boolean
   checklistCount?: ChecklistCount | undefined
   onSearchTextChange?: (text: string) => void
@@ -42,7 +51,9 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
     setFeedFilter,
     users,
     categories,
+    supportsRelated,
     supportsReviewSession,
+    reviewSessionId,
     isLoading,
     checklistCount,
     onSearchTextChange,
@@ -64,8 +75,38 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
         boolean('updates', 'Updates', 'arrow_circle_right'),
         boolean('checklists', 'Checklists', 'check_circle'),
         boolean('has_attachments', 'Attachments', 'attach_file'),
+        {
+          // how an activity belongs to the feed's entities. reference_type is the backend's name
+          id: 'reference_type',
+          label: 'Origin',
+          icon: 'conversion_path',
+          type: 'list_of_strings' as const,
+          operator: 'OR' as const,
+          // no icons: the compact chip shows only the icon of a value that has one
+          values: [
+            { id: 'origin', label: 'Made here' },
+            ...(supportsRelated ? [{ id: 'relation', label: 'Related' }] : []),
+            { id: 'mention', label: 'Mentioned' },
+          ],
+        },
         ...(supportsReviewSession
-          ? [boolean('in_review_session', 'Review session', 'subscriptions')]
+          ? [
+              {
+                id: REVIEW_SESSION_FILTER_KEY,
+                label: 'Review session',
+                icon: 'subscriptions',
+                type: 'list_of_strings' as const,
+                singleSelect: true,
+                // no icons: the compact chip shows only the icon of a value that has one
+                values: [
+                  { id: ANY_REVIEW_SESSION, label: 'Any review session' },
+                  ...(reviewSessionId
+                    ? [{ id: reviewSessionId, label: 'This review session' }]
+                    : []),
+                  { id: NO_REVIEW_SESSION, label: 'No review session' },
+                ],
+              },
+            ]
           : []),
         ...(categories.length
           ? [
@@ -109,7 +150,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
       ]
 
       return opts
-    }, [users, categories, supportsReviewSession])
+    }, [users, categories, supportsRelated, supportsReviewSession, reviewSessionId])
 
     let checklistsLabel: string = ''
     if (checklistCount?.total && checklistCount.total > 0) {

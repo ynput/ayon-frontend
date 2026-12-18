@@ -556,6 +556,8 @@ export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
 export interface ActivityFeedHeaderItemContext extends ProjectNameScope, EntityScope, ButtonScope {
   /** the feed's filter, as its search and filter bar sets it */
   filter: QueryFilter
+  /** the list or review session the entities are shown in, when one is open */
+  entityListId?: string
 }
 
 /** Description of a `listDetails.tab` contribution. */
