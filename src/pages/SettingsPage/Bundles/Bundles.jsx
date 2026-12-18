@@ -14,6 +14,7 @@ import { toast } from 'react-toastify'
 import AddonDialog from '@components/AddonDialog/AddonDialog'
 import { useGetAddonSettingsQuery } from '@queries/addonSettings'
 import getLatestSemver from './getLatestSemver'
+import { getManifestPlatformTag, sortPlatformTags } from '@helpers/platformTags'
 import { useDispatch, useSelector } from 'react-redux'
 import { useLocalStorage } from '@shared/hooks'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
@@ -180,21 +181,23 @@ const Bundles = () => {
   }, [bundleList, selectedBundles])
 
   // takes an array of installer objects (installers) and groups them by version.
-  // The result is an array of objects, each containing a version number and an array of platforms for that version.
+  // The result is an array of objects, each containing a version number and an array of
+  // platform tags (platform variants, e.g. darwin-arm64) for that version.
   const installerVersions = useMemo(() => {
     if (!installers) return []
 
     const r = {}
     for (const installer of installers) {
+      const tag = getManifestPlatformTag(installer)
       if (r[installer.version]) {
-        r[installer.version].push(installer.platform)
+        r[installer.version].push(tag)
       } else {
-        r[installer.version] = [installer.platform]
+        r[installer.version] = [tag]
       }
     }
 
     return Object.entries(r).map(([version, platforms]) => ({
-      platforms: platforms.sort(),
+      platforms: sortPlatformTags(platforms),
       version,
     }))
   }, [installers])

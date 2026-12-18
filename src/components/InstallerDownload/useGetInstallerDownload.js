@@ -1,9 +1,31 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useListBundlesQuery } from '@shared/api'
 import { coerce, compareBuild } from 'semver'
 import { useLocalStorage } from '@shared/hooks'
 import { toast } from 'react-toastify'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
+import {
+  comparePlatformTags,
+  detectClientArch,
+  detectClientPlatform,
+  findClientInstaller,
+  getManifestPlatformTag,
+} from '@helpers/platformTags'
+
+// Function to group installers by a key (platform variants sorted by their tag)
+const groupInstallersBy = (installers, key) => {
+  const groups = installers.reduce((acc, installer) => {
+    if (!acc[installer[key]]) {
+      acc[installer[key]] = []
+    }
+    acc[installer[key]].push(installer)
+    return acc
+  }, {})
+  for (const group of Object.values(groups)) {
+    group.sort((a, b) => comparePlatformTags(getManifestPlatformTag(a), getManifestPlatformTag(b)))
+  }
+  return groups
+}
 
 const useGetInstallerDownload = ({ skip = false } = {}) => {
   const { data: { installers = [] } = {} } = useListInstallersQuery({}, { skip })
@@ -44,17 +66,6 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
     return sortedInstallers.filter((installer) => installer.version === installerVersion)
   }, [sortedInstallers, installerVersion])
 
-  // Function to group installers by platform
-  const groupInstallersBy = (installers, key) => {
-    return installers.reduce((acc, installer) => {
-      if (!acc[installer[key]]) {
-        acc[installer[key]] = []
-      }
-      acc[installer[key]].push(installer)
-      return acc
-    }, {})
-  }
-
   // Use the function to group production and non-production installers
   const productionInstallersGroupedByPlatform = useMemo(
     () => groupInstallersBy(productionInstallers, 'platform'),
@@ -66,28 +77,43 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
   )
 
   // get operating system of user
-  const userPlatform = useMemo(() => {
-    const userAgent = window.navigator.userAgent
-    if (userAgent.indexOf('Win') !== -1) {
-      return 'windows'
-    } else if (userAgent.indexOf('Linux') !== -1) {
-      return 'linux'
-    } else if (userAgent.indexOf('Mac') !== -1) {
-      return 'darwin'
-    } else {
-      return 'unknown'
+  const userPlatform = useMemo(() => detectClientPlatform() || 'unknown', [])
+
+  // CPU architecture of user, null when the browser does not tell (async, Chromium only)
+  // undefined while it is being detected
+  const [userArch, setUserArch] = useState(undefined)
+  useEffect(() => {
+    if (skip) return
+    let cancelled = false
+    detectClientArch(detectClientPlatform()).then((arch) => {
+      if (!cancelled) setUserArch(arch)
+    })
+    return () => {
+      cancelled = true
     }
-  }, [])
+  }, [skip])
+
+  // the production installer for the user's platform (and architecture when known)
+  // null when there is none, or more variants that we can't choose from
+  // (e.g. Linux distributions, macOS in a browser that does not tell the architecture)
+  const userInstaller = useMemo(() => {
+    if (userArch === undefined) return null
+    return findClientInstaller(productionInstallers, { platform: userPlatform, arch: userArch })
+  }, [productionInstallers, userPlatform, userArch])
+
+  // there are production installers for the user's platform, but we can't pick one of them
+  // the user has to choose on the downloads page
+  const hasInstallerChoice = useMemo(
+    () =>
+      userArch !== undefined &&
+      !userInstaller &&
+      productionInstallers.some((installer) => installer.platform === userPlatform),
+    [productionInstallers, userPlatform, userArch, userInstaller],
+  )
 
   // in foundInstallerVersion, find the installer for the user's platform from sources
   const directDownload = useMemo(() => {
-    // If there are no installer versions, return null
-    if (!productionInstallers.length) return null
-
-    // Find the installer that matches the user's platform
-    const foundInstaller = productionInstallers.find(
-      (installer) => installer.platform === userPlatform,
-    )
+    const foundInstaller = userInstaller
 
     // If the found installer has no sources, return null
     if (!foundInstaller?.sources?.length) return null
@@ -111,7 +137,7 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
 
     // If no suitable source is found, return null
     return null
-  }, [productionInstallers])
+  }, [userInstaller])
 
   const [installersDownloaded, setInstallersDownloaded] = useLocalStorage(
     'installers-downloaded',
@@ -146,6 +172,9 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
     prodInstallers: productionInstallersGroupedByPlatform,
     allInstallers: allInstallersGroupedByPlatform,
     directDownload,
+    userInstaller,
+    hasInstallerChoice,
+    installerVersion,
     platform: userPlatform,
     handleDownload,
   }
