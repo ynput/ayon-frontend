@@ -28,6 +28,8 @@ export interface SlicerViewSettings {
   sliceSorts?: Record<SliceType, SliceSort>
   // the folder tree's filter (e.g. the shots with a cut order)
   hierarchyFilter?: QueryFilter
+  // hides value rows whose count badge is 0, in every panel
+  hideEmptySliceRows?: boolean
 }
 
 export interface SliceSort {

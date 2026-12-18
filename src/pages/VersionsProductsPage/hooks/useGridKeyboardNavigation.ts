@@ -273,13 +273,16 @@ export const useGridKeyboardNavigation = ({
           }
           break
 
-        case ' ':
+        case ' ': {
           e.preventDefault()
+          // the open player plays and pauses with space; opening it again restarts the video
+          if (playerOpen) break
 
           const entityId = gridData[currentIndex].id
           openPlayerWithId(entityId)
 
           break
+        }
 
         case 'Home':
           e.preventDefault()

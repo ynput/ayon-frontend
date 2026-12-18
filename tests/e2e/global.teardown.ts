@@ -11,5 +11,8 @@ export default ayonTeardown({
     for (const preset of await api.listAnatomyPresets()) {
       if (preset.name.startsWith(prefix)) await api.deleteAnatomyPreset(preset.name)
     }
+    for (const bundle of await api.listBundles()) {
+      if (bundle.name.startsWith(prefix)) await api.deleteBundle(bundle.name)
+    }
   },
 })

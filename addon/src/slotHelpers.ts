@@ -28,6 +28,13 @@ export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menu
   contribute('detailsPanel.menuItem', withDialogVersion(item))
 
 /**
+ * A button in the header of the details panel's Activity tab, for the entity types it lists:
+ * navigates, runs code, or opens a dialog, menu or popover. Its code gets the feed's filter.
+ */
+export const activityFeedHeaderItem = (item: ContributionFields<'activityFeed.headerItem'>) =>
+  contribute('activityFeed.headerItem', item)
+
+/**
  * A tab in a list's details panel (Lists and Reviews pages, a review session in Review): on every
  * list, or the `entityListTypes` listed (version 2 of the slot, so an older AYON skips the tab).
  */
@@ -123,3 +130,7 @@ export const addonSettingsTab = (tab: ContributionFields<'addonSettings.tab'>) =
 /** A section on the Bundles page: a row below the selected bundle's toolbar. */
 export const bundlesSection = (section: ContributionFields<'bundles.section'>) =>
   contribute('bundles.section', section)
+
+/** A project search that picks entities instead of opening them: the entity picker's search. */
+export const projectSearchPick = (search: ContributionFields<'projectSearch.pick'>) =>
+  contribute('projectSearch.pick', search)

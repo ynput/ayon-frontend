@@ -1,4 +1,3 @@
-import { compareDesc } from 'date-fns'
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { useFullScreenHandle } from 'react-full-screen'
@@ -88,43 +87,18 @@ const ViewerBody = ({
 
   const selectedProduct = useMemo(
     () => productOptions.find((p) => p.value === selectedProductId),
-    [uniqueProducts, selectedProductId],
+    [productOptions, selectedProductId],
   )
 
-  // sort all versions and reviewables by the latest reviewable createdAt date
-  const sortedVersionsReviewableDates = useMemo(
-    () =>
-      hasMultipleProducts
-        ? [...allVersionsAndReviewables].sort((a, b) => {
-            // Find the reviewable with the latest createdAt date in a
-            const aLatestReviewable = a.reviewables?.reduce((latest, current) => {
-              return compareDesc(
-                new Date(latest.createdAt || 0),
-                new Date(current.createdAt || 0),
-              ) === 1
-                ? latest
-                : current
-            }, a.reviewables[0])
-
-            // Find the reviewable with the latest createdAt date in b
-            const bLatestReviewable = b.reviewables?.reduce((latest, current) => {
-              return compareDesc(
-                new Date(latest.createdAt || 0),
-                new Date(current.createdAt || 0),
-              ) === 1
-                ? latest
-                : current
-            }, b.reviewables[0])
-
-            // Use compareDesc to compare the latest reviewables' createdAt dates
-            return compareDesc(
-              new Date(aLatestReviewable?.createdAt || 0),
-              new Date(bLatestReviewable?.createdAt || 0),
-            )
-          })
-        : allVersionsAndReviewables,
-    [allVersionsAndReviewables, hasMultipleProducts],
-  )
+  // sort all versions by their latest reviewable createdAt date, newest first
+  const sortedVersionsReviewableDates = useMemo(() => {
+    if (!hasMultipleProducts) return allVersionsAndReviewables
+    const getLatestReviewableTime = (version: GetReviewablesResponse) =>
+      Math.max(0, ...(version.reviewables || []).map((r) => new Date(r.createdAt || 0).getTime()))
+    return [...allVersionsAndReviewables].sort(
+      (a, b) => getLatestReviewableTime(b) - getLatestReviewableTime(a),
+    )
+  }, [allVersionsAndReviewables, hasMultipleProducts])
 
   // check if a specific product is selected
   const versionsAndReviewables: GetReviewablesResponse[] = useMemo(() => {
@@ -145,7 +119,12 @@ const ViewerBody = ({
       }
     }
     return [...filtered].sort((a, b) => parseInt(a.version, 10) - parseInt(b.version, 10))
-  }, [allVersionsAndReviewables, selectedProductId])
+  }, [
+    allVersionsAndReviewables,
+    hasMultipleProducts,
+    selectedProductId,
+    sortedVersionsReviewableDates,
+  ])
   // if hasMultipleProducts and no selectedProductId, select the first product
   useEffect(() => {
     if (hasMultipleProducts && !selectedProductId && !isFetchingReviewables) {
@@ -180,13 +159,14 @@ const ViewerBody = ({
   }, [folderId, taskId, productId, versionIds])
 
   // Fetch entity details to get folder, product, and version information
-  const { data: entityDetails = [] } = useGetEntitiesDetailsPanelQuery(
-    {
-      entityType: entityType!,
-      entities: entityId && projectName ? [{ id: entityId, projectName }] : [],
-    },
-    { skip: !entityId || !projectName || !entityType },
-  )
+  const { data: entityDetails = [], currentData: currentEntityDetails = [] } =
+    useGetEntitiesDetailsPanelQuery(
+      {
+        entityType: entityType!,
+        entities: entityId && projectName ? [{ id: entityId, projectName }] : [],
+      },
+      { skip: !entityId || !projectName || !entityType },
+    )
 
   const versionPath = useMemo(() => {
     if (!entityDetails[0]) return ''
@@ -332,7 +312,6 @@ const ViewerBody = ({
 
       // Cycle view mode on 'f' key
       if (e.key.toLowerCase() === 'f') {
-        console.log('cycle mode')
         cycleViewMode()
       }
     }
@@ -439,6 +418,8 @@ const ViewerBody = ({
             <ViewerComponent
               projectName={projectName}
               productId={productId}
+              folderId={entityType === 'version' ? currentEntityDetails[0]?.folder?.id : undefined}
+              taskId={entityType === 'version' ? currentEntityDetails[0]?.task?.id : undefined}
               reviewables={reviewables}
               selectedReviewable={selectedReviewable}
               versionIds={versionIds}

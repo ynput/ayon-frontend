@@ -23,6 +23,7 @@ import type { DetailsPanelEntityType } from '@shared/api'
 import mergeAnnotationAttachments from './helpers/mergeAnnotationAttachments'
 import type { SavedAnnotationMetadata } from './index'
 import FeedSearchFilter from './components/FeedSearchFilter'
+import { FeedHeaderItems } from './components/FeedHeaderItems'
 import { PanelTabHeader } from '@shared/components/PanelTabs'
 import { useLastVersionReview } from './hooks/useLastVersionReview'
 import { isValid } from 'date-fns'
@@ -45,6 +46,8 @@ export type FeedProps = {
   versionReview?: boolean
   // keep drafts of new comments in local storage
   saveCommentDrafts?: boolean
+  /** no box to write a comment, for a feed that is only looked at */
+  noCommentInput?: boolean
 }
 
 export const Feed = ({
@@ -56,6 +59,7 @@ export const Feed = ({
   isSlideOut,
   versionReview = false,
   saveCommentDrafts = true,
+  noCommentInput = false,
 }: FeedProps) => {
   const {
     projectName,
@@ -118,7 +122,8 @@ export const Feed = ({
     !projectPermissions?.activities?.activities?.includes('comment')
 
   // hide comment input for specific filters or when restricted by permissions
-  const hideCommentInput = isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
+  const hideCommentInput =
+    noCommentInput || isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
 
   const activitiesWithMergedAnnotations = useMemo(
     () => mergeAnnotationAttachments(activitiesData),
@@ -390,6 +395,14 @@ export const Feed = ({
         {title ? (
           <PanelTabHeader
             title={title}
+            menu={
+              <FeedHeaderItems
+                projectName={projectName}
+                entityType={entityType}
+                entities={entities}
+                filter={feedFilter}
+              />
+            }
             search={searchFilter}
             searchActive={!!feedFilter.conditions?.length || !!searchText}
           />
@@ -404,8 +417,8 @@ export const Feed = ({
                   key={activity.activityId}
                   activity={activity}
                   annotationFrameStart={originFrameStarts[activity.origin?.id]}
-                  onCheckChange={handleCommentChecked}
-                  onDelete={deleteComment}
+                  onCheckChange={readOnly ? undefined : handleCommentChecked}
+                  onDelete={readOnly ? undefined : deleteComment}
                   onUpdate={async (value, files, _refs, data) =>
                     await updateComment(activity, value, files, data)
                   }
@@ -413,7 +426,7 @@ export const Feed = ({
                   projectInfo={projectInfo}
                   projectName={projectName}
                   entityType={entityType}
-                  onReferenceClick={handleRefClick}
+                  onReferenceClick={readOnly ? undefined : handleRefClick}
                   createdAts={entities.map((e) => e.createdAt)}
                   onFileExpand={handleFileExpand}
                   showOrigin={entities.length > 1}

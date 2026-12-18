@@ -34,6 +34,9 @@ export type SearchEntityLink = {
   subType: string | undefined
   hasReviewables?: boolean
   taskName?: string
+  // parent ids, set by the project search
+  folderId?: string
+  productId?: string
   // representations have none, products use their featured version's
   thumbnail?: EntityLinkThumbnail
 }

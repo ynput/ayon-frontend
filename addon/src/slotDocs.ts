@@ -13,6 +13,7 @@ export interface SlotDoc {
     | 'first click'
     | 'menu open / click'
     | 'first click (component: with the page)'
+    | 'first click (component: with the tab)'
     | 'key press'
     | 'at startup'
 }
@@ -47,6 +48,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     helper: 'detailsPanelMenuItem',
     where: "an item in the details panel's more menu",
     loads: 'menu open / click',
+  },
+  'activityFeed.headerItem': {
+    helper: 'activityFeedHeaderItem',
+    where: "a button in the header of the details panel's Activity tab, for the entity types listed",
+    loads: 'first click (component: with the tab)',
   },
   tableColumn: {
     helper: 'tableColumn',
@@ -132,5 +138,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where:
       'a section on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
     loads: 'with the page',
+  },
+  'projectSearch.pick': {
+    helper: 'projectSearchPick',
+    where:
+      "the entity picker's search bar, and its results in place of the picker's columns while there is a query",
+    loads: 'first shown',
   },
 }

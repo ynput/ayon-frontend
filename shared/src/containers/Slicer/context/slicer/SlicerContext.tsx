@@ -84,6 +84,8 @@ export interface SlicerContextValue {
   // the folder tree's filter, stored with the view
   hierarchyFilter?: QueryFilter
   setHierarchyFilter: (filter: QueryFilter | undefined) => void
+  hideEmptyRows: boolean
+  setHideEmptyRows: (hide: boolean) => void
   isViewSyncPending: boolean
   pinnedSlice: PinnedSlice | null
   setPinnedSlice: React.Dispatch<React.SetStateAction<PinnedSlice | null>>
@@ -239,6 +241,15 @@ export const SlicerProvider = ({
       const noOp = () => {}
       const hasConditions = !!filter?.conditions?.length
       updateViewSettings({ hierarchyFilter: hasConditions ? filter : null }, noOp, noOp, {})
+    },
+    [updateViewSettings],
+  )
+
+  const hideEmptyRows = !!slicerViewSettings?.hideEmptySliceRows
+  const setHideEmptyRows = useCallback(
+    (hide: boolean) => {
+      const noOp = () => {}
+      updateViewSettings({ hideEmptySliceRows: hide }, noOp, noOp, {})
     },
     [updateViewSettings],
   )
@@ -455,6 +466,8 @@ export const SlicerProvider = ({
       setSliceSort,
       hierarchyFilter,
       setHierarchyFilter,
+      hideEmptyRows,
+      setHideEmptyRows,
       // ROW SELECTION
       rowSelection,
       onRowSelectionChange,
@@ -484,6 +497,8 @@ export const SlicerProvider = ({
       setSliceSort,
       hierarchyFilter,
       setHierarchyFilter,
+      hideEmptyRows,
+      setHideEmptyRows,
       addSlicePanel,
       removeSlicePanel,
       setPanelSliceType,

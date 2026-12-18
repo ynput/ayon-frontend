@@ -40,7 +40,7 @@ type BundleFormProps = {
   ) => void
   developerMode?: boolean
   addonListRef?: any
-  onAddonAutoUpdate?: (addon: string, version: string | null) => void
+  onAddonAutoUpdate?: (addonNames: string[], version: string | null) => void
   createdAt?: string
   updatedAt?: string
 }

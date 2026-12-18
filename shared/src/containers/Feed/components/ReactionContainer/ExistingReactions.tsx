@@ -4,7 +4,7 @@ import { Reaction } from './types'
 
 type Props = {
   reactions: Reaction[]
-  changeHandler: (reaction: Reaction) => void
+  changeHandler?: (reaction: Reaction) => void
   categoryPrimary?: string
   categorySecondary?: string
   categoryTertiary?: string
@@ -25,7 +25,7 @@ const ExistingReactions = ({
           reaction={reaction}
           isActive={reaction.isActive}
           onClick={() => {
-            changeHandler({ ...reaction, isActive: !reaction.isActive })
+            changeHandler?.({ ...reaction, isActive: !reaction.isActive })
           }}
           categoryPrimary={categoryPrimary}
           categorySecondary={categorySecondary}

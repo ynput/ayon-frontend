@@ -74,7 +74,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
 }) => {
   // Get selection information from SelectionContext
   const { selectedCells, gridMap, focusedCellId } = useSelectionCellsContext()
-  const { updateEntities, history } = useCellEditing()
+  const { updateEntities, confirmEdits, history } = useCellEditing()
   const { pasteTableLinks } = usePasteLinks()
   const { getEntityById, attribFields, tableData, isRowReadOnly, tableId } =
     useProjectTableContext()
@@ -995,11 +995,14 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         }
       })
 
+      // confirm the whole paste first, so Cancel also drops its links and subtasks
+      if (allEntityUpdates.length > 0 && !(await confirmEdits(allEntityUpdates))) return
+
       // Make separate calls to update entities, links, and subtasks
       const updatePromises: Promise<void>[] = []
 
       if (allEntityUpdates.length > 0) {
-        updatePromises.push(updateEntities(allEntityUpdates))
+        updatePromises.push(updateEntities(allEntityUpdates, true, true))
       }
 
       if (allLinkUpdates.length > 0) {
@@ -1045,6 +1048,7 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
       gridMap,
       entitiesMap,
       updateEntities,
+      confirmEdits,
       pasteTableLinks,
       columnEnums,
       getEntityById,

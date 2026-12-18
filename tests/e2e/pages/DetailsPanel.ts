@@ -135,13 +135,19 @@ export class DetailsPanel {
       .locator('.field-value')
   }
 
-  async setAttribute(label: string, value: string) {
+  /** Type a value into an attribute and press Enter, without waiting for the editor to close */
+  async typeAttribute(label: string, value: string) {
     const field = this.attribute(label)
     await field.click()
     const input = field.locator('input')
     await expect(input).toBeFocused()
     await input.fill(value)
     await input.press('Enter')
+    return input
+  }
+
+  async setAttribute(label: string, value: string) {
+    const input = await this.typeAttribute(label, value)
     await expect(input).toBeHidden()
   }
 

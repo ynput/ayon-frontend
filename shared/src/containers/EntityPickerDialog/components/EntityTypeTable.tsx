@@ -26,6 +26,7 @@ interface EntityTypeTableProps {
   onRowSubmit?: (id: string) => void // Callback when a row is submitted (e.g., double-clicked)
   onScrollBottom?: () => void // Callback when scrolled to the bottom of the table
   scrollToRowId?: string // Row scrolled into view once, when it first shows
+  focusScrolledRow?: boolean // false keeps the focus in the search bar
 }
 
 const EntityTypeTable: FC<EntityTypeTableProps> = ({
@@ -41,6 +42,7 @@ const EntityTypeTable: FC<EntityTypeTableProps> = ({
   onRowSubmit,
   onScrollBottom,
   scrollToRowId,
+  focusScrolledRow,
 }) => {
   const tooltip = useRowTooltip(entityType, tableData)
   const isSearching = typeof search === 'string'
@@ -87,6 +89,7 @@ const EntityTypeTable: FC<EntityTypeTableProps> = ({
         isMultiSelect={isMultiSelect}
         onScrollBottom={onScrollBottom}
         scrollToRowId={scrollToRowId}
+        focusScrolledRow={focusScrolledRow}
         pt={{
           row: {
             onDoubleClick: handleDoubleClick,
