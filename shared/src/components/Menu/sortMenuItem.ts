@@ -17,7 +17,6 @@ export interface SortMenuValue<T extends string = string> {
 export interface SortMenuSection<T extends string = string> {
   id: string
   label: string
-  icon?: string
   options: SortMenuOption<T>[]
 }
 
@@ -119,7 +118,6 @@ export const buildSortMenuItem = <T extends string>({
         .map((section) => ({
           id: `${id}-${section.id}`,
           label: section.label,
-          icon: section.icon,
           highlighted: section.options.some((option) => option.id === sort.by),
           items: section.options.map((option) => toItem({ option, section })),
         })),

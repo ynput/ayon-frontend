@@ -45,7 +45,7 @@ export const getSliceSortSections = (
       label: attribute.data.title || attribute.name,
       desc: false,
     }))
-  return [{ id: 'folder-attributes', label: 'Folder attributes', icon: 'text_fields', options }]
+  return [{ id: 'folder-attributes', label: 'Folder attributes', options }]
 }
 
 export const getDefaultSliceSort = (sliceType: SliceType): SliceSort => {

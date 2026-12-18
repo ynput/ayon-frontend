@@ -6,7 +6,6 @@ const sections = [
   {
     id: 'folder-attributes',
     label: 'Folder attributes',
-    icon: 'text_fields',
     options: [
       { id: 'attrib.cutOrder', label: 'Cut order', desc: false },
       { id: 'attrib.priority', label: 'Priority', desc: false },
