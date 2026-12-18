@@ -1,9 +1,5 @@
 import { expect, test } from '@playwright/test'
-import {
-  filterHierarchyRows,
-  resolveSliceSort,
-  sortSliceRows,
-} from '../../shared/src/containers/Slicer/util/sliceSort'
+import { resolveSliceSort, sortSliceRows } from '../../shared/src/containers/Slicer/util/sliceSort'
 
 const row = (id: string, label: string, subRows: any[] = [], attrib: Record<string, any> = {}) => ({
   id,
@@ -69,19 +65,6 @@ test('hierarchy siblings sort by a folder attribute as numbers, no value last', 
 
   const desc = sortSliceRows(cut(), 'hierarchy', { by: 'attrib.cutOrder', desc: true })
   expect(ids(desc[0].subRows)).toEqual(['sq010sh010', 'sq010sh020', 'sq010sh030'])
-})
-
-test('the hierarchy filter keeps folders with the value and their parents', () => {
-  const filtered = filterHierarchyRows(cut(), 'cutOrder', new Set())
-  expect(ids(filtered)).toEqual(['sq010', 'sq020'])
-  expect(ids(filtered[0].subRows)).toEqual(['sq010sh010', 'sq010sh020'])
-  expect(ids(filtered[1].subRows)).toEqual(['sq020sh010', 'sq020sh020'])
-})
-
-test('the hierarchy filter keeps selected folders', () => {
-  const filtered = filterHierarchyRows(cut(), 'cutOrder', new Set(['sq030sh010']))
-  expect(ids(filtered)).toEqual(['sq010', 'sq020', 'sq030'])
-  expect(ids(filtered[2].subRows)).toEqual(['sq030sh010'])
 })
 
 test('hierarchy folders without the attribute value sort by name in both directions', () => {

@@ -13,6 +13,7 @@ import type { SliceType } from '../../types'
 import type { SimpleTableRow } from '@shared/containers/SimpleTable/SimpleTable.types'
 import { readSessionStorage, useSessionStorage } from '@shared/hooks/useSessionStorage'
 import type { ProjectModel, Assignees, AttributeModel, ProductType } from '@shared/api'
+import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import { SlicerDropdownFallbackProps } from '../../components/SlicerDropdownFallback'
 import { DropdownRef } from '@ynput/ayon-react-components'
 import { PinnedSlice, SlicePanel, SlicerViewSettings, SliceSort, SliceTypeField } from '../../types'
@@ -80,9 +81,9 @@ export interface SlicerContextValue {
   setSearchMatchesByPanel: React.Dispatch<React.SetStateAction<Record<string, string[]>>>
   getSliceSort: (sliceType: SliceType) => SliceSort
   setSliceSort: (sliceType: SliceType, sort: SliceSort) => void
-  // the folder attribute the hierarchy panel shows the set folders of, stored with the view
-  hierarchyFilter?: string
-  setHierarchyFilter: (attrib: string | undefined) => void
+  // the folder tree's filter, stored with the view
+  hierarchyFilter?: QueryFilter
+  setHierarchyFilter: (filter: QueryFilter | undefined) => void
   isViewSyncPending: boolean
   pinnedSlice: PinnedSlice | null
   setPinnedSlice: React.Dispatch<React.SetStateAction<PinnedSlice | null>>
@@ -227,13 +228,17 @@ export const SlicerProvider = ({
     [updateViewSettings, sliceSorts],
   )
 
+  // view settings can hold anything
   const storedHierarchyFilter = slicerViewSettings?.hierarchyFilter
   const hierarchyFilter =
-    typeof storedHierarchyFilter === 'string' ? storedHierarchyFilter : undefined
+    storedHierarchyFilter && Array.isArray(storedHierarchyFilter.conditions)
+      ? storedHierarchyFilter
+      : undefined
   const setHierarchyFilter = useCallback(
-    (attrib: string | undefined) => {
+    (filter: QueryFilter | undefined) => {
       const noOp = () => {}
-      updateViewSettings({ hierarchyFilter: attrib ?? null }, noOp, noOp, {})
+      const hasConditions = !!filter?.conditions?.length
+      updateViewSettings({ hierarchyFilter: hasConditions ? filter : null }, noOp, noOp, {})
     },
     [updateViewSettings],
   )

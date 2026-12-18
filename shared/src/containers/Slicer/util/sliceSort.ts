@@ -76,7 +76,7 @@ const getRowName = (row: SimpleTableRow) => row.label || row.name || ''
 // hierarchy rows carry the folder's attributes (inherited ones included) in data.attrib
 const getRowAttrib = (row: SimpleTableRow, name: string): unknown =>
   (row.data?.attrib as Record<string, unknown> | undefined)?.[name]
-// what a folder attribute filter hides: no value, an empty one or false
+// folders without a value: no value, an empty one or false
 const isEmptyValue = (value: unknown) =>
   value === undefined ||
   value === null ||
@@ -154,22 +154,3 @@ export const sortSliceRows = (
   if (sort.by !== 'label' && sort.by === fallback.by && sort.desc === fallback.desc) return rows
   return sortSiblings(rows, sliceType, sort)
 }
-
-// Folder attributes the hierarchy can be filtered by. Attributes the project has reach every folder
-// through inheritance, so they would hide nothing.
-export const getHierarchyFilterAttributes = (folderAttributes: AttributeModel[]) =>
-  folderAttributes.filter((attribute) => !attribute.scope?.includes('project'))
-
-// The hierarchy shows only the folders with the attribute set (e.g. the shots in the cut), the
-// folders above them and the selected folders, so a selection never disappears from the tree.
-export const filterHierarchyRows = (
-  rows: SimpleTableRow[],
-  attrib: string,
-  keepIds: Set<string>,
-): SimpleTableRow[] =>
-  rows.flatMap((row) => {
-    const subRows = row.subRows?.length ? filterHierarchyRows(row.subRows, attrib, keepIds) : []
-    const keep =
-      subRows.length > 0 || keepIds.has(row.id) || !isEmptyValue(getRowAttrib(row, attrib))
-    return keep ? [{ ...row, subRows }] : []
-  })

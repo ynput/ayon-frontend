@@ -1,4 +1,4 @@
-import { FC, useCallback, useContext, useEffect, useMemo } from 'react'
+import { FC, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { MenuItemPosition, MenuKind } from '@ynput/ayon-addon'
@@ -29,11 +29,11 @@ import { SyncButton } from '@shared/components/SyncButton/SyncButton'
 import { useGlobalContext, useProjectFoldersContext, usePowerpack } from '@shared/context'
 import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
 import { buildSortMenuItem } from '@shared/components/Menu'
-import {
-  filterHierarchyRows,
-  getHierarchyFilterAttributes,
-  getSliceSortOptions,
-} from '../util/sliceSort'
+import { getSliceSortOptions } from '../util/sliceSort'
+import { filterHierarchyRows, hasFolderFilter } from '../util/hierarchyFilter'
+import SlicerHierarchyFilter from './SlicerHierarchyFilter'
+import type { SearchFilterRef } from '@ynput/ayon-react-components'
+import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import type { OpenMoveDialog } from '@shared/containers/MoveEntityDialog/types'
 import SlicerPanelSummary from './SlicerPanelSummary'
 import { getSearchMatchedRowIds } from '@shared/util'
@@ -236,8 +236,8 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
 
   const isHierarchy = sliceType === 'hierarchy'
 
-  // the hierarchy can be filtered and sorted by a folder attribute (e.g. the shots in the cut, in
-  // cut order)
+  // the hierarchy can be filtered like the other tables and sorted by a folder attribute (e.g. the
+  // shots with a cut order, in cut order)
   // the attributes the user can read (the folder list leaves out the others' values)
   const { attributes } = useGlobalContext()
   const projectData = useContext(ProjectDataContext)
@@ -246,22 +246,25 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     () => readableAttributes.filter((attribute) => attribute.scope?.includes('folder')),
     [readableAttributes],
   )
-  const filterAttributes = useMemo(
-    () => getHierarchyFilterAttributes(folderAttributes),
-    [folderAttributes],
+  const folderFilter = isHierarchy && hasFolderFilter(hierarchyFilter) ? hierarchyFilter : undefined
+  // the filter bar shows while a filter is set or after picking Filter folders
+  const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const showFilter = isHierarchy && (isFilterOpen || !!folderFilter)
+  const folderFilterRef = useRef<SearchFilterRef>(null)
+  const handleFolderFilterChange = (filter: QueryFilter | undefined) => {
+    setHierarchyFilter(filter)
+    if (!filter) setIsFilterOpen(false)
+  }
+  const handleFilterClick = () => {
+    if (showFilter && !folderFilter) return setIsFilterOpen(false)
+    setIsFilterOpen(true)
+    // the bar may only mount now
+    setTimeout(() => folderFilterRef.current?.open())
+  }
+  const tableData = useMemo(
+    () => (folderFilter ? filterHierarchyRows(sliceTableData, folderFilter) : sliceTableData),
+    [folderFilter, sliceTableData],
   )
-  // a stored attribute that no longer exists would hide every folder
-  const filterAttribute = isHierarchy
-    ? filterAttributes.find((attribute) => attribute.name === hierarchyFilter)
-    : undefined
-  const filterLabel = filterAttribute?.data.title || filterAttribute?.name
-  // selected folders stay in the tree, so the selection never hides
-  const filterName = filterAttribute?.name
-  const tableData = useMemo(() => {
-    if (!filterName) return sliceTableData
-    const selectedIds = new Set(Object.keys(rowSelection).filter((id) => rowSelection[id]))
-    return filterHierarchyRows(sliceTableData, filterName, selectedIds)
-  }, [filterName, sliceTableData, rowSelection])
 
   const isCollapsed = !!canCollapse && collapsedPanels.includes(panel.id)
   const sliceOption = sliceOptions.find((option) => option.value === sliceType)
@@ -445,31 +448,17 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           },
         ]
       : []),
-    ...(isHierarchy && filterAttributes.length
+    ...(isHierarchy
       ? [
           {
             id: 'hierarchy-filter',
-            label: 'Show folders',
-            icon: 'filter_alt',
-            // on, it is a highlighted header button that opens these options
-            isPinned: !!filterAttribute,
-            active: !!filterAttribute,
-            buttonProps: { tooltip: `Showing folders with ${filterLabel}` },
-            items: [
-              {
-                id: 'hierarchy-filter-all',
-                label: 'All folders',
-                selected: !filterAttribute,
-                onClick: () => setHierarchyFilter(undefined),
-              },
-              { id: 'divider' },
-              ...filterAttributes.map((attribute) => ({
-                id: `hierarchy-filter-${attribute.name}`,
-                label: `With ${attribute.data.title || attribute.name}`,
-                selected: filterAttribute?.name === attribute.name,
-                onClick: () => setHierarchyFilter(attribute.name),
-              })),
-            ],
+            label: 'Filter folders',
+            icon: 'filter_list',
+            // while it filters, it is a highlighted header button
+            isPinned: !!folderFilter,
+            active: showFilter,
+            buttonProps: { tooltip: 'Filter folders' },
+            onClick: handleFilterClick,
           },
         ]
       : []),
@@ -559,6 +548,16 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           searchPasteList
         />
       </PanelHeader>
+      {!isCollapsed && showFilter && (
+        <SlicerHierarchyFilter
+          ref={folderFilterRef}
+          projectName={projectName}
+          rows={sliceTableData}
+          folderAttributes={folderAttributes}
+          filter={folderFilter}
+          onChange={handleFolderFilterChange}
+        />
+      )}
       {!isCollapsed && (
         <SimpleTableProvider
           {...{
