@@ -173,6 +173,7 @@ export const {
   useGetEntityQuery,
   useLazyGetEntityQuery,
   useGetProductVersionsQuery,
+  useLazyGetProductVersionsQuery,
   useGetSearchedEntitiesInfiniteQuery,
 } = getEntityApi
 export default getEntityApi
