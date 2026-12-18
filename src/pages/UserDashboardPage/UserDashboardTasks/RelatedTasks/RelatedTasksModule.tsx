@@ -52,18 +52,19 @@ export const RelatedTasksModule: FC<RelatedTasksModuleProps> = ({
   ) => {
     const selectedTasks = tasks.map((t) => t.id)
 
+    // in the viewer only switch its task: the page panel would fight the viewer's panel over the URL params
+    if (viewerOpen) {
+      const lastSelectedTask = selectedTasks[selectedTasks.length - 1]
+      if (lastSelectedTask) handleOpenViewer(lastSelectedTask, projectName)
+      return
+    }
+
     setEntities({
       entityType: 'task',
       entitySubTypes: [...new Set(tasks.map((task) => task.taskType))],
       entities: [...selectedTasks.map((id) => ({ id: id, projectName }))],
     })
     setPanelOpen('dashboard', true)
-
-    // if the viewer is open, then update the taskId to the last selected task
-    if (viewerOpen && selectedTasks.length > 0) {
-      const lastSelectedTask = selectedTasks[selectedTasks.length - 1]
-      handleOpenViewer(lastSelectedTask, projectName)
-    }
   }
 
   // when the taskData changes, clear the entities in the details panel
