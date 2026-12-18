@@ -357,6 +357,8 @@ const CopySettingsNode = ({
         addonVersion={sourceVersion}
         setAddonVersion={setSourceVersion}
         disabled={forcedSourceVersion && !isDev}
+        includeStoredVersions
+        projectName={sourceProjectName}
       />
 
       {sourceProjectName && (

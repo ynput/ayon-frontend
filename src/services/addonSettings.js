@@ -67,6 +67,16 @@ const addonSettings = api.injectEndpoints({
       transformResponse: (response) => response,
     }),
 
+    // Versions with stored settings, including versions that are no longer installed
+    getAddonSettingsVersions: build.query({
+      query: ({ addonName, projectName }) => ({
+        url: `/api/addons/${addonName}/settingsVersions${
+          projectName && projectName !== '_' ? `?project_name=${projectName}` : ''
+        }`,
+        method: 'GET',
+      }),
+    }),
+
     getAddonSettings: build.query({
       query: ({ addonName, addonVersion, projectName, siteId, variant, asVersion }) => ({
         url: `/api/addons/${addonName}/${addonVersion}/settings${apiSuffix(
@@ -269,6 +279,7 @@ const addonSettings = api.injectEndpoints({
 export const {
   useGetAddonSettingsListQuery,
   useGetAddonSettingsSchemaQuery,
+  useGetAddonSettingsVersionsQuery,
   useGetAddonSettingsQuery,
   useLazyGetAddonSettingsQuery,
   useGetAddonSettingsOverridesQuery,
