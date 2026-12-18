@@ -162,7 +162,7 @@
     "typescript": "5.9.3",
     "typescript-eslint": "8.58.1",
     "unplugin-dts": "^1.1.1",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vite-plugin-linter": "4.0.0"
   },
   "resolutions": {
@@ -174,11 +174,11 @@
     "ws": "8.23.0",
     "adm-zip": "0.6.1",
     "@graphql-tools/utils": "12.1.0",
-    "**/eslint/minimatch": "11.0.9",
-    "**/@eslint/config-array/minimatch": "11.0.9",
-    "**/@typescript-eslint/typescript-estree/minimatch": "11.0.9",
-    "**/graphql-config/minimatch": "11.0.9",
-    "**/@microsoft/api-extractor/minimatch": "11.0.9"
+    "**/eslint/minimatch": "11.0.10",
+    "**/@eslint/config-array/minimatch": "11.0.10",
+    "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10",
+    "**/graphql-config/minimatch": "11.0.10",
+    "**/@microsoft/api-extractor/minimatch": "11.0.10"
   },
   "lint-staged": {
     "src/**/*.{js,jsx}": [
