@@ -268,6 +268,12 @@ export const getColumnSortKey = (columnId?: string, showHierarchy = true, entity
   return COLUMN_SORT_CONFIG[normalizedColumnId]?.sortKey ?? normalizedColumnId
 }
 
+// a folder attribute column (folder_attrib_<name>) sorts by the attribute of the rows' folders
+export const getFolderAttribSortKey = (columnId: string) => {
+  const { scope, field, isAttrib } = parseScopedColumnId(columnId)
+  return scope === 'folder' && isAttrib ? `folderAttrib.${field}` : undefined
+}
+
 // Wrapper function for sorting that pushes isLoading rows to the bottom
 const withLoadingStateSort = (sortFn: SortingFn<any>): SortingFn<any> => {
   return (rowA, rowB, ...args) => {
@@ -542,6 +548,7 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
 const createParentAttributeColumn = (
   attribute: ProjectTableAttribute,
   scope: EntityType,
+  enableSorting: boolean,
 ): ColumnDef<TableRow> => {
   const id = getScopedColumnId(scope, attribute.name, true)
 
@@ -550,7 +557,7 @@ const createParentAttributeColumn = (
     header: getScopedHeader(scope, attribute.data.title || attribute.name),
     accessorFn: (row) => getScopedValue(row, scope, attribute.name, true),
     minSize: COLUMN_MIN_SIZE,
-    enableSorting: false,
+    enableSorting,
     enableResizing: true,
     enablePinning: true,
     enableHiding: true,
@@ -568,7 +575,9 @@ const createParentAttributeColumn = (
         attribute.readOnly ||
         meta?.readOnly?.includes(id) ||
         meta?.readOnly?.includes(`attrib_${attribute.name}`) ||
-        meta?.readOnly?.includes('attrib')
+        meta?.readOnly?.includes('attrib') ||
+        // all attributes of the scope (folder_attrib)
+        meta?.readOnly?.includes(getScopedColumnId(scope, 'attrib'))
 
       return (
         <CellWidget
@@ -1770,7 +1779,12 @@ const buildTreeTableColumns = ({
     .flatMap((scope) =>
       attribs.flatMap((attrib) => {
         if (attrib.scope && !attrib.scope.includes(scope)) return []
-        return [createParentAttributeColumn(attrib, scope)]
+        // the server sorts by the attributes of the folder only (folderAttrib.*)
+        const sortable =
+          scope === 'folder' &&
+          !isMultiSelectAttribute(attrib) &&
+          canSort(getScopedColumnId(scope, attrib.name, true))
+        return [createParentAttributeColumn(attrib, scope, sortable)]
       }),
     )
 

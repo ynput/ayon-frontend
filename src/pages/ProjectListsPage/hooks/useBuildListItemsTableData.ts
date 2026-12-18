@@ -146,12 +146,16 @@ const buildParentEntities = (item: EntityListItemWithLinks) => {
   const parents: Partial<Record<EntityType, EntityData>> = {}
 
   if (folderId) {
+    // shown as the folder's own values, as on the Products page
+    const folderAttrib = extractFolderAttrib(item, entityType)
     parents.folder = {
       id: folderId,
       entityType: 'folder',
       name: folderName,
       label: folderName,
       subType: subTypes.folderType || '',
+      attrib: folderAttrib,
+      ownAttrib: folderAttrib && Object.keys(folderAttrib),
     }
   }
   if (entityType === 'version' && hasEntityIdentity(item.product)) {
@@ -227,6 +231,14 @@ const extractFolder = (item: EntityListItemWithLinks, entityType: string): strin
     default:
       return fromParents
   }
+}
+
+// the folder's attributes (inherited ones included), for the folder attribute columns
+const extractFolderAttrib = (item: EntityListItemWithLinks, entityType: string) => {
+  const folder = entityType === 'version' ? item.product?.folder : item.folder
+  if (!folder || typeof folder !== 'object' || !('attrib' in folder)) return undefined
+  const { attrib } = folder
+  return attrib && typeof attrib === 'object' ? (attrib as Record<string, unknown>) : undefined
 }
 
 const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
