@@ -1,6 +1,7 @@
 import { FC } from 'react'
-import * as Styled from './AnnotationTools.styled'
+import * as Styled from './ViewerAnnotationsPlaceholder.styled'
 import { PowerpackButton } from '@shared/components/Powerpack'
+import { ButtonProps } from '@ynput/ayon-react-components'
 
 const colorMap = {
   white: {
@@ -27,18 +28,38 @@ const colorMap = {
 
 const modeMap = {
   draw: {
-    icon: 'brush',
+    icon: 'edit',
     label: 'Draw',
+    shortcut: 'P',
+  },
+  brush: {
+    icon: 'brush',
+    label: 'Brush',
     shortcut: 'B',
+  },
+  shape: {
+    icon: 'category',
+    label: 'Shape',
+    shortcut: 'U',
+  },
+  text: {
+    icon: 'text_fields',
+    label: 'Text',
+    shortcut: 'T',
   },
   erase: {
     icon: 'ink_eraser',
     label: 'Erase',
     shortcut: 'E',
   },
+  laser: {
+    icon: 'assistant_navigation',
+    label: 'Laser pointer',
+    shortcut: 'Z',
+  },
 }
 
-const AnnotationTools: FC = () => {
+const AnnotationsPlaceholder: FC = () => {
   return (
     <Styled.ToolbarContainer>
       <Styled.Toolbar style={{ cursor: 'default' }} className="disabled">
@@ -66,7 +87,7 @@ const AnnotationTools: FC = () => {
         {/* Tools */}
         <Styled.ToolsSection>
           {Object.entries(modeMap).map(([id, { icon }]) => (
-            <Styled.ToolButton key={id} icon={icon} disabled />
+            <Styled.ToolButton key={id} icon={icon as ButtonProps['icon']} disabled />
           ))}
         </Styled.ToolsSection>
 
@@ -94,4 +115,4 @@ const AnnotationTools: FC = () => {
   )
 }
 
-export default AnnotationTools
+export default AnnotationsPlaceholder

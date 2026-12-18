@@ -41,6 +41,14 @@ import { taskStatusSortFunction } from '@containers/TasksProgress/helpers/taskSt
 import clsx from 'clsx'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useScopedDetailsPanel } from '@shared/context'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
+import { useGetBundleAddon } from '@shared/hooks'
+
+const MIN_REVIEW_VERSION = '1.0.18'
 
 export type TaskFieldChange = (
   task: string,
@@ -71,11 +79,11 @@ interface TasksProgressTableProps
   onChange: TaskFieldChange
   onSelection: (taskId: string, meta: boolean, shift: boolean) => void
   onOpenViewer: ({
-    taskId,
+    taskIds,
     folderId,
     quickView,
   }: {
-    taskId?: string
+    taskIds?: string[]
     folderId?: string
     quickView?: boolean
   }) => void
@@ -194,7 +202,26 @@ export const TasksProgressTable = ({
 
   const { openAddToListDialog } = useEntityListsContext()
 
-  const buildContextMenu = (selection: string[], taskId: string) => {
+  // the selection is in click order; the viewer plays the tasks in table order
+  const openTasksInViewer = (taskIds: string[]) => {
+    const cells: NodeListOf<HTMLElement> = tableRef.current
+      .getTable()
+      .querySelectorAll('[data-task-id]')
+    const shownIds = Array.from(cells, (cell) => cell.dataset.taskId as string)
+    onOpenViewer({ taskIds: shownIds.filter((id) => taskIds.includes(id)), quickView: true })
+  }
+
+  const compareInViewer = useCompareInViewer()
+  const compareTasks = (taskIds: string[]) =>
+    compareInViewer(
+      projectName,
+      taskIds.map((id) => ({ taskId: id })),
+    )
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: MIN_REVIEW_VERSION })
+
+  const buildContextMenu = (selection: string[]) => {
     const selectedEntities = selection.map((id) => ({ entityId: id, entityType: 'task' }))
     return [
       {
@@ -207,7 +234,12 @@ export const TasksProgressTable = ({
         label: 'Open in viewer',
         icon: 'play_circle',
         shortcut: 'Spacebar',
-        command: () => onOpenViewer({ taskId, quickView: true }),
+        command: () => openTasksInViewer(selection),
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareTasks(selection),
+        hidden: !hasReviewAddon || selection.length !== 2,
       },
       {
         label: 'Add to list',
@@ -231,7 +263,7 @@ export const TasksProgressTable = ({
     }
 
     // show context menu
-    ctxMenuShow(e, buildContextMenu(selection, taskId))
+    ctxMenuShow(e, buildContextMenu(selection))
   }
 
   const { columns, onUpdateColumns } = useTaskProgressViewSettings()
@@ -467,7 +499,11 @@ export const TasksProgressTable = ({
                     }
                     if (e.key === ' ') {
                       e.preventDefault()
-                      onOpenViewer({ taskId: task.id, quickView: true })
+                      openTasksInViewer(isSelected ? selectedTasks : [task.id])
+                    }
+                    if (isCompareKey(e) && selectedTasks.length === 2) {
+                      e.preventDefault()
+                      compareTasks(selectedTasks)
                     }
                   }
 

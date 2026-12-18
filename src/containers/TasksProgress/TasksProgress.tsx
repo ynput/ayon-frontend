@@ -33,7 +33,7 @@ import { useAppDispatch } from '@state/store'
 import { toast } from 'react-toastify'
 import { Button, Section, ShortcutTag, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import Shortcuts from '@containers/Shortcuts'
-import { openViewer } from '@state/viewer'
+import useTableOpenViewer from '@pages/ProjectOverviewPage/hooks/useTableOpenViewer'
 import './styles.scss'
 import SearchFilterWrapper from '@components/SearchFilter/SearchFilterWrapper'
 import formatFilterAttributesData from './helpers/formatFilterAttributesData'
@@ -352,18 +352,25 @@ const TasksProgress: FC<TasksProgressProps> = ({
   }
 
   const viewerIsOpen = useSelector((state: $Any) => state.viewer.isOpen)
+  const openPlayer = useTableOpenViewer({ projectName })
   const openInViewer = ({
-    taskId,
+    taskIds = [],
     folderId,
     quickView,
   }: {
-    taskId?: string
+    taskIds?: string[]
     folderId?: string
     quickView?: boolean
   }) => {
-    if ((taskId || folderId) && !viewerIsOpen) {
-      dispatch(openViewer({ taskId, folderId, projectName: projectName, quickView }))
-    }
+    if (viewerIsOpen || (!taskIds.length && !folderId)) return
+    openPlayer(
+      {
+        taskId: taskIds[0],
+        folderId,
+        timelineTargets: taskIds.length > 1 ? taskIds.map((taskId) => ({ taskId })) : undefined,
+      },
+      { quickView },
+    )
   }
 
   const handleExpandAllToggle = () => {

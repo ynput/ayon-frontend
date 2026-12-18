@@ -17,6 +17,7 @@ export const useVPGridContextMenu = (contextMenuItems: VPContextMenuItems) => {
   const {
     showDetailsItem,
     openViewerItem,
+    compareViewerItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,
@@ -115,6 +116,17 @@ export const useVPGridContextMenu = (contextMenuItems: VPContextMenuItems) => {
         menuItems.push(openViewerMenuItem)
       }
 
+      const compareViewerMenuItem = compareViewerItem(
+        e as any,
+        mockCell as any,
+        [],
+        mockMeta,
+        mockContext,
+      )
+      if (compareViewerMenuItem) {
+        menuItems.push(compareViewerMenuItem)
+      }
+
       const uploadVersionMenuItem = uploadVersionItem(
         e as any,
         mockCell as any,
@@ -186,6 +198,7 @@ export const useVPGridContextMenu = (contextMenuItems: VPContextMenuItems) => {
       showDetailsItem,
       addToListItem,
       openViewerItem,
+      compareViewerItem,
       uploadVersionItem,
       productDetailItem,
       versionDetailItem,

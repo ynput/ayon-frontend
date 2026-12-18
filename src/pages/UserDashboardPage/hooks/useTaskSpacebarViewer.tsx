@@ -1,21 +1,24 @@
 import { $Any } from '@types'
 import { useOpenTaskInViewer } from './useOpenTaskInViewer'
 import { useSelector } from 'react-redux'
+import { isCompareKey, useCompareInViewer } from '@containers/Viewer/useCompareInViewer'
 
 type Props = {
   tasks: $Any[]
 }
 
-// when the user presses spacebar, we want to open the viewer
+// when the user presses spacebar, we want to open the viewer (C compares the two selected tasks)
 // check no tasks are already selected (handled by onKeyDown in KanBanColumn)
 // check if hovering over a task
 // get task and open viewer if you can
 export const useTaskSpacebarViewer = ({ tasks = [] }: Props) => {
   const openTaskInViewer = useOpenTaskInViewer()
   const selected = useSelector((state: $Any) => state.dashboard.tasks.selected)
+  const compareInViewer = useCompareInViewer()
 
   const handleSpacebar = (e: React.KeyboardEvent<any>) => {
-    if (e.key !== ' ') return
+    const isCompare = isCompareKey(e)
+    if (e.key !== ' ' && !isCompare) return
 
     const activeElement = document.activeElement as HTMLElement
 
@@ -29,6 +32,19 @@ export const useTaskSpacebarViewer = ({ tasks = [] }: Props) => {
       tagName === 'select' ||
       isContentEditable
     ) {
+      return
+    }
+
+    if (isCompare) {
+      // the viewer shows one project: both tasks must be in it
+      const compared = tasks.filter((t) => selected.includes(t.id))
+      if (compared.length !== 2 || compared[0].projectName !== compared[1].projectName) return
+      e.preventDefault()
+      e.stopPropagation()
+      compareInViewer(
+        compared[0].projectName,
+        compared.map((t) => ({ taskId: t.id })),
+      )
       return
     }
 

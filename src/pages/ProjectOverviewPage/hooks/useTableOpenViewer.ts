@@ -2,6 +2,7 @@ import { ProjectTableProviderProps } from '@shared/containers'
 import { useAppDispatch } from '@state/store'
 import { openViewer, ViewerState } from '@state/viewer'
 import { useCallback } from 'react'
+import { useCompareInViewer, useVersionOfTarget } from '@containers/Viewer/useCompareInViewer'
 
 export interface TableOpenViewerProps {
   projectName: string
@@ -9,9 +10,46 @@ export interface TableOpenViewerProps {
 
 const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
   const dispatch = useAppDispatch()
+  const compareInViewer = useCompareInViewer()
+  const versionOf = useVersionOfTarget()
 
   const openPlayer = useCallback<NonNullable<ProjectTableProviderProps['onOpenPlayer']>>(
-    (targetIds, config) => {
+    async (targetIds, config) => {
+      if (targetIds.compareTargets) {
+        compareInViewer(projectName, targetIds.compareTargets)
+        return
+      }
+
+      if (targetIds.timelineTargets) {
+        // shortcut: one request per entity, the bulk endpoint doesn't say which folder or task a
+        // version is from; needs a backend change if people open very large selections
+        const found = await Promise.all(
+          targetIds.timelineTargets.map(async (target) => ({
+            target,
+            versionId: await versionOf(projectName, target),
+          })),
+        )
+        const withVersion = found.filter(({ versionId }) => versionId)
+        // a folder and its task can have the same version
+        const versionIds = [...new Set(withVersion.flatMap(({ versionId }) => versionId ?? []))]
+        if (versionIds.length > 1) {
+          const { folderId, taskId, productId } = withVersion[0].target
+          dispatch(
+            openViewer({
+              projectName,
+              quickView: config?.quickView ?? false,
+              folderId,
+              taskId,
+              productId,
+              versionIds,
+            }),
+          )
+          return
+        }
+        // nothing to play one after another: open the one with a version, else the first
+        targetIds = withVersion[0]?.target ?? targetIds
+      }
+
       const payload: Partial<ViewerState> = {
         projectName,
         quickView: config?.quickView ?? false,
@@ -22,7 +60,10 @@ const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
       if (config?.reviewableId) payload.reviewableIds = [config.reviewableId]
 
       if (targetIds.versionId) {
-        payload.versionIds = [targetIds.versionId]
+        // several versions (a multi-selection) play one after another on a timeline
+        payload.versionIds = targetIds.versionIds?.length
+          ? targetIds.versionIds
+          : [targetIds.versionId]
         payload.selectedProductId = targetIds.productId
         payload.folderId = targetIds.folderId
       } else if (targetIds.taskId) {
@@ -48,7 +89,7 @@ const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
 
       dispatch(openViewer(payload))
     },
-    [dispatch, projectName], // Ensure openPlayer is memoized,
+    [dispatch, projectName, compareInViewer, versionOf], // Ensure openPlayer is memoized,
   )
 
   return openPlayer

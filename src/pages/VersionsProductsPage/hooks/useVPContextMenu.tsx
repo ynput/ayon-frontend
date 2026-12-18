@@ -8,6 +8,7 @@ import {
   useSelectionCellsContext,
   useProjectTableContext,
   getEntityViewierIds,
+  getCompareViewerIds,
   isProductWithoutVersion,
   useAddonEntityMenuItems,
 } from '@shared/containers'
@@ -17,6 +18,7 @@ import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useVersionUploadContext } from '@shared/components'
 import { versionNodeToEditorVersionNode } from '../util'
 import { useProjectContext, useDeleteEntitiesContext, type DeletableEntity } from '@shared/context'
+import { useGetBundleAddon } from '@shared/hooks'
 
 // prefer the cell selection; fall back to checkbox/row selection only when no body cells
 // are selected, then the clicked cell — so a stray row-selection isn't swept in alongside
@@ -40,6 +42,7 @@ const resolveSelectedEntityIds = (meta: any, cell: any): string[] => {
 export interface VPContextMenuItems {
   showDetailsItem: ContextMenuItemConstructor
   openViewerItem: ContextMenuItemConstructor
+  compareViewerItem: ContextMenuItemConstructor
   uploadVersionItem: ContextMenuItemConstructor
   addToListItem: ContextMenuItemConstructor
   productDetailItem: ContextMenuItemConstructor
@@ -58,7 +61,7 @@ export const useVPContextMenu = (callbacks?: {
   const { selectedCells, setSelectedCells, selectCell } = useSelectionCellsContext()
   const { entitiesMap } = useVersionsDataContext()
   const { buildReviewContextMenu } = useEntityListsContext()
-  const { onOpenPlayer } = useProjectTableContext()
+  const { onOpenPlayer, getEntityById } = useProjectTableContext()
   const { projectName } = useProjectContext()
   const { deleteEntities } = useDeleteEntitiesContext()
   const { onOpenVersionUpload } = useVersionUploadContext()
@@ -163,6 +166,28 @@ export const useVPContextMenu = (callbacks?: {
       }
     },
     [entitiesMap, onOpenPlayer],
+  )
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
+
+  // the two selected items' versions, compared in the viewer
+  const compareViewerItem: ContextMenuItemConstructor = useCallback(
+    (_e: any, cell: any, _selected: any, meta: any) => {
+      const compareIds = getCompareViewerIds(
+        (meta.selectedRows as string[]).flatMap((id) => getEntityById(id) ?? []),
+      )
+
+      if (!compareIds || !onOpenPlayer || !hasReviewAddon) return undefined
+      return {
+        label: 'Compare in viewer',
+        icon: 'compare',
+        shortcut: 'C',
+        command: () => onOpenPlayer(compareIds),
+        hidden: cell.isGroup,
+      }
+    },
+    [getEntityById, onOpenPlayer, hasReviewAddon],
   )
 
   // Upload version context menu item
@@ -430,6 +455,7 @@ export const useVPContextMenu = (callbacks?: {
   return {
     showDetailsItem,
     openViewerItem,
+    compareViewerItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,

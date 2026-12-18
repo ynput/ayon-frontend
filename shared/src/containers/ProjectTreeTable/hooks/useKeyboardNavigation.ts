@@ -6,8 +6,9 @@ import { parseCellId, getCellId } from '../utils/cellUtils'
 import { useProjectTableContext } from '../context/project-table'
 import { useProjectDataContext } from '../context/project-data'
 import { useDetailsPanelEntityContext } from '../context/details-panel-entity'
-import { getEntityViewierIds } from '../utils'
+import { getCompareViewerIds, getEntitiesViewerIds, getEntityViewierIds } from '../utils'
 import { isEntityRestricted, READ_ONLY } from '../utils/restrictedEntity'
+import { useGetBundleAddon } from '@shared/hooks'
 
 export default function useKeyboardNavigation() {
   const { attribFields, getEntityById, onOpenPlayer, playerOpen, isRowReadOnly, tableId } =
@@ -15,8 +16,15 @@ export default function useKeyboardNavigation() {
   const { canWriteLabelPermission, canWriteNamePermission } = useProjectDataContext()
   const canOpenRenameDialog = canWriteLabelPermission || canWriteNamePermission
 
-  const { focusedCellId, gridMap, selectCell, focusCell, clearSelection, setFocusedCellId } =
-    useSelectionCellsContext()
+  const {
+    focusedCellId,
+    selectedCells,
+    gridMap,
+    selectCell,
+    focusCell,
+    clearSelection,
+    setFocusedCellId,
+  } = useSelectionCellsContext()
 
   const { setEditingCellId, editingCellId } = useCellEditing()
   const { setSelectedEntity } = useDetailsPanelEntityContext()
@@ -29,6 +37,9 @@ export default function useKeyboardNavigation() {
     },
     [focusCell],
   )
+
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -224,8 +235,49 @@ export default function useKeyboardNavigation() {
         }
         case ' ': {
           e.preventDefault()
+          // several selected rows, this one among them: the viewer plays their versions in
+          // table order on a timeline
+          const selectedRowIds = new Set<string>()
+          selectedCells.forEach((cellId) => {
+            const selectedRowId = parseCellId(cellId)?.rowId
+            if (selectedRowId && gridMap.rowIdToIndex.has(selectedRowId)) {
+              selectedRowIds.add(selectedRowId)
+            }
+          })
+
+          if (onOpenPlayer && selectedRowIds.size > 1 && selectedRowIds.has(rowId)) {
+            const entities = [...selectedRowIds]
+              .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)
+              .flatMap((selectedRowId) => getEntityById(selectedRowId) ?? [])
+            const targetIds = getEntitiesViewerIds(entities)
+            if (targetIds) onOpenPlayer(targetIds, { quickView: true })
+            break
+          }
           // attempt to open the player
           openPlayer(rowId)
+          break
+        }
+        case 'c': {
+          if (!hasReviewAddon) return
+          // the two selected rows' versions, compared in the viewer; Ctrl/Cmd+C copies
+          if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) return
+
+          const compareRowIds = new Set<string>()
+          selectedCells.forEach((cellId) => {
+            const selectedRowId = parseCellId(cellId)?.rowId
+            if (selectedRowId && gridMap.rowIdToIndex.has(selectedRowId)) {
+              compareRowIds.add(selectedRowId)
+            }
+          })
+          const compareIds = getCompareViewerIds(
+            [...compareRowIds]
+              .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)
+              .flatMap((selectedRowId) => getEntityById(selectedRowId) ?? []),
+          )
+
+          if (!compareIds) return
+          e.preventDefault()
+          onOpenPlayer(compareIds)
           break
         }
         case 'r': {
@@ -248,6 +300,7 @@ export default function useKeyboardNavigation() {
     },
     [
       focusedCellId,
+      selectedCells,
       gridMap,
       selectCell,
       focusCell,
@@ -256,10 +309,12 @@ export default function useKeyboardNavigation() {
       setEditingCellId,
       editingCellId,
       getEntityById,
+      onOpenPlayer,
       playerOpen,
       setSelectedEntity,
       canOpenRenameDialog,
       tableId,
+      hasReviewAddon,
     ],
   )
 

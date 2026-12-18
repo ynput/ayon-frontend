@@ -3,14 +3,17 @@ import { copyToClipboard } from '@shared/util'
 import { onTaskSelected } from '@state/dashboard'
 import { useSelector } from 'react-redux'
 import useOpenTaskInViewer from './useOpenTaskInViewer'
+import { COMPARE_MENU_ITEM, useCompareInViewer } from '@containers/Viewer/useCompareInViewer'
 import { useScopedDetailsPanel } from '@shared/context'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
+import { useGetBundleAddon } from '@shared/hooks'
 
 export const useGetTaskContextMenu = (tasks, dispatch, { onOpenInOverview } = {}) => {
   const selectedTasks = useSelector((state) => state.dashboard.tasks.selected)
   const { setOpen, isOpen } = useScopedDetailsPanel('dashboard')
 
   const openTaskInViewer = useOpenTaskInViewer()
+  const compareInViewer = useCompareInViewer()
 
   const selectTask = (task) =>
     dispatch(
@@ -28,9 +31,16 @@ export const useGetTaskContextMenu = (tasks, dispatch, { onOpenInOverview } = {}
       }),
     )
 
+  const { getBundleAddonVersion } = useGetBundleAddon()
+  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
+
   const getContextMenuItems = (task) => {
     const isSelected = selectedTasks.includes(task.id)
     const showsDetails = isOpen && isSelected
+    // the viewer shows one project: both tasks must be in it
+    const compared = isSelected ? tasks.filter((t) => selectedTasks.includes(t.id)) : []
+    const canCompare =
+      hasReviewAddon && compared.length === 2 && compared[0].projectName === compared[1].projectName
     return [
       {
         label: showsDetails ? 'Hide details' : 'Show details',
@@ -46,6 +56,15 @@ export const useGetTaskContextMenu = (tasks, dispatch, { onOpenInOverview } = {}
         command: () => openTaskInViewer(task),
         icon: 'play_circle',
         shortcut: 'Spacebar',
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () =>
+          compareInViewer(
+            task.projectName,
+            compared.map((t) => ({ taskId: t.id })),
+          ),
+        hidden: !canCompare,
       },
       {
         label: 'Open in overview',

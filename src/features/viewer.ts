@@ -34,6 +34,8 @@ export interface ViewerState {
   goToFrame: number | null
   // relative position (0-1) to seek to once the video is loaded, e.g. a hovered filmstrip frame
   goToPosition: number | null
+  // open with the first clip compared to the second (versionIds holds both)
+  compare: boolean
 }
 
 const initialState: ViewerState = {
@@ -44,6 +46,7 @@ const initialState: ViewerState = {
   quickView: false, // used to open quick view mode (reduced UI for quick view)
   goToFrame: null,
   goToPosition: null,
+  compare: false,
 }
 
 const viewerSlice = createSlice({
@@ -62,8 +65,9 @@ const viewerSlice = createSlice({
         state.versionIds = payload.versionIds ?? []
         state.reviewableIds = payload.reviewableIds ?? []
         state.goToPosition = payload.goToPosition ?? null
+        state.compare = !!payload.compare
 
-        if (state.productId || state.taskId || state.folderId) state.isOpen = true
+        if (state.productId || state.taskId || state.folderId || state.compare) state.isOpen = true
       },
       // a new target replaces the previous one — default every id so a stale
       // product/task/folder can't leak through (e.g. opening from the slide-out)
@@ -115,6 +119,7 @@ const viewerSlice = createSlice({
       state.selectedProductId = null
       state.goToFrame = null
       state.goToPosition = null
+      state.compare = false
     },
     toggleUpload: (state: ViewerState, { payload }: PayloadAction<boolean>) => {
       state.upload = payload
