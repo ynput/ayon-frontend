@@ -258,8 +258,9 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
             console.warn(`Attribute field not found: ${fieldName}`)
             continue
           }
-          // check if the attribute is inheritable
-          if (attribField.data.inherit) {
+          // inheritable attributes go back to the parent value; only folders and tasks have one
+          const canInherit = entity.entityType === 'folder' || entity.entityType === 'task'
+          if (attribField.data.inherit && canInherit) {
             // inherit from parent entity
             // check if this entity has already been added to the inheriting list
             const existingInherit = entityInheriting.find((e) => e.entityId === entity.entityId)
