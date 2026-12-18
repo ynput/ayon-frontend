@@ -31,12 +31,19 @@ test.describe('task types filter', () => {
 
 test.describe('Task progress view', () => {
   test('leaves out the task columns without tasks in the rows loaded', () => {
-    const settings = getTaskProgressViewSettings(['Animation', 'Lighting'], ['status'])
+    const settings = getTaskProgressViewSettings(['Animation', 'Lighting'], ['status', 'tags'])
     expect(settings.dynamicTaskColumns).toBe(true)
     expect(settings.columns.map((column) => column.name)).toEqual([
+      'thumbnail',
       'name',
+      'status',
       getTaskColumnId('Animation'),
       getTaskColumnId('Lighting'),
+      'tags',
+    ])
+    expect(settings.columns.filter((column) => column.pinned).map(({ name }) => name)).toEqual([
+      'thumbnail',
+      'name',
       'status',
     ])
   })

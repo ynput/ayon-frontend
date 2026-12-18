@@ -10,7 +10,6 @@ import ProjectOverviewPage from '../ProjectOverviewPage'
 import PageSkeleton from '@components/PageSkeleton'
 import ProjectAddon from '../ProjectAddon'
 import WorkfilesPage from '../WorkfilesPage'
-import TasksProgressPage from '../TasksProgressPage'
 import ProjectListsPage from '../ProjectListsPage'
 
 import { selectProject, setOpenProject } from '@state/project'
@@ -41,6 +40,7 @@ import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
 import { ViewPinsProvider } from '@shared/containers/Views'
 import { PageViews, usePinnedTabRow } from '@containers/Navigation/pins/PinnedViews'
+import { findBuiltInView, TASK_PROGRESS_VIEW } from '@containers/Navigation/pins/types'
 import { arrangeTabs } from '@containers/Navigation/arrange'
 import { useNavArrangement, useTabRowEdit } from '@containers/Navigation/NavArrangement'
 import { ProjectPageRemote } from '@shared/components'
@@ -193,7 +193,7 @@ const ProjectPageInner = () => {
     error,
   } = useProjectContext()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const params = useParams()
   const { addonName } = params
   let { module = '' } = params
@@ -257,13 +257,47 @@ const ProjectPageInner = () => {
     pinnedViews,
     projectName,
     openViewId,
+    module,
   })
+  // the page's own tabs, as AYON has them: the page is found there also when the layout hides
+  // its tab or puts a pinned tab of it first
+  const pageTabs = useMemo(() => activeItem.tabs.filter((tab) => !tab.pinnedView), [activeItem])
+  const activeLink = useMemo(
+    () => pageTabs.find((tab) => tab.module === module) || null,
+    [pageTabs, module],
+  )
+
+  // the page's views load with the project instead of after it (the page waits for both)
+  usePrefetchViews({ viewType: activeLink?.viewType, projectName })
+
+  // a view AYON ships, open on its page: the tab the user is on
+  const openBuiltIn = findBuiltInView(activeLink?.viewType, openViewId)
+  const titleTabs = useMemo(
+    () => (openBuiltIn ? [{ module, name: openBuiltIn.label }] : pageTabs),
+    [openBuiltIn, module, pageTabs],
+  )
+
+  const title = useTitle(
+    module,
+    titleTabs,
+    getProjectDisplayName({ name: projectName, label: projectLabel }) || 'AYON',
+  )
+
+  const tab = !!addonName ? addonsData?.find((item) => item.name === addonName)?.name : module
+  const isAddon = !!addonName // Check if we're on an addon page
+  // on a built-in view's tab the address its page had is kept: the next project opens that view
+  const builtInTab = !isAddon && openBuiltIn?.tabId
+  useEffect(() => {
+    trackCurrentTab(builtInTab || (tab ?? ''), isAddon)
+  }, [tab, builtInTab, isAddon, trackCurrentTab])
+
+  // Help on a built-in view's tab is that page's article (Task progress, not the Overview)
   const links: NavLinkItem[] = useMemo(
     () => [
       ...pinnedRow.tabs,
       { node: 'spacer' },
       {
-        node: <HelpButton module={addonName || module} />,
+        node: <HelpButton module={builtInTab || addonName || module} />,
       },
       {
         node: (
@@ -277,31 +311,8 @@ const ProjectPageInner = () => {
         ),
       },
     ],
-    [pinnedRow.tabs, addonName, module],
+    [pinnedRow.tabs, builtInTab, addonName, module],
   )
-
-  // the page's own tabs, as AYON has them: the page is found there also when the layout hides
-  // its tab or puts a pinned tab of it first
-  const pageTabs = useMemo(() => activeItem.tabs.filter((tab) => !tab.pinnedView), [activeItem])
-  const activeLink = useMemo(
-    () => pageTabs.find((tab) => tab.module === module) || null,
-    [pageTabs, module],
-  )
-
-  // the page's views load with the project instead of after it (the page waits for both)
-  usePrefetchViews({ viewType: activeLink?.viewType, projectName })
-
-  const title = useTitle(
-    module,
-    pageTabs,
-    getProjectDisplayName({ name: projectName, label: projectLabel }) || 'AYON',
-  )
-
-  const tab = !!addonName ? addonsData?.find((item) => item.name === addonName)?.name : module
-  const isAddon = !!addonName // Check if we're on an addon page
-  useEffect(() => {
-    trackCurrentTab(tab ?? '', isAddon)
-  }, [tab, isAddon, trackCurrentTab])
 
   const getPageByModuleAndAddonData = (module: string, addonName?: string) => {
     let component: JSX.Element | null = <div>Module Not Found</div>,
@@ -314,7 +325,12 @@ const ProjectPageInner = () => {
     if (module === 'overview') {
       component = <ProjectOverviewPage />
     } else if (module === 'tasks') {
-      component = <TasksProgressPage />
+      // the Task progress page is the Overview's Task progress view now: old links open it
+      const query = new URLSearchParams(search)
+      query.set('view', TASK_PROGRESS_VIEW.id)
+      component = (
+        <Navigate to={`/projects/${projectName}/${TASK_PROGRESS_VIEW.module}?${query}`} replace />
+      )
     } else if (module === 'browser') {
       if (!frontendFlags.includes(BROWSER_FLAG)) {
         component = <Navigate to={`/projects/${projectName}/overview`} />
@@ -464,8 +480,13 @@ const ProjectPageInner = () => {
               <PageViews
                 projectName={projectName}
                 viewType={page.viewType}
-                // views open by link only where views can be pinned: otherwise the page as before
-                openViewId={pinnedViews.pinsFrom(page.viewType) ? openViewId : null}
+                // views open by link only where views can be pinned: otherwise the page as
+                // before. A view AYON ships opens for everyone
+                openViewId={
+                  pinnedViews.pinsFrom(page.viewType) || findBuiltInView(page.viewType, openViewId)
+                    ? openViewId
+                    : null
+                }
                 fallbackPath={pathname}
               >
                 <EntityUpdatesProvider projectNames={[projectName]}>

@@ -34,3 +34,39 @@ export interface PinnedView {
   scope?: 'project' | 'studio'
   projectName?: string
 }
+
+/**
+ * A view AYON ships as a tab of its page. Not a saved view: its settings are worked out for the
+ * project it opens in, and it needs no arrangement, so everyone has the tab.
+ */
+export interface BuiltInView {
+  /** the `view` parameter that opens it */
+  id: string
+  viewType: string
+  /** the page it opens on */
+  module: string
+  label: string
+  /**
+   * the tab's id in an arrangement: the module of the page it took over from, so an arrangement
+   * that hid or moved that page's tab does the same to this one
+   */
+  tabId: string
+}
+
+/** The Overview as the Task progress page showed a project: folders by task type. */
+export const TASK_PROGRESS_VIEW: BuiltInView = {
+  id: 'task-progress',
+  viewType: 'overview',
+  module: PINNED_PAGES.overview.module,
+  label: 'Task progress',
+  tabId: 'tasks',
+}
+
+export const BUILT_IN_VIEWS: BuiltInView[] = [TASK_PROGRESS_VIEW]
+
+export const findBuiltInView = (viewType?: string, id?: string | null) =>
+  BUILT_IN_VIEWS.find((view) => view.id === id && view.viewType === viewType)
+
+/** A built-in view's changes are kept per project: its settings are the project's own. */
+export const builtInDraftId = (view: BuiltInView, projectName: string) =>
+  `${view.id}@${projectName}`

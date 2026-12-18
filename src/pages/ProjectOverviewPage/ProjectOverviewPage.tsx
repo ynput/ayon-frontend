@@ -211,25 +211,29 @@ const ProjectOverviewPage: FC = () => {
       folder: entity.folder?.id,
     })
 
+    // The flat folder view (Task progress) lists every folder, so it keeps its layout:
+    // a task is a card in its folder's row there.
+    const isFlatFolderView = viewGroupBy === 'folder'
+    const rowId =
+      isFlatFolderView && entity.entityType === 'task' && entity.folder?.id
+        ? entity.folder.id
+        : data.entityId
+
     // Only reset view state
     if (source === 'uri') {
       setQueryFilters({})
       if (advancedFilter) setAdvancedFilter?.(undefined)
-      updateViewGroupBy(null) // switches to hierarchy and syncs groupBy in one server call
+      // switches to hierarchy and syncs groupBy in one server call
+      if (!isFlatFolderView) updateViewGroupBy(null)
     }
 
-    // Expand folders in both table and slicer
-    updateExpanded(data.expandedFolders)
+    // Expand folders in both table and slicer (the flat folder view has no parents to open)
+    if (!isFlatFolderView) updateExpanded(data.expandedFolders)
     slicer.onExpandedChange?.(data.expandedFolders)
     slicer.onRowSelectionChange(data.selectedFolders)
 
     // Select the entity in the table
-    setSelectedCells(
-      new Set([
-        getCellId(data.entityId, 'name'),
-        getCellId(data.entityId, ROW_SELECTION_COLUMN_ID),
-      ]),
-    )
+    setSelectedCells(new Set([getCellId(rowId, 'name'), getCellId(rowId, ROW_SELECTION_COLUMN_ID)]))
   }
 
   const [slicerSize, handleResizeEnd] = useSlicerSplitter()

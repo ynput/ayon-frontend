@@ -85,6 +85,21 @@ project" on Home is a plain button (review, 2026-12-03).
   changes, Save as new or Revert in the tab's menu (`PinnedTabMenu`, also on right-click). The
   menu doesn't move the tab: a pinned tab moves only by dragging while the layout is edited (Milan,
   2026-12-10).
+  **Task progress is a view AYON ships** (`BUILT_IN_VIEWS` in `pins/types.ts`): the Overview with
+  the folder's thumbnail, name and status pinned and a column per task type (Milan,
+  2026-12-18), as a tab where the Task progress page's was, for everyone and without an
+  arrangement. It is a pinned tab in everything but where it comes from: no saved view is loaded
+  (`usePinnedViewSettings` takes its settings from `useBuiltInViewSettings`, made from the
+  project's task types; its columns follow the rows in scope), its draft is kept per project
+  (`builtInDraftId`: its columns are the project's task types), and its menu (`BuiltInTabMenu`)
+  has Revert, the link, and Save as new view when views can be pinned (the copy is a project view,
+  pinned; when the user declines to customize the layout the copy stays saved, unpinned, and the
+  draft stays on the tab). It can't be unpinned: while the layout is edited it has the eye and
+  hides as a page's tab does (`isSavedPin` is false for it). `/projects/<name>/tasks` redirects to
+  it, and on its tab the remembered project tab is `tasks`, so the next project opens it too; the
+  project menu keeps `?view=` of a built-in view when switching project, and Help opens the
+  `tasks` article. It is the Overview's flat folder view (`groupBy: 'folder'`): Go to URI keeps
+  that layout and selects the folder row (a task is a card there).
   The pages a view pins from lead their tab with that page's icon; a pinned tab has the same icon,
   smaller and dimmed, so it still says which page it opens wherever it is moved, and its name as
   any tab's (Milan, 2026-11-26: a lighter name was too quiet).
@@ -176,6 +191,9 @@ project" on Home is a plain button (review, 2026-12-03).
   not in the arranged row, so a hidden or reordered tab doesn't lose its page.
 - **A pinned tab shows only for a view the user can read**: one in the views list for its type
   (the list checks read access), not one a GET by id returns.
+- **The Task progress tab's id in an arrangement is `tasks`** (`arrangedAs` on the tab, read by
+  `tabId`), the old page's: an arrangement that hid or moved that tab does the same to this one, and
+  the arranging module needs to know nothing about it. Saved pins are `view:<id>`.
 - **A pinned tab is active by `?view=`**, not by path: `AppNavLinks` marks the page's own tab
   active only when no pinned tab of that page matches the parameter.
 

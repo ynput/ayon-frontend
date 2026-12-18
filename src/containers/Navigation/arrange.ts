@@ -125,15 +125,25 @@ export const arrangeRail = (items: NavItem[], layout: NavLayout): RailEntry[] =>
 /** A pinned view's tab id in an arrangement. */
 export const pinTabId = (viewId: string) => `view:${viewId}`
 
-/** A tab's id in an arrangement: its module, or `view:<id>` for a pinned view. */
+/**
+ * A tab's id in an arrangement: its module, or `view:<id>` for a pinned view; a tab that says its
+ * own (`arrangedAs`: a view AYON ships in a page's place) has that.
+ */
 export const tabId = (tab: NavLinkItem) =>
-  tab.pinnedView ? pinTabId(tab.pinnedView) : (tab.module as string | undefined)
+  tab.arrangedAs ?? (tab.pinnedView ? pinTabId(tab.pinnedView) : (tab.module as string | undefined))
+
+/**
+ * A saved view's pinned tab: shown or unpinned, never hidden. A view AYON ships as a tab
+ * (`arrangedAs`) can't be unpinned, so it hides as a page's tab does.
+ */
+export const isSavedPin = (tab: NavLinkItem) => !!tab.pinnedView && !tab.arrangedAs
 
 /**
  * An item's tab row in the arrangement's order, without the tabs it hides (with them,
- * `keepHidden`, while it is being edited). A pinned tab always shows (pinned is shown, unpinned is
- * gone), also one an older edit hid. A pin it doesn't mention follows its page's tab (and that
- * page's pins); any other tab it doesn't mention (a new addon page) goes at the end.
+ * `keepHidden`, while it is being edited). A saved view's pinned tab always shows (pinned is
+ * shown, unpinned is gone), also one an older edit hid. A pin it doesn't mention follows its
+ * page's tab (and that page's pins); any other tab it doesn't mention (a new addon page) goes at
+ * the end.
  */
 export const arrangeTabs = (
   tabs: NavLinkItem[],
@@ -144,7 +154,7 @@ export const arrangeTabs = (
   const own = layout.tabs?.[itemId]
   if (!own) return tabs
   const hidden = new Set(keepHidden ? [] : own.hidden ?? [])
-  const shown = tabs.filter((tab) => tab.pinnedView || !hidden.has(tabId(tab) ?? ''))
+  const shown = tabs.filter((tab) => isSavedPin(tab) || !hidden.has(tabId(tab) ?? ''))
   const order = own.order ?? []
   const result = order.flatMap((id) => shown.filter((tab) => tabId(tab) === id))
   shown.forEach((tab) => {
