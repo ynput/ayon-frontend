@@ -1,6 +1,6 @@
 import { EnumItem, ProjectModel } from '@shared/api'
 import { useAppSelector } from '@state/store'
-import { FC, useEffect } from 'react'
+import { FC, useEffect, useState } from 'react'
 import { useDetailsPanelContext } from '@shared/context'
 import { ViewerState } from '@state/viewer'
 import { useUserDashboardContext } from '@pages/UserDashboardPage/context/user-dashboard'
@@ -72,6 +72,17 @@ export const RelatedTasksModule: FC<RelatedTasksModuleProps> = ({
       setEntities(null)
     }
   }, [taskData, isPanelOpen])
+
+  // powerpack RelatedTasks queries `#viewer-dialog .grid` during render, so re-render when that node mounts or is replaced
+  const [, setViewerPortalEl] = useState<Element | null>(null)
+  useEffect(() => {
+    if (!viewerOpen) return
+    const sync = () => setViewerPortalEl(document.querySelector('#viewer-dialog .grid'))
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [viewerOpen])
 
   // check if we can show in the viewer dialog
   const viewerNotATask = viewerOpen && !viewerTaskId

@@ -34,6 +34,7 @@ import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSessio
 import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
 import { useViewerPowerPackPlugins } from './useViewerPowerPackPlugins'
 import useFrameContextMenu from './hooks/useFrameContextMenu'
+import clsx from 'clsx'
 
 interface ViewerProps {
   onClose?: () => void
@@ -503,6 +504,9 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               initialComparisons={initialComparisons}
               initialComparisonStyle={ComparisonRenderStyle.SIDE_BY_SIDE}
               frameContextMenuBuilder={frameContextMenuBuilder}
+              clipEnd={
+                <Styled.ClipEndContainer className={clsx('grid', { minimized: theaterEnabled })} />
+              }
             />
           </Styled.ThemeScope>
         </ViewerCloseContext.Provider>

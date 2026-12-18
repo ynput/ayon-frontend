@@ -137,3 +137,11 @@ export const Sidebar = styled.div`
   flex-direction: column;
   overflow: hidden;
 `
+
+export const ClipEndContainer = styled.div`
+  margin-top: var(--padding-s);
+
+  &.minimized {
+    display: none;
+  }
+`
