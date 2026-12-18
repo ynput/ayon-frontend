@@ -1,5 +1,6 @@
 fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -13,4 +14,5 @@ fragment VPFolder on FolderNode {
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }

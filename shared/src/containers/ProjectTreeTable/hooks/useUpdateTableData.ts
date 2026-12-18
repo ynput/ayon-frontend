@@ -75,11 +75,27 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
   const { projectName } = useProjectContext()
   const {
     getEntityById,
+    getRowById,
     getInheritedDependents,
     findInheritedValueFromAncestors,
     findNonInheritedValues,
   } = useProjectTableContext()
   const { updateEntities } = useProjectTableQueriesContext()
+
+  // the entity being updated. A parent column (folder_attrib_*) updates the row's folder, task or
+  // product, which the table's entities may only have as a placeholder without attributes
+  // (products page) or not at all (lists), so then it is read from the row's parents
+  const getUpdatedEntity = useCallback(
+    (id: string, rowId: string, suppliedEntityData?: EntityData) => {
+      const entity = getEntityById(id) as Record<string, any> | undefined
+      if (entity?.attrib) return entity
+      const parents = Object.values(getRowById(rowId)?.parents || {})
+      return (parents.find((parent) => parent?.id === id) || suppliedEntityData || entity) as
+        | Record<string, any>
+        | undefined
+    },
+    [getEntityById, getRowById],
+  )
 
   const handleUpdateEntities = useCallback<UpdateTableEntities>(
     async (entities = [], pushToHistory = true) => {
@@ -122,7 +138,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
       if (pushHistory && pushToHistory) {
         const inverseEntities: HistoryEntityUpdate[] = entityUpdates.map(
           ({ rowId, id, type, field, isAttrib, meta, entityData: suppliedEntityData }) => {
-            const entityData = (getEntityById(id) || suppliedEntityData) as Record<string, any>
+            const entityData = getUpdatedEntity(id, rowId, suppliedEntityData)
             if (!entityData) {
               throw 'Entity not found: ' + id
             }
@@ -151,7 +167,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
         )
         const historyEntities: HistoryEntityUpdate[] = entityUpdates.flatMap(
           ({ rowId, id, type, field, value, isAttrib, meta, entityData: suppliedEntityData }) => {
-            const entityData = getEntityById(id) || suppliedEntityData
+            const entityData = getUpdatedEntity(id, rowId, suppliedEntityData)
             const entityId = entityData?.entityId || entityData?.id || id
 
             if (!entityData) return []
@@ -182,7 +198,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
       let operations: OperationWithRowId[] = []
       for (const entity of entityUpdates) {
         let { id, type, field, value, isAttrib, meta, entityData: suppliedEntityData } = entity
-        const entityData = getEntityById(id) || suppliedEntityData
+        const entityData = getUpdatedEntity(id, entity.rowId, suppliedEntityData)
         const entityId = entityData?.entityId || entityData?.id || id
         // Skip unsupported entity types
         let entityType = type as OperationModel['entityType']
@@ -298,6 +314,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
       projectName,
       updateEntities, //
       getEntityById,
+      getUpdatedEntity,
       getInheritedDependents,
       pushHistory,
       removeHistoryEntries,
@@ -320,7 +337,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
 
         // For each entity and attribute being inherited, record current values
         for (const entity of entities) {
-          const entityData = getEntityById(entity.entityId) as Record<string, any>
+          const entityData = getUpdatedEntity(entity.entityId, entity.rowId)
 
           // For each attribute that will be inherited, record its current value
           for (const attrib of entity.attribs) {
@@ -332,9 +349,10 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
                 field: attrib,
                 value: (entityData.attrib as Record<string, any>)[attrib],
                 isAttrib: true,
-                wasInherited: false, // Mark as not inherited
+                // a value that was already inherited is inherited again on undo, not set
+                wasInherited: !entityData.ownAttrib?.includes(attrib),
                 ownAttrib: entityData?.ownAttrib || [],
-                folderId: entityData?.folderId,
+                folderId: entity.folderId,
                 meta: entityData.meta,
               })
             }
@@ -550,6 +568,7 @@ const useUpdateTableData = (props?: UseUpdateTableDataProps) => {
     [
       projectName,
       updateEntities,
+      getUpdatedEntity,
       getInheritedDependents,
       findInheritedValueFromAncestors,
       pushHistory,

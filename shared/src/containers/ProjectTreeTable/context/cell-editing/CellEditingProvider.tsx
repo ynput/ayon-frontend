@@ -10,7 +10,6 @@ import useUpdateTableData, {
 } from '../../hooks/useUpdateTableData'
 import { useProjectTableContext } from '../project-table/ProjectTableContextInstance'
 import { useProjectContext } from '@shared/context'
-import { useOptionalProjectFoldersContext } from '@shared/context/project-folders/ProjectFoldersContextInstance'
 import { useUpdateSubtasksMutation } from '@shared/api'
 import validateUpdateEntities from '../../utils/validateUpdateEntities'
 import { toast } from 'react-toastify'
@@ -66,7 +65,6 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
   const { attribFields, getEntityById, getRowById, isRowReadOnly, tableId } =
     useProjectTableContext()
   const { projectName } = useProjectContext()
-  const projectFolders = useOptionalProjectFoldersContext()
   const [updateSubtasks] = useUpdateSubtasksMutation()
 
   // Every edit (typing, multi-cell, paste, clear, undo) comes through here, so read-only rows
@@ -238,7 +236,8 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
             : undefined
           const isListField = !scoped.isAttrib && ['tags', 'assignees'].includes(scoped.field)
           if (!parent || (!attribField && !isListField)) continue
-          if (attribField?.data.inherit) {
+          const canInherit = parent.entityType === 'folder' || parent.entityType === 'task'
+          if (attribField?.data.inherit && canInherit) {
             const existingInherit = entityInheriting.find((e) => e.entityId === parent.id)
             if (existingInherit) {
               if (!existingInherit.attribs.includes(scoped.field))
@@ -250,11 +249,7 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
                 entityType: parent.entityType,
                 ownAttrib: parent.ownAttrib || [],
                 rowId,
-                // the row only has the folder, the folder list knows its parent to inherit from
-                folderId:
-                  parent.entityType === 'folder'
-                    ? projectFolders?.getFolderById(parent.id)?.parentId || undefined
-                    : undefined,
+                folderId: parent.entityType === 'folder' ? parent.parentId : undefined,
               })
             }
           } else if (!entityUpdates.some((u) => u.id === parent.id && u.field === scoped.field)) {
@@ -430,7 +425,6 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
       pushHistory,
       getEntityById,
       getRowById,
-      projectFolders,
     ],
   )
 
