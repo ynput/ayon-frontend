@@ -1,3 +1,4 @@
+import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { addToList, ListsPage } from '../pages/ListsPage'
@@ -29,6 +30,72 @@ const seedVersions = async (api: AyonApi, projectName: string) => {
   const v1 = await api.createVersion(projectName, { productId: product.id, version: 1 })
   const v2 = await api.createVersion(projectName, { productId: product.id, version: 2 })
   return { shot, v1, v2 }
+}
+
+type VersionRow = { folderId: string; productId: string; versionId: string }
+
+// a version list with an Approved render in sh010 and a Not ready plate in sh020, both In progress
+const seedVersionRows = async (api: AyonApi, projectName: string, columns: string[]) => {
+  const listId = await api.createEntityList(projectName, {
+    label: 'Dailies',
+    entityType: 'version',
+  })
+  const rows: Record<string, VersionRow> = {}
+  for (const [name, productType, status] of [
+    ['sh010', 'render', 'Approved'],
+    ['sh020', 'plate', 'Not ready'],
+  ]) {
+    const folder = await api.createFolder(projectName, {
+      name,
+      folderType: 'Shot',
+      status: 'In progress',
+    })
+    const product = await api.createProduct(projectName, {
+      folderId: folder.id,
+      name: `${productType}_${name}`,
+      productType,
+    })
+    const version = await api.createVersion(projectName, { productId: product.id, status })
+    await api.addEntityListItem(projectName, listId, version.id)
+    rows[name] = { folderId: folder.id, productId: product.id, versionId: version.id }
+  }
+  await api.setWorkingViewColumns('lists', projectName, columns)
+  return rows
+}
+
+const openVersionRows = async (page: Page, projectName: string) => {
+  const lists = new ListsPage(page)
+  await lists.goto(projectName)
+  await lists.openList('Dailies')
+  await expect(lists.itemCell('render_sh010', 'status')).toContainText('Approved')
+  await expect(lists.itemCell('plate_sh020', 'status')).toContainText('Not ready')
+  return lists
+}
+
+const versionStatus = async (api: AyonApi, projectName: string, row: VersionRow) =>
+  (await api.getVersion(projectName, row.versionId)).status
+
+const folderStatus = async (api: AyonApi, projectName: string, row: VersionRow) =>
+  (await api.getFolder(projectName, row.folderId)).status
+
+const copyItemRange = async (
+  lists: ListsPage,
+  label: string,
+  from: string,
+  to: string,
+  copied: RegExp,
+) => {
+  await lists.selectItemRange(label, from, to)
+  await lists.page.keyboard.press('ControlOrMeta+c')
+  await expect.poll(() => lists.page.evaluate(() => navigator.clipboard.readText())).toMatch(copied)
+}
+
+// waits for the outcome of the paste: the pasted Approved status, or a toast
+const pasteItemRange = async (lists: ListsPage, label: string, from: string, to: string) => {
+  await lists.selectItemRange(label, from, to)
+  await lists.page.keyboard.press('ControlOrMeta+v')
+  const pasted = lists.itemCell(label, 'status').filter({ hasText: 'Approved' })
+  await expect(pasted.or(lists.page.locator('.Toastify__toast')).first()).toBeVisible()
 }
 
 test.describe('list items', () => {
@@ -271,5 +338,55 @@ test.describe('list items', () => {
     const status = await readBreakdown(lists.itemsTable, 'status')
     await expect(status).toContainText(/Approved\s*1/)
     await expect(status).toContainText(/Not ready\s*3/)
+  })
+
+  test('paste cells of a version row with its folder status onto another row', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const rows = await seedVersionRows(api, projectName, ['name', 'status', 'folder_status'])
+    const lists = await openVersionRows(page, projectName)
+    const toasts = page.locator('.Toastify__toast')
+
+    // the version's status and its folder's status
+    await copyItemRange(lists, 'render_sh010', 'status', 'folder_status', /^Approved\t/)
+    await pasteItemRange(lists, 'plate_sh020', 'status', 'folder_status')
+    expect(await toasts.allInnerTexts()).toEqual([])
+    await expect(lists.itemCell('plate_sh020', 'status')).toContainText('Approved')
+    await expect.poll(() => versionStatus(api, projectName, rows.sh020)).toBe('Approved')
+    // both folders are In progress, so the folder keeps it whether its status is pasted or skipped
+    await expect.poll(() => folderStatus(api, projectName, rows.sh020)).toBe('In progress')
+    expect(await toasts.allInnerTexts()).toEqual([])
+  })
+
+  test('paste a version row up to its product type, skipping the read-only product type', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const rows = await seedVersionRows(api, projectName, ['name', 'status', 'product_subType'])
+    const lists = await openVersionRows(page, projectName)
+    const toasts = page.locator('.Toastify__toast')
+
+    await copyItemRange(
+      lists,
+      'render_sh010',
+      'name',
+      'product_subType',
+      /^render_sh010 - v001\tApproved\t/,
+    )
+    await pasteItemRange(lists, 'plate_sh020', 'name', 'product_subType')
+    expect(await toasts.allInnerTexts()).toEqual([])
+    await expect(lists.itemCell('plate_sh020', 'status')).toContainText('Approved')
+    await expect.poll(() => versionStatus(api, projectName, rows.sh020)).toBe('Approved')
+    await expect(lists.itemCell('plate_sh020', 'product_subType')).toContainText('plate')
+    const product = await api.get(`/api/projects/${projectName}/products/${rows.sh020.productId}`)
+    expect(product.productType).toBe('plate')
+    expect(await toasts.allInnerTexts()).toEqual([])
   })
 })

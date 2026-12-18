@@ -199,6 +199,17 @@ test.describe('products folder columns', () => {
       shots.map(async ({ versionId }) => (await api.getVersion(projectName, versionId)).status),
     )
 
+  // the test browser presents itself as Windows (Desktop Chrome), so undo is Ctrl+Z on every host
+  const undo = (page: Page) => page.keyboard.press('Control+z')
+  // keeps checking after a failed step, so one run shows the cell, the server and the reload
+  const softExpect = expect.configure({ soft: true })
+  // a cell's text without the usual wait, for polls that read the cell and the server together
+  const cellText = async (products: ProductsPage, row: string, columnId: string) =>
+    (await products
+      .cell(row, columnId)
+      .textContent({ timeout: 1_000 })
+      .catch(() => null)) ?? ''
+
   test('edit folder columns of several selected products in different folders at once', async ({
     page,
     api,
@@ -285,6 +296,18 @@ test.describe('products folder columns', () => {
         await expect(products.cell(row, TAGS)).not.toContainText(/hero|keep|rush/)
     }
     await expectCells()
+    // a cleared start frame looks inherited like any other inherited value, an own one does not
+    const rows = [plateRow, sh010, compRow, sh020, sh030]
+    const inherited = () =>
+      Promise.all(
+        rows.map(async (row) => [
+          row,
+          (await products.cell(row, FRAME_START).locator('.inherited').count()) > 0,
+        ]),
+      )
+    await softExpect
+      .poll(inherited)
+      .toEqual(rows.map((row) => [row, row !== plateRow && row !== sh030]))
     await expect.poll(serverFolders(api, projectName, shots)).toEqual([
       { frameStart: 990, own: false, status: 'Not ready', tags: ['hero', 'keep'] },
       { frameStart: 990, own: false, status: 'Not ready', tags: [] },
@@ -328,6 +351,175 @@ test.describe('products folder columns', () => {
       { frameStart: 1001, own: true, status: 'In progress', tags: ['keep'] },
     ])
     expect(await versionStatuses(api, projectName, shots)).toEqual(statusesBefore)
+  })
+
+  test('undo a folder attribute edit gives the folder its own value back', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { shots } = await seedShots(api, projectName)
+    const products = await openProducts(page, projectName)
+    const sh020 = shots[1].row
+    const sh020Folder = serverFolders(api, projectName, [shots[1]])
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('1002')
+
+    await products.typeInCell(sh020, FRAME_START, '1010')
+    // Enter starts editing the next row: leave that editor, so the undo goes to the table
+    await page.keyboard.press('Escape')
+    await expect(products.table.locator('td.editing')).toHaveCount(0)
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('1010')
+    await expect
+      .poll(sh020Folder)
+      .toEqual([expect.objectContaining({ frameStart: 1010, own: true })])
+    await products.clickCell(sh020, 'name')
+    await undo(page)
+
+    // sh020 has its own 1002 again, not the 990 of sq010, and the cell shows what the server has
+    await softExpect
+      .poll(async () => ({
+        server: (await sh020Folder())[0],
+        cell: await cellText(products, sh020, FRAME_START),
+      }))
+      .toEqual({ server: expect.objectContaining({ frameStart: 1002, own: true }), cell: '1002' })
+    await page.reload()
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('1002')
+  })
+
+  test('undo a paste into folder tags gives the folder its tags back', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const { shots } = await seedShots(api, projectName)
+    const products = await openProducts(page, projectName)
+    const [sh010, sh020] = shots.map((s) => s.row)
+    const sh020Folder = serverFolders(api, projectName, [shots[1]])
+    await expect(products.cell(sh020, TAGS)).toContainText('keep')
+
+    await copyCell(products, sh010, TAGS, 'hero,keep')
+    await products.clickCell(sh020, TAGS)
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(products.cell(sh020, TAGS)).toContainText('hero')
+    await expect.poll(sh020Folder).toEqual([expect.objectContaining({ tags: ['hero', 'keep'] })])
+    await undo(page)
+
+    const sh020Tags = async () => {
+      const text = await cellText(products, sh020, TAGS)
+      return {
+        server: (await sh020Folder())[0].tags,
+        cell: ['hero', 'keep', 'rush'].filter((tag) => text.includes(tag)),
+      }
+    }
+    await softExpect.poll(sh020Tags).toEqual({ server: ['keep'], cell: ['keep'] })
+    await page.reload()
+    await expect.poll(sh020Tags).toEqual({ server: ['keep'], cell: ['keep'] })
+  })
+
+  test('a multi-cell folder attribute edit made with Enter is one undo step', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { shots } = await seedShots(api, projectName)
+    // with the version's own status, for an edit made before the multi-cell edit
+    await api.setWorkingViewColumns('versions', projectName, [
+      'name',
+      FRAME_START,
+      STATUS,
+      TAGS,
+      'status',
+    ])
+    const products = await openProducts(page, projectName)
+    const [sh010, sh020, sh030] = shots.map((s) => s.row)
+    const edited = serverFolders(api, projectName, shots.slice(0, 2))
+    const sh030Status = async () => (await versionStatuses(api, projectName, [shots[2]]))[0]
+    const statusBefore = await sh030Status()
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('1002')
+
+    await products.setEnumCell(sh030, 'status', 'Approved')
+    await expect.poll(sh030Status).toBe('Approved')
+    await selectCells(products, FRAME_START, [sh010, sh020])
+    await page.keyboard.press('Enter')
+    const input = products.table.locator(`td.${FRAME_START} input`)
+    await expect(input).toBeFocused()
+    await input.fill('1100')
+    await input.press('Enter')
+    await page.keyboard.press('Escape')
+    await expect(products.table.locator('td.editing')).toHaveCount(0)
+    await expect
+      .poll(edited)
+      .toEqual([
+        expect.objectContaining({ frameStart: 1100 }),
+        expect.objectContaining({ frameStart: 1100 }),
+      ])
+    await products.clickCell(sh030, 'name')
+
+    // the first undo reverts both start frames, the second one the status edit made before
+    await undo(page)
+    await expect.poll(async () => (await edited()).some((f) => f.frameStart === 1100)).toBe(false)
+    await undo(page)
+    await expect(products.cell(sh030, 'status')).toContainText(statusBefore)
+    await expect.poll(sh030Status).toBe(statusBefore)
+  })
+
+  test('undo right after clearing folder attributes brings the cleared values back', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { shots } = await seedShots(api, projectName)
+    // with the version's own status, for an edit made before the clear
+    await api.setWorkingViewColumns('versions', projectName, [
+      'name',
+      FRAME_START,
+      STATUS,
+      TAGS,
+      'status',
+    ])
+    const products = await openProducts(page, projectName)
+    const [sh010, sh020, sh030] = shots.map((s) => s.row)
+    const cleared = serverFolders(api, projectName, shots.slice(0, 2))
+    const sh030Status = async () => (await versionStatuses(api, projectName, [shots[2]]))[0]
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('1002')
+
+    await products.setEnumCell(sh030, 'status', 'Approved')
+    await expect.poll(sh030Status).toBe('Approved')
+    await selectCells(products, FRAME_START, [sh010, sh020])
+    await page.keyboard.press('Delete')
+    await expect(products.cell(sh010, FRAME_START)).toHaveText('990')
+    await expect(products.cell(sh020, FRAME_START)).toHaveText('990')
+    await expect
+      .poll(cleared)
+      .toEqual([
+        expect.objectContaining({ frameStart: 990, own: false }),
+        expect.objectContaining({ frameStart: 990, own: false }),
+      ])
+    await undo(page)
+
+    // the clear is undone, the status edit made before it stays
+    const state = async () => ({
+      folders: await cleared(),
+      versionStatus: await sh030Status(),
+      cells: [
+        await cellText(products, sh010, FRAME_START),
+        await cellText(products, sh020, FRAME_START),
+        await cellText(products, sh030, 'status'),
+      ],
+    })
+    const undone = {
+      folders: [
+        expect.objectContaining({ frameStart: 1001, own: true }),
+        expect.objectContaining({ frameStart: 1002, own: true }),
+      ],
+      versionStatus: 'Approved',
+      cells: ['1001', '1002', expect.stringContaining('Approved')],
+    }
+    await softExpect.poll(state).toEqual(undone)
+    await page.reload()
+    await expect.poll(state).toEqual(undone)
   })
 })
 
