@@ -89,7 +89,12 @@ test.describe('smoke: projects manager', () => {
     {
       name: 'project access',
       path: manager('projectAccess'),
-      ready: (page) => visible(column(page, 'Project access groups'), button(page, 'Add access')),
+      ready: (page) =>
+        visible(
+          page.getByText('All users', { exact: true }).first(),
+          page.getByText('Access groups', { exact: true }).first(),
+          button(page, 'Add access'),
+        ),
     },
     {
       name: 'site settings',
