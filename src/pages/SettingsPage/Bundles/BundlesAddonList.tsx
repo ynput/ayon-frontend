@@ -41,7 +41,7 @@ type BundlesAddonListProps = {
   diffAddonVersions?: string[]
   isDev?: boolean
   onDevChange?: (addonNames: string[], payload: { value: any; key: 'enabled' | 'path' }) => void
-  onAddonAutoUpdate?: (addon: string, version: string | null) => void
+  onAddonAutoUpdate?: (addonNames: string[], version: string | null) => void
   handleSort?: (e: DataTableSortEvent) => void
   sortField?: string | null
   sortOrder?: 0 | 1 | -1 | null | undefined
@@ -184,8 +184,11 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
         : [addonName]
     }
 
-    const onSetVersion = (addonName: string, version: string | null, isServer: boolean) => {
-      const versionsToSet = getTargetAddons(addonName)
+    const onSetVersion = (addonName: string, version: string | null) => {
+      // saved bundles only change server addons, the rest keep their version
+      const versionsToSet = getTargetAddons(addonName).filter(
+        (name) => !readOnly || allAddons.find((a) => a.name === name)?.addonType === 'server',
+      )
 
       setFormData((prev) => {
         const newFormData: BundleFormData = { ...prev }
@@ -198,9 +201,9 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
         return newFormData
       })
 
-      // auto update addon if readOnly and addon.addonType === 'server'
-      if (readOnly && isServer && onAddonAutoUpdate) {
-        onAddonAutoUpdate(addonName, version)
+      // saved bundles save the change right away
+      if (readOnly && versionsToSet.length && onAddonAutoUpdate) {
+        onAddonAutoUpdate(versionsToSet, version)
       }
     }
 
@@ -358,9 +361,7 @@ const BundlesAddonList = React.forwardRef<any, BundlesAddonListProps>(
                   version={addon.version}
                   selection={selected}
                   addons={addons}
-                  setVersion={(version) =>
-                    onSetVersion(addon.name, version || null, addon.addonType === 'server')
-                  }
+                  setVersion={(version) => onSetVersion(addon.name, version || null)}
                   versions={availableVersions}
                   isDev={isDev}
                   addonName={addon.name}

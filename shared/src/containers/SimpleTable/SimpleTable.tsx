@@ -144,6 +144,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
   imgPosition,
   onScrollBottom,
   scrollToRowId,
+  focusScrolledRow = true,
   onRename,
   renamingId,
   renameInitialValue,
@@ -664,13 +665,14 @@ const SimpleTable: FC<SimpleTableProps> = ({
             if (attemptsLeft > 0 && tableContainerRef.current) scrollUntilRendered(attemptsLeft - 1)
             return
           }
+          if (!focusScrolledRow) return
           const cell = rowElement.querySelector('[tabindex="0"]') as HTMLElement | null
           cell?.focus({ preventScroll: true })
         }),
       )
     }
     scrollUntilRendered(10)
-  }, [scrollToRowId, rows, rowVirtualizer])
+  }, [scrollToRowId, rows, rowVirtualizer, focusScrolledRow])
 
   // Memoize the ref callback to prevent infinite re-renders
   const measureElementRef = useCallback(

@@ -23,6 +23,7 @@ const VideoPlayerControls = ({
   setLoop,
   muted,
   setMuted,
+
 }) => {
   const dispatch = useDispatch()
   const fullscreen = useSelector((state) => state.viewer.fullscreen)

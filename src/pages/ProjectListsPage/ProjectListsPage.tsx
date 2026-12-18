@@ -222,7 +222,13 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   )
 
   // list values: column header actions, entity field icons and the compare view columns
-  const { isPowerFeature } = useListValuesContext()
+  const { isPowerFeature, readsEntityValue } = useListValuesContext()
+  // list values are saved on the list items; only edits of the entities need the version warning
+  const writesEntityAttrib = useCallback(
+    (attrib: string, meta?: Record<string, any>) =>
+      meta?.listValueTarget === 'entity' || readsEntityValue(attrib),
+    [readsEntityValue],
+  )
   const { compareView } = props
   const { compareColumns, compareColumnIds } = useCompareColumns({
     attribFields,
@@ -329,7 +335,7 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
               >
                 <SelectionCellsProvider>
                   <SelectedRowsProvider>
-                    <CellEditingProvider>
+                    <CellEditingProvider writesEntityAttrib={writesEntityAttrib}>
                       <ProjectLists
                         extraColumns={extraColumns}
                         columnsConfig={columnsConfig}
