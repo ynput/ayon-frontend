@@ -6,7 +6,6 @@ import {
   linksToTableData,
 } from '@shared/containers'
 import { useMemo } from 'react'
-import { parseJSONField } from '@shared/api'
 import type { EntityListItemWithLinks } from './useGetListItemsData'
 import { useProjectContext } from '@shared/context'
 import {
@@ -237,8 +236,9 @@ const extractFolder = (item: EntityListItemWithLinks, entityType: string): strin
 // the folder's attributes (inherited ones included), for the folder attribute columns
 const extractFolderAttrib = (item: EntityListItemWithLinks, entityType: string) => {
   const folder = entityType === 'version' ? item.product?.folder : item.folder
-  if (!folder || typeof folder !== 'object' || !('allAttrib' in folder)) return undefined
-  return typeof folder.allAttrib === 'string' ? parseJSONField(folder.allAttrib) : undefined
+  if (!folder || typeof folder !== 'object' || !('attrib' in folder)) return undefined
+  const { attrib } = folder
+  return attrib && typeof attrib === 'object' ? (attrib as Record<string, unknown>) : undefined
 }
 
 const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
