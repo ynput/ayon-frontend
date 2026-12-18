@@ -439,6 +439,8 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
             icon: 'visibility_off',
             selected: hideEmptyRows,
             active: hideEmptyRows,
+            isPinned: hideEmptyRows,
+            buttonProps: { tooltip: 'Show empty rows' },
             onClick: () => setHideEmptyRows(!hideEmptyRows),
           },
         ]
