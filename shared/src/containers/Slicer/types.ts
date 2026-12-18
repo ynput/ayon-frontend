@@ -25,6 +25,8 @@ export interface SlicerViewSettings {
   collapsedSliceTypes?: SliceType[]
   // keyed by slice type, so each dimension keeps its own sort
   sliceSorts?: Record<SliceType, SliceSort>
+  // hides value rows whose count badge is 0, in every panel
+  hideEmptySliceRows?: boolean
 }
 
 export interface SliceSort {

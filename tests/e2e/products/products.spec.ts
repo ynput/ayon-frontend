@@ -443,7 +443,7 @@ test.describe('versions', () => {
       .toEqual(['animMain - v001', 'renderMain - v001'])
   })
 
-  test('edit a version description from the table while its comment stays read-only', async ({
+  test('edit a version description from the table', async ({
     page,
     api,
     projectName,
@@ -467,10 +467,6 @@ test.describe('versions', () => {
     await expect(comment).toContainText('Published from Nuke')
     // text cells edit in a markdown editor that opens in a popover outside the cell
     const editor = page.locator('.md-content[contenteditable="true"]')
-
-    await comment.dblclick()
-    await expect(editor).toHaveCount(0)
-    await expect(comment.locator('input')).toHaveCount(0)
 
     const description = products.cell('renderMain - v001', 'attrib_description')
     await description.dblclick()

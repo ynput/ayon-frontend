@@ -7,7 +7,6 @@ import useUpdateTableData, {
   EntityUpdate,
   InheritFromParent,
   InheritFromParentEntity,
-  UpdateTableEntities,
 } from '../../hooks/useUpdateTableData'
 import { useProjectTableContext } from '../project-table/ProjectTableContextInstance'
 import { useProjectContext } from '@shared/context'
@@ -15,9 +14,21 @@ import { useOptionalProjectFoldersContext } from '@shared/context/project-folder
 import { useUpdateSubtasksMutation } from '@shared/api'
 import validateUpdateEntities from '../../utils/validateUpdateEntities'
 import { toast } from 'react-toastify'
-import { CellEditingContext } from './CellEditingContext'
+import { CellEditingContext, CellEditingContextType } from './CellEditingContext'
+import { confirmProtectedAttribEdits } from '@shared/util'
 
-export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+type CellEditingProviderProps = {
+  children: ReactNode
+  // false when the edit is saved somewhere else (a list item), not on the entity's attribute
+  writesEntityAttrib?: (attrib: string, meta?: Record<string, any>) => boolean
+}
+
+const alwaysWritesEntity = () => true
+
+export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
+  children,
+  writesEntityAttrib = alwaysWritesEntity,
+}) => {
   const [editingCellId, setEditingCellIdRaw] = useState<CellId | null>(null)
 
   // Ref-based draft storage to persist editing content across unmount/remount cycles
@@ -69,13 +80,41 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
     [isRowReadOnly],
   )
 
-  const handleUpdateEntities: UpdateTableEntities = useCallback(
-    async (entities = [], pushToHistory = true) => {
+  // a version's built-in attributes: admins get one warning per edit batch
+  const confirmEdits = useCallback(
+    async (updates: EntityUpdate[], inherits: InheritFromParentEntity[] = []) =>
+      confirmProtectedAttribEdits(
+        [
+          ...updates
+            .filter((update) => update.isAttrib && writesEntityAttrib(update.field, update.meta))
+            .map((update) => ({
+              entityType: update.type,
+              entityId: update.id,
+              attrib: update.field,
+            })),
+          ...inherits.flatMap((entity) =>
+            entity.attribs
+              .filter((attrib) => writesEntityAttrib(attrib, entity.meta))
+              .map((attrib) => ({
+                entityType: entity.entityType,
+                entityId: entity.entityId,
+                attrib,
+              })),
+          ),
+        ],
+        attribFields,
+      ),
+    [writesEntityAttrib, attribFields],
+  )
+
+  const updateEditableEntities = useCallback(
+    async (entities: EntityUpdate[], pushToHistory: boolean, confirm: boolean) => {
       const editable = withoutReadOnlyRows(entities)
       if (!editable.length) return
       try {
         // validate the entities before updating
         validateUpdateEntities(editable, attribFields)
+        if (confirm && !(await confirmEdits(editable))) return
 
         // if validation passes, update the entities
         return await updateOverviewEntities(editable, pushToHistory)
@@ -86,16 +125,30 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
         return Promise.reject(error)
       }
     },
-    [updateOverviewEntities, attribFields, withoutReadOnlyRows],
+    [updateOverviewEntities, attribFields, withoutReadOnlyRows, confirmEdits],
+  )
+
+  const inheritEditableEntities = useCallback(
+    async (entities: InheritFromParentEntity[], pushToHistory: boolean, confirm: boolean) => {
+      const editable = withoutReadOnlyRows(entities)
+      if (!editable.length) return
+      if (confirm && !(await confirmEdits([], editable))) return
+      return inheritFromParent(editable, pushToHistory)
+    },
+    [inheritFromParent, withoutReadOnlyRows, confirmEdits],
+  )
+
+  // undo and redo (no history push) replay an edit that was already confirmed
+  const handleUpdateEntities: CellEditingContextType['updateEntities'] = useCallback(
+    (entities = [], pushToHistory = true, confirmed = false) =>
+      updateEditableEntities(entities, pushToHistory, pushToHistory && !confirmed),
+    [updateEditableEntities],
   )
 
   const handleInheritFromParent: InheritFromParent = useCallback(
-    async (entities = [], pushToHistory = true) => {
-      const editable = withoutReadOnlyRows(entities)
-      if (!editable.length) return
-      return inheritFromParent(editable, pushToHistory)
-    },
-    [inheritFromParent, withoutReadOnlyRows],
+    (entities = [], pushToHistory = true) =>
+      inheritEditableEntities(entities, pushToHistory, pushToHistory),
+    [inheritEditableEntities],
   )
 
   // Handle undo
@@ -251,8 +304,9 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
             console.warn(`Attribute field not found: ${fieldName}`)
             continue
           }
-          // check if the attribute is inheritable
-          if (attribField.data.inherit) {
+          // inheritable attributes go back to the parent value; only folders and tasks have one
+          const canInherit = entity.entityType === 'folder' || entity.entityType === 'task'
+          if (attribField.data.inherit && canInherit) {
             // inherit from parent entity
             // check if this entity has already been added to the inheriting list
             const existingInherit = entityInheriting.find((e) => e.entityId === entity.entityId)
@@ -305,10 +359,13 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
         entityUpdates.push(update)
       }
 
+      // one warning for the whole clear
+      if (!(await confirmEdits(entityUpdates, entityInheriting))) return
+
       // if we have updates, call the updateEntities function
       if (entityUpdates.length > 0) {
         try {
-          await handleUpdateEntities(entityUpdates, true)
+          await updateEditableEntities(entityUpdates, true, false)
         } catch (error) {
           toast.error('Failed to clear selected cells')
         }
@@ -317,7 +374,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
       // if we have inheritable attributes, call inheritFromParent
       if (entityInheriting.length > 0) {
         try {
-          await handleInheritFromParent(entityInheriting, true)
+          await inheritEditableEntities(entityInheriting, true, false)
         } catch (error) {
           toast.error('Failed to inherit parent values for cleared cells')
         }
@@ -364,8 +421,9 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
     },
     [
       attribFields,
-      handleUpdateEntities,
-      handleInheritFromParent,
+      confirmEdits,
+      updateEditableEntities,
+      inheritEditableEntities,
       isRowReadOnly,
       projectName,
       updateSubtasks,
@@ -382,6 +440,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
       setEditingCellId,
       isEditing,
       updateEntities: handleUpdateEntities,
+      confirmEdits,
       inheritFromParent: handleInheritFromParent,
       undo: handleUndo,
       redo: handleRedo,
@@ -393,6 +452,7 @@ export const CellEditingProvider: React.FC<{ children: ReactNode }> = ({ childre
       editingCellId,
       isEditing,
       handleUpdateEntities,
+      confirmEdits,
       handleInheritFromParent,
       handleUndo,
       handleRedo,

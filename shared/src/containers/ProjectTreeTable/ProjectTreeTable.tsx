@@ -59,6 +59,7 @@ import {
   useProjectContext,
   usePowerpack,
   setDetailsPanelTabForScope,
+  useGlobalContext,
 } from '@shared/context'
 import {
   ROW_SELECTION_COLUMN_ID,
@@ -449,6 +450,7 @@ export const ProjectTreeTable = ({
     [readOnlyAttribs, parentColumns, readOnlyColumns],
   )
 
+  const isAdmin = !!useGlobalContext().user?.data?.isAdmin
   // attributes that can't be edited on this row's entity, whatever the column
   const isAttribLocked: IsAttribLocked = useCallback(
     (entityType, attribName) =>
@@ -456,8 +458,9 @@ export const ProjectTreeTable = ({
       isEntityAttribLocked(
         entityType,
         attribFields.find((attrib) => attrib.name === attribName),
+        isAdmin,
       ),
-    [ignoreEntityAttribLocks, attribFields],
+    [ignoreEntityAttribLocks, attribFields, isAdmin],
   )
 
   const { selectedCells } = useSelectionCellsContext()
