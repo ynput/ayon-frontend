@@ -1,7 +1,9 @@
+import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { addToList } from '../pages/ListsPage'
 import { ProductsPage } from '../pages/ProductsPage'
+import { AyonApi } from '../support/api'
 import { menuItem } from '@ynput/ayon-e2e'
 
 test.describe('products', () => {
@@ -43,62 +45,6 @@ test.describe('products', () => {
     await renderRow.getByText('renderMain').dblclick()
 
     await new DetailsPanel(page).expectOpenFor('renderMain')
-  })
-
-  test('edit a folder attribute of several selected products in different folders at once', async ({
-    page,
-    api,
-    projectName,
-  }) => {
-    const shots: { id: string; row: string }[] = []
-    for (const [name, frameStart] of [
-      ['sh010', 1001],
-      ['sh020', 1002],
-      ['sh030', 1003],
-    ] as const) {
-      const folder = await api.createFolder(projectName, {
-        name,
-        folderType: 'Shot',
-        attrib: { frameStart },
-      })
-      const product = await api.createProduct(projectName, {
-        folderId: folder.id,
-        name: `render_${name}`,
-        productType: 'render',
-      })
-      await api.createVersion(projectName, { productId: product.id, version: 1 })
-      shots.push({ id: folder.id, row: `render_${name} - v001` })
-    }
-    const column = 'folder_attrib_frameStart'
-    await api.setWorkingViewColumns('versions', projectName, ['name', column])
-
-    const products = new ProductsPage(page)
-    await products.goto(projectName)
-    await expect(products.columnHeader(column)).toContainText('Folder Start frame')
-    for (const [i, { row }] of shots.entries())
-      await expect(products.cell(row, column)).toContainText(String(1001 + i))
-
-    const [first, , last] = shots
-    // click the left edge of the cells, as a user selecting cells rather than opening an editor
-    await products.cell(first.row, column).click({ position: { x: 4, y: 4 } })
-    await products.cell(last.row, column).click({ position: { x: 4, y: 4 }, modifiers: ['Shift'] })
-    await expect(products.table.locator(`td.${column}.selected`)).toHaveCount(3)
-
-    // Enter edits the first selected cell
-    await page.keyboard.press('Enter')
-    const input = products.cell(first.row, column).locator('input')
-    await expect(input).toBeFocused()
-    await input.fill('1100')
-    await input.press('Enter')
-
-    for (const { row } of shots) await expect(products.cell(row, column)).toContainText('1100')
-    await expect
-      .poll(async () =>
-        Promise.all(
-          shots.map(async ({ id }) => (await api.getFolder(projectName, id)).attrib.frameStart),
-        ),
-      )
-      .toEqual([1100, 1100, 1100])
   })
 
   test('right-clicking another card in the grid keeps the selection', async ({
@@ -146,6 +92,231 @@ test.describe('products', () => {
     await expect(panel.header).toContainText('v002')
     await expect(card(v2.id)).toHaveClass(/active/)
     await expect(card(v1.id)).not.toHaveClass(/active/)
+  })
+})
+
+test.describe('products folder columns', () => {
+  const FRAME_START = 'folder_attrib_frameStart'
+  const STATUS = 'folder_status'
+  const TAGS = 'folder_tags'
+
+  // sq010 (frameStart 990) > sh010, sh020, sh030 with one product each, and a second product in sh010
+  const seedShots = async (api: AyonApi, projectName: string) => {
+    await api.patch(`/api/projects/${projectName}`, {
+      tags: [
+        { name: 'hero', color: '#ff2450' },
+        { name: 'rush', color: '#5be1c6' },
+        { name: 'keep', color: '#888888' },
+      ],
+    })
+    const sq010 = await api.createFolder(projectName, {
+      name: 'sq010',
+      folderType: 'Sequence',
+      attrib: { frameStart: 990 },
+    })
+    const shots: { id: string; row: string; versionId: string }[] = []
+    for (const [name, frameStart, status, tags] of [
+      ['sh010', 1001, 'Not ready', ['hero', 'keep']],
+      ['sh020', 1002, 'Not ready', ['keep']],
+      ['sh030', 1003, 'In progress', ['keep']],
+    ] as const) {
+      const folder = await api.createFolder(projectName, {
+        name,
+        folderType: 'Shot',
+        parentId: sq010.id,
+        attrib: { frameStart },
+        status,
+        tags,
+      })
+      const product = await api.createProduct(projectName, {
+        folderId: folder.id,
+        name: `render_${name}`,
+        productType: 'render',
+      })
+      const version = await api.createVersion(projectName, { productId: product.id, version: 1 })
+      shots.push({ id: folder.id, row: `render_${name} - v001`, versionId: version.id })
+    }
+    const comp = await api.createProduct(projectName, {
+      folderId: shots[0].id,
+      name: 'comp_sh010',
+      productType: 'render',
+    })
+    await api.createVersion(projectName, { productId: comp.id, version: 1 })
+    await api.setWorkingViewColumns('versions', projectName, ['name', FRAME_START, STATUS, TAGS])
+    return { shots, compRow: 'comp_sh010 - v001' }
+  }
+
+  const openProducts = async (page: Page, projectName: string) => {
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await expect(products.columnHeader(FRAME_START)).toContainText('Folder Start frame')
+    await expect(products.columnHeader(STATUS)).toContainText('Folder status')
+    await expect(products.columnHeader(TAGS)).toContainText('Folder tags')
+    return products
+  }
+
+  // click the left edge of the cells, as a user selecting cells rather than opening an editor
+  const selectCells = async (products: ProductsPage, columnId: string, rows: string[]) => {
+    for (const [i, row] of rows.entries()) {
+      await products
+        .cell(row, columnId)
+        .click({ position: { x: 4, y: 4 }, modifiers: i ? ['ControlOrMeta'] : [] })
+    }
+    await expect(products.table.locator(`td.${columnId}.selected`)).toHaveCount(rows.length)
+  }
+
+  const copyCell = async (products: ProductsPage, row: string, columnId: string, text: string) => {
+    const page = products.page
+    await products.cell(row, columnId).click({ position: { x: 4, y: 4 } })
+    await page.keyboard.press('ControlOrMeta+c')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(`${text}\n`)
+  }
+
+  const serverFolders = (api: AyonApi, projectName: string, shots: { id: string }[]) => () =>
+    Promise.all(
+      shots.map(async ({ id }) => {
+        const folder = await api.getFolder(projectName, id)
+        return {
+          frameStart: folder.attrib.frameStart,
+          own: folder.ownAttrib.includes('frameStart'),
+          status: folder.status,
+          tags: [...folder.tags].sort(),
+        }
+      }),
+    )
+
+  const versionStatuses = (api: AyonApi, projectName: string, shots: { versionId: string }[]) =>
+    Promise.all(
+      shots.map(async ({ versionId }) => (await api.getVersion(projectName, versionId)).status),
+    )
+
+  test('edit folder columns of several selected products in different folders at once', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { shots, compRow } = await seedShots(api, projectName)
+    const statusesBefore = await versionStatuses(api, projectName, shots)
+    const products = await openProducts(page, projectName)
+    for (const [i, { row }] of shots.entries())
+      await expect(products.cell(row, FRAME_START)).toContainText(String(1001 + i))
+    const rows = [...shots.map((s) => s.row), compRow]
+
+    await selectCells(products, FRAME_START, rows)
+    await page.keyboard.press('Enter')
+    const input = products.table.locator(`td.${FRAME_START} input`)
+    await expect(input).toBeFocused()
+    await input.fill('1100')
+    await input.press('Enter')
+    for (const row of rows) await expect(products.cell(row, FRAME_START)).toContainText('1100')
+
+    await selectCells(products, STATUS, rows)
+    await page.keyboard.press('Enter')
+    await page.locator('.options [data-value="Ready to start"]').first().click()
+    for (const row of rows) await expect(products.cell(row, STATUS)).toContainText('Ready to start')
+
+    // add rush to every folder and remove keep from every folder; sh010 keeps hero
+    await selectCells(products, TAGS, rows)
+    await page.keyboard.press('Enter')
+    await page.locator('.options [data-value="rush"]').first().click()
+    await page.locator('.options [data-value="keep"]').first().click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.options')).toBeHidden()
+    for (const row of rows) {
+      await expect(products.cell(row, TAGS)).toContainText('rush')
+      await expect(products.cell(row, TAGS)).not.toContainText('keep')
+    }
+    for (const row of [shots[0].row, compRow])
+      await expect(products.cell(row, TAGS)).toContainText('hero')
+
+    await expect.poll(serverFolders(api, projectName, shots)).toEqual([
+      { frameStart: 1100, own: true, status: 'Ready to start', tags: ['hero', 'rush'] },
+      { frameStart: 1100, own: true, status: 'Ready to start', tags: ['rush'] },
+      { frameStart: 1100, own: true, status: 'Ready to start', tags: ['rush'] },
+    ])
+    expect(await versionStatuses(api, projectName, shots)).toEqual(statusesBefore)
+  })
+
+  test('clear folder columns of several selected products in different folders at once', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { shots, compRow } = await seedShots(api, projectName)
+    const products = await openProducts(page, projectName)
+    await expect(products.cell(shots[2].row, FRAME_START)).toContainText('1003')
+    const [sh010, sh020, sh030] = shots.map((s) => s.row)
+
+    // Delete leaves a status as it is, like on the product's own status column
+    await selectCells(products, STATUS, [sh010, sh020])
+    await page.keyboard.press('Delete')
+    await selectCells(products, FRAME_START, [sh010, sh020])
+    await page.keyboard.press('Delete')
+    await selectCells(products, TAGS, [sh020, sh030])
+    await page.keyboard.press('Delete')
+
+    // cleared start frames go back to the value of sq010
+    const expectCells = async () => {
+      for (const [row, frameStart] of [
+        [sh010, '990'],
+        [compRow, '990'],
+        [sh020, '990'],
+        [sh030, '1003'],
+      ])
+        await expect(products.cell(row, FRAME_START)).toHaveText(frameStart)
+      for (const row of [sh010, compRow, sh020])
+        await expect(products.cell(row, STATUS)).toContainText('Not ready')
+      for (const row of [sh010, compRow]) {
+        await expect(products.cell(row, TAGS)).toContainText('hero')
+        await expect(products.cell(row, TAGS)).toContainText('keep')
+      }
+      for (const row of [sh020, sh030])
+        await expect(products.cell(row, TAGS)).not.toContainText(/hero|keep|rush/)
+    }
+    await expectCells()
+    await expect.poll(serverFolders(api, projectName, shots)).toEqual([
+      { frameStart: 990, own: false, status: 'Not ready', tags: ['hero', 'keep'] },
+      { frameStart: 990, own: false, status: 'Not ready', tags: [] },
+      { frameStart: 1003, own: true, status: 'In progress', tags: [] },
+    ])
+    await page.reload()
+    await expectCells()
+  })
+
+  test('paste into folder columns of several selected products in different folders', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
+    // copy and paste use navigator.clipboard; headless Chromium keeps its own clipboard per browser
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    const { shots, compRow } = await seedShots(api, projectName)
+    const statusesBefore = await versionStatuses(api, projectName, shots)
+    const products = await openProducts(page, projectName)
+    await expect(products.cell(shots[2].row, FRAME_START)).toContainText('1003')
+    const [sh010, sh020, sh030] = shots.map((s) => s.row)
+
+    await copyCell(products, sh010, FRAME_START, '1001')
+    await selectCells(products, FRAME_START, [sh020, sh030])
+    await page.keyboard.press('ControlOrMeta+v')
+    for (const row of [sh010, sh020, sh030])
+      await expect(products.cell(row, FRAME_START)).toHaveText('1001')
+
+    // In progress is a folder and task status, not a version status
+    await copyCell(products, sh030, STATUS, 'In progress')
+    await selectCells(products, STATUS, [sh010, compRow, sh020])
+    await page.keyboard.press('ControlOrMeta+v')
+    for (const row of [sh010, compRow, sh020])
+      await expect(products.cell(row, STATUS)).toContainText('In progress')
+
+    // the start frame is stored as an integer, not as the pasted text
+    await expect.poll(serverFolders(api, projectName, shots)).toEqual([
+      { frameStart: 1001, own: true, status: 'In progress', tags: ['hero', 'keep'] },
+      { frameStart: 1001, own: true, status: 'In progress', tags: ['keep'] },
+      { frameStart: 1001, own: true, status: 'In progress', tags: ['keep'] },
+    ])
+    expect(await versionStatuses(api, projectName, shots)).toEqual(statusesBefore)
   })
 })
 
