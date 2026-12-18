@@ -112,7 +112,7 @@
     "remove-markdown": "0.6.3",
     "sass": "1.99.0",
     "searchhash": "1.2.13",
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "styled-components": "6.4.0",
     "use-query-params": "2.2.2",
     "uuid": "14.0.1"
