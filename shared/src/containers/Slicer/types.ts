@@ -3,6 +3,7 @@ import type { SimpleTableRow } from '@shared/containers/SimpleTable/SimpleTable.
 import { RowSelectionState } from '@tanstack/react-table'
 import { ExpandedState } from '@tanstack/react-table'
 import { Filter, FilterValue } from '@ynput/ayon-react-components'
+import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 export type SliceType =
   | 'hierarchy'
   | 'assignees'
@@ -25,6 +26,8 @@ export interface SlicerViewSettings {
   collapsedSliceTypes?: SliceType[]
   // keyed by slice type, so each dimension keeps its own sort
   sliceSorts?: Record<SliceType, SliceSort>
+  // the folder tree's filter (e.g. the shots with a cut order)
+  hierarchyFilter?: QueryFilter
   // hides value rows whose count badge is 0, in every panel
   hideEmptySliceRows?: boolean
 }
