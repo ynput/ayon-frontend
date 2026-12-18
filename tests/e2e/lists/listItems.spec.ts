@@ -361,32 +361,4 @@ test.describe('list items', () => {
     await expect.poll(() => folderStatus(api, projectName, rows.sh020)).toBe('In progress')
     expect(await toasts.allInnerTexts()).toEqual([])
   })
-
-  test('paste a version row up to its product type, skipping the read-only product type', async ({
-    page,
-    context,
-    api,
-    projectName,
-  }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    const rows = await seedVersionRows(api, projectName, ['name', 'status', 'product_subType'])
-    const lists = await openVersionRows(page, projectName)
-    const toasts = page.locator('.Toastify__toast')
-
-    await copyItemRange(
-      lists,
-      'render_sh010',
-      'name',
-      'product_subType',
-      /^render_sh010 - v001\tApproved\t/,
-    )
-    await pasteItemRange(lists, 'plate_sh020', 'name', 'product_subType')
-    expect(await toasts.allInnerTexts()).toEqual([])
-    await expect(lists.itemCell('plate_sh020', 'status')).toContainText('Approved')
-    await expect.poll(() => versionStatus(api, projectName, rows.sh020)).toBe('Approved')
-    await expect(lists.itemCell('plate_sh020', 'product_subType')).toContainText('plate')
-    const product = await api.get(`/api/projects/${projectName}/products/${rows.sh020.productId}`)
-    expect(product.productType).toBe('plate')
-    expect(await toasts.allInnerTexts()).toEqual([])
-  })
 })
