@@ -100,9 +100,12 @@ test.describe('products folder columns', () => {
   const STATUS = 'folder_status'
   const TAGS = 'folder_tags'
 
-  // sq010 (frameStart 990) > sh010, sh020, sh030 with one product each, and a second product in sh010
+  // sq010 (frameStart 990) > sh010, sh020, sh030 with one product each, a second product in sh010
+  // and one in sq010 itself
   const seedShots = async (api: AyonApi, projectName: string) => {
     await api.patch(`/api/projects/${projectName}`, {
+      // a project start frame none of the folders use, so an inherited value shows where it comes from
+      attrib: { frameStart: 1 },
       tags: [
         { name: 'hero', color: '#ff2450' },
         { name: 'rush', color: '#5be1c6' },
@@ -142,8 +145,14 @@ test.describe('products folder columns', () => {
       productType: 'render',
     })
     await api.createVersion(projectName, { productId: comp.id, version: 1 })
+    const plate = await api.createProduct(projectName, {
+      folderId: sq010.id,
+      name: 'plate_sq010',
+      productType: 'plate',
+    })
+    await api.createVersion(projectName, { productId: plate.id, version: 1 })
     await api.setWorkingViewColumns('versions', projectName, ['name', FRAME_START, STATUS, TAGS])
-    return { shots, compRow: 'comp_sh010 - v001' }
+    return { shots, compRow: 'comp_sh010 - v001', plateRow: 'plate_sq010 - v001' }
   }
 
   const openProducts = async (page: Page, projectName: string) => {
@@ -242,9 +251,10 @@ test.describe('products folder columns', () => {
     api,
     projectName,
   }) => {
-    const { shots, compRow } = await seedShots(api, projectName)
+    const { shots, compRow, plateRow } = await seedShots(api, projectName)
     const products = await openProducts(page, projectName)
     await expect(products.cell(shots[2].row, FRAME_START)).toContainText('1003')
+    await expect(products.cell(plateRow, FRAME_START)).toHaveText('990')
     const [sh010, sh020, sh030] = shots.map((s) => s.row)
 
     // Delete leaves a status as it is, like on the product's own status column
@@ -255,9 +265,10 @@ test.describe('products folder columns', () => {
     await selectCells(products, TAGS, [sh020, sh030])
     await page.keyboard.press('Delete')
 
-    // cleared start frames go back to the value of sq010
+    // cleared start frames show the value of sq010 straight away, also with a product of sq010 listed
     const expectCells = async () => {
       for (const [row, frameStart] of [
+        [plateRow, '990'],
         [sh010, '990'],
         [compRow, '990'],
         [sh020, '990'],
