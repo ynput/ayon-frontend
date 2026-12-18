@@ -28,8 +28,8 @@ import styled from 'styled-components'
 import { SyncButton } from '@shared/components/SyncButton/SyncButton'
 import { useGlobalContext, useProjectFoldersContext, usePowerpack } from '@shared/context'
 import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
-import { buildSortMenuItem } from '@shared/components/Menu'
-import { getSliceSortOptions } from '../util/sliceSort'
+import { useSortMenuItem } from '@shared/components/Menu'
+import { getSliceSortOptions, getSliceSortSections } from '../util/sliceSort'
 import { filterHierarchyRows, hasFolderFilter } from '../util/hierarchyFilter'
 import SlicerHierarchyFilter from './SlicerHierarchyFilter'
 import type { SearchFilterRef } from '@ynput/ayon-react-components'
@@ -406,6 +406,14 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     addSlicePanel(unusedSliceTypes[0])
   }
 
+  const sortMenuItem = useSortMenuItem({
+    id: 'sort',
+    options: getSliceSortOptions(sliceType),
+    sections: getSliceSortSections(sliceType, folderAttributes),
+    sort: getSliceSort(sliceType),
+    onChange: (sort) => setSliceSort(sliceType, sort),
+  })
+
   // one menu per panel, and the slice type can hold a dot (attrib.x)
   const menuId = `slicer-menu-${page}-${panel.id}`.replace(/[^\w-]/g, '-')
 
@@ -462,12 +470,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           },
         ]
       : []),
-    buildSortMenuItem({
-      id: 'sort',
-      options: getSliceSortOptions(sliceType, folderAttributes),
-      sort: getSliceSort(sliceType),
-      onChange: (sort) => setSliceSort(sliceType, sort),
-    }),
+    sortMenuItem,
     ...buildAddonItems('dropdown', dropdownSelection),
   ]
 

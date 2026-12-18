@@ -1,4 +1,4 @@
-import type { SortMenuOption } from '@shared/components/Menu/sortMenuItem'
+import type { SortMenuOption, SortMenuSection } from '@shared/components/Menu/sortMenuItem'
 import type { SimpleTableRow } from '@shared/containers/SimpleTable/SimpleTable.types'
 import type { AttributeModel } from '@shared/api'
 import { DEFAULT_LISTS_SORT, LISTS_SORT_OPTIONS, sortLists } from '@shared/util/sortLists'
@@ -14,7 +14,7 @@ const orderOption = (label: string): SortMenuOption => ({
   desc: false,
 })
 
-const NAME_ONLY = ['assignees', 'author']
+const NAME_ONLY = ['hierarchy', 'assignees', 'author']
 const ANATOMY = ['status', 'type', 'taskType', 'folderType']
 
 // the hierarchy can also order sibling folders by a folder attribute (attrib.<name>), e.g. a cut order
@@ -24,27 +24,28 @@ const isHierarchyAttribSort = (sliceType: SliceType, by: unknown): by is string 
   sliceType === 'hierarchy' && typeof by === 'string' && by.startsWith(ATTRIB_SORT_PREFIX)
 
 // the first option is the default, except for lists which keep their newest first default
-export const getSliceSortOptions = (
-  sliceType: SliceType,
-  folderAttributes: AttributeModel[] = [],
-): SortMenuOption[] => {
-  if (sliceType === 'hierarchy') {
-    return [
-      NAME_OPTION,
-      ...folderAttributes
-        .filter((attribute) => SORTABLE_ATTRIBUTE_TYPES.includes(attribute.data.type ?? ''))
-        .map((attribute) => ({
-          id: ATTRIB_SORT_PREFIX + attribute.name,
-          label: attribute.data.title || attribute.name,
-          desc: false,
-        })),
-    ]
-  }
+export const getSliceSortOptions = (sliceType: SliceType): SortMenuOption[] => {
   if (NAME_ONLY.includes(sliceType)) return [NAME_OPTION]
   if (sliceType === 'entityList') return LISTS_SORT_OPTIONS
   if (sliceType.startsWith('attrib.')) return [orderOption('Attribute order'), NAME_OPTION]
   if (ANATOMY.includes(sliceType)) return [orderOption('Anatomy order'), NAME_OPTION]
   return [orderOption('Default order'), NAME_OPTION]
+}
+
+// the hierarchy's folder attributes, in a submenu after its fields like in the Add column menu
+export const getSliceSortSections = (
+  sliceType: SliceType,
+  folderAttributes: AttributeModel[] = [],
+): SortMenuSection[] => {
+  if (sliceType !== 'hierarchy') return []
+  const options = folderAttributes
+    .filter((attribute) => SORTABLE_ATTRIBUTE_TYPES.includes(attribute.data.type ?? ''))
+    .map((attribute) => ({
+      id: ATTRIB_SORT_PREFIX + attribute.name,
+      label: attribute.data.title || attribute.name,
+      desc: false,
+    }))
+  return [{ id: 'folder-attributes', label: 'Folder attributes', icon: 'text_fields', options }]
 }
 
 export const getDefaultSliceSort = (sliceType: SliceType): SliceSort => {
