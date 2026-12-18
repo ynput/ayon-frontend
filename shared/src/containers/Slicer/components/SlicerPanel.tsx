@@ -453,7 +453,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           {
             id: 'hierarchy-filter',
             label: 'Filter folders',
-            icon: 'filter_list',
+            icon: 'filter_alt',
             // while it filters, it is a highlighted header button
             isPinned: !!folderFilter,
             active: showFilter,
