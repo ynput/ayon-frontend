@@ -1,76 +1,112 @@
 import { menuItem } from '@ynput/ayon-e2e'
-import { DetailsPanel } from '../pages/DetailsPanel'
 import { expect, test } from '../fixtures'
+import { DetailsPanel } from '../pages/DetailsPanel'
 import { ListsPage } from '../pages/ListsPage'
 import { ProductsPage } from '../pages/ProductsPage'
-import { HierarchySlicer } from '../pages/HierarchySlicer'
-import { seedShots, shotRows } from '../support/folderAttributes'
+import { seedReviewVersions } from '../review/seed'
+import type { AyonApi } from '../support/api'
+import type { Page } from '@playwright/test'
 
-for (const [destination, sliceType] of [
-  ['products', 'entityList'],
-  ['overview', 'hierarchy'],
-]) {
-  test(`open a review shot in ${destination} with the ${sliceType} slicer`, async ({
+async function openDailies(
+  page: Page,
+  api: AyonApi,
+  projectName: string,
+  view: 'reviews' | 'lists',
+) {
+  const { shot, versions } = await seedReviewVersions(api, projectName, [[]])
+  // A second shot makes selecting the entire project distinguishable from selecting sh010.
+  const other = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+  const product = await api.createProduct(projectName, { folderId: other.id, name: 'otherRender' })
+  await api.createVersion(projectName, { productId: product.id })
+  const review = view === 'reviews'
+  const id = await api.createEntityList(projectName, {
+    label: 'Dailies',
+    entityType: review ? 'version' : 'folder',
+    ...(review ? { entityListType: 'review-session' as const } : {}),
+  })
+  const item = review
+    ? versions[0]
+    : await api.createFolder(projectName, {
+        name: 'child',
+        folderType: 'Folder',
+        parentId: shot.id,
+      })
+  await api.addEntityListItem(projectName, id, item.id)
+  await api.setWorkingViewSettings(view, projectName, {
+    displayStyle: 'table',
+    columns: ['name', 'folder_entity'].map((name) => ({ name, visible: true })),
+  })
+  const lists = new ListsPage(page)
+  await lists.goto(projectName, view)
+  await lists.openList('Dailies')
+  return lists
+}
+
+async function expectOnlyShot(page: Page) {
+  await expect(page.locator('tr[id^="slicer-hierarchy-"]:has(.selected) .value')).toHaveText([
+    /sh010/,
+  ])
+}
+
+test('Open in products switches from the Lists slicer to the selected shot', async ({
+  page,
+  api,
+  projectName,
+}) => {
+  await api.setWorkingViewSettings('versions', projectName, {
+    sliceType: 'entityList',
+    sliceTypes: ['entityList'],
+  })
+  const lists = await openDailies(page, api, projectName, 'reviews')
+  await lists.itemNameCell('renderMain').click({ button: 'right' })
+  await menuItem(page, 'Open in products').click()
+  await expectOnlyShot(page)
+  await expect(new ProductsPage(page).nameCells()).toHaveText([/renderMain/])
+})
+
+test('Open in overview selects only the version’s shot', async ({ page, api, projectName }) => {
+  const lists = await openDailies(page, api, projectName, 'reviews')
+  await lists.itemNameCell('renderMain').click({ button: 'right' })
+  await menuItem(page, 'Open in overview').click()
+  await expect(page).toHaveURL(/\/overview[?]/)
+  await expectOnlyShot(page)
+})
+
+test('double-clicking a version opens details and middle-clicking Products leaves Review open', async ({
+  page,
+  api,
+  projectName,
+  context,
+}) => {
+  const lists = await openDailies(page, api, projectName, 'reviews')
+  const version = lists.itemNameCell('renderMain')
+  await version.dblclick()
+  const panel = new DetailsPanel(page)
+  await panel.expectOpenFor('renderMain')
+  await version.click({ button: 'right' })
+  const opened = context.waitForEvent('page')
+  await menuItem(page, 'Open in products').click({ button: 'middle' })
+  const products = await opened
+  await expect(new ProductsPage(products).nameCells()).toHaveText([/renderMain/])
+  await products.close()
+  await expect(version).toBeVisible()
+  await panel.expectOpenFor('renderMain')
+})
+
+for (const view of ['reviews', 'lists'] as const) {
+  test(`the displayed folder opens details on click and Products on double-click in ${view}`, async ({
     page,
     api,
     projectName,
   }) => {
-    const shots = await seedShots(api, projectName)
-    const id = await api.createEntityList(projectName, {
-      label: 'Dailies',
-      entityType: 'version',
-      entityListType: 'review-session',
-    })
-    await api.addEntityListItem(projectName, id, shots.b.versionId)
-    await api.setWorkingViewSettings('reviews', projectName, { displayStyle: 'table' })
-    await api.setWorkingViewSettings(
-      destination === 'products' ? 'versions' : 'overview',
-      projectName,
-      { sliceType, sliceTypes: [sliceType] },
-    )
-    const lists = new ListsPage(page)
-    await lists.goto(projectName, 'reviews')
-    await lists.openList('Dailies')
-    await lists.itemNameCells().first().click({ button: 'right' })
-    await menuItem(page, 'Open in ' + destination).click()
-    await expect(page).toHaveURL(new RegExp('/' + destination + '[?]'))
-    await expect(new HierarchySlicer(page).row('sh_b').locator('.selected').first()).toBeVisible()
-    if (destination === 'products')
-      await expect(new ProductsPage(page).nameCells()).toHaveText(shotRows('b'))
-  })
-}
-
-for (const review of [true, false]) {
-  test(`the displayed folder opens details on click and Products on double-click in ${
-    review ? 'Review' : 'folder lists'
-  }`, async ({ page, api, projectName }) => {
-    const view = review ? 'reviews' : 'lists'
-    const shots = await seedShots(api, projectName)
-    const child = review
-      ? undefined
-      : await api.createFolder(projectName, {
-          name: 'child',
-          folderType: 'Folder',
-          parentId: shots.b.folderId,
-        })
-    const id = await api.createEntityList(projectName, {
-      label: 'Dailies',
-      entityType: review ? 'version' : 'folder',
-      ...(review ? { entityListType: 'review-session' as const } : {}),
-    })
-    await api.addEntityListItem(projectName, id, child?.id ?? shots.b.versionId)
-    await api.setWorkingViewSettings(view, projectName, {
-      displayStyle: 'table',
-      columns: ['name', 'folder_entity'].map((name) => ({ name, visible: true })),
-    })
-    const lists = new ListsPage(page)
-    await lists.goto(projectName, view)
-    await lists.openList('Dailies')
-    const name = lists.itemCell(review ? 'p_b' : 'child', 'folder_entity').getByText('sh_b')
+    const lists = await openDailies(page, api, projectName, view)
+    const name = lists
+      .itemCell(view === 'reviews' ? 'renderMain' : 'child', 'folder_entity')
+      .getByText('sh010')
     await name.click()
-    await new DetailsPanel(page).expectOpenFor('sh_b')
+    await new DetailsPanel(page).expectOpenFor('sh010')
     await name.dblclick()
     await expect(page).toHaveURL(/\/products[?]/)
-    await expect(new ProductsPage(page).nameCells()).toHaveText(shotRows('b'))
+    await expect(new ProductsPage(page).nameCells()).toHaveText([/renderMain/])
   })
 }
