@@ -246,9 +246,12 @@ const $selectDropPoint = (editor: LexicalEditor, event: DragEvent) => {
 const MENTION_REGEX = /(^|[\s([{"'])(@{1,3})((?:[^\s@]+(?: [^\s@]+)* ?)?)$/
 const MAX_QUERY_LENGTH = 75
 
-// the browse dialog of a filter, opened from the typed trigger
+// the project search dialog, opened from the typed trigger with its text
 interface Browsing {
-  type: string
+  types: string[]
+  query: string
+  // the filter of the picker, back when the dialog closes
+  filter: string | null
   nodeKey: string | null
 }
 
@@ -392,43 +395,54 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   const searchError = lastResult?.key === searchKey ? lastResult.error : undefined
   const isSearching = !!searchKey && !searchItems
 
-  const browseType = filter && source.browse?.types.includes(filter) ? filter : null
+  // the last option opens the project search dialog: for the filtered type, or every type it has
+  const browseTypes = !source.browse
+    ? null
+    : !filter
+    ? source.browse.types
+    : source.browse.types.includes(filter)
+    ? [filter]
+    : null
 
   const results = useMemo(() => {
     if (query === null) return []
     const given = source.getOptions({ trigger, search: searchText, filter })
     // the browse option takes the last slot
-    const max = browseType ? limit - 1 : limit
+    const max = browseTypes ? limit - 1 : limit
     // search results not given already fill the limit after the given options,
     // keeping at least `MIN_SEARCH_SLOTS`
     const listed = new Set(given.map(getItemKey))
     const found = (searchItems ?? []).filter((item) => !listed.has(getItemKey(item)))
     const givenSlots = found.length ? Math.max(max - found.length, max - MIN_SEARCH_SLOTS) : max
     return [...given.slice(0, givenSlots), ...found].slice(0, max)
-  }, [query, searchText, trigger, filter, source, limit, searchItems, browseType])
+  }, [query, searchText, trigger, filter, source, limit, searchItems, browseTypes])
   const hasResults = results.length > 0
 
   // nothing matches the search, the menu gets out of the way with nothing left to pick (enter
   // would pick a hidden option). A filter keeps the menu, it is the only way to turn the filter
-  // off again, until a space shows the mention is done.
+  // off again, and the project search can still find it, until a space shows the mention is done.
   const isHidden =
-    !hasResults && !searchError && !isSearching && !!query && (!filter || query.includes(' '))
+    !hasResults &&
+    !searchError &&
+    !isSearching &&
+    !!query &&
+    ((!filter && !browseTypes) || query.includes(' '))
 
   const options = useMemo(() => {
     if (query === null || isHidden) return []
-    const items: MentionItem[] = browseType
+    const items: MentionItem[] = browseTypes
       ? [
           ...results,
           {
             type: BROWSE_TYPE,
-            id: browseType,
-            label: `Browse ${browseType}s…`,
+            id: 'browse',
+            label: 'Search project…',
             icon: 'manage_search',
           },
         ]
       : results
     return items.map((item, i) => new MentionMenuOption(item, i))
-  }, [query, isHidden, results, browseType])
+  }, [query, isHidden, results, browseTypes])
 
   const onSelectOption = useCallback(
     (option: MentionMenuOption, nodeToReplace: TextNode | null, closeMenu: () => void) => {
@@ -438,14 +452,19 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
           nodeToReplace?.setMode('token')
           // the editor keeps no focus, the dialog takes it
           $addUpdateTag(SKIP_DOM_SELECTION_TAG)
-          setBrowsing({ type: option.item.id, nodeKey: nodeToReplace?.getKey() ?? null })
+          setBrowsing({
+            types: browseTypes ?? [],
+            query: query?.trim() ?? '',
+            filter,
+            nodeKey: nodeToReplace?.getKey() ?? null,
+          })
         } else {
           $insertMentions([option.item], nodeToReplace)
         }
         closeMenu()
       })
     },
-    [editor, setBrowsing],
+    [editor, setBrowsing, browseTypes, query, filter],
   )
 
   const getBrowsedNode = (nodeKey: string | null) => {
@@ -473,14 +492,14 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   // back to the picker, with the same filter
   const handleBrowseClose = (session: Browsing) => {
     if (browsingRef.current !== session) return
-    const { type, nodeKey } = session
+    const { filter: browsedFilter, nodeKey } = session
     setBrowsing(null)
     editor.update(() => {
       const node = getBrowsedNode(nodeKey)
       node?.setMode('normal')
       node?.selectEnd()
     })
-    editor.focus(() => setFilter(type))
+    editor.focus(() => setFilter(browsedFilter))
   }
 
   // a pasted link to a folder, task or version, or one dropped from a table (`drop`), becomes its
@@ -684,7 +703,8 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
       />
       {browsing &&
         source.browse?.render({
-          type: browsing.type,
+          types: browsing.types,
+          query: browsing.query,
           onPick: (items) => handleBrowsePick(browsing, items),
           onClose: () => handleBrowseClose(browsing),
         })}

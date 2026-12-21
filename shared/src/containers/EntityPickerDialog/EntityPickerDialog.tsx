@@ -85,12 +85,28 @@ const EMPTY_SEARCH: PickerSearch = {
 /** a picked entity as the picker loaded it, `undefined` when it isn't loaded (a later page) */
 export type PickedEntity = SearchEntityLink | FolderListItem | undefined
 
+// what browsing the project can pick by default: the deepest selected row of these
+const BROWSE_PICK_TYPES: PickerEntityType[] = ['folder', 'task', 'version']
+// the columns while browsing, in their order; tasks and products open from a folder
+const BROWSE_COLUMNS: PickerEntityType[] = ['folder', 'task', 'product', 'version']
+// a selection in one column of a path clears the other: a folder holds tasks or products
+const BROWSE_EXCLUSIVE: Partial<Record<PickerEntityType, PickerEntityType[]>> = {
+  task: ['product', 'version'],
+  product: ['task'],
+}
+
 export interface EntityPickerDialogProps extends Pick<DialogProps, 'onClose'> {
   projectName: string // The name of the project
-  entityType: PickerEntityType // The type of entity to pick
+  // The type of entity to pick. Without it the dialog browses the project like a file browser:
+  // folders, then the tasks and products of the selected folder, then the versions of the selected
+  // product, and picks the deepest selected row of `entityTypes`
+  entityType?: PickerEntityType
+  entityTypes?: PickerEntityType[] // What browsing can pick, default folders, tasks and versions
+  initialQuery?: string // The project search query the dialog opens with
   initialSelection?: Partial<PickerSelection> // Initial selection of entities
   isMultiSelect?: boolean // Whether to allow multiple selection
-  onSubmit: (selection: string[], entities: PickedEntity[]) => void // Callback with the selected ids (and their entities)
+  // Callback with the selected ids, their entities and their type (one type, also when browsing)
+  onSubmit: (selection: string[], entities: PickedEntity[], entityType: PickerEntityType) => void
   showMoveToRoot?: boolean // Whether to show "Move to root" button
   onMoveToRoot?: () => void // Callback when user clicks "Move to root"
   disabledIds?: string[] // IDs to display as disabled/unselectable
@@ -132,6 +148,8 @@ export const EntityPickerDialog: FC<EntityPickerDialogProps> = (props) => {
 const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   projectName,
   entityType,
+  entityTypes,
+  initialQuery,
   initialSelection,
   isMultiSelect,
   onSubmit,
@@ -165,11 +183,17 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     if (!dialogRef.current?.contains(document.activeElement)) dialogRef.current?.focus()
   }, [isLoading])
 
+  const isBrowsing = !entityType
+  const pickTypes = entityType ? [entityType] : entityTypes ?? BROWSE_PICK_TYPES
+
   // helper function to set the row selection for each entity type
-  const setEntityRowSelection = (selection: RowSelectionState, entityType: PickerEntityType) => {
+  const setEntityRowSelection = (selection: RowSelectionState, type: PickerEntityType) => {
+    const cleared =
+      isBrowsing && Object.values(selection).some(Boolean) ? BROWSE_EXCLUSIVE[type] : []
     setRowSelection((prev) => ({
       ...prev,
-      [entityType]: selection,
+      ...Object.fromEntries((cleared ?? []).map((other) => [other, {}])),
+      [type]: selection,
     }))
   }
 
@@ -183,14 +207,14 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     }))
   }
 
-  // Get the complete hierarchy for the target entity type!
-  const entityHierarchy = entityHierarchies[entityType]
+  // Get the complete hierarchy for the target entity type! Browsing has every column
+  const entityHierarchy = entityType ? entityHierarchies[entityType] : BROWSE_COLUMNS
 
   const canFilterReviewables = !!showReviewablesSwitch && entityHierarchy.includes('product')
   const [reviewablesOnlyEnabled, setReviewablesOnlyEnabled] = useState(defaultReviewablesOnly)
   const reviewablesOnly = canFilterReviewables && reviewablesOnlyEnabled
 
-  const projectSearch = useProjectSearchPick(entityType)
+  const projectSearch = useProjectSearchPick(pickTypes)
   const { folders: allFolders } = useProjectFoldersContext()
 
   // convert row selection into a list of ids for each entity type to make it easier to work with
@@ -210,10 +234,16 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     includeTask: showTaskNames,
   })
 
+  // browsing picks the deepest selected row, a product only opens its versions
+  const targetType: PickerEntityType | undefined =
+    entityType ?? [...BROWSE_COLUMNS].reverse().find((type) => entitySelection[type]?.length)
+  const canPickTarget = !!targetType && pickTypes.includes(targetType)
+  const targetSelection = (targetType && entitySelection[targetType]) || []
+
   // When reviewableRequired is set and we're picking versions, disable any
   // version returned by the query that does not have reviewables.
   const nonReviewableVersionIds =
-    reviewableRequired && entityType === 'version'
+    reviewableRequired && pickTypes.includes('version')
       ? entityData.version.data
           .filter((v) => 'hasReviewables' in v && v.hasReviewables === false)
           .map((v) => v.id)
@@ -244,7 +274,8 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   })
 
   const searchPicks = useSearchPicks({
-    entityType,
+    entityTypes: pickTypes,
+    initialQuery,
     isMultiSelect,
     rowSelection,
     setEntityRowSelection,
@@ -257,7 +288,8 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
 
   // the hidden tables don't change the selection while searching
   usePreserveChildSelectionByName({
-    entityHierarchy,
+    // tasks and products are siblings when browsing, not a chain
+    entityHierarchy: isBrowsing ? entityHierarchies.version : entityHierarchy,
     entityData,
     rowSelection,
     setEntityRowSelection,
@@ -315,11 +347,12 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   }
 
   // the ids, and the picked entities from the loaded data
-  const submit = (ids: string[], picked: SearchEntityLink[] = []) => {
-    const loaded = [...entityData[entityType].data, ...searchPicks.picks, ...picked]
+  const submit = (ids: string[], type: PickerEntityType, picked: SearchEntityLink[] = []) => {
+    const loaded = [...entityData[type].data, ...searchPicks.picks, ...picked]
     onSubmit(
       ids,
       ids.map((id) => loaded.find((entity) => entity.id === id)),
+      type,
     )
   }
 
@@ -335,7 +368,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
 
   // a selected result can be deselected even when it can't be selected
   const toggleSearchResult = (result: ProjectSearchPickResult) => {
-    const isSelected = !!rowSelection[entityType]?.[result.entityId]
+    const isSelected = !!rowSelection[result.entityType as PickerEntityType]?.[result.entityId]
     if (!isSelected && getSearchDisabledReason(result)) return
     searchPicks.toggle(searchResultToLink(result))
   }
@@ -344,15 +377,15 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   const submitSearchResult = (result: ProjectSearchPickResult) => {
     if (isLoading || getSearchDisabledReason(result)) return
     const link = searchResultToLink(result)
-    submit([link.id], [link])
+    submit([link.id], link.entityType as PickerEntityType, [link])
   }
 
   const toggleReviewablesOnly = () => {
     const enabling = !reviewablesOnlyEnabled
     setReviewablesOnlyEnabled(enabling)
     // hidden-row cleanup is paused while searching
-    if (!enabling || entityType !== 'version') return
-    const selection = rowSelection[entityType] || {}
+    if (!enabling || !pickTypes.includes('version')) return
+    const selection = rowSelection.version || {}
     const known = [...entityData.version.data, ...searchPicks.picks]
     const dropped = Object.keys(selection).filter((id) =>
       known.some((entity) => entity.id === id && entity.hasReviewables === false),
@@ -360,28 +393,40 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     if (!dropped.length) return
     setEntityRowSelection(
       Object.fromEntries(Object.entries(selection).filter(([id]) => !dropped.includes(id))),
-      entityType,
+      'version',
     )
   }
 
   const handleSubmit = () => {
     // check the target entity has a selection
-    if (!entitySelection[entityType]?.length) {
+    if (!targetType || !canPickTarget || !targetSelection.length) {
       return
     }
-    const selection = isMultiSelect
-      ? entitySelection[entityType]
-      : entitySelection[entityType].slice(0, 1)
+    const selection = isMultiSelect ? targetSelection : targetSelection.slice(0, 1)
     // Call the onSubmit callback with the selected entity ids
-    submit(selection)
+    submit(selection, targetType)
   }
 
-  const selectedCount = entitySelection[entityType]?.length || 0
+  const selectedCount = targetSelection.length
+  // what the button picks; browsing a product asks for one of its versions
+  const submitNoun = targetType === 'product' && !canPickTarget ? 'version' : targetType
   // picks can be hidden by the query
-  const submitLabel =
-    isMultiSelect && selectedCount
-      ? `Select ${selectedCount} ${entityType}${selectedCount === 1 ? '' : 's'}`
-      : `Select ${entityType}${isMultiSelect ? 's' : ''}`
+  const submitLabel = !submitNoun
+    ? 'Select'
+    : isMultiSelect && selectedCount && canPickTarget
+    ? `Select ${selectedCount} ${submitNoun}${selectedCount === 1 ? '' : 's'}`
+    : `Select ${submitNoun}${isMultiSelect ? 's' : ''}`
+
+  // the columns: all of the type's hierarchy, or while browsing the ones the selection opened
+  const columns = isBrowsing
+    ? BROWSE_COLUMNS.filter(
+        (type) =>
+          type === 'folder' ||
+          (type === 'version'
+            ? !!entitySelection.product?.length
+            : !!entitySelection.folder?.length),
+      )
+    : entityHierarchy
 
   //   based on the entity type, we need to create a new table for each parent
   return (
@@ -389,13 +434,13 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
       {...props}
       ref={dialogRef}
       className="entity-picker-dialog block-shortcuts"
-      header={`Select ${upperFirst(entityType)}`}
+      header={entityType ? `Select ${upperFirst(entityType)}` : 'Find in project'}
       isOpen
       size="full"
       style={{
         height: '80vh',
         maxWidth: Math.max(
-          entityHierarchy.length * COL_MAX_WIDTH,
+          (isBrowsing ? BROWSE_COLUMNS.length : entityHierarchy.length) * COL_MAX_WIDTH,
           isProjectSearching ? SEARCH_MIN_WIDTH : 0,
         ),
       }}
@@ -417,7 +462,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
           <Button
             label={submitLabel}
             variant="filled"
-            disabled={!entitySelection[entityType]?.length || isLoading}
+            disabled={!canPickTarget || !targetSelection.length || isLoading}
             // @ts-ignore
             loading={isLoading}
             onClick={handleSubmit}
@@ -435,9 +480,9 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               query: searchPicks.query,
               onQueryChange: searchPicks.setQuery,
               // the server filters versions only
-              reviewablesOnly: reviewablesOnly && entityType === 'version',
+              reviewablesOnly: reviewablesOnly && pickTypes.includes('version'),
               multiSelect: !!isMultiSelect,
-              selectedIds: entitySelection[entityType] || [],
+              selectedIds: pickTypes.flatMap((type) => entitySelection[type] || []),
               getDisabledReason: getSearchDisabledReason,
               onToggle: toggleSearchResult,
               onSubmit: submitSearchResult,
@@ -447,7 +492,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
       )}
       {/* hidden, not unmounted: the columns keep their scroll */}
       <TablesContainer className={isProjectSearching ? 'hidden' : undefined}>
-        {entityHierarchy.map((tableEntityType) => (
+        {columns.map((tableEntityType) => (
           <SimpleTableProvider
             rowSelection={rowSelection[tableEntityType] || {}}
             onRowSelectionChange={(s) => setEntityRowSelection(s, tableEntityType)}
@@ -464,8 +509,16 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               tableData={processTableDataWithDisabled(entityData[tableEntityType]?.table || [])}
               isFolderHierarchy={tableEntityType === 'folder' && !search.folder}
               onSearch={(v) => setEntitySearch(v, tableEntityType)}
-              isMultiSelect={tableEntityType === entityType ? !!isMultiSelect : true}
-              onRowSubmit={(id) => (tableEntityType === entityType ? submit([id]) : undefined)}
+              isMultiSelect={
+                isBrowsing
+                  ? !!isMultiSelect && pickTypes.includes(tableEntityType)
+                  : tableEntityType === entityType
+                  ? !!isMultiSelect
+                  : true
+              }
+              onRowSubmit={(id) =>
+                pickTypes.includes(tableEntityType) ? submit([id], tableEntityType) : undefined
+              }
               onScrollBottom={() => handleFetchNextPage(tableEntityType)}
               // bring a preselected or revealed row into view, it can be far down a long list
               scrollToRowId={

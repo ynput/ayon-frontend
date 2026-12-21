@@ -28,16 +28,6 @@ interface FeedMentionSourceOptions {
 // entity types the picker can browse and pasted links can mention
 const ENTITY_TYPES: MentionSearchType[] = ['folder', 'task', 'version']
 
-// filter chips of the picker, the ids are the mention types. Folders only come from the project
-// search and the entity picker, power features.
-const FILTERS = [
-  { id: 'user', icon: 'person', tooltip: 'Filter users' },
-  { id: 'team', icon: 'group', tooltip: 'Filter teams' },
-  { id: 'task', icon: 'check_circle', tooltip: 'Filter tasks' },
-  { id: 'folder', icon: 'folder', tooltip: 'Filter folders', power: true },
-  { id: 'version', icon: 'layers', tooltip: 'Filter versions' },
-]
-
 const isMentionItem = (option: unknown): option is MentionItem => !!option
 
 // the first of each list, then the second of each, ... so every type shows within the limit
@@ -69,12 +59,10 @@ export const createFeedMentionSource = ({
   config: {
     '@': {
       title: '@ Mention',
+      // no filter chips: the inline picker is the quick search, "Search project…" the full one.
+      // The toolbar's mention buttons still filter it.
       noun: 'result',
-      filters: FILTERS.filter((filter) => power || !filter.power).map(({ id, icon, tooltip }) => ({
-        id,
-        icon,
-        tooltip,
-      })),
+      filters: [],
     },
   },
   search,

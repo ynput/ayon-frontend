@@ -5,7 +5,8 @@ import type { PickerEntityType, PickerSelection } from '../EntityPickerDialog'
 import { getExpandedFoldersFromIds } from '../util'
 
 interface UseSearchPicksProps {
-  entityType: PickerEntityType
+  /** the types that can be picked: one, or several when browsing the project */
+  entityTypes: PickerEntityType[]
   isMultiSelect?: boolean
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
@@ -15,6 +16,8 @@ interface UseSearchPicksProps {
   folders: FolderListItem[]
   setExpanded: Dispatch<SetStateAction<ExpandedState>>
   resetColumnSearch: () => void
+  /** the query the dialog opens with */
+  initialQuery?: string
 }
 
 const toSelection = (ids: (string | undefined)[]) =>
@@ -23,7 +26,7 @@ const toSelection = (ids: (string | undefined)[]) =>
 // The search query, and rows picked in its results: kept while selected, revealed in the columns
 // when the query is cleared
 export const useSearchPicks = ({
-  entityType,
+  entityTypes,
   isMultiSelect,
   rowSelection,
   setEntityRowSelection,
@@ -31,37 +34,48 @@ export const useSearchPicks = ({
   folders,
   setExpanded,
   resetColumnSearch,
+  initialQuery = '',
 }: UseSearchPicksProps) => {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const isSearching = canSearch && !!query.trim()
   const [picks, setPicks] = useState<Record<string, SearchEntityLink>>({})
   // rows to bring into view in each column once the picks are revealed
   const [revealedIds, setRevealedIds] = useState<Partial<Record<PickerEntityType, string>>>({})
 
-  const selected = Object.keys(rowSelection[entityType] || {})
-    .filter((id) => rowSelection[entityType][id] && picks[id])
-    .map((id) => picks[id])
+  const isPickSelected = (pick: SearchEntityLink) =>
+    !!rowSelection[pick.entityType as PickerEntityType]?.[pick.id]
+
+  const selected = entityTypes.flatMap((type) =>
+    Object.keys(rowSelection[type] || {})
+      .filter((id) => rowSelection[type][id] && picks[id])
+      .map((id) => picks[id]),
+  )
 
   // picks and their products count as loaded: the product can be on a page not loaded yet
   const searchedIds = useMemo(
     () =>
       Object.values(picks)
-        .filter((pick) => rowSelection[entityType]?.[pick.id])
+        .filter((pick) => rowSelection[pick.entityType as PickerEntityType]?.[pick.id])
         .flatMap((pick) => (pick.productId ? [pick.id, pick.productId] : [pick.id])),
-    [picks, rowSelection, entityType],
+    [picks, rowSelection],
   )
 
   const pick = (link: SearchEntityLink) => setPicks((prev) => ({ ...prev, [link.id]: link }))
 
-  // a result clicked in the search: selected, or deselected when it was
+  // a result clicked in the search: selected, or deselected when it was. A single pick replaces
+  // the pick of any type.
   const toggle = (link: SearchEntityLink) => {
-    const current = rowSelection[entityType] || {}
-    if (current[link.id]) {
+    const type = link.entityType as PickerEntityType
+    const current = rowSelection[type] || {}
+    if (isPickSelected(link)) {
       const rest = Object.fromEntries(Object.entries(current).filter(([id]) => id !== link.id))
-      return setEntityRowSelection(rest, entityType)
+      return setEntityRowSelection(rest, type)
+    }
+    if (!isMultiSelect) {
+      for (const other of entityTypes) if (other !== type) setEntityRowSelection({}, other)
     }
     const next = isMultiSelect ? { ...current, [link.id]: true } : { [link.id]: true }
-    setEntityRowSelection(next, entityType)
+    setEntityRowSelection(next, type)
     pick(link)
   }
 
@@ -71,27 +85,30 @@ export const useSearchPicks = ({
     // multi-select keeps what was already picked in the columns
     const withParents = (prev: RowSelectionState | undefined, ids: (string | undefined)[]) =>
       isMultiSelect ? { ...prev, ...toSelection(ids) } : toSelection(ids)
-    const folderIds = selected.map((p) => p.folderId)
-    const productIds = selected.map((p) => p.productId)
+    // a folder pick is its own folder, the others open their folder (and product)
+    const inFolders = selected.filter((p) => p.entityType !== 'folder')
+    const folderIds = inFolders.map((p) => p.folderId)
+    const productIds = inFolders.map((p) => p.productId)
 
-    if (entityType !== 'folder') {
+    if (inFolders.length) {
       setEntityRowSelection(withParents(rowSelection.folder, folderIds), 'folder')
-      if (entityType === 'version' && productIds.some(Boolean)) {
+      if (productIds.some(Boolean)) {
         setEntityRowSelection(withParents(rowSelection.product, productIds), 'product')
       }
     }
     const last = selected[selected.length - 1]
+    const lastType = last.entityType as PickerEntityType
     setRevealedIds({
-      folder: entityType === 'folder' ? last.id : last.folderId,
+      folder: lastType === 'folder' ? last.id : last.folderId,
       product: last.productId,
-      [entityType]: last.id,
+      [lastType]: last.id,
     })
     // column filters could hide the picks
     resetColumnSearch()
 
-    const revealIds = (entityType === 'folder' ? selected.map((p) => p.id) : folderIds).filter(
-      Boolean,
-    ) as string[]
+    const revealIds = selected
+      .map((p) => (p.entityType === 'folder' ? p.id : p.folderId))
+      .filter(Boolean) as string[]
     setExpanded((prev) =>
       prev === true ? prev : { ...prev, ...getExpandedFoldersFromIds(revealIds, folders) },
     )

@@ -38,7 +38,7 @@ export type EntityPickerDataReturn = {
 
 interface useGetEntityPickerDataProps {
   projectName: string
-  entityType: PickerEntityType // which entity type we are picking for
+  entityType?: PickerEntityType // which entity type we are picking for, none to browse the project
   search: PickerSearch
   selection: Record<PickerEntityType, string[]>
   reviewablesOnly?: boolean // hide products and versions without reviewables
@@ -53,7 +53,9 @@ export const useGetEntityPickerData = ({
   reviewablesOnly,
   includeTask,
 }: useGetEntityPickerDataProps): EntityPickerDataReturn => {
-  const entityDependencies = entityHierarchies[entityType] || []
+  const entityDependencies = entityType ? entityHierarchies[entityType] : []
+  // browsing: a column loads once its parent is selected, like the folders of a file browser
+  const isBrowsing = !entityType
 
   // Get project data
   const project = useProjectContext()
@@ -112,7 +114,7 @@ export const useGetEntityPickerData = ({
     projectName,
     'task',
     search.task,
-    !entityDependencies.includes('task'),
+    isBrowsing ? !selection.folder?.length : !entityDependencies.includes('task'),
     getParentIds(entityHierarchies['task'][entityHierarchies['task'].length - 2], foldersData),
     project?.taskTypes,
   )
@@ -120,7 +122,7 @@ export const useGetEntityPickerData = ({
     projectName,
     'product',
     search.product,
-    !entityDependencies.includes('product'),
+    isBrowsing ? !selection.folder?.length : !entityDependencies.includes('product'),
     getParentIds(
       entityHierarchies['product'][entityHierarchies['product'].length - 2],
       folder.data,
@@ -132,7 +134,7 @@ export const useGetEntityPickerData = ({
     projectName,
     'version',
     search.version,
-    !entityDependencies.includes('version'),
+    isBrowsing ? !selection.product?.length : !entityDependencies.includes('version'),
     getParentIds(
       entityHierarchies['version'][entityHierarchies['version'].length - 2],
       product.data,

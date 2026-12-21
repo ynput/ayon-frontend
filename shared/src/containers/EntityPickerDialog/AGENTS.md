@@ -5,6 +5,16 @@ of the hierarchy (`util/entityHierarchies.ts`), for example folder → product �
 manager, Replace list items, Upload version, and addons (`AddonEntityPicker`, and the shared module in `src/remote`).
 Addons render the dialog with its props, so treat the props as public API: add props, don't rename or remove them.
 
+## Browsing the project (no `entityType`)
+- Without `entityType` the dialog works like a file browser: the folder tree, then the tasks and products of the
+  selected folders, then the versions of the selected products. Columns appear as the selection opens them.
+- A task selection clears products and versions, a product selection clears tasks: one path at a time.
+- It picks the deepest selected row whose type is in `entityTypes` (default folder, task, version); a product only
+  opens its versions. `onSubmit` gets the picked type as its third argument.
+- The project search covers all of `entityTypes`, and `initialQuery` opens the dialog searching. A single pick
+  replaces the pick of any other type.
+- Mentions use it for "Search project…" (`MentionEntityPicker`).
+
 ## Data
 - Folders come from the project's folders context and are filtered on the client. The other columns are server pages
   (`useGetSearchedEntitiesLinksInfiniteQuery`). A column's parents are the selected rows of the column above it, or

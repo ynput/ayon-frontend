@@ -70,7 +70,8 @@ export interface MentionSource {
   limit?: number
   // optional custom renderer for the image part of an option
   renderOptionImage?: (option: MentionItem) => ReactNode
-  // a dialog to pick from all entities of a type, offered while the picker filters that type
+  // a dialog to find and pick any entity of the project (search and browse), the last option of
+  // the picker. Only the filtered type while a filter is on.
   browse?: MentionBrowse
   // the mentions of pasted or dropped entities, in their order, null keeps the link (e.g. an
   // entity of another project)
@@ -87,8 +88,10 @@ export interface MentionEntityRef {
 }
 
 export interface MentionBrowseProps {
-  // the filter of the picker, e.g. `task`
-  type: string
+  // the types that can be picked: the filter of the picker (e.g. `task`), or all of `types`
+  types: string[]
+  // the text typed after the trigger, the dialog's search starts with it
+  query: string
   // the picked entities, mentioned where the trigger was typed
   onPick: (items: MentionItem[]) => void
   onClose: () => void

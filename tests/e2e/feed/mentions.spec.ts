@@ -114,7 +114,7 @@ test.describe('mention picker without the Power Pack', () => {
     }
   })
 
-  test('filter chips and the mention buttons narrow the picker to one type', async ({
+  test('the mention buttons narrow the picker to one type, the picker has no filter chips', async ({
     page,
     api,
     projectName,
@@ -125,19 +125,18 @@ test.describe('mention picker without the Power Pack', () => {
     await panel.openCommentBox()
     const onlyType = async () => [...new Set(await panel.mentionOptionTypes())]
 
-    await panel.commentEditor.pressSequentially('@')
-    await expect(panel.mentionOptions.first()).toBeVisible()
-
-    await panel.filterMentions('tasks')
-    await expect.poll(onlyType).toEqual(['Task'])
-    await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
-
-    await panel.filterMentions('users')
-    await expect.poll(onlyType).toEqual(['User'])
-
-    await panel.filterMentions('teams')
+    await panel.commentEditor.pressSequentially('@look')
     await expect(panel.mentionOption('lookdev')).toBeVisible()
-    await expect(panel.mentionOptions).toHaveCount(1)
+    await expect(panel.mentionPicker.getByRole('button', { name: /^Filter / })).toHaveCount(0)
+
+    await clear(panel.commentEditor)
+    await panel.newCommentBox.getByRole('button', { name: 'Mention task' }).click()
+    await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
+    await expect.poll(onlyType).toEqual(['Task'])
+
+    await clear(panel.commentEditor)
+    await panel.newCommentBox.getByRole('button', { name: 'Mention user' }).click()
+    await expect.poll(onlyType).toEqual(['User'])
 
     await clear(panel.commentEditor)
     await expect(panel.mentionOptions).toHaveCount(0)
@@ -199,10 +198,8 @@ test.describe('mention picker without the Power Pack', () => {
     await expect(panel.newCommentBox.getByRole('button', { name: 'Mention folder' })).toHaveCount(0)
 
     await panel.commentEditor.pressSequentially('@')
-    await panel.filterMentions('tasks')
     await expect(panel.mentionOption('sh010 - comp')).toBeVisible()
-    await expect(panel.mentionOptions.filter({ hasText: /Browse/ })).toHaveCount(0)
-    await expect(panel.mentionPicker.getByRole('button', { name: 'Filter folders' })).toHaveCount(0)
+    await expect(panel.mentionOptions.filter({ hasText: /Search project/ })).toHaveCount(0)
 
     await clear(panel.commentEditor)
     await overview.entityIcon('comp').dragTo(panel.commentEditor)
@@ -324,42 +321,68 @@ test.describe('mention picker with the Power Pack', () => {
       .toEqual([{ referenceType: 'mention', origin: 'lighting' }])
   })
 
-  test('"Browse…" opens the entity picker and mentions the picked entities', async ({
+  test('"Search project…" opens the project search with the typed text', async ({
     page,
     api,
     projectName,
   }) => {
-    const { lighting, comp, fxsim } = await setup(api, projectName)
+    const { lighting, fxsim } = await setup(api, projectName)
+    await searchable(api, projectName, 'fxsim', fxsim.id)
     const panel = await openLighting(page, projectName)
     await panel.openCommentBox()
-    await panel.commentEditor.pressSequentially('Check ')
 
-    await panel.commentEditor.pressSequentially('@')
-    for (const type of ['folders', 'versions', 'tasks'] as const) {
-      await panel.filterMentions(type)
-      await expect(panel.mentionOptions.last()).toHaveText(new RegExp(`Browse ${type}…$`))
-    }
+    await panel.commentEditor.pressSequentially('Check @fxsim')
+    await expect(panel.mentionOptions.last()).toHaveText(/Search project…$/)
     await panel.mentionOptions.last().click()
-    const picker = dialog(page, 'Select Task')
-    await picker.getByRole('row', { name: 'sq010 / sh010 / comp' }).click()
+    const picker = dialog(page, 'Find in project')
+    await expect(picker.getByRole('combobox', { name: 'Search' })).toHaveValue('fxsim')
     await picker
-      .getByRole('row', { name: 'sq020 / sh030 / fxsim' })
-      .click({ modifiers: ['ControlOrMeta'] })
-    await picker.getByRole('button', { name: 'Select 2 tasks' }).click()
+      .getByRole('listbox', { name: 'Results' })
+      .getByRole('option')
+      .filter({ hasText: 'fxsim' })
+      .first()
+      .dblclick()
     await expect(picker).toBeHidden()
 
-    await expect(panel.editorMentions().filter({ hasText: '@sh010/comp' })).toBeVisible()
     await expect(panel.editorMentions().filter({ hasText: '@sh030/fxsim' })).toBeVisible()
     await panel.submitComment()
     await expect
       .poll(bodies(api, projectName, lighting.id))
-      .toEqual([
-        expect.stringMatching(
-          new RegExp(
-            `^Check (?=.*\\[sh010/comp\\]\\(task:${comp.id}\\))(?=.*\\[sh030/fxsim\\]\\(task:${fxsim.id}\\))`,
-          ),
-        ),
-      ])
+      .toEqual([`Check [sh030/fxsim](task:${fxsim.id})`])
+  })
+
+  test('"Search project…" browses folders, then their tasks and products, then versions', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { lighting, farVersion } = await setup(api, projectName)
+    const panel = await openLighting(page, projectName)
+    await panel.openCommentBox()
+
+    await panel.commentEditor.pressSequentially('Like @')
+    await panel.mentionOptions.last().click()
+    const picker = dialog(page, 'Find in project')
+    const column = (title: string) =>
+      picker.locator('.table-list-header, header').filter({ hasText: title })
+    // only the folders until a folder is selected
+    await expect(column('Tasks')).toHaveCount(0)
+
+    await picker.getByRole('row', { name: /sq020/ }).locator('.expander').click()
+    await picker.getByRole('row', { name: /sh030/ }).click()
+    await expect(picker.getByRole('row', { name: /fxsim/ })).toBeVisible()
+    await picker.getByRole('row', { name: /renderFar/ }).click()
+    // a product only opens its versions
+    await expect(picker.getByRole('button', { name: /^Select version/ })).toBeDisabled()
+    await picker.getByRole('row', { name: /v001/ }).click()
+    await picker.getByRole('button', { name: /^Select (1 )?version/ }).click()
+    await expect(picker).toBeHidden()
+
+    await expect(panel.editorMentions().filter({ hasText: '@sh030/renderFar/v001' })).toBeVisible()
+    await panel.submitComment()
+    await expect
+      .poll(bodies(api, projectName, lighting.id))
+      .toEqual([`Like [sh030/renderFar/v001](version:${farVersion.id})`])
   })
 
   test('dragging rows by their icon from the overview mentions them', async ({
@@ -415,8 +438,11 @@ test.describe('mention picker with the Power Pack', () => {
     await panel.commentEditor.pressSequentially('mp')
     await expect(panel.commentEditor).toHaveText('@comp')
     await expect(panel.mentionOptions.filter({ hasText: /sh03\d - comp/ }).first()).toBeVisible()
-    const names = await panel.mentionOptionNames()
-    expect(names.length).toBeLessThanOrEqual(5)
+    // the last option is "Search project…"
+    const names = (await panel.mentionOptionNames()).filter(
+      (name) => !/Search project…$/.test(name),
+    )
+    expect(names.length).toBeLessThanOrEqual(4)
     expect(names[0]).toMatch(/ sh010 - comp /)
     expect(names.slice(1), names.join(', ')).toEqual(
       names.slice(1).map(() => expect.stringMatching(/sh03\d - comp/)),
@@ -447,7 +473,11 @@ test.describe('mention picker with the Power Pack', () => {
       .toContainEqual({ referenceType: 'mention', origin: 'lighting' })
   })
 
-  test('the type filter narrows the project search', async ({ page, api, projectName }) => {
+  test('a mention button narrows the project search to its type', async ({
+    page,
+    api,
+    projectName,
+  }) => {
     const { sh030, farVersion } = await setup(api, projectName)
     await searchable(api, projectName, 'sh030', sh030.id)
     await searchable(api, projectName, 'renderFar', farVersion.id)
@@ -457,11 +487,15 @@ test.describe('mention picker with the Power Pack', () => {
     await panel.commentEditor.pressSequentially('@sh030')
     await expect(panel.mentionOptions.filter({ hasText: /sh030.*Folder$/ })).toBeVisible()
 
-    await panel.filterMentions('tasks')
+    await clear(panel.commentEditor)
+    await panel.newCommentBox.getByRole('button', { name: 'Mention task' }).click()
+    await panel.commentEditor.pressSequentially('sh030')
     await expect(panel.mentionOption('sh030 - fxsim')).toBeVisible()
     await expect.poll(async () => [...new Set(await panel.mentionOptionTypes())]).toEqual(['Task'])
 
-    await panel.filterMentions('versions')
+    await clear(panel.commentEditor)
+    await panel.newCommentBox.getByRole('button', { name: 'Mention version' }).click()
+    await panel.commentEditor.pressSequentially('renderFar')
     await expect(panel.mentionOption('renderFar - v001')).toBeVisible()
     await expect
       .poll(async () => [...new Set(await panel.mentionOptionTypes())])

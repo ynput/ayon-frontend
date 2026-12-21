@@ -460,7 +460,7 @@ export class DetailsPanel {
    */
   async mentionOptionTypes() {
     return (await this.mentionOptionNames())
-      .filter((name) => !/ Browse \S+…$/.test(name))
+      .filter((name) => !/Search project…$/.test(name))
       .map((name) => name.split(' ').pop())
   }
 
@@ -472,11 +472,6 @@ export class DetailsPanel {
       .ariaSnapshot({ timeout: 2000 })
       .catch(() => '')
     return [...snapshot.matchAll(/- option "(.*?)"(?: \[selected\])?:?$/gm)].map((m) => m[1])
-  }
-
-  /** Filter the open picker to one type with the chips in its header */
-  async filterMentions(type: 'users' | 'teams' | 'tasks' | 'folders' | 'versions') {
-    await this.mentionPicker.getByRole('button', { name: `Filter ${type}` }).click()
   }
 
   /** Type `@<search>` and pick the option with this text, e.g. "sh010 - comp" */

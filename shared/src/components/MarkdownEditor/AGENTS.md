@@ -83,7 +83,7 @@ Every place that reads the markdown needs to know about it:
 | Plugin | Does |
 | --- | --- |
 | `KeyboardPlugin` | Mod+Enter submits. With `submitOnEnter`, Enter submits except in lists and code. Shift+Enter makes a new paragraph line. Escape calls `onEscape`. |
-| `MentionsPlugin` | One `@` for users, teams, folders, tasks and versions from a `MentionSource`, with a project search and type filters. Pasted entity links become mentions, dropped ones with `drop`. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons. |
+| `MentionsPlugin` | One `@` for users, teams, folders, tasks and versions from a `MentionSource`, with a project search and a "Search project…" dialog. Pasted entity links become mentions, dropped ones with `drop`. `INSERT_MENTION_TRIGGER_COMMAND` (in `MentionsPluginHelpers.ts`) is used by the mention buttons. |
 | `MentionEventsPlugin` | `onMentionClick` and `onMentionHover`, delegated from the root. |
 | `SlashCommandPlugin` | The `/` menu: headings, lists, blocks, insert (video, media, attachment), mentions, and custom `commands` (shown first). |
 | `EmojiPlugin` | The `:` picker. Usage is stored in frontend preferences (`emoji/useEmojiUsage.ts`). |
@@ -131,8 +131,9 @@ Hosts that listen for keys themselves (table cells, dialogs) must let the editor
 - A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `search`, `browse`, `resolve`, `drop`, `config`, `limit` and `renderOptionImage`. `search` is called debounced from 2 characters with an `AbortSignal`; its results fill the last slots after the matching options.
 - In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions (users, teams, sibling tasks, suggested versions). It uses the same option builders and sorting as the feed. `useProjectMentions` gives it the `lookup` for picked and pasted entities (everyone), and the power features:
   - `search`: the project search, Power Pack's private `mentionSearch` module (`powerpack` remote, loaded with `useLoadModule`; it runs the search dialog's RTK endpoint), only with a Power Pack licence. It is not an addon slot.
-  - `power` (a Power Pack licence): folders, the entity picker (`browse`) and entities dropped from the project tables (`drop`; `useEntityDrag` drags only with a licence too).
+  - `power` (a Power Pack licence): folders, "Search project…" (`browse`) and entities dropped from the project tables (`drop`; `useEntityDrag` drags only with a licence too).
   Without them mentions are scoped to the suggestions; the UI is otherwise the same.
+- The inline picker is the quick search and has no filter chips; the toolbar's mention buttons still filter it. Anything more goes to the last option, "Search project…": the entity picker dialog with the project search, opened with the typed text (`MentionBrowseProps.query`). Unfiltered it browses the project and picks any folder, task or version (`EntityPickerDialog` without `entityType`); filtered it is that type's picker. The picker stays open while it is the only option, until a space.
 - Tasks and versions are written with their folder (and product): `[sh010/comp](task:…)`, `[sh010/renderMain/v001](version:…)` (`MentionItem.mentionLabel`).
 - **Memoize the source.** A new object resets the highlighted option.
 - Guests get no mentions (`mentions={undefined}`).
