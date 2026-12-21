@@ -190,7 +190,7 @@ const EventsPageContent = () => {
                 <Styled.MainColumn>
                   <Styled.Toolbar>
                     <Button
-                      icon={filtersOpen ? 'left_panel_close' : 'filter_list'}
+                      icon={filtersOpen ? 'left_panel_close' : 'filter_alt'}
                       variant="text"
                       onClick={toggleFilters}
                       aria-expanded={filtersOpen}
