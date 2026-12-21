@@ -3,8 +3,10 @@ import {
   arrangeRail,
   arrangeTabs,
   entryItems,
+  isSavedPin,
   keepItems,
   promotedIds,
+  tabId,
   trimDividers,
 } from '../../src/containers/Navigation/arrange'
 import type { NavItem } from '../../src/containers/Navigation/types'
@@ -169,3 +171,29 @@ test('a group holds its items in its place; they are nowhere else, and a new ite
   expect(railIds(trimDividers(last)).slice(0, 3)).toEqual(['folder:g', 'divider:a', 'reports'])
 })
 
+test("a tab with its own id is arranged by it: Task progress by the old page's", () => {
+  const tabs = [
+    { name: 'Folders & tasks', module: 'overview' },
+    { name: 'Task progress', module: 'overview', pinnedView: 'task-progress', arrangedAs: 'tasks' },
+    { name: 'Products', module: 'products' },
+  ]
+  expect(tabId(tabs[1])).toBe('tasks')
+  // it can't be unpinned, so it hides as the page's tab did; a saved pin is never hidden
+  expect(isSavedPin(tabs[1])).toBe(false)
+  expect(isSavedPin({ module: 'overview', pinnedView: 'v1' })).toBe(true)
+  const hides = { tabs: { production: { hidden: ['tasks'] } } }
+  expect(ids(arrangeTabs(tabs, hides, 'production'))).toEqual(['Folders & tasks', 'Products'])
+  const orders = { tabs: { production: { order: ['products', 'tasks', 'overview'] } } }
+  expect(ids(arrangeTabs(tabs, orders, 'production'))).toEqual([
+    'Products',
+    'Task progress',
+    'Folders & tasks',
+  ])
+  // not mentioned: it follows its page, as any pinned view
+  const moved = { tabs: { production: { order: ['products', 'overview'] } } }
+  expect(ids(arrangeTabs(tabs, moved, 'production'))).toEqual([
+    'Products',
+    'Folders & tasks',
+    'Task progress',
+  ])
+})

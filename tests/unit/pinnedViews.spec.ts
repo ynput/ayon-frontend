@@ -6,7 +6,13 @@ import {
   samePageLink,
   visiblePins,
 } from '../../src/containers/Navigation/pins/pins'
-import { builtInPinPages, type PinnedView } from '../../src/containers/Navigation/pins/types'
+import {
+  builtInDraftId,
+  builtInPinPages,
+  findBuiltInView,
+  TASK_PROGRESS_VIEW,
+  type PinnedView,
+} from '../../src/containers/Navigation/pins/types'
 
 const pin = (id: string, extra: Partial<PinnedView> = {}): PinnedView => ({
   id,
@@ -114,4 +120,33 @@ test('a link to a tab of the open page keeps its open list, and nothing one-shot
   expect(samePageLink('/projects/p1/lists?view=V', '/projects/p1/lists/', '?list=L1')).toBe(
     '/projects/p1/lists?view=V&list=L1',
   )
+})
+
+test('Task progress is a built-in view of the Overview, with a draft per project', () => {
+  expect(findBuiltInView('overview', 'task-progress')).toBe(TASK_PROGRESS_VIEW)
+  // only on its own page, and not a saved view's id
+  expect(findBuiltInView('versions', 'task-progress')).toBeUndefined()
+  expect(findBuiltInView('overview', 'x')).toBeUndefined()
+  expect(findBuiltInView('overview', null)).toBeUndefined()
+  expect(pinnedViewPath('p1', TASK_PROGRESS_VIEW.module, TASK_PROGRESS_VIEW.id)).toBe(
+    '/projects/p1/overview?view=task-progress',
+  )
+  expect(builtInDraftId(TASK_PROGRESS_VIEW, 'p1')).not.toBe(
+    builtInDraftId(TASK_PROGRESS_VIEW, 'p2'),
+  )
+})
+
+test('saved pins of the Overview go after its built-in Task progress tab', () => {
+  const tabs = [
+    { name: 'Folders & tasks', module: 'overview' },
+    { name: 'Task progress', module: 'overview', pinnedView: 'task-progress' },
+    { name: 'Products', module: 'products' },
+  ]
+  const placed = placePinnedTabs(tabs, [{ name: 'Lighting', module: 'overview', pinnedView: 'v1' }])
+  expect(placed.map((tab) => tab.name)).toEqual([
+    'Folders & tasks',
+    'Task progress',
+    'Lighting',
+    'Products',
+  ])
 })

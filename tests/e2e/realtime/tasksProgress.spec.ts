@@ -76,7 +76,7 @@ test.describe('task progress live updates', () => {
 
       await expect(progress.taskCell('sh010', 'Final comp')).toBeVisible(LIVE_UPDATE)
       await expect(progress.taskCell('sh020', 'comp')).toBeHidden()
-      const sync = syncButton(page.locator('.tasks-progress-table'))
+      const sync = syncButton(progress.folderRow('sh010'))
       await expectSyncHighlighted(sync, /new task/)
       // FLAG (app bug): Shift+R on a focused slicer row renames the folder instead of syncing, so focus the grid
       await progress.taskCell('sh010', 'Final comp').click()

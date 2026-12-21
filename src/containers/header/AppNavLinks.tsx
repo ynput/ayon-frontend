@@ -24,7 +24,7 @@ import { useSelector } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { samePageLink } from '@containers/Navigation/pins/pins'
-import { swallowNextClick, tabId } from '@containers/Navigation/arrange'
+import { isSavedPin, swallowNextClick, tabId } from '@containers/Navigation/arrange'
 import type { TabRowEdit } from '@containers/Navigation/NavArrangement'
 import * as Styled from './AppNavLinks.styled'
 import Typography from '@/theme/typography.module.css'
@@ -48,6 +48,8 @@ export interface NavLinkItem {
   viewType?: string
   /** a saved view pinned as a tab: its id, the `view` parameter that selects this tab */
   pinnedView?: string
+  /** the tab's id in an arrangement, when it isn't its module or its pinned view */
+  arrangedAs?: string
   deprecated?: string | boolean
   [key: string]: unknown
 }
@@ -258,6 +260,7 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
           module: itemModule,
           viewType,
           pinnedView,
+          arrangedAs,
           deprecated,
           ...props
         }: Partial<NavLinkItem> = {},
@@ -283,11 +286,12 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
 
         const active = isLinkActive({ path, pinnedView })
         // a tab of the row (by its id in a layout); while the layout is edited it has an eye to
-        // hide or show it, and drags. A pinned tab is shown or unpinned, never hidden: it has an
-        // unpin instead of the eye
-        const rowId = offset === 0 ? tabId({ module: itemModule, pinnedView }) : undefined
+        // hide or show it, and drags. A saved view's pinned tab has an unpin instead of the eye
+        const rowId =
+          offset === 0 ? tabId({ module: itemModule, pinnedView, arrangedAs }) : undefined
+        const unpins = isSavedPin({ pinnedView, arrangedAs })
         const id = edit ? rowId : undefined
-        const hidden = !!id && !pinnedView && !!edit?.hidden.includes(id)
+        const hidden = !!id && !unpins && !!edit?.hidden.includes(id)
         const itemProps = {
           'data-shortcut': shortcut,
           'data-tooltip': tooltip,
@@ -323,15 +327,15 @@ const AppNavLinks: FC<AppNavLinksProps> = ({ links = [], edit }) => {
               {viewType && <Styled.Views id={getViewsPortalId(viewType as any)} />}
               {id && (
                 <Styled.TabEye
-                  icon={pinnedView ? 'keep_off' : hidden ? 'visibility_off' : 'visibility'}
+                  icon={unpins ? 'keep_off' : hidden ? 'visibility_off' : 'visibility'}
                   role="button"
-                  aria-label={pinnedView ? `Unpin ${name}` : hidden ? `Show ${name}` : `Hide ${name}`}
-                  data-tooltip={pinnedView ? 'Unpin' : hidden ? 'Show' : 'Hide'}
+                  aria-label={unpins ? `Unpin ${name}` : hidden ? `Show ${name}` : `Hide ${name}`}
+                  data-tooltip={unpins ? 'Unpin' : hidden ? 'Show' : 'Hide'}
                   onClick={(e) => {
                     // the eye sits inside the tab's link
                     e.preventDefault()
                     e.stopPropagation()
-                    if (pinnedView) edit?.unpin(pinnedView)
+                    if (unpins && pinnedView) edit?.unpin(pinnedView)
                     else edit?.toggle(id)
                   }}
                 />
