@@ -140,7 +140,8 @@ const buildPrimaryEntity = (item: EntityListItemWithLinks, isRestricted: boolean
 
 const buildParentEntities = (item: EntityListItemWithLinks) => {
   const entityType = item.entityType as EntityType
-  const folderId = extractFolderId(item, entityType)
+  // A folder row's Folder column displays its parent, while the row itself identifies the child.
+  const folderId = entityType === 'folder' ? item.parentId : extractFolderId(item, entityType)
   const folderName = extractFolder(item, entityType)
   const subTypes = extractSubTypes(item, entityType)
   const parents: Partial<Record<EntityType, EntityData>> = {}
@@ -241,7 +242,7 @@ const extractFolderAttrib = (item: EntityListItemWithLinks, entityType: string) 
   return attrib && typeof attrib === 'object' ? (attrib as Record<string, unknown>) : undefined
 }
 
-const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
+export const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {
   switch (entityType) {
     case 'folder':
       return item.folderId || ''

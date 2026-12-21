@@ -106,8 +106,11 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
     }
 
     // Expand folders in slicer
-    slicer.onExpandedChange(data.expandedFolders)
-    slicer.onRowSelectionChange(data.selectedFolders)
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(slicer.sliceType, 'hierarchy')
+    }
+    slicer.setPanelExpanded('hierarchy', data.expandedFolders)
+    slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
     setSelectedCells(

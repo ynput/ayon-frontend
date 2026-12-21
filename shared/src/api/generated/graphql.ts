@@ -1893,7 +1893,7 @@ export type GetListItemsQueryVariables = Exact<{
 
 
 export type GetListItemsQuery = { project: { entityLists: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, edges: Array<{ node: { id: string, active: boolean, items: { pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, endCursor: string | null }, edges: Array<{ id: string, entityId: string, entityType: string, entityAttrib: unknown, position: number, itemAttrib: unknown, ownItemAttrib: Array<string>, node:
-                | { label: string | null, status: string, tags: Array<string>, folderType: string, path: string | null, ownAttrib: Array<string>, hasReviewables: boolean, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folderId: string, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
+                | { label: string | null, status: string, tags: Array<string>, folderType: string, path: string | null, ownAttrib: Array<string>, hasReviewables: boolean, thumbnailHash: string, parentId: string | null, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folderId: string, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
                 | { status: string, tags: Array<string>, productType: string, folderId: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string } }
                 | { active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string> }
                 | { label: string | null, status: string, tags: Array<string>, taskType: string, assignees: Array<string>, ownAttrib: Array<string>, hasReviewables: boolean, folderId: string, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string, attrib: unknown }, subtasks: Array<{ id: string, name: string, label: string, assignees: Array<string>, description: string | null, startDate: unknown, endDate: unknown, isDone: boolean }>, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
@@ -1958,7 +1958,7 @@ export type GetVersionsListsMembershipQueryVariables = Exact<{
 
 export type GetVersionsListsMembershipQuery = { project: { versions: { edges: Array<{ node: { id: string, entityLists: Array<{ id: string, label: string, entityListType: string, itemIds: Array<string> }> } }> } } };
 
-type ListItemFragment_FolderNode_Fragment = { label: string | null, status: string, tags: Array<string>, folderType: string, path: string | null, ownAttrib: Array<string>, hasReviewables: boolean, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folderId: string, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
+type ListItemFragment_FolderNode_Fragment = { label: string | null, status: string, tags: Array<string>, folderType: string, path: string | null, ownAttrib: Array<string>, hasReviewables: boolean, thumbnailHash: string, parentId: string | null, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folderId: string, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
 type ListItemFragment_ProductNode_Fragment = { status: string, tags: Array<string>, productType: string, folderId: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string } };
 
@@ -2521,6 +2521,7 @@ export const ListItemFragmentFragmentDoc = new TypedDocumentString(`
     hasReviewables
     thumbnailHash
     folderId: id
+    parentId
     latestComments @include(if: $showComments) {
       activityId
       body
@@ -3393,6 +3394,7 @@ export const GetListItemsDocument = new TypedDocumentString(`
     hasReviewables
     thumbnailHash
     folderId: id
+    parentId
     latestComments @include(if: $showComments) {
       activityId
       body

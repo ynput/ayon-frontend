@@ -79,7 +79,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   ```
 - A studio page's `<ProjectList allProjects />` has an "All projects" row at the top, selected by
   default: `selectedProjects` is empty while it is selected.
-- Links to an entity come from `entityUrl(entity, { activity? })`, never a hand-built URL: the page
+- Links to an entity come from `entityUrl(entity, { activity?, page? })`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), `undefined` for types without a page (e.g. `workfile`).
   `navigateToEntity(entity)` goes there without reloading, also from `run` pieces; it returns
