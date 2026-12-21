@@ -5,7 +5,10 @@ import useFocusedEntities from '@hooks/useFocused'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { openViewer } from '@state/viewer'
 // shared
-import { DetailsPanel, DetailsPanelSlideOut } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery, useGetProjectsInfoQuery, ProjectModel } from '@shared/api'
 import { EntityListsContextBoundary } from '@pages/ProjectListsPage/context'
 import {

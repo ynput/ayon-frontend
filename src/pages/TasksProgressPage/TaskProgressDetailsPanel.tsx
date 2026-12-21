@@ -2,7 +2,11 @@
 // we do this so that focused changes do not re-render the entire page
 
 import { useAppDispatch, useAppSelector } from '@state/store'
-import { DetailsPanel, DetailsPanelSlideOut, useTaskProgressViewSettings } from '@shared/containers'
+import { useTaskProgressViewSettings } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
 import { $Any } from '@types'
 import { openViewer } from '@state/viewer'

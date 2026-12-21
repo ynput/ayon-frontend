@@ -10,7 +10,7 @@ Read this guide before changing anything in this folder, or anything that render
 | --- | --- | --- |
 | Comment input (activity feed) | `shared/src/containers/Feed/components/CommentInput/CommentInput.tsx` | A new comment has the toolbar and opens menus at the top. Editing a comment uses the floating toolbar and opens menus inline. Uses mentions, media, attachments and the frame-link `/` commands. |
 | Entity description (details panel) | `shared/src/components/DetailsPanelDetails/DescriptionSection.tsx` | `readOnly` when viewing. Remounted with `key` when editing starts or stops. Mentions come from `hooks/useDescriptionMentions.ts`. Uses `DESCRIPTION_TOOLBAR` (with headings). |
-| Text table cells | `shared/src/containers/ProjectTreeTable/widgets/TextContentWidget.tsx` | `submitOnEnter`. Stops Enter and Escape from bubbling to the table, but the editor handles them first. Mentions come from the `mentionEntity` prop. |
+| Text table cells | `shared/src/containers/ProjectTreeTable/widgets/TextContentWidget.tsx` (loaded by `TextWidget.tsx` when a cell is edited or previewed) | `submitOnEnter`. Stops Enter and Escape from bubbling to the table, but the editor handles them first. Mentions come from the `mentionEntity` prop. |
 | Markdown attribute cells | `shared/src/containers/ProjectTreeTable/widgets/MarkdownWidget.tsx` | Dialog editor. |
 | Playground | `src/pages/EditorPlaygroundPage/` at route `/dev/editor` | Available in dev, or for user level 700 and above. Mock mentions, plus the comment renderer side by side. **Use it to check changes.** |
 | Addons (e.g. ayon-reports) | `@ynput/ayon-frontend-shared/components` | Bundle their own shared copy. Need a react-redux store with the shared `api` (emoji tracking). Need `@module-federation/enhanced` installed: `components` and `context` import its runtime (`registerRemotes`) at load time. No `mentions` or `onUploadMedia`. |
@@ -52,7 +52,7 @@ Every place that reads the markdown needs to know about it:
 
 1. Add an export and import transformer in `markdown/transformers.ts`. **Order matters**: check lists before bullets, mentions before links, and block transformers (`YOUTUBE`, `MEDIA`) first.
 2. Add a node in `nodes/` and register it in `EDITOR_NODES` in `MarkdownEditor.tsx`.
-3. Update the feed renderer `ActivityComment.tsx` and `ActivityMarkdownComponents.tsx`, and the table cell renderer `TextWidget.tsx`.
+3. Update the feed renderer `ActivityComment.tsx` and `ActivityMarkdownComponents.tsx`, and the table cell renderer `TextWidgetMarkdown.tsx`.
 4. Update `markdownToPlainText` (`markdown/plainText.ts`), which turns description changes in the feed into one line of text.
 5. If it references project files, update `getInlineMediaFileIds` (`media/mediaUtils.ts`).
 6. Check it in `/dev/editor`: type it, reload the stored markdown, and compare with the comment preview.
@@ -171,7 +171,7 @@ Pass `commands: EditorCommand[]` (`types.ts`: `id`, `label`, `icon`, `keywords`,
 | Where | How |
 | --- | --- |
 | Feed comments | `ActivityComment.tsx`: `react-markdown` with `remark-gfm`, `remark-emoji` and `remark-directive`. Components come from `ActivityMarkdownComponents.tsx` (`aTag` renders mentions as references, plus `codeTag`, `inputTag` and `blockquoteTag`). `p` goes through `renderMediaParagraph` and `renderYouTubeParagraph`. `remarkLiteralDirectives.ts` turns every directive that is not in `COMMENT_DIRECTIVES` back into text, otherwise `:word` (e.g. `Note:fix this`) is dropped; add new directives to that list. |
-| Table cells | `TextWidget.tsx`: `react-markdown`, with `aTag`-like mention rendering through `ActivityReference`. |
+| Table cells | `TextWidgetMarkdown.tsx` (loaded by `TextWidget.tsx` with the first markdown cell): `react-markdown`, with `aTag`-like mention rendering through `ActivityReference`. |
 | Feed field changes | `ActivityFieldChange.tsx` calls `markdownToPlainText` for `description` and markdown widgets. Mentions and links show their label, and nothing is linked. |
 | Addons | `react-markdown` with the feed plugins and `codeTag`, `inputTag`, `blockquoteTag`, `remarkLiteralDirectives` and `COMMENT_DIRECTIVES` from `@ynput/ayon-frontend-shared/Feed`. `aTag` is not exported (it needs feed helpers), so addons render links themselves. `inputTag(props, { activity, onCheckChange })`: without `onCheckChange` the checkbox is display only. |
 

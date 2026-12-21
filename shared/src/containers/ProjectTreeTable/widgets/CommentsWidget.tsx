@@ -1,7 +1,7 @@
 import { FC, memo, ReactNode } from 'react'
 import styled from 'styled-components'
 import ReactMarkdown from 'react-markdown'
-import { normalizeLegacyMarkdown } from '@shared/components/MarkdownEditor'
+import { normalizeLegacyMarkdown } from '@shared/components/MarkdownEditor/markdown/blocks'
 import remarkGfm from 'remark-gfm'
 import { Icon } from '@ynput/ayon-react-components'
 import { DoneCheckbox } from '@shared/components/DoneCheckbox/DoneCheckbox'

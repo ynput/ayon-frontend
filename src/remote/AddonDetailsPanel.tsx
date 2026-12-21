@@ -1,4 +1,7 @@
-import { DetailsPanel, DetailsPanelSlideOut } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
 import type { DetailsPanelEntityType } from '@shared/api'
 import { useProjectContext } from '@shared/context'

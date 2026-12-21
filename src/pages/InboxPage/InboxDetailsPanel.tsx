@@ -1,7 +1,11 @@
 // mainly just a wrapper for data fetching
 
 import { useMemo } from 'react'
-import { DetailsPanel, DetailsPanelSlideOut, type DetailsPanelProps } from '@shared/containers'
+import { type DetailsPanelProps } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
 import { toast } from 'react-toastify'
 import { useAppDispatch, useAppSelector } from '@state/store'

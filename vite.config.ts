@@ -160,6 +160,9 @@ export default ({ mode }) => {
         output: {
           // Ensure chunks don't have hardcoded base URLs
           manualChunks: undefined,
+          // merge chunks under 20 KB into the chunks they always load with, where that adds no
+          // code that runs: lazy loading otherwise makes pages load ~150 tiny chunks
+          experimentalMinChunkSize: 20_000,
         },
       },
     },
