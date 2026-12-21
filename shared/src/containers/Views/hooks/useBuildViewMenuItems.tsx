@@ -7,14 +7,14 @@ import {
 import { useCallback, useMemo } from 'react'
 import { VIEW_DIVIDER, ViewMenuItem } from '../ViewsMenu/ViewsMenu'
 import { ViewItem } from '../ViewItem/ViewItem'
-import { Icon } from '@ynput/ayon-react-components'
+import { Icon, IconType } from '@ynput/ayon-react-components'
 import { generateWorkingView } from '../utils/generateWorkingView'
 import { toast } from 'react-toastify'
 import { useLoadModule } from '@shared/hooks/useLoadModule'
 import { getCustomViewsFallback } from '../utils/getCustomViewsFallback'
 import { usePowerpack } from '@shared/context'
-import type { CollapsedViewState } from '../context'
-import { WORKING_VIEW_ID } from '../types'
+import { useViewPins, type CollapsedViewState } from '../context'
+import { ViewPreset, WORKING_VIEW_ID } from '../types'
 export type ViewListItemModelExtended = ViewListItemModel & {
   isOwner: boolean
   highlighted?: 'save' | 'edit'
@@ -36,6 +36,9 @@ type Props = {
   onSelect: (viewId: string) => void
   onSave: (viewId: string) => Promise<void>
   onResetWorkingView?: () => void
+  // the page's ready-made views: picking one loads it into the working view
+  presets?: ViewPreset[]
+  onLoadPreset?: (preset: ViewPreset) => void
 }
 
 const useBuildViewMenuItems = ({
@@ -54,8 +57,11 @@ const useBuildViewMenuItems = ({
   onSave,
   onResetWorkingView,
   selectedId,
+  presets,
+  onLoadPreset,
 }: Props): ViewMenuItem[] => {
   const { powerLicense } = usePowerpack()
+  const viewPins = useViewPins()
 
   // MUTATIONS
   const [createView] = useCreateViewMutation()
@@ -224,9 +230,46 @@ const useBuildViewMenuItems = ({
     }
   }, [handleWorkingViewChange, onResetWorkingView])
 
+  // saved views of a pinnable type get a pin button; the working view never does
+  const withPin = useCallback(
+    (item: ViewItem): ViewItem => {
+      const type = viewType
+      if (!viewPins || !type || !viewPins.viewTypes.includes(type)) return item
+      const view = viewsList.find((v) => v.id === item.id)
+      const id = view?.id
+      if (!view || !id || view.working) return item
+      return {
+        ...item,
+        pin: {
+          pinned: viewPins.isPinned(id),
+          hint: viewPins.hint,
+          onToggle: () =>
+            viewPins.togglePin({
+              id,
+              label: view.label,
+              viewType: type,
+              scope: view.scope === 'project' ? 'project' : 'studio',
+            }),
+        },
+      }
+    },
+    [viewPins, viewType, viewsList],
+  )
+
   // Build list with headers after computing items, omit sections with no items, and hide items when collapsed
   const viewItems: ViewMenuItem[] = useMemo(() => {
     const result: ViewMenuItem[] = [workingViewItem]
+
+    // ready-made views: for everyone, with or without saved views
+    presets?.forEach((preset) =>
+      result.push({
+        id: `preset-${preset.id}`,
+        label: preset.label,
+        startContent: <Icon icon={(preset.icon || 'dashboard') as IconType} />,
+        isEditable: false,
+        onClick: () => onLoadPreset?.(preset),
+      }),
+    )
 
     // Add divider only if any section exists and powerpack is available
     const visibleSections = sections.filter((s) => powerLicense && (s.items?.length || 0) > 0)
@@ -242,15 +285,25 @@ const useBuildViewMenuItems = ({
         onToggle: () => toggleSection(section.id),
       })
       if (!isCollapsed) {
-        result.push(...section.items)
+        result.push(...section.items.map(withPin))
       } else if (selectedId) {
         const selectedItem = section.items.find((i) => i.id === selectedId)
-        if (selectedItem) result.push(selectedItem)
+        if (selectedItem) result.push(withPin(selectedItem))
       }
     })
 
     return result
-  }, [workingViewItem, sections, isSectionCollapsed, toggleSection, selectedId, powerLicense])
+  }, [
+    workingViewItem,
+    sections,
+    isSectionCollapsed,
+    toggleSection,
+    selectedId,
+    powerLicense,
+    presets,
+    onLoadPreset,
+    withPin,
+  ])
 
   return viewItems
 }

@@ -7,38 +7,32 @@ import {
 } from '@shared/containers/ProjectTreeTable'
 import { NewEntity, type NewEntityProps } from '@shared/containers/NewEntity'
 import { useNewEntityContext } from '@shared/containers/NewEntity'
-import { parseCellId } from '@shared/containers/ProjectTreeTable/utils/cellUtils'
+import { useProjectFoldersContext } from '@shared/context'
 
-export const ProjectNewEntityHost = (props: NewEntityProps) => {
+export const ProjectNewEntityHost = ({ onNewEntities, ...props }: NewEntityProps) => {
   const projectTableContext = useOptionalProjectTableContext()
   const selectionContext = useOptionalSelectionCellsContext()
   const { parentFolderIds } = useNewEntityContext()
+  const { getParentFolderIds } = useProjectFoldersContext()
 
   const handleNewEntities = useMemo(
     () => (ops: OperationResponseModel[], stayOpen: boolean, createdInFolderIds: string[]) => {
+      onNewEntities?.(ops, stayOpen, createdInFolderIds)
       if (!projectTableContext || !selectionContext) return
 
       // explicit parents (context menu) or the folders resolved from the selection (toolbar "Create")
       const parentIds = parentFolderIds ?? createdInFolderIds
 
-      const selectedCellRowIds = new Set(
-        Array.from(selectionContext.selectedCells)
-          .map((cellId) => parseCellId(cellId)?.rowId)
-          .filter((rowId): rowId is string => !!rowId),
-      )
-      const shouldExpandParents =
-        parentIds.length > 0 && parentIds.every((parentId) => selectedCellRowIds.has(parentId))
-
-      if (
-        shouldExpandParents &&
-        projectTableContext.expanded &&
-        typeof projectTableContext.expanded !== 'boolean'
-      ) {
-        const expanded = { ...projectTableContext.expanded }
-        if (projectTableContext.expanded) {
-          for (const parentId of parentIds) expanded[parentId] = true
-          projectTableContext.setExpanded(expanded)
+      // open the parents and theirs, so the new rows are in the table
+      const { expanded, setExpanded } = projectTableContext
+      if (parentIds.length && expanded && typeof expanded !== 'boolean') {
+        const nextExpanded = { ...expanded }
+        for (const parentId of parentIds) {
+          for (const folderId of [parentId, ...getParentFolderIds(parentId)]) {
+            nextExpanded[folderId] = true
+          }
         }
+        setExpanded(nextExpanded)
       }
 
       if (!stayOpen) {
@@ -54,7 +48,7 @@ export const ProjectNewEntityHost = (props: NewEntityProps) => {
         }
       }
     },
-    [parentFolderIds, projectTableContext, selectionContext],
+    [onNewEntities, parentFolderIds, projectTableContext, selectionContext, getParentFolderIds],
   )
 
   return <NewEntity {...props} onNewEntities={handleNewEntities} />

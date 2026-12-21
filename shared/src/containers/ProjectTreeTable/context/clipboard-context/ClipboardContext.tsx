@@ -17,6 +17,7 @@ import {
 } from '../../utils/cellUtils'
 import { getFolderColumnValue } from '../../utils/folderColumn'
 import { isAddonColumnId } from '../../addonColumns/addonColumnsHelpers'
+import { isTaskColumnId } from '../../taskColumns/taskColumnsHelpers'
 import { getAddonColumnText } from '../../addonColumns/addonColumnValues'
 
 // Types
@@ -500,8 +501,16 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         }
         cellsByRow.get(rowId)?.add(colId)
       })
+      // a row with only task-column cells selected has nothing to paste into; left in, it would
+      // get the values of the first row's columns
+      let hasTaskCellRows = false
+      cellsByRow.forEach((colIds, rowId) => {
+        if (![...colIds].every(isTaskColumnId)) return
+        cellsByRow.delete(rowId)
+        hasTaskCellRows = true
+      })
       if (!cellsByRow.size) {
-        clipboardError('These rows are read-only. Paste operation cancelled.')
+        if (!hasTaskCellRows) clipboardError('These rows are read-only. Paste operation cancelled.')
         return
       }
 
@@ -537,6 +546,8 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         // Validate each mapped value
         for (const colId of selectedColIds) {
           if (colId === 'subType' && isProductType) continue
+          if (isTaskColumnId(colId)) continue
+          // parent columns that are not pasted into (links, names, dates) are skipped
           const parentColumn = getParentColumn(colId)
           if (isParentColumn(colId) && !parentColumn) continue
           const pasteValue = mappedValues[colId] || ''
@@ -596,6 +607,9 @@ export const ClipboardProvider: React.FC<ClipboardProviderProps> = ({
         // Skip special handling for 'name' which we don't want to paste
         const parentColumn = getParentColumn(colId)
         if (colId === 'name' || (isParentColumn(colId) && !parentColumn)) continue
+        // a task column's cell holds the folder's tasks: a paste would go to the folder. It keeps
+        // its place in the selection, so the values after it land in their own columns
+        if (isTaskColumnId(colId)) continue
         const ownColId = parentColumn?.ownColId ?? colId
 
         // Special handling for subtasks column

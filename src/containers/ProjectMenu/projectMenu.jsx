@@ -5,12 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Section } from '@ynput/ayon-react-components'
 import SearchInput from '@components/SearchInput'
 import { useLocalStorage } from '@shared/hooks'
-import { createPortal } from 'react-dom'
 import { useShortcutsContext } from '@context'
 import { useProjectSelectDispatcher } from './hooks/useProjectSelectDispatcher'
 import { updateUserPreferences as updateUserPreferencesAction } from '@state/user'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { BUILT_IN_VIEWS } from '@containers/Navigation/pins/types'
 import {
   ProjectsTable,
   buildProjectsTableData,
@@ -199,13 +199,25 @@ const ProjectMenu = ({ isOpen, onHide }) => {
       const defaultTab = getDefaultTab()
       const pathSegments = location.pathname.split('/')
       const currentModule = pathSegments[3]
-      const link = location.pathname.includes('projects')
-        ? `/projects/${projectName}/${currentModule || defaultTab}`
-        : `/projects/${projectName}/${defaultTab}`
+      // a built-in view (Task progress) exists in every project: stay on its tab
+      const viewId = new URLSearchParams(location.search).get('view')
+      const builtIn = BUILT_IN_VIEWS.find((v) => v.id === viewId && v.module === currentModule)
+      const link = !location.pathname.includes('projects')
+        ? `/projects/${projectName}/${defaultTab}`
+        : builtIn
+        ? `/projects/${projectName}/${builtIn.module}?view=${builtIn.id}`
+        : `/projects/${projectName}/${currentModule || defaultTab}`
 
       navigate(link)
     },
-    [handleHide, handleProjectSelectionDispatches, getDefaultTab, location.pathname, navigate],
+    [
+      handleHide,
+      handleProjectSelectionDispatches,
+      getDefaultTab,
+      location.pathname,
+      location.search,
+      navigate,
+    ],
   )
 
   const handleRowSelectionChange = (newSelection) => {
@@ -316,9 +328,19 @@ const ProjectMenu = ({ isOpen, onHide }) => {
 
   if (!isOpen) return null
 
+  // the switcher drops down from the context pill's project name
+  const anchor = document.getElementById('context-pill')?.getBoundingClientRect()
+  const top = (anchor?.bottom ?? 48) + 4
+  const width = Math.min(380, window.innerWidth - 16)
+  const style = {
+    left: Math.max(8, Math.min(anchor?.left ?? 8, window.innerWidth - width - 8)),
+    top,
+    width,
+    height: `min(640px, calc(100vh - ${top + 16}px))`,
+  }
+
   return (
     <>
-      {createPortal(<Styled.Overlay />, document.body)}
       <Styled.ProjectSidebar
         position="left"
         visible={true}
@@ -328,6 +350,8 @@ const ProjectMenu = ({ isOpen, onHide }) => {
         closeOnEscape={false}
         ref={menuRef}
         className="project-menu"
+        style={style}
+        aria-label="Switch project"
       >
         <Section>
           {!searchOpen ? (
@@ -361,6 +385,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
               selection={[]}
               onSettingsClick={handleSettingsClick}
               containerClassName="menu-list"
+              pinnedOnlyOnTop
             />
           </Styled.All>
         </Section>

@@ -4,6 +4,8 @@
 import { useSyncExternalStore } from 'react'
 import type { AddonInfo, AnyContribution, Contribution } from './contributions'
 import { isExposed } from './exposure'
+import { checkSidebarGroups, formatSkippedSidebarGroup, unresolvedSidebarGroup } from './sidebarGroups'
+import type { DeclaredSidebarGroup, SkippedSidebarGroup } from './sidebarGroups'
 import { SLOTS } from './slots'
 import type { SlotName } from './slots'
 import {
@@ -33,6 +35,9 @@ interface RegistryState {
   /** the slots addons declared, each with its owner */
   slots: DeclaredSlot[]
   skippedSlots: SkippedDeclaration[]
+  /** the sidebar groups addons declared, each with its owner, for pages to join */
+  sidebarGroups: DeclaredSidebarGroup[]
+  skippedSidebarGroups: SkippedSidebarGroup[]
   /** true until the host has loaded every manifest it knows of */
   isLoading: boolean
   /** Show slots is on: `contributions` ends with each slot's example (`example: true`) */
@@ -51,6 +56,8 @@ let state: RegistryState = {
   addons: [],
   slots: [],
   skippedSlots: [],
+  sidebarGroups: [],
+  skippedSidebarGroups: [],
   isLoading: true,
   examples: false,
   tagged: false,
@@ -64,6 +71,8 @@ let manifests: ManifestEntry[] = []
 const built = new WeakMap<object, AnyContribution>()
 // the skipped contributions already in the console
 let warnedSkipped: SkippedContribution[] = []
+// the pages whose sidebar group doesn't resolve, as their lines already in the console
+let warnedGroups: string[] = []
 const listeners = new Set<() => void>()
 // the example builder, loaded when Show slots first turns on
 let examples: typeof import('./examples') | undefined
@@ -110,16 +119,46 @@ const warnSkipped = () => {
   warnedSkipped = definite
 }
 
+const PAGE_SLOTS = ['project.page', 'studio.page']
+
+// A page whose group no addon declares gets an item of its own. Its owner may just not have
+// arrived yet, so the warning waits until every manifest is in.
+const warnUnresolvedGroups = () => {
+  if (state.isLoading) return
+  const addons = state.addons.map((addon) => addon.name)
+  const lines = [...state.contributions, ...state.hidden].flatMap((page) => {
+    if (!PAGE_SLOTS.includes(page.slot) || isExample(page)) return []
+    const reason = unresolvedSidebarGroup(page.group, state.sidebarGroups, addons)
+    return reason
+      ? [`[addon ${page.addon.name}] ${page.slot} "${page.id}": ${reason}: the page gets a sidebar item of its own`]
+      : []
+  })
+  warnNew(warnedGroups, lines, (line) => line)
+  warnedGroups = lines
+}
+
+const groupKey = (group: DeclaredSidebarGroup) =>
+  JSON.stringify([group.id, group.title, group.icon, group.section, group.order, group.owner.name])
+
+// the same groups keep the same list, so what reads them doesn't change for another addon's change
+const sameGroups = (a: readonly DeclaredSidebarGroup[], b: readonly DeclaredSidebarGroup[]) =>
+  a.length === b.length && a.every((group, index) => groupKey(group) === groupKey(b[index]))
+
 // Two phases, so the result doesn't depend on the order the manifests came in: every declaration
 // first, then every contribution against AYON's slots plus the declared ones.
 const applyManifests = (next: ManifestEntry[]) => {
   manifests = next
   const slots: DeclaredSlot[] = []
   const skippedSlots: SkippedDeclaration[] = []
+  const sidebarGroups: DeclaredSidebarGroup[] = []
+  const skippedSidebarGroups: SkippedSidebarGroup[] = []
   for (const { addon, manifest } of next) {
     const result = checkSlotDeclarations(addon, manifest, slots)
     slots.push(...result.slots)
     skippedSlots.push(...result.skipped)
+    const groups = checkSidebarGroups(addon, manifest, sidebarGroups)
+    sidebarGroups.push(...groups.groups)
+    skippedSidebarGroups.push(...groups.skipped)
   }
 
   const available = { ...SLOTS, ...Object.fromEntries(slots.map((slot) => [slot.name, slot])) }
@@ -138,9 +177,20 @@ const applyManifests = (next: ManifestEntry[]) => {
   if (state.examples && examples) contributions.push(...examples.buildExamples(slots))
 
   warnNew(state.skippedSlots, skippedSlots, formatSkippedDeclaration)
+  warnNew(state.skippedSidebarGroups, skippedSidebarGroups, formatSkippedSidebarGroup)
   const addons = new Map(next.map(({ addon }) => [addon.name, addon]))
-  setState({ contributions, hidden, skipped, slots, skippedSlots, addons: [...addons.values()] })
+  setState({
+    contributions,
+    hidden,
+    skipped,
+    slots,
+    skippedSlots,
+    sidebarGroups: sameGroups(state.sidebarGroups, sidebarGroups) ? state.sidebarGroups : sidebarGroups,
+    skippedSidebarGroups,
+    addons: [...addons.values()],
+  })
   warnSkipped()
+  warnUnresolvedGroups()
 }
 
 /**
@@ -185,6 +235,7 @@ export const setManifestsLoading = (isLoading: boolean) => {
   if (state.isLoading === isLoading) return
   setState({ isLoading })
   warnSkipped()
+  warnUnresolvedGroups()
 }
 
 /**
@@ -323,3 +374,12 @@ export const useContributions = <S extends SlotName>(slot: S): ContributionsResu
     () => getContributions(slot),
     () => getContributions(slot),
   )
+
+const getSidebarGroups = () => state.sidebarGroups
+
+/**
+ * The sidebar groups addons declared, for the host's sidebar: a page joins one with its `group`.
+ * Changes when an addon that declares groups arrives, also one without pages.
+ */
+export const useSidebarGroups = (): readonly DeclaredSidebarGroup[] =>
+  useSyncExternalStore(subscribe, getSidebarGroups, getSidebarGroups)

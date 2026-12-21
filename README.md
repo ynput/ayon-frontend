@@ -83,6 +83,21 @@ Use `--verbose` for supporting details or `--repo <dir>` for another checkout.
 Use the standalone `release:publish --dry-run` for an npm dry run; `release:start` intentionally
 does not accept `--yes`, `--force` or `--dry-run`.
 
+#### Release candidates from a branch
+
+```bash
+git switch jezisek && git pull
+yarn release:rc                 # packages changed since their npm release, plus the ones that pin them
+yarn release:rc shared addon    # or name them; shared=minor or shared=4.0.0 picks the version
+```
+
+`release:rc` publishes the checked-out commit of any pushed branch as `x.y.z-rc.n` under the npm
+dist-tag `rc` (`--tag <name>` for another), so `latest` and a plain `yarn add` are not affected.
+`x.y.z` is the branch version when it is newer than npm, otherwise a patch above npm; `n` counts
+up from the candidates already on npm. Versions and dependency pins are written only for the build
+and restored afterwards: nothing is committed. Use `--dry-run` to build and check without
+publishing.
+
 ### Code Quality
 
 ```bash

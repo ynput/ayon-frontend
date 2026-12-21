@@ -4,6 +4,7 @@
 // from useSlot / the props of the contribution's component.
 
 // slots and manifests (the manifest itself uses @ynput/ayon-addon/manifest, see there)
+export type { SidebarGroup, SidebarGroupId, SidebarGroupMap, SidebarSection } from './sidebarGroups'
 export type {
   Loader,
   SlotContext,
@@ -162,7 +163,7 @@ export type {
 export { EntityPicker } from './EntityPicker'
 export type { EntityPickerProps, PickableEntityType } from './EntityPicker'
 export { ListPicker } from './ListPicker'
-export type { EntityListRef, ListPickerProps, PickableEntityListType } from './ListPicker'
+export type { ListPickerProps, PickableEntityListType } from './ListPicker'
 // AYON's project table for given rows, usable anywhere
 export { EntityTable } from './EntityTable'
 export type {

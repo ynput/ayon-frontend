@@ -4,6 +4,8 @@ export const ROW_SELECTION_COLUMN_WIDTH = 36
 export const DRAG_HANDLE_COLUMN_ID = 'drag-handle'
 export const LISTS_COLUMN_ID = 'lists'
 export const REVIEW_SESSIONS_COLUMN_ID = 'reviewSessions'
+// how long a highlighted row (e.g. one just created) stays tinted, the fade out included
+export const ROW_HIGHLIGHT_MS = 5000
 
 // a header cell after the last column holds the add column button (AddColumnButton finds it by
 // this attribute), so the button never covers a header

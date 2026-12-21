@@ -32,6 +32,7 @@ import { useProjectOverviewContext } from './context/project-overview'
 import ProjectOverviewSettings from './containers/ProjectOverviewSettings'
 import { useGlobalContext, useProjectFoldersContext, useSettingsPanel } from '@shared/context'
 import OverviewActions from './components/OverviewActions'
+import ExpandRowsButton from './components/ExpandRowsButton'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { DetailsPanelEntityData } from '@shared/api'
 import { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
@@ -88,6 +89,8 @@ const ProjectOverviewPage: FC = () => {
     projectName,
     projectInfo,
     setQueryFilters,
+    advancedFilter,
+    setAdvancedFilter,
     displayFilters,
     viewGroupBy,
     viewGroupByDesc,
@@ -98,6 +101,7 @@ const ProjectOverviewPage: FC = () => {
     onSyncData,
     movingEntities,
     closeMoveDialog,
+    onEntitiesCreated,
   } = useProjectOverviewContext()
 
   const slicerCountsSource = useCallback<GetSlicerCountsSource>(
@@ -207,14 +211,24 @@ const ProjectOverviewPage: FC = () => {
       folder: entity.folder?.id,
     })
 
+    // The flat folder view (Task progress) lists every folder, so it keeps its layout:
+    // a task is a card in its folder's row there.
+    const isFlatFolderView = viewGroupBy === 'folder'
+    const rowId =
+      isFlatFolderView && entity.entityType === 'task' && entity.folder?.id
+        ? entity.folder.id
+        : data.entityId
+
     // Only reset view state
     if (source === 'uri') {
       setQueryFilters({})
-      updateViewGroupBy(null) // switches to hierarchy and syncs groupBy in one server call
+      if (advancedFilter) setAdvancedFilter?.(undefined)
+      // switches to hierarchy and syncs groupBy in one server call
+      if (!isFlatFolderView) updateViewGroupBy(null)
     }
 
-    // Expand folders in both table and slicer
-    updateExpanded(data.expandedFolders)
+    // Expand folders in both table and slicer (the flat folder view has no parents to open)
+    if (!isFlatFolderView) updateExpanded(data.expandedFolders)
     if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
       slicer.setPanelSliceType(sliceType, 'hierarchy')
     }
@@ -222,12 +236,7 @@ const ProjectOverviewPage: FC = () => {
     slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
-    setSelectedCells(
-      new Set([
-        getCellId(data.entityId, 'name'),
-        getCellId(data.entityId, ROW_SELECTION_COLUMN_ID),
-      ]),
-    )
+    setSelectedCells(new Set([getCellId(rowId, 'name'), getCellId(rowId, ROW_SELECTION_COLUMN_ID)]))
   }
 
   const [slicerSize, handleResizeEnd] = useSlicerSplitter()
@@ -254,11 +263,13 @@ const ProjectOverviewPage: FC = () => {
           <Section wrap direction="column" style={{ height: '100%' }}>
             <OverviewExportSource />
             <Toolbar>
-              <ProjectNewEntityHost showButton />
+              <ProjectNewEntityHost showButton onNewEntities={onEntitiesCreated} />
               <OverviewActions />
               <SearchFilterWrapper
                 queryFilters={displayFilters}
                 onChange={handleFiltersChange}
+                advancedFilter={advancedFilter}
+                onAdvancedFilterChange={setAdvancedFilter}
                 scopes={SCOPES}
                 projectNames={projectName ? [projectName] : []}
                 // @ts-expect-error: projectInfo is never matching, whatever
@@ -274,6 +285,7 @@ const ProjectOverviewPage: FC = () => {
                 onChange={handleViewGroupByChange}
                 multiSelect={false}
               />
+              <ExpandRowsButton />
               <TableExportButton onImport={() => openImportDialog('hierarchy', projectName)} />
               <Actions
                 entities={[]}

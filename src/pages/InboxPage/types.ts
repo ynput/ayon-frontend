@@ -10,6 +10,7 @@ export type InboxActivityType =
   | 'assignee.reassign'
   | 'reviewable'
   | 'status.change'
+  | 'watch'
 
 // Filter type for inbox tabs
 export type InboxFilter = 'important' | 'other' | 'cleared'

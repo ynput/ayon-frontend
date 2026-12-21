@@ -1,3 +1,4 @@
+import type { SidebarGroup } from './sidebarGroups'
 import type { SlotDeclaration, SlotMap, SlotName } from './slots'
 
 /** The description fields every slot has, whatever its own. */
@@ -54,6 +55,8 @@ export interface AddonManifest {
   contributes: ContributionInput[]
   /** slots of this addon that other addons can contribute to */
   slots?: readonly SlotDeclaration[]
+  /** sidebar items of this addon that pages, its own and other addons', join with `group` */
+  sidebarGroups?: readonly SidebarGroup[]
 }
 
 /**

@@ -1,6 +1,11 @@
 import { QueryFilter } from '@shared/api'
 import { VersionsSettings } from '@shared/api'
-import { ColumnsConfig, useViewsContext } from '@shared/containers'
+import {
+  AdvancedFilterSetting,
+  ColumnsConfig,
+  useAdvancedFilterSetting,
+  useViewsContext,
+} from '@shared/containers'
 import { useViewUpdateHelper } from '@shared/containers/Views/utils/viewUpdateHelper'
 import {
   convertColumnConfigToTanstackStates,
@@ -11,7 +16,7 @@ import type { SortingState } from '@tanstack/react-table'
 import { FC, ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { VPViewsContext } from './VPViewsContextInstance'
 
-export type VPViewsContextValue = {
+export type VPViewsContextValue = AdvancedFilterSetting & {
   // Filter management
   filters: QueryFilter
   onUpdateFilters: (filters: QueryFilter) => void
@@ -65,7 +70,7 @@ interface VersionsViewsProviderProps {
 
 export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) => {
   // this views context is per page/project
-  const { viewSettings } = useViewsContext()
+  const { viewSettings, controlledKey } = useViewsContext()
 
   // Memoize versionsSettings to prevent unnecessary re-renders when viewSettings
   // reference changes but values are the same
@@ -82,6 +87,8 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
 
   // Get view update helper
   const { updateViewSettings } = useViewUpdateHelper()
+
+  const advancedFilterSetting = useAdvancedFilterSetting(viewSettings, updateViewSettings)
 
   // Get server settings
   const serverFilters = useMemo(
@@ -135,6 +142,25 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
     () => convertColumnConfigToTanstackStates(versionsSettings),
     [versionsSettings],
   )
+
+  // another view's settings (a pinned view's tab, or back to the page's own view), or the same
+  // view started over: every local copy goes, including the ones kept below across setting
+  // changes. Reset while rendering, so the other view never draws with these copies.
+  const [seenKey, setSeenKey] = useState(controlledKey)
+  if (seenKey !== controlledKey) {
+    setSeenKey(controlledKey)
+    setLocalFilters(null)
+    setLocalColumns(null)
+    setLocalViewGroupBy(null)
+    setLocalShowGrid(null)
+    setLocalGridHeight(null)
+    setLocalGridHeightImmediate(null)
+    setLocalRowHeight(null)
+    setLocalFeaturedVersionOrder(null)
+    setLocalShowEmptyGroups(null)
+    setLocalLatestPerFolder(null)
+    setLocalSorting(null)
+  }
 
   // Sync local state with server when viewSettings change
   useEffect(() => {
@@ -390,6 +416,7 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
       value={{
         filters,
         onUpdateFilters,
+        ...advancedFilterSetting,
         columns,
         onUpdateColumns,
         slicerType,

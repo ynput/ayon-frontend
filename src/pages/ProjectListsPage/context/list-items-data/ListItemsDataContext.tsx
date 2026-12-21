@@ -53,6 +53,7 @@ import { getListItemValueSources, toListValuesItem } from '../../listValues/list
 import type { CompareSettings, CompareView, ListRef } from '../../listValues/types'
 import { COMPARE_TOO_MANY_ITEMS } from '../../listValues/compareLimit'
 import type { ColumnMenuItemType } from '@shared/components/ColumnHeaderMenuUI'
+import useReviewSessionCardsModules from '../../hooks/useReviewSessionCardsModules'
 
 export type ListItemsMap = Map<string, EntityListItemWithLinks>
 export type TableEntity = EntityListItemWithLinks & { attrib: Record<string, unknown> }
@@ -105,6 +106,9 @@ export interface ListItemsDataContextValue {
   // filters
   listItemsFilters: QueryFilter
   setListItemsFilters: (filters: QueryFilter) => void
+  // nested filter stored next to listItemsFilters, ANDed with it
+  listItemsAdvancedFilter: QueryFilter | undefined
+  setListItemsAdvancedFilter: (filter: QueryFilter | undefined, searchFilter?: QueryFilter) => void
   // folders data
   foldersMap: FolderNodeMap
   tasksMap: TaskNodeMap
@@ -184,12 +188,16 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   const {
     filters: listItemsFilters,
     onUpdateFilters: setListItemsFilters,
+    advancedFilter: listItemsAdvancedFilter,
+    onUpdateAdvancedFilter: setListItemsAdvancedFilter,
     columns,
     onUpdateColumns,
   } = useListsViewSettings()
 
-  // non-review lists are always shown as a table, only review lists use the display style
-  const isTableView = !isReview || displayStyle === 'table'
+  // non-review lists are always shown as a table, only review lists use the display style; with a
+  // review addon too old for the cards the page shows the table too (ProjectListsPage)
+  const { outdated: reviewCardsOutdated } = useReviewSessionCardsModules({ skip: !isReview })
+  const isTableView = !isReview || !!reviewCardsOutdated || displayStyle === 'table'
   const skipLinks = !isTableView || !listEntityType || !isLinkColumnShown('primary', listEntityType)
 
   // comments are the heaviest field to resolve, so only fetch them when the column is shown
@@ -216,7 +224,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
 
   const resetFilters = useCallback(() => {
     setListItemsFilters({ conditions: [], operator: 'and' })
-  }, [setListItemsFilters])
+    if (listItemsAdvancedFilter) setListItemsAdvancedFilter(undefined)
+  }, [setListItemsFilters, listItemsAdvancedFilter, setListItemsAdvancedFilter])
 
   // For review sessions, we use the sorting setting stored in the entity list's `data`.
   // This allows us to use the sorting in the review session itself, too.
@@ -259,6 +268,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     listId: selectedListId,
     sorting: reviewSorting ?? columns.sorting ?? [],
     filters: listItemsFilters,
+    advancedFilter: listItemsAdvancedFilter,
     skipLinks: skipLinks,
     showComments,
     isLoadingViews,
@@ -541,6 +551,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         // filters
         listItemsFilters,
         setListItemsFilters,
+        listItemsAdvancedFilter,
+        setListItemsAdvancedFilter,
         // folders data
         foldersMap,
         tasksMap,
