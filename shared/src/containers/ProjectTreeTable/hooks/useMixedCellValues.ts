@@ -4,6 +4,7 @@ import { useSelectionCellsContext } from '../context/selection-cells/SelectionCe
 import { useProjectTableContext } from '../context/project-table/ProjectTableContextInstance'
 import { parseCellId, parseScopedColumnId } from '../utils/cellUtils'
 import type { EntityMap } from '../types'
+import type { EntityData } from '../types/table'
 
 // a list value (tags, assignees, list attributes) edited in several selected cells of one column
 export type MixedCellValues = {
@@ -16,7 +17,7 @@ export type MixedCellValues = {
 // values to add to and remove from each of the cells, instead of one value for all of them
 export type ListChange = MixedChange & { cellIds: string[] }
 
-export const getEntityListValue = (entity: EntityMap, columnId: string): string[] => {
+export const getEntityListValue = (entity: EntityMap | EntityData, columnId: string): string[] => {
   const { field, isAttrib } = parseScopedColumnId(columnId)
   const source = entity as unknown as Record<string, any>
   const value = isAttrib ? source.attrib?.[field] : source[field]
@@ -31,7 +32,9 @@ export const useMixedCellValues = (
   isEditing: boolean,
 ): MixedCellValues | undefined => {
   const { selectedCells } = useSelectionCellsContext()
-  const { getEntityById } = useProjectTableContext()
+  const { getEntityById, getRowById } = useProjectTableContext()
+  // a parent column (folder_tags) shows the values of each row's parent
+  const { scope } = parseScopedColumnId(columnId)
   const snapshot = useRef<{ value?: MixedCellValues }>()
 
   if (!isEditing) {
@@ -47,7 +50,8 @@ export const useMixedCellValues = (
     for (const selectedCellId of selectedCells) {
       const { rowId, colId } = parseCellId(selectedCellId) || {}
       if (!rowId || colId !== columnId) continue
-      const entity = getEntityById(rowId)
+      const entity =
+        scope === 'primary' ? getEntityById(rowId) : getRowById(rowId)?.parents?.[scope]
       if (!entity) continue
       cellIds.push(selectedCellId)
       values.push(getEntityListValue(entity, columnId))

@@ -18,7 +18,7 @@ import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import { FEED_NEW_COMMENT, useFeedContext } from './context/feed'
 import { Status } from '../ProjectTreeTable/types/project'
 import { useDetailsPanelContext, getActivityFrameLink, type FeedFrameLink } from '@shared/context'
-import { useGetMyProjectPermissionsQuery } from '@shared/api'
+import { useGetEntityListQuery, useGetMyProjectPermissionsQuery } from '@shared/api'
 import type { DetailsPanelEntityType } from '@shared/api'
 import mergeAnnotationAttachments from './helpers/mergeAnnotationAttachments'
 import type { SavedAnnotationMetadata } from './index'
@@ -108,6 +108,14 @@ export const Feed = ({
   )
 
   const supportsReviewSession = entityType === 'version' || entityType === 'folder'
+  // the open list can be any list: only a review session is "This review session" in the filter
+  const { data: openList } = useGetEntityListQuery(
+    { projectName, entityListId: entityListId || '', metadataOnly: true },
+    { skip: !projectName || !entityListId || !supportsReviewSession },
+  )
+  const reviewSessionId =
+    entityListId && openList?.entityListType === 'review-session' ? openList.id : undefined
+
   const createdFolder = entityType === 'folder' && entities.length === 1 ? entities[0] : null
   const creator = users.find((user) => user.name === createdFolder?.createdBy)
 
@@ -373,7 +381,10 @@ export const Feed = ({
       setFeedFilter={setFeedFilter}
       users={users}
       categories={categories}
+      // useTransformActivities hides a version's related activity (of its task)
+      supportsRelated={entityType !== 'version'}
       supportsReviewSession={supportsReviewSession}
+      reviewSessionId={reviewSessionId}
       isLoading={isLoadingNew}
       onSearchTextChange={setSearchText}
       checklistCount={checklistCount}
@@ -401,6 +412,7 @@ export const Feed = ({
                 entityType={entityType}
                 entities={entities}
                 filter={feedFilter}
+                entityListId={entityListId}
               />
             }
             search={searchFilter}

@@ -48,6 +48,7 @@ const VPTable: FC<VPTableProps> = ({ readOnly = [], contextMenuItems }) => {
   )
   const {
     uploadVersionItem,
+    openInOverviewItem,
     deleteVersionItem,
     deleteProductItem,
     addToListItem,
@@ -94,6 +95,7 @@ const VPTable: FC<VPTableProps> = ({ readOnly = [], contextMenuItems }) => {
           'separator',
           'show-details',
           'open-viewer',
+          openInOverviewItem,
           productDetailItem,
           versionDetailItem,
           'separator',

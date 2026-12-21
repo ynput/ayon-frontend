@@ -79,7 +79,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   ```
 - A studio page's `<ProjectList allProjects />` has an "All projects" row at the top, selected by
   default: `selectedProjects` is empty while it is selected.
-- Links to an entity come from `entityUrl(entity, { activity? })`, never a hand-built URL: the page
+- Links to an entity come from `entityUrl(entity, { activity?, page? })`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), `undefined` for types without a page (e.g. `workfile`).
   `navigateToEntity(entity)` goes there without reloading, also from `run` pieces; it returns
@@ -1089,6 +1089,7 @@ A button in the header of the details panel's Activity tab, next to its search b
 | `slot` (required) | `'activityFeed.headerItem'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
 | `filter` (required) | `QueryFilter` | the feed's filter, as its search and filter bar sets it |
+| `entityListId` | `string \| undefined` | the list or review session the entities are shown in, when one is open |
 | `projectName` (required) | `string` |  |
 | `entityType` (required) | `string` | the type of every entity in `entities` |
 | `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |

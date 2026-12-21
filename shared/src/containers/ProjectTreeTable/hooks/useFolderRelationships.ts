@@ -153,9 +153,11 @@ export default function useFolderRelationships({
       // Traverse up the folder hierarchy until we've found values for all attributes
       // or we've reached the root folder
       while (pendingAttribs.size > 0) {
-        // filtered tables can omit ancestors, so fall back to the full folder list
+        // filtered tables can omit ancestors, so fall back to the full folder list, also for a
+        // table entry without attributes (the products page only knows its rows' folders)
+        const tableFolder = currentId ? getEntityById(currentId) : undefined
         const folder = currentId
-          ? getEntityById(currentId) ?? getProjectFolderById?.(currentId)
+          ? (tableFolder?.attrib ? tableFolder : getProjectFolderById?.(currentId)) ?? tableFolder
           : undefined
         if (!folder || !currentId) {
           // use the project attrib
