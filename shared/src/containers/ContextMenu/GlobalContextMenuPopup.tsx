@@ -12,23 +12,19 @@ const GlobalContextMenuPopup = ({ pendingEvent }: GlobalContextMenuPopupProps) =
   const { model, ref, isContextOpen, setIsContextOpen, clearContextTarget } = useContextMenu()
   const [appendTo, setAppendTo] = useState<HTMLElement | undefined>()
 
-  // the menu's own ref replaced GlobalContextMenu's stand-in: show what was asked meanwhile
-  useEffect(() => {
-    const event = pendingEvent.current
-    pendingEvent.current = null
-    if (event) ref.current?.show(event)
-  }, [ref, pendingEvent])
-
   useEffect(() => {
     const updateFullscreenTarget = () => {
       const fullscreenElement = document.fullscreenElement
       setAppendTo(fullscreenElement instanceof HTMLElement ? fullscreenElement : undefined)
+    }
+    const onFullscreenChange = () => {
+      updateFullscreenTarget()
       ref.current?.hide()
     }
 
     updateFullscreenTarget()
-    document.addEventListener('fullscreenchange', updateFullscreenTarget)
-    return () => document.removeEventListener('fullscreenchange', updateFullscreenTarget)
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange)
   }, [ref])
 
   // the menu doesn't close on Escape by itself
@@ -43,6 +39,13 @@ const GlobalContextMenuPopup = ({ pendingEvent }: GlobalContextMenuPopupProps) =
     document.addEventListener('keydown', onKeyDown, true)
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [isContextOpen, ref])
+
+  // the menu's own ref replaced GlobalContextMenu's stand-in: show what was asked meanwhile
+  useEffect(() => {
+    const event = pendingEvent.current
+    pendingEvent.current = null
+    if (event) ref.current?.show(event)
+  }, [ref, pendingEvent])
 
   return (
     <ContextMenu

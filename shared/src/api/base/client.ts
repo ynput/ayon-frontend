@@ -1,9 +1,6 @@
 // Need to use the React-specific entry point to allow generating React hooks
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
-import { graphqlRequestBaseQuery } from '@rtk-query/graphql-request-base-query'
 import type { BaseQueryApi, BaseQueryFn, FetchBaseQueryError } from '@reduxjs/toolkit/query'
-import { GraphQLClient } from 'graphql-request'
-import type { ClientError } from 'graphql-request'
 import type {
   BaseQueryArg,
   BaseQueryError,
@@ -137,43 +134,86 @@ const prepareHeaders = (headers: any) => {
   return headers
 }
 
-export const client = new GraphQLClient(`${window.location.origin}/graphql`)
+type GraphqlErrorBody = { errors?: { message: string }[]; [key: string]: unknown }
 
-const customErrors = (error: ClientError): FetchBaseQueryError => {
-  if (error.response.errors?.length) {
-    return {
-      status: error.response.status,
-      data: {
-        code: error.response.status,
-        detail: error.response.errors.map(({ message }) => message).join('; '),
-        errors: error.response.errors,
-      },
-    }
-  }
-
-  let data: unknown = error.response
-
-  if (typeof error.response.body === 'string') {
-    try {
-      data = JSON.parse(error.response.body)
-    } catch {
-      data = error.response.body
-    }
-  }
-
-  return {
-    status: error.response.status,
-    data,
+export class GraphqlRequestError extends Error {
+  constructor(public status: number, public body: GraphqlErrorBody) {
+    super(body.errors?.map(({ message }) => message).join('; ') || `GraphQL error ${status}`)
   }
 }
 
-const baseGraphqlQuery = graphqlRequestBaseQuery({
-  prepareHeaders: prepareHeaders,
-  url: '/graphql',
-  // @ts-ignore
-  client: client,
-  customErrors,
-})
+/**
+ * Sends a GraphQL document (the generated documents are strings) with its variables to /graphql.
+ * Resolves to the response's data, throws GraphqlRequestError for an error status or GraphQL
+ * errors. A plain fetch instead of graphql-request, which parsed every document with graphql.js
+ * (about 15 KB gzip in the start up bundle) only to find its operation name.
+ */
+const requestGraphql = async (
+  document: unknown,
+  variables?: unknown,
+  { headers, signal }: { headers?: HeadersInit; signal?: AbortSignal } = {},
+) => {
+  const requestHeaders = new Headers(headers)
+  requestHeaders.set('Content-Type', 'application/json')
+  requestHeaders.set('Accept', 'application/graphql-response+json, application/json')
+  const response = await fetch(`${window.location.origin}/graphql`, {
+    method: 'POST',
+    headers: requestHeaders,
+    body: JSON.stringify({ query: String(document), variables }),
+    signal,
+  })
+  const text = await response.text()
+  let body: GraphqlErrorBody & { data?: unknown }
+  try {
+    body = JSON.parse(text)
+  } catch {
+    body = { error: text }
+  }
+  if (!response.ok || body.errors?.length) {
+    throw new GraphqlRequestError(response.status, body)
+  }
+  return body.data
+}
+
+/** For GraphQL requests outside RTK Query: `client.request(document, variables)`. */
+export const client = {
+  request: <T = any>(document: unknown, variables?: unknown): Promise<T> =>
+    requestGraphql(document, variables, {
+      headers: prepareHeaders(new Headers()),
+    }) as Promise<T>,
+}
+
+// errors in the shape every RTK Query error has here: { status, data: { code, detail, ... } }
+const graphqlError = ({ status, body }: GraphqlRequestError): FetchBaseQueryError => {
+  if (body.errors?.length) {
+    return {
+      status,
+      data: {
+        code: status,
+        detail: body.errors.map(({ message }) => message).join('; '),
+        errors: body.errors,
+      },
+    }
+  }
+  return { status, data: { ...body, status } }
+}
+
+const baseGraphqlQuery: BaseQueryFn<
+  { document: unknown; variables?: unknown },
+  unknown,
+  FetchBaseQueryError
+> = async ({ document, variables }, { signal }) => {
+  try {
+    const data = await requestGraphql(document, variables, {
+      headers: prepareHeaders(new Headers()),
+      signal,
+    })
+    return { data, meta: {} }
+  } catch (error) {
+    if (error instanceof GraphqlRequestError) return { error: graphqlError(error), meta: {} }
+    throw error
+  }
+}
 
 // check for 401 and redirect to login
 const baseQuery = fetchBaseQuery({ baseUrl: '/', prepareHeaders: prepareHeaders })
