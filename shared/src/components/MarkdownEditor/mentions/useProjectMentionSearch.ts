@@ -21,7 +21,7 @@ const SEARCH_LIMIT = 5
 // shorter searches match too much to be useful
 const MIN_SEARCH_LENGTH = 2
 
-// Power Pack's project search, the `mentionSearch` module of its `views` remote: the entities of
+// Power Pack's project search, the `mentionSearch` module of its `powerpack` remote: the entities of
 // `entityTypes` matching every word of `text`, best first. Kept in the shape of a slot piece (one
 // context object, a default export) so it can become an addon slot contribution later: then only
 // the loading here changes, from useLoadModule to useContributions.
@@ -187,7 +187,7 @@ export const useProjectMentions = ({
   const hasPowerLicense = useHasPowerLicense()
   const [projectSearch] = useLoadModule<ProjectEntitySearch | null>({
     addon: 'powerpack',
-    remote: 'views',
+    remote: 'powerpack',
     module: 'mentionSearch',
     fallback: null,
     skip: !hasPowerLicense,

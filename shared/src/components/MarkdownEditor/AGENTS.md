@@ -130,7 +130,7 @@ Hosts that listen for keys themselves (table cells, dialogs) must let the editor
 
 - A source (`MentionSource` in `types.ts`) gives `getOptions({trigger, search, filter})`, plus optional `search`, `browse`, `resolve`, `drop`, `config`, `limit` and `renderOptionImage`. `search` is called debounced from 2 characters with an `AbortSignal`; its results fill the last slots after the matching options.
 - In the app, use `createFeedMentionSource` (`mentions/createFeedMentionSource.ts`) with `useGetEntityMentionsQuery` suggestions (users, teams, sibling tasks, suggested versions). It uses the same option builders and sorting as the feed. `useProjectMentions` gives it the `lookup` for picked and pasted entities (everyone), and the power features:
-  - `search`: the project search, Power Pack's private `mentionSearch` module (`views` remote, loaded with `useLoadModule`), only with a Power Pack licence. It is not an addon slot.
+  - `search`: the project search, Power Pack's private `mentionSearch` module (`powerpack` remote, loaded with `useLoadModule`; it runs the search dialog's RTK endpoint), only with a Power Pack licence. It is not an addon slot.
   - `power` (a Power Pack licence): folders, the entity picker (`browse`) and entities dropped from the project tables (`drop`; `useEntityDrag` drags only with a licence too).
   Without them mentions are scoped to the suggestions; the UI is otherwise the same.
 - Tasks and versions are written with their folder (and product): `[sh010/comp](task:…)`, `[sh010/renderMain/v001](version:…)` (`MentionItem.mentionLabel`).
