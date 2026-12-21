@@ -21,6 +21,7 @@ interface FeedHeaderItemsProps {
   entityType: string
   entities: { id: string; projectName?: string; name?: string; label?: string | null }[]
   filter: QueryFilter
+  entityListId?: string
 }
 
 export const FeedHeaderItems = ({
@@ -28,6 +29,7 @@ export const FeedHeaderItems = ({
   entityType,
   entities,
   filter,
+  entityListId,
 }: FeedHeaderItemsProps) => {
   const { contributions } = useContributions('activityFeed.headerItem')
   const items = useMemo(
@@ -49,8 +51,9 @@ export const FeedHeaderItems = ({
         label: e.label || undefined,
       })),
       filter,
+      entityListId,
     }),
-    [projectName, entityType, entities, filter],
+    [projectName, entityType, entities, filter, entityListId],
   )
 
   return (
