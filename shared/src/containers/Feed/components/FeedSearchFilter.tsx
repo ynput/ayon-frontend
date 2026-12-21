@@ -78,7 +78,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
         {
           // how an activity belongs to the feed's entities. reference_type is the backend's name
           id: 'reference_type',
-          label: 'Origin',
+          label: 'Reason',
           icon: 'conversion_path',
           type: 'list_of_strings' as const,
           operator: 'OR' as const,

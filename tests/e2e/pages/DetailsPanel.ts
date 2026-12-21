@@ -271,8 +271,8 @@ export class DetailsPanel {
     return this.root.locator('.feed .search-filter-item[data-tooltip^="Category"]')
   }
 
-  get originFilterChip() {
-    return this.root.locator('.feed .search-filter-item[data-tooltip^="Origin"]')
+  get reasonFilterChip() {
+    return this.root.locator('.feed .search-filter-item[data-tooltip^="Reason"]')
   }
 
   /** Filter the feed by one or more categories ("No category" included); several match any of them */
@@ -281,8 +281,8 @@ export class DetailsPanel {
   }
 
   /** Filter the feed by how activities belong to its entity: Made here, Related or Mentioned */
-  filterFeedByOrigin(first: string, ...more: string[]) {
-    return this.filterFeedByValues('Origin', this.originFilterChip, first, ...more)
+  filterFeedByReason(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Reason', this.reasonFilterChip, first, ...more)
   }
 
   private async filterFeedByValues(

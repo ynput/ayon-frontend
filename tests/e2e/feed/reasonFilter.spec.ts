@@ -31,14 +31,14 @@ test('filter the feed of a folder by comments made on it, related ones and menti
   }
   await expectShown(...NOTES)
   const clear = () =>
-    panel.originFilterChip.getByRole('button', { name: 'close', exact: true }).click()
+    panel.reasonFilterChip.getByRole('button', { name: 'close', exact: true }).click()
 
-  await panel.filterFeedByOrigin('Made here')
+  await panel.filterFeedByReason('Made here')
   await expectShown('Own note')
   await clear()
-  await panel.filterFeedByOrigin('Mentioned')
+  await panel.filterFeedByReason('Mentioned')
   await expectShown('Mention note')
   await clear()
-  await panel.filterFeedByOrigin('Related', 'Made here')
+  await panel.filterFeedByReason('Related', 'Made here')
   await expectShown('Version note', 'Own note')
 })
