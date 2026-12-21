@@ -1,4 +1,3 @@
-import axios from '@shared/util/axios'
 import { onUploadFinished, onUploadProgress } from '@state/context'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 
@@ -6,6 +5,8 @@ const queryUpload = async (arg, api, { endpoint, method = 'put', overwrite = fal
   // isNameEndpoint is used to determine if the endpoint has the name of the file in the url
   const { files, isNameEndpoint, abortController } = arg
   const { dispatch } = api
+  // axios loads with the first upload: this endpoint is part of the start up bundle
+  const { default: axios } = await import('@shared/util/axios')
 
   const cancelToken = axios.CancelToken
   const cancelTokenSource = cancelToken.source()
