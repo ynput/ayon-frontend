@@ -363,6 +363,9 @@ test.describe('mention picker with the Power Pack', () => {
     await panel.commentEditor.pressSequentially('Like @')
     await panel.mentionOptions.last().click()
     const picker = dialog(page, 'Find in project')
+    // it opens on the project search, the field focused
+    await expect(picker.getByRole('combobox', { name: 'Search' })).toBeFocused()
+    await picker.getByRole('button', { name: 'Browse project' }).first().click()
     const column = (title: string) =>
       picker.locator('.table-list-header, header').filter({ hasText: title })
     // only the folders until a folder is selected

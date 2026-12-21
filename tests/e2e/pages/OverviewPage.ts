@@ -405,14 +405,22 @@ export class OverviewPage {
   }
 
   async searchMoveDialog(text: string) {
-    const picker = this.moveDialog()
+    const picker = await this.browseMoveDialog()
     await picker.getByRole('button', { name: 'search', exact: true }).click()
     await picker.getByPlaceholder('Search', { exact: true }).fill(text)
   }
 
-  async moveTo(folderLabel: string) {
+  /** The move dialog on its folder columns: with the project search (Power Pack) it opens on the search */
+  async browseMoveDialog() {
     const picker = this.moveDialog()
     await expect(picker).toBeVisible()
+    const browse = picker.getByRole('button', { name: 'Browse project' }).first()
+    if (await browse.isVisible()) await browse.click()
+    return picker
+  }
+
+  async moveTo(folderLabel: string) {
+    const picker = await this.browseMoveDialog()
     await picker.getByText(folderLabel, { exact: true }).click()
     await picker.getByRole('button', { name: 'Select folder', exact: true }).click()
     await expect(picker).toBeHidden()

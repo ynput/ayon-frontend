@@ -5,6 +5,14 @@ of the hierarchy (`util/entityHierarchies.ts`), for example folder â†’ product â
 manager, Replace list items, Upload version, and addons (`AddonEntityPicker`, and the shared module in `src/remote`).
 Addons render the dialog with its props, so treat the props as public API: add props, don't rename or remove them.
 
+## Search first
+- With a project search (Power Pack, below) the dialog opens on it: the field is focused, and before anything is
+  typed it shows what can be found and a "Browse project" button. "Browse project" (also in the footer) shows the
+  columns; the footer's "Search project" goes back. A query shows its results in either view.
+- Switching to the columns clears the query, so the search picks are revealed in them like any cleared query.
+- An `initialSelection` (without `initialQuery`) opens on the columns, at the selection. Without a search the
+  columns are all there is.
+
 ## Browsing the project (no `entityType`)
 - Without `entityType` the dialog works like a file browser: the folder tree, then the tasks and products of the
   selected folders, then the versions of the selected products. Columns appear as the selection opens them.

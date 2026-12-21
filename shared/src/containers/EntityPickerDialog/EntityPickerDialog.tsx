@@ -9,6 +9,7 @@ import { useProjectSearchPick } from './hooks/useProjectSearchPick'
 import { useSearchPicks } from './hooks/useSearchPicks'
 import { ContributionView, type ProjectSearchPickResult } from '@ynput/ayon-addon'
 import { SimpleTableProvider } from '@shared/containers/SimpleTable/context/simple-table'
+import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder/EmptyPlaceholder'
 import { Button, Dialog, DialogProps, SwitchButton } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import { useGetEntityPickerData } from './hooks/useGetEntityPickerData'
@@ -40,6 +41,15 @@ const SearchSlot = styled.div`
     flex: 1;
     margin-bottom: 0;
   }
+`
+
+// the search before anything is typed: what it finds, and the way to the columns
+const SearchStart = styled(EmptyPlaceholder)`
+  position: static;
+  transform: none;
+  flex: 1;
+  margin: auto;
+  justify-content: center;
 `
 
 const TablesContainer = styled.div`
@@ -284,7 +294,23 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
     setExpanded,
     resetColumnSearch: () => setSearch(EMPTY_SEARCH),
   })
-  const isProjectSearching = searchPicks.isSearching
+  // search first: with a project search the dialog opens on it, "Browse project" shows the
+  // columns. A query shows its results either way; an initial selection opens on the columns, at it.
+  const canSearch = !!projectSearch.contribution
+  const hasInitialSelection = Object.values(initSelectionState).some(
+    (selection) => Object.keys(selection).length,
+  )
+  const [isBrowseChosen, setBrowseChosen] = useState(hasInitialSelection && !initialQuery)
+  const isProjectSearching = canSearch && (searchPicks.isSearching || !isBrowseChosen)
+  // the columns, with the search picks selected in them
+  const browseProject = () => {
+    setBrowseChosen(true)
+    searchPicks.setQuery('')
+  }
+  const searchProject = () => {
+    setBrowseChosen(false)
+    dialogRef.current?.querySelector<HTMLInputElement>('input[aria-label="Search"]')?.focus()
+  }
 
   // the hidden tables don't change the selection while searching
   usePreserveChildSelectionByName({
@@ -456,6 +482,15 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               onMouseDown={(e) => isProjectSearching && e.preventDefault()}
             />
           )}
+          {canSearch && (
+            <Button
+              label={isProjectSearching ? 'Browse project' : 'Search project'}
+              icon={isProjectSearching ? 'account_tree' : 'search'}
+              variant="text"
+              onClick={isProjectSearching ? browseProject : searchProject}
+              style={canFilterReviewables ? undefined : { marginRight: 'auto' }}
+            />
+          )}
           {showMoveToRoot && onMoveToRoot && (
             <Button label="Move to root" variant="text" onClick={onMoveToRoot} />
           )}
@@ -471,7 +506,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
       }
     >
       {projectSearch.contribution && (
-        <SearchSlot className={isProjectSearching ? 'active' : undefined}>
+        <SearchSlot className={searchPicks.isSearching ? 'active' : undefined}>
           <ContributionView
             contribution={projectSearch.contribution}
             context={{
@@ -489,6 +524,21 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
             }}
           />
         </SearchSlot>
+      )}
+      {isProjectSearching && !searchPicks.isSearching && (
+        <SearchStart
+          icon="search"
+          message={`Search ${pickTypes.map((type) => `${type}s`).join(', ')} across the project`}
+        >
+          <Button
+            label="Browse project"
+            icon="account_tree"
+            variant="tonal"
+            // the focus stays in the search field
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={browseProject}
+          />
+        </SearchStart>
       )}
       {/* hidden, not unmounted: the columns keep their scroll */}
       <TablesContainer className={isProjectSearching ? 'hidden' : undefined}>
