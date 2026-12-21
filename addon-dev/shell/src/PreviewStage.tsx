@@ -32,9 +32,12 @@ export const PreviewStage = ({
     () => runContribution(contribution as never, context as never),
     [contribution, context],
   )
-  // a header or toolbar item's popup passes its own context
+  // a header, toolbar or activity header item's popup passes its own context
   const [popup, setPopup] = useState<Record<string, unknown>>()
-  const isPopup = slot === 'header.item' || slot === 'projectTable.toolbarItem'
+  const isPopup =
+    slot === 'header.item' ||
+    slot === 'projectTable.toolbarItem' ||
+    slot === 'activityFeed.headerItem'
   // another addon's slot: the piece the contribution has decides
   const declared = !(slot in SLOTS)
   const piece = declared ? declaredSlotPiece(contribution) : undefined

@@ -1,5 +1,5 @@
 <!-- Generated from src/slots.ts by scripts/generate-docs.mjs. Edit those, not this file. -->
-# @ynput/ayon-addon 2.3.1
+# @ynput/ayon-addon 2.5.0
 
 The API for AYON addon frontends. An addon declares what it puts into AYON's **slots** (places in the
 web UI) in one manifest module; AYON reads the descriptions at startup and loads each piece of code
@@ -79,7 +79,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   ```
 - A studio page's `<ProjectList allProjects />` has an "All projects" row at the top, selected by
   default: `selectedProjects` is empty while it is selected.
-- Links to an entity come from `entityUrl(entity, { activity? })`, never a hand-built URL: the page
+- Links to an entity come from `entityUrl(entity, { activity?, page? })`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), `undefined` for types without a page (e.g. `workfile`).
   `navigateToEntity(entity)` goes there without reloading, also from `run` pieces; it returns
@@ -210,7 +210,8 @@ projectTableColumnMenuItem({
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
-`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
+`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `activityFeed.headerItem`,
+`slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
 `dialogHeader: false` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling `close`. Escape and a click outside still close it.
 
@@ -969,6 +970,7 @@ A button in the main header, drawn by the host like its own buttons. What a clic
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1041,6 +1043,7 @@ An item in the details panel's "more" menu. It shows from the description; its c
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1058,6 +1061,47 @@ Example (what developer mode's Show slots renders here):
 detailsPanelMenuItem({
   id: 'example',
   label: 'Example menu item',
+  icon: 'extension',
+  run: () => import('./Run'),
+})
+```
+
+### `activityFeed.headerItem`: `activityFeedHeaderItem`
+
+A button in the header of the details panel's Activity tab, next to its search button, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the tab).
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's activity header items |
+| `label` (required) | `string` | the button's tooltip |
+| `entityTypes` | `string[] \| undefined` | entity types it shows for; all when not set |
+| `order` | `number \| undefined` | order among addon items, lowest first |
+| `icon` | `string \| undefined` | a Material Symbols icon name; required unless the item is a `component` |
+| `tooltip` | `string \| undefined` | shown on hover; the label when not set |
+| `to` | `string \| undefined` | navigates there on click, e.g. `/dashboard/comments` (exactly one action: see the slot) |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'activityFeed.headerItem'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `filter` (required) | `QueryFilter` | the feed's filter, as its search and filter bar sets it |
+| `projectName` (required) | `string` |  |
+| `entityType` (required) | `string` | the type of every entity in `entities` |
+| `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |
+| `navigate` (required) | `(to: string) => void` | goes to an AYON URL, e.g. `navigate('/dashboard/comments')` |
+
+Pieces: `run` (optional), `dialog` (optional), `menu` (optional), `popover` (optional), `component` (optional).
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+activityFeedHeaderItem({
+  id: 'example',
+  label: 'Example',
   icon: 'extension',
   run: () => import('./Run'),
 })
@@ -1112,6 +1156,7 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1150,6 +1195,7 @@ An item in the lists panel's menus (Lists page, Reviews page): the right-click m
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1190,6 +1236,7 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1231,6 +1278,7 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1269,6 +1317,7 @@ A button in the project tables' toolbar, before Customize (Overview, Products, L
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1309,6 +1358,7 @@ An item in the "more" menu of a project table column's header (Overview, Product
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1415,6 +1465,7 @@ A keyboard shortcut on the cells of AYON's tables: the project tables (Overview,
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|

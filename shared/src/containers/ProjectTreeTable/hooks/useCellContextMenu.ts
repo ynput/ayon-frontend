@@ -1,6 +1,7 @@
 import { ContextMenuItemType, useCreateContextMenu } from '../../ContextMenu/useCreateContextMenu'
 import useDeleteEntities from './useDeleteEntities'
 import { getPlatformShortcutKey, KeyMode } from '../../../util/platform'
+import { ENTITY_COLUMN_IDS } from '../utils/columnIds'
 import { getCellId, parseCellId } from '../utils/cellUtils'
 import { useClipboard } from '../context/clipboard-context'
 import { useSelectionCellsContext } from '../context/selection-cells'
@@ -13,7 +14,7 @@ import { ProjectTableAttribute, TableRow } from '../types'
 import { UseHistoryReturn } from './useHistory'
 import { GROUP_BY_ID } from './useBuildGroupByTableData'
 import { ColumnDef } from '@tanstack/react-table'
-import { EntityMap, getEntityViewierIds } from '../utils'
+import { EntityMap, getEntityViewierIds, isProductWithoutVersion } from '../utils'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
@@ -98,6 +99,7 @@ const useCellContextMenu = ({
     expanded,
     contextMenuItems: contextContextMenuItems = [],
     powerpack,
+    onOpenFolder,
     onOpenPlayer,
     isRowReadOnly,
   } = useProjectTableContext()
@@ -203,7 +205,8 @@ const useCellContextMenu = ({
   const showDetailsItem: ContextMenuItemConstructor = (e, cell, selected, meta) => ({
     label: 'Show details',
     icon: 'dock_to_left',
-    shortcut: 'Double click',
+    shortcut:
+      onOpenFolder && cell.columnId === ENTITY_COLUMN_IDS.folder ? undefined : 'Double click',
     command: () => {
       const rowSelectionCellId = getCellId(cell.entityId, ROW_SELECTION_COLUMN_ID)
       // select the row to open the details
@@ -214,6 +217,7 @@ const useCellContextMenu = ({
       meta.selectedRows.length > 1 ||
       cell.isGroup ||
       isEntityRestricted(cell.entityType),
+    disabled: isProductWithoutVersion(cell.data),
   })
 
   const openViewerItem: ContextMenuItemConstructor = (e, cell) => ({
@@ -232,7 +236,8 @@ const useCellContextMenu = ({
     hidden:
       (cell.columnId !== 'thumbnail' && cell.columnId !== 'name') ||
       cell.isGroup ||
-      cell.entityType === 'unknown',
+      cell.entityType === 'unknown' ||
+      isProductWithoutVersion(cell.data),
   })
 
   const expandCollapseChildrenItems: ContextMenuItemConstructor = (e, cell, selected, meta) => [

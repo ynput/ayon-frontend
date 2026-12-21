@@ -13,6 +13,7 @@ export interface SlotDoc {
     | 'first click'
     | 'menu open / click'
     | 'first click (component: with the page)'
+    | 'first click (component: with the tab)'
     | 'key press'
     | 'at startup'
     | 'first used'
@@ -48,6 +49,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     helper: 'detailsPanelMenuItem',
     where: "an item in the details panel's more menu",
     loads: 'menu open / click',
+  },
+  'activityFeed.headerItem': {
+    helper: 'activityFeedHeaderItem',
+    where: "a button in the header of the details panel's Activity tab, for the entity types listed",
+    loads: 'first click (component: with the tab)',
   },
   tableColumn: {
     helper: 'tableColumn',

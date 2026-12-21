@@ -20,6 +20,8 @@ export type SlicerCounts = {
   total: number
   filled: number
   complete: boolean
+  // the field has a stats target, so its rows get count badges
+  isSupported: boolean
 }
 
 const EMPTY_COUNTS: GroupCountsMap = new Map()
@@ -49,7 +51,7 @@ export const useSlicerCounts = (
           skip: disabled,
         }
 
-  const { counts, total, complete } = useGroupCounts(params)
+  const { counts, total, complete, isSupported } = useGroupCounts(params)
 
   // "Some value" (hasValue row) = entities that carry any value for the field.
   const ungrouped = counts?.get(UNGROUPED_VALUE)?.count ?? 0
@@ -64,6 +66,7 @@ export const useSlicerCounts = (
     total,
     filled,
     complete: !disabled && complete,
+    isSupported: !disabled && isSupported,
   }
 }
 

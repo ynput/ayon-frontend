@@ -13,6 +13,7 @@ import styled from 'styled-components'
 import { useEntityFormData, useEntityFields, useEntityEditing } from './hooks'
 import { useDetailsPanelContext, useGlobalContext, useProjectContext } from '@shared/context'
 import type { DetailsPanelEntityType } from '@shared/api'
+import { confirmProtectedAttribEdits, isEntityAttribProtected } from '@shared/util'
 import ActivityReferenceTooltip from '@shared/containers/Feed/components/ActivityReferenceTooltip/ActivityReferenceTooltip'
 import useReferenceTooltip from '@shared/containers/Feed/hooks/useReferenceTooltip'
 
@@ -45,7 +46,8 @@ export const DetailsPanelDetails = ({
     isLoading,
   )
 
-  const { attributes } = useGlobalContext()
+  const { attributes, user } = useGlobalContext()
+  const isAdmin = !!user?.data?.isAdmin
   const {
     folderTypes = [],
     taskTypes = [],
@@ -87,6 +89,7 @@ export const DetailsPanelDetails = ({
     entityType: formData?.entityType,
     folderHasVersions,
     attribAccess,
+    isAdmin,
   })
 
   const authorNames = [formData?.createdBy, formData?.updatedBy].filter(
@@ -101,7 +104,19 @@ export const DetailsPanelDetails = ({
   const enableDescriptionEditing =
     enableEditing && (!writableAttributes || writableAttributes.includes('description'))
 
-  const handleChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) => {
+  // a version's built-in attributes: admins confirm the change first, others apply right away
+  const confirmThen = (key: string, apply: () => void) => {
+    const attrib = key.startsWith('attrib.') ? key.replace('attrib.', '') : undefined
+    const field = attrib && attributes.find((attribute) => attribute.name === attrib)
+    if (!attrib || !isEntityAttribProtected(entityType, field || undefined)) return apply()
+    const edits = entities.map((entity) => ({ entityType, entityId: entity.id, attrib }))
+    confirmProtectedAttribEdits(edits, attributes).then((accepted) => accepted && apply())
+  }
+
+  const handleChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) =>
+    confirmThen(key, () => applyChange(key, value))
+
+  const applyChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) => {
     if (key === 'tags') {
       if (Array.isArray(value)) {
         // keep as-is
@@ -124,7 +139,10 @@ export const DetailsPanelDetails = ({
   }
 
   // a list field of several entities: each keeps its own values, plus or minus the changed ones
-  const handleMixedChange = (key: string, change: MixedChange) => {
+  const handleMixedChange = (key: string, change: MixedChange) =>
+    confirmThen(key, () => applyListChange(key, change))
+
+  const applyListChange = (key: string, change: MixedChange) => {
     const attribName = key.startsWith('attrib.') ? key.replace('attrib.', '') : undefined
     const getValues = (entity: DetailsPanelEntityData): string[] => {
       const value = attribName ? entity.attrib?.[attribName] : entity.tags

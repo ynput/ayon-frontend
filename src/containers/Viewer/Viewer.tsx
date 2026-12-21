@@ -159,13 +159,14 @@ const ViewerBody = ({
   }, [folderId, taskId, productId, versionIds])
 
   // Fetch entity details to get folder, product, and version information
-  const { data: entityDetails = [] } = useGetEntitiesDetailsPanelQuery(
-    {
-      entityType: entityType!,
-      entities: entityId && projectName ? [{ id: entityId, projectName }] : [],
-    },
-    { skip: !entityId || !projectName || !entityType },
-  )
+  const { data: entityDetails = [], currentData: currentEntityDetails = [] } =
+    useGetEntitiesDetailsPanelQuery(
+      {
+        entityType: entityType!,
+        entities: entityId && projectName ? [{ id: entityId, projectName }] : [],
+      },
+      { skip: !entityId || !projectName || !entityType },
+    )
 
   const versionPath = useMemo(() => {
     if (!entityDetails[0]) return ''
@@ -417,6 +418,8 @@ const ViewerBody = ({
             <ViewerComponent
               projectName={projectName}
               productId={productId}
+              folderId={entityType === 'version' ? currentEntityDetails[0]?.folder?.id : undefined}
+              taskId={entityType === 'version' ? currentEntityDetails[0]?.task?.id : undefined}
               reviewables={reviewables}
               selectedReviewable={selectedReviewable}
               versionIds={versionIds}

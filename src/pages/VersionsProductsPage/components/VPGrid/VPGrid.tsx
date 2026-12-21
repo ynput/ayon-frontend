@@ -19,6 +19,7 @@ import { VPContextMenuItems } from '../../hooks/useVPContextMenu'
 import { useProjectContext } from '@shared/context'
 
 const GridContainer = styled.div`
+  position: relative;
   width: 100%;
   background-color: var(--md-sys-color-surface-container-low);
   padding: 0 var(--padding-m);
@@ -396,7 +397,10 @@ const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
   if (!gridData.length && !groupBy) {
     return (
       <GridContainer>
-        <EmptyPlaceholder message="No versions or products found" />
+        <EmptyPlaceholder
+          style={{ left: '50%', transform: 'translate(-50%, -50%)' }}
+          message="No versions or products found"
+        />
       </GridContainer>
     )
   }

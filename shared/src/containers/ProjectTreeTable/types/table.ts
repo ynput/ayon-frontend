@@ -63,6 +63,7 @@ export interface BaseEntityData {
 export interface FolderEntityData extends BaseEntityData {
   entityType: 'folder'
   subType: string
+  parentId?: string // cleared attributes inherit from this folder
   hasTasks?: boolean
   hasVersions?: boolean
 }
