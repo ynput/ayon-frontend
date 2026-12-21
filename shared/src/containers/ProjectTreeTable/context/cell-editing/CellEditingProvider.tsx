@@ -1,6 +1,6 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isFromOtherTable } from '../../utils/tableOwnership'
-import { CellId, getTypeDefaultValue, parseCellId } from '../../utils'
+import { CellId, getTypeDefaultValue, parseCellId, parseScopedColumnId } from '../../utils'
 import useHistory from '../../hooks/useHistory'
 import { useSelectionCellsContext } from '../selection-cells/SelectionCellsContext'
 import useUpdateTableData, {
@@ -62,7 +62,8 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
     pushHistory,
     removeHistoryEntries,
   })
-  const { attribFields, getEntityById, isRowReadOnly, tableId } = useProjectTableContext()
+  const { attribFields, getEntityById, getRowById, isRowReadOnly, tableId } =
+    useProjectTableContext()
   const { projectName } = useProjectContext()
   const [updateSubtasks] = useUpdateSubtasksMutation()
 
@@ -226,6 +227,46 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
         }
         if (isRowReadOnly(rowId)) continue
 
+        // a parent column (folder_tags, folder_attrib_*) clears the value of the row's parent
+        const scoped = parseScopedColumnId(colId)
+        if (scoped.scope !== 'primary') {
+          const parent = getRowById(rowId)?.parents?.[scoped.scope]
+          const attribField = scoped.isAttrib
+            ? attribFields.find((f) => f.name === scoped.field)
+            : undefined
+          const isListField = !scoped.isAttrib && ['tags', 'assignees'].includes(scoped.field)
+          if (!parent || (!attribField && !isListField)) continue
+          const canInherit = parent.entityType === 'folder' || parent.entityType === 'task'
+          if (attribField?.data.inherit && canInherit) {
+            const existingInherit = entityInheriting.find((e) => e.entityId === parent.id)
+            if (existingInherit) {
+              if (!existingInherit.attribs.includes(scoped.field))
+                existingInherit.attribs.push(scoped.field)
+            } else {
+              entityInheriting.push({
+                entityId: parent.id,
+                attribs: [scoped.field],
+                entityType: parent.entityType,
+                ownAttrib: parent.ownAttrib || [],
+                rowId,
+                folderId: parent.entityType === 'folder' ? parent.parentId : undefined,
+              })
+            }
+          } else if (!entityUpdates.some((u) => u.id === parent.id && u.field === scoped.field)) {
+            entityUpdates.push({
+              id: parent.id,
+              rowId,
+              field: scoped.field,
+              value: attribField
+                ? attribField.data.default || getTypeDefaultValue(attribField.data.type)
+                : getTypeDefaultValue('list_of_strings'),
+              isAttrib: scoped.isAttrib,
+              type: parent.entityType,
+            })
+          }
+          continue
+        }
+
         // get the entity from the rowId
         const entity = getEntityById(rowId)
 
@@ -383,6 +424,7 @@ export const CellEditingProvider: React.FC<CellEditingProviderProps> = ({
       updateSubtasks,
       pushHistory,
       getEntityById,
+      getRowById,
     ],
   )
 

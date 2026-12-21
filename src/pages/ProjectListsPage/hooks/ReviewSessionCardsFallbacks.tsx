@@ -15,6 +15,7 @@ export function FallbackReviewCardsProvider({
       folderId: string
       taskId?: string
     }) => void
+    getFolderLink?: ReturnType<typeof import('./useOpenListItemFolder').default>['getFolderLink']
     headerContentStart?: JSX.Element
     headerContentEnd?: JSX.Element
     api?: any

@@ -22,7 +22,8 @@ const useExtraColumns = ({ entityType }: useExtraColumnsProps) => {
       label: 'Folder type',
       optionKey: 'folderType',
       readOnly: entityType !== 'folder',
-      includeAttributes: false,
+      // the folder's attributes as columns (read only, see getColumnConfigFromType)
+      includeAttributes: true,
       updateField: 'folderType',
       fallbackToPrimary: entityType === 'folder',
     }

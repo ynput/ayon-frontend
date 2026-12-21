@@ -229,8 +229,11 @@ const ProjectOverviewPage: FC = () => {
 
     // Expand folders in both table and slicer (the flat folder view has no parents to open)
     if (!isFlatFolderView) updateExpanded(data.expandedFolders)
-    slicer.onExpandedChange?.(data.expandedFolders)
-    slicer.onRowSelectionChange(data.selectedFolders)
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(sliceType, 'hierarchy')
+    }
+    slicer.setPanelExpanded('hierarchy', data.expandedFolders)
+    slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
     setSelectedCells(new Set([getCellId(rowId, 'name'), getCellId(rowId, ROW_SELECTION_COLUMN_ID)]))

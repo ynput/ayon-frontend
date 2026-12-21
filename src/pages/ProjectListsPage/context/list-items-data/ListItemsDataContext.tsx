@@ -39,6 +39,7 @@ import type { FieldStats } from '@shared/api'
 import { useReviewCardsSettingsContext } from '../review-cards-settings/ReviewCardsSettingsContextInstance'
 import useViewListItemData from '../../hooks/useViewListItemData'
 import useReplaceListItem from '../../hooks/useReplaceListItem'
+import useOpenListItemFolder from '../../hooks/useOpenListItemFolder'
 import { ListItemsDataContext } from './ListItemsDataContextInstance'
 import { DEFAULT_COLUMN_VISIBILITY, DEFAULT_COLUMNS_BY_TYPE } from './ListItemsDataContextHelpers'
 import { useListValuesContext } from '../list-values'
@@ -117,6 +118,8 @@ export interface ListItemsDataContextValue {
   // context menu items
   // actions
   contextMenuItems: ContextMenuItemConstructors
+  // open an item's folder on Products or Overview (Review playlist)
+  getFolderLink: ReturnType<typeof useOpenListItemFolder>['getFolderLink']
   // delete (remove) from list
   deleteListItems: UseDeleteListItemsReturn['deleteListItems']
   deleteListItemAction: UseDeleteListItemsReturn['deleteListItemAction']
@@ -143,9 +146,13 @@ interface ListItemsDataProviderProps {
   children: ReactNode
 }
 
+// A Review session's sort option as the column id that useGetListItemsData turns into the
+// server's sort key. The others (status, version, attributes) are column ids already.
 const reviewSortKeys = new Map([
-  ['task', 'task_id'],
-  ['product', 'product_id'],
+  // the server can't sort list items by task name: this keeps each task's versions together
+  ['task', 'taskId'],
+  ['taskType', 'task_subType'],
+  ['productType', 'subType'],
   ['path', 'name'],
   ['versionAuthor', 'author'],
 ])
@@ -487,6 +494,9 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     }
   }
 
+  // the item's folder (a version's shot) on Products or Overview
+  const { getFolderLink, openFolderMenuItems } = useOpenListItemFolder()
+
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonEntityTopItems = useAddonEntityMenuItems('lists', 'top')
   const addonEntityItems = useAddonEntityMenuItems('lists')
@@ -498,6 +508,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     'separator',
     'show-details',
     'open-viewer',
+    openFolderMenuItems,
     'separator',
     // add context menu to add to lists but filter out own list
     menuItemsAddToList((item) => item.id !== selectedListId),
@@ -551,6 +562,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         onUpdateColumns,
         // actions
         contextMenuItems,
+        getFolderLink,
         // delete (remove) from list
         deleteListItems,
         deleteListItemAction,
