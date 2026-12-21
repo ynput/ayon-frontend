@@ -110,3 +110,25 @@ for (const view of ['reviews', 'lists'] as const) {
     await expect(new ProductsPage(page).nameCells()).toHaveText([/renderMain/])
   })
 }
+
+for (const showGrid of [false, true]) {
+  test(`Open in overview from Products selects only the shot (${showGrid ? 'grid' : 'table'})`, async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await seedReviewVersions(api, projectName, [[]])
+    const other = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+    const product = await api.createProduct(projectName, { folderId: other.id, name: 'otherRender' })
+    await api.createVersion(projectName, { productId: product.id })
+    await api.setWorkingViewSettings('versions', projectName, { showGrid, showProducts: !showGrid })
+    await page.goto(`/projects/${projectName}/products`)
+    const target = showGrid
+      ? page.locator('.entity-card').filter({ hasText: 'renderMain' })
+      : new ProductsPage(page).nameCells().filter({ hasText: 'renderMain' })
+    await target.click({ button: 'right', timeout: 30_000 })
+    await menuItem(page, 'Open in overview').click()
+    await expect(page).toHaveURL(/\/overview[?]/)
+    await expectOnlyShot(page)
+  })
+}
