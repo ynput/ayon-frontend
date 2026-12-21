@@ -1,10 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import styled from 'styled-components'
 import { closeShare } from '@state/context'
 import { Button, Dialog } from '@ynput/ayon-react-components'
 import { copyToClipboard } from '@shared/util'
-import { TabView, TabPanel } from 'primereact/tabview'
 
 const ShareStyled = styled.div`
   padding: 16px;
@@ -56,7 +55,14 @@ const ShareStyled = styled.div`
   }
 `
 
+const ShareTabs = styled.div`
+  display: flex;
+  gap: var(--base-gap-small);
+  margin-bottom: var(--padding-m);
+`
+
 const ShareDialog = () => {
+  const [tab, setTab] = useState('text')
   const dispatch = useDispatch()
   const share = useSelector((state) => state.context.share)
   const { name, data, img, link } = share
@@ -82,20 +88,35 @@ const ShareDialog = () => {
         <Button icon="content_copy" onClick={() => copyToClipboard(link)} />
       </ShareStyled>
       <br />
-      <TabView>
-        <TabPanel header="Text">
-          <ShareStyled>
-            <pre>{string}</pre>
-            <Button icon="content_copy" onClick={() => copyToClipboard(string)} />
-          </ShareStyled>
-        </TabPanel>
-        <TabPanel header="Image">
-          <ShareStyled>
-            <img src={img} />
-            <Button icon="content_copy" onClick={() => copyImage(img)} />
-          </ShareStyled>
-        </TabPanel>
-      </TabView>
+      <ShareTabs role="tablist">
+        <Button
+          role="tab"
+          variant="text"
+          label="Text"
+          selected={tab === 'text'}
+          aria-selected={tab === 'text'}
+          onClick={() => setTab('text')}
+        />
+        <Button
+          role="tab"
+          variant="text"
+          label="Image"
+          selected={tab === 'image'}
+          aria-selected={tab === 'image'}
+          onClick={() => setTab('image')}
+        />
+      </ShareTabs>
+      {tab === 'text' ? (
+        <ShareStyled>
+          <pre>{string}</pre>
+          <Button icon="content_copy" onClick={() => copyToClipboard(string)} />
+        </ShareStyled>
+      ) : (
+        <ShareStyled>
+          <img src={img} />
+          <Button icon="content_copy" onClick={() => copyImage(img)} />
+        </ShareStyled>
+      )}
     </Dialog>
   )
 }

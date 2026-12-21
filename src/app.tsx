@@ -15,10 +15,13 @@ import { QueryParamProvider } from 'use-query-params'
 import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6'
 
 // pages
-import LoginPage from '@pages/LoginPage'
 import ErrorPage from '@pages/ErrorPage'
 import LoadingPage from '@pages/LoadingPage'
-import OnBoardingPage from '@pages/OnBoarding'
+// pages for logged out users and the first start: logged in loads don't need them
+const LoginPage = lazy(() => import('@pages/LoginPage'))
+const OnBoardingPage = lazy(() => import('@pages/OnBoarding'))
+const LauncherAuthPage = lazy(() => import('@pages/LauncherAuthPage'))
+const TrialEnded = lazy(() => import('@containers/TrialEnded/TrialEnded'))
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
 const DetailsPipPage = lazy(() => import('@pages/DetailsPipPage/DetailsPipPage'))
@@ -76,10 +79,8 @@ import { getAuthReturn } from '@helpers/authReturn'
 // hooks
 import useTooltip from '@hooks/Tooltip/useTooltip'
 import { useAppTheme } from '@hooks/useAppTheme'
-import LauncherAuthPage from '@pages/LauncherAuthPage'
 import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerDialog'
 import getTrialDates from '@components/TrialBanner/helpers/getTrialDates'
-import TrialEnded from '@containers/TrialEnded/TrialEnded'
 import {
   DetailsPanelFloating,
   goToFrameFromPip,
@@ -98,7 +99,7 @@ import { onCommentImageOpen } from '@state/context'
 import AppRoutes from './containers/AppRoutes'
 import type { DetailsPanelProviderProps } from '@shared/context'
 import { ImportDialogProvider } from '@containers/ImportDialog/context/ImportDialogProvider'
-import ImportDialog from '@containers/ImportDialog/ImportDialog'
+import ImportDialog from '@containers/ImportDialog/ImportDialogOutlet'
 
 // Wrapper component to get SubtasksManager from SubtasksModulesContext and pass it to DetailsPanelProvider
 const DetailsPanelProviderWithSubtasks = (
@@ -364,11 +365,13 @@ const App = () => {
             updateType: 'replaceIn',
           }}
         >
+          <Suspense fallback={<LoadingPage />}>
           <OnBoardingPage
             noAdminUser={noAdminUser}
             onFinish={() => setIsOnboarding(false)}
             isOnboarding={isOnboarding || noAdminUser}
           />
+          </Suspense>
         </QueryParamProvider>
       </BrowserRouter>
     ),
@@ -383,13 +386,28 @@ const App = () => {
   const urlParams = new URLSearchParams(window.location.search)
   const authRedirect = urlParams.get('auth_redirect')
   // return launcher auth flow
-  if (authRedirect) return <LauncherAuthPage user={user} redirect={authRedirect} />
+  if (authRedirect)
+    return (
+      <Suspense fallback={loadingComponent}>
+        <LauncherAuthPage user={user} redirect={authRedirect} />
+      </Suspense>
+    )
 
   if (window.location.pathname.startsWith('/passwordReset')) {
-    if (!user.name) return <PasswordResetPage />
+    if (!user.name)
+      return (
+        <Suspense fallback={loadingComponent}>
+          <PasswordResetPage />
+        </Suspense>
+      )
     else window.history.replaceState({}, document.title, '/')
   } else if (window.location.pathname.startsWith('/acceptInvite')) {
-    if (!user.name) return <AcceptInvitePage />
+    if (!user.name)
+      return (
+        <Suspense fallback={loadingComponent}>
+          <AcceptInvitePage />
+        </Suspense>
+      )
     else window.history.replaceState({}, document.title, '/')
   }
 
@@ -406,14 +424,20 @@ const App = () => {
   if (!user.name && !noAdminUser) {
     return (
       <>
-        <LoginPage isFirstTime={isOnboarding} />
+        <Suspense fallback={loadingComponent}>
+          <LoginPage isFirstTime={isOnboarding} />
+        </Suspense>
         {tooltipComponent}
       </>
     )
   }
 
   if (isTokenAuth()) {
-    return <LoginPage isFirstTime={isOnboarding} />
+    return (
+      <Suspense fallback={loadingComponent}>
+        <LoginPage isFirstTime={isOnboarding} />
+      </Suspense>
+    )
   }
 
   // Logged in and on the way back to the authorization server (see the effect above)
@@ -425,7 +449,9 @@ const App = () => {
       <GlobalProvider>
         <FeedbackProvider>
           <BrowserRouter>
-            <TrialEnded orgName={ynputConnect?.orgName} />
+            <Suspense fallback={loadingComponent}>
+              <TrialEnded orgName={ynputConnect?.orgName} />
+            </Suspense>
           </BrowserRouter>
         </FeedbackProvider>
       </GlobalProvider>

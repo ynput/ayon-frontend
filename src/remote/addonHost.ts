@@ -4,17 +4,9 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import store from '@state/store'
 import { openViewer } from '@state/viewer'
-import { ProjectPageLayoutHost, SlicerHost } from '@shared/components/AddonLayout/AddonLayout'
-import { AddonEntityPicker } from '@shared/components/AddonLayout/AddonEntityPicker'
-import { AddonListPicker } from '@shared/components/AddonLayout/AddonListPicker'
-import { AddonMoreMenu } from '@shared/components/AddonLayout/AddonMoreMenu'
-import { AddonPanelTabHeader } from '@shared/components/AddonLayout/AddonPanelTabHeader'
-import { AddonTabbedPanel } from '@shared/components/AddonLayout/AddonTabbedPanel'
-import { PanelAddonTab } from '@shared/components/PanelTabs'
 import { useAddonContextMenu } from '@shared/components/AddonLayout/useAddonContextMenu'
 import { openAddonDialog } from '@shared/components/AddonLayout/addonDialogStore'
-import { StudioPageLayoutHost } from '@shared/components/AddonLayout/StudioPageLayout'
-import { AppProjectListHost } from './AddonLayout'
+import { afterStartup, lazyComponent } from '@shared/util'
 import { LazyEntityTable } from './EntityTable/LazyEntityTable'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import {
@@ -50,8 +42,23 @@ const useUser = (): AddonUser | undefined => {
   return useMemo(() => toAddonUser(user), [user])
 }
 
+// the layout components load with the first addon that renders one (addonHostComponents.ts)
+const loadComponents = () => import('./addonHostComponents')
+const ProjectPageLayout = lazyComponent(() => loadComponents().then((m) => m.ProjectPageLayoutHost))
+const Slicer = lazyComponent(() => loadComponents().then((m) => m.SlicerHost))
+const StudioPageLayout = lazyComponent(() => loadComponents().then((m) => m.StudioPageLayoutHost))
+const ProjectList = lazyComponent(() => loadComponents().then((m) => m.AppProjectListHost))
+const EntityPicker = lazyComponent(() => loadComponents().then((m) => m.AddonEntityPicker))
+const ListPicker = lazyComponent(() => loadComponents().then((m) => m.AddonListPicker))
+const MoreMenu = lazyComponent(() => loadComponents().then((m) => m.AddonMoreMenu))
+const PanelTabHeader = lazyComponent(() => loadComponents().then((m) => m.AddonPanelTabHeader))
+const ContributionTab = lazyComponent(() => loadComponents().then((m) => m.PanelAddonTab))
+const TabbedPanel = lazyComponent(() => loadComponents().then((m) => m.AddonTabbedPanel))
+
 // Must run before the first render.
-export const provideAddonHost = () =>
+export const provideAddonHost = () => {
+  // most addon pages render these: have them ready before one opens
+  afterStartup(() => void loadComponents())
   provideHost({
     useUser,
     getUser: () => toAddonUser(store.getState().user),
@@ -65,19 +72,20 @@ export const provideAddonHost = () =>
     // a `dialog` from activateContribution (useSlotMenuItems, addons' own slots)
     openDialog: (contribution, context) => openAddonDialog(contribution as never, context as never),
     components: {
-      ProjectPageLayout: ProjectPageLayoutHost,
-      Slicer: SlicerHost,
-      StudioPageLayout: StudioPageLayoutHost,
-      ProjectList: AppProjectListHost,
-      EntityPicker: AddonEntityPicker,
-      ListPicker: AddonListPicker,
-      MoreMenu: AddonMoreMenu,
-      PanelTabHeader: AddonPanelTabHeader,
-      ContributionTab: PanelAddonTab,
-      TabbedPanel: AddonTabbedPanel,
+      ProjectPageLayout,
+      Slicer,
+      StudioPageLayout,
+      ProjectList,
+      EntityPicker,
+      ListPicker,
+      MoreMenu,
+      PanelTabHeader,
+      ContributionTab,
+      TabbedPanel,
       EntityTable: LazyEntityTable,
     },
   })
+}
 
 // the picture-in-picture details panel navigates the main window
 const useHostNavigate = isDetailsPipPage() ? usePipNavigate : useNavigate

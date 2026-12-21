@@ -6,6 +6,7 @@ import { existsSync, realpathSync } from 'fs'
 import { federation } from '@module-federation/vite'
 import { dependencies } from './package.json'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { pureModules } from './vite-plugins/pureModules'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -99,6 +100,7 @@ export default ({ mode }) => {
     },
     plugins: [
       lodashEs(['src', 'shared/src']),
+      pureModules(['src', 'shared/src', 'addon/src']),
       federation({
         name: 'host',
         remotes: {},

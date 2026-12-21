@@ -1,9 +1,9 @@
 import { isEqual, snakeCase } from 'lodash'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as Styled from './Tooltip.styled'
-import rehypeExternalLinks from 'rehype-external-links'
 import { ShortcutTag } from '@ynput/ayon-react-components'
+
+const TooltipMarkdown = lazy(() => import('./TooltipMarkdown'))
 
 const getTooltipId = (tooltip, shortcut, id) => {
   return snakeCase(tooltip + ' ' + shortcut + ' ' + id)
@@ -266,9 +266,9 @@ const useTooltip = () => {
           )}
 
           {tooltip?.as === 'markdown' ? (
-            <ReactMarkdown rehypePlugins={[[rehypeExternalLinks, { target: '_blank' }]]}>
-              {tooltip?.tooltip}
-            </ReactMarkdown>
+            <Suspense fallback={tooltip?.tooltip}>
+              <TooltipMarkdown>{tooltip?.tooltip}</TooltipMarkdown>
+            </Suspense>
           ) : (
             tooltip?.tooltip
           )}
