@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getRequestErrorString } from '@shared/util'
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { toast } from 'react-toastify'
 
 interface UseSetThumbnailFromFrameProps {

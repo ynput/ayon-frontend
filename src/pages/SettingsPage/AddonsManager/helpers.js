@@ -1,5 +1,5 @@
 import compare from 'semver/functions/compare'
-import { valid } from 'semver'
+import valid from 'semver/functions/valid'
 
 export const transformAddonsWithBundles = (addons = [], bundles = []) => {
   const result = new Map()

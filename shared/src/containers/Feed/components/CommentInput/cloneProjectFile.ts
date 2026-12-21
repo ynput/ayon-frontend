@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios from '../../../../util/axios'
 import { uploadFile } from './helpers'
 
 // download a project file and upload it again, so a copied comment owns its own files

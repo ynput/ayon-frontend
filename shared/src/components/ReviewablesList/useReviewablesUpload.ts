@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
-import axios, { AxiosProgressEvent, AxiosResponse } from 'axios'
+import axios from '../../util/axios'
+import type { AxiosProgressEvent, AxiosResponse } from 'axios'
 import { toast } from 'react-toastify'
 
 import api, { reviewablesQueries } from '@shared/api'

@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import axios from 'axios'
 import { toast } from 'react-toastify'
 import UserImage from '@shared/components/UserImage'
 import * as Styled from './Avatar.styled'
@@ -26,6 +25,8 @@ const Avatar = ({ user }) => {
           'Content-Type': file.type,
         },
       }
+      // axios loads with the first upload, not with the profile prompt that shows this
+      const { default: axios } = await import('@shared/util/axios')
       await axios.put(`/api/users/${user_name}/avatar`, file, opts)
       toast.success('Profile updated')
       setImageKey(imageKey)

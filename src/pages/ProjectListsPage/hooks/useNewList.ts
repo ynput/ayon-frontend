@@ -6,7 +6,7 @@ import {
   type EntityListSummary,
 } from '@shared/api'
 import { toast } from 'react-toastify'
-import semver from 'semver'
+import gte from 'semver/functions/gte'
 import { useNavigate } from 'react-router-dom'
 import { readDialogMemory, writeDialogMemory } from '@shared/util'
 import {
@@ -132,7 +132,7 @@ const useNewList = ({
     if (!reviewVersion) return false
     // check if review addon version is compatible
     return (
-      semver.gte(reviewVersion, MIN_REVIEW_VERSION) || reviewVersion === MIN_REVIEW_VERSION + '-dev'
+      gte(reviewVersion, MIN_REVIEW_VERSION) || reviewVersion === MIN_REVIEW_VERSION + '-dev'
     )
   }, [reviewVersion])
 

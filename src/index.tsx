@@ -1,4 +1,3 @@
-import axios, { AxiosError, AxiosResponse } from 'axios'
 import ReactDOM from 'react-dom/client'
 import { init } from '@module-federation/enhanced/runtime'
 import { shareHostModules } from './remote/hostSharedModules'
@@ -17,6 +16,7 @@ provideAddonHost()
 // keep this entry free of components so hot updates never re-run it (see AppRoot.tsx)
 import AppRoot from './AppRoot'
 import { afterStartup } from '@shared/util'
+import { setAxiosUnauthorizedHandler } from '@shared/util/axiosSession'
 import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 
 // styles
@@ -42,22 +42,12 @@ window.senderId = uuid()
 // ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
 afterStartup(() => void loadOverlayScrollbars())
 
-axios.interceptors.response.use(
-  (response: AxiosResponse) => {
-    return response
-  },
-  (error: AxiosError) => {
-    // Handle cases where response might not exist
-    if (
-      error.response?.status === 401 &&
-      window.location.pathname !== '/' &&
-      !window.location.pathname.startsWith('/login')
-    ) {
-      window.location.href = '/'
-    }
-    return Promise.reject(error)
-  },
-)
+// an axios request that answers 401: the session is gone, back to the login page
+setAxiosUnauthorizedHandler(() => {
+  if (window.location.pathname !== '/' && !window.location.pathname.startsWith('/login')) {
+    window.location.href = '/'
+  }
+})
 
 /**
  * Render Application

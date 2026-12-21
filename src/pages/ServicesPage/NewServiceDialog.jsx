@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { toast } from 'react-toastify'
-import { compareBuild } from 'semver'
+import compareBuild from 'semver/functions/compare-build'
 import { Dialog, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
 import { getDialogKeyDown } from '@shared/util'
 import {

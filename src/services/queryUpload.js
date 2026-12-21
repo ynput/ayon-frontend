@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { onUploadFinished, onUploadProgress } from '@state/context'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 

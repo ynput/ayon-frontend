@@ -1,4 +1,4 @@
-import { compareBuild } from 'semver'
+import compareBuild from 'semver/functions/compare-build'
 
 const getLatestSemver = (versionList = []) => {
   if (!versionList.length) return

@@ -2,7 +2,8 @@ import { useMemo } from 'react'
 import { toast } from 'react-toastify'
 import { Dropdown } from '@ynput/ayon-react-components'
 import { useListAddonsQuery } from '@shared/api'
-import { compareBuild, coerce } from 'semver'
+import compareBuild from 'semver/functions/compare-build'
+import coerce from 'semver/functions/coerce'
 
 const AddonDropdown = ({ addonName, addonVersion, setAddonVersion, disabled }) => {
   const { data: { addons = [] } = {}, isLoading, isError } = useListAddonsQuery({})

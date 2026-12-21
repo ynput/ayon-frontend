@@ -1,5 +1,4 @@
 import ayonClient from '@/ayon'
-import axios from 'axios'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useEffect, useState, Suspense, useMemo, lazy } from 'react'
 
@@ -151,11 +150,8 @@ const App = () => {
     onOpenViewer,
   }
 
+  // axios requests read the token from localStorage themselves (@shared/util/axios)
   const storedAccessToken = localStorage.getItem('accessToken')
-  if (storedAccessToken) {
-    axios.defaults.headers.common['Authorization'] = `Bearer ${storedAccessToken}`
-  }
-  axios.defaults.headers.common['X-Sender'] = window.senderId
 
   // Call /api/info to check whether the user is logged in
   // and to acquire server settings

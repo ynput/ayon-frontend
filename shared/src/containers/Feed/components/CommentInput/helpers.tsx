@@ -21,7 +21,7 @@ export const parseImages = (body) => {
 }
 
 import { parseFilename } from '@shared/util/parseFilename'
-import axios from 'axios'
+import axios from '../../../../util/axios'
 const abortController = new AbortController()
 const cancelToken = axios.CancelToken
 const cancelTokenSource = cancelToken.source()

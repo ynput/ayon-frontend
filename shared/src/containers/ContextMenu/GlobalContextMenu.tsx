@@ -1,50 +1,54 @@
-import { useEffect, useState } from 'react'
-import { ContextMenu } from 'primereact-context/contextmenu'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { useContextMenu } from './context/context-menu'
 import { MenuStyles } from '../../components/Menu/MenuStyles'
+import { afterStartup } from '../../util/afterStartup'
+
+// the menu's code (primereact) loads after start up, or with the first right-click before that
+const GlobalContextMenuPopup = lazy(() => import('./GlobalContextMenuPopup'))
 
 export const GlobalContextMenu = () => {
-  const { model, ref, isContextOpen, setIsContextOpen, clearContextTarget } = useContextMenu()
-  const [appendTo, setAppendTo] = useState<HTMLElement | undefined>()
+  const { ref } = useContextMenu()
+  const [load, setLoad] = useState(false)
+  const pendingEvent = useRef<object | null>(null)
 
+  // until the menu is there, the context's ref is a stand-in: a right-click keeps where it was
+  // (the event itself is gone by then) and loads the menu, which then opens there
   useEffect(() => {
-    const updateFullscreenTarget = () => {
-      const fullscreenElement = document.fullscreenElement
-      setAppendTo(fullscreenElement instanceof HTMLElement ? fullscreenElement : undefined)
-      ref.current?.hide()
+    if (ref.current) return
+    ref.current = {
+      show: (event: MouseEvent) => {
+        event.preventDefault()
+        event.stopPropagation()
+        const { pageX, pageY, clientX, clientY, currentTarget, target } = event
+        pendingEvent.current = {
+          pageX,
+          pageY,
+          clientX,
+          clientY,
+          currentTarget,
+          target,
+          preventDefault: () => {},
+          stopPropagation: () => {},
+        }
+        setLoad(true)
+      },
+      hide: () => {
+        pendingEvent.current = null
+      },
     }
-
-    updateFullscreenTarget()
-    document.addEventListener('fullscreenchange', updateFullscreenTarget)
-    return () => document.removeEventListener('fullscreenchange', updateFullscreenTarget)
   }, [ref])
 
-  // the menu doesn't close on Escape by itself
-  useEffect(() => {
-    if (!isContextOpen) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      ref.current?.hide()
-    }
-    // capture, so tables and dialogs underneath don't also act on this Escape
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [isContextOpen, ref])
+  useEffect(() => afterStartup(() => setLoad(true)), [])
 
   return (
     <>
       <MenuStyles />
-      <ContextMenu
-        model={model}
-        ref={ref}
-        appendTo={appendTo}
-        onShow={() => setIsContextOpen(true)}
-        onHide={() => {
-          setIsContextOpen(false)
-          clearContextTarget()
-        }}
-      />
+      {load && (
+        <Suspense fallback={null}>
+          <GlobalContextMenuPopup pendingEvent={pendingEvent} />
+        </Suspense>
+      )}
     </>
   )
 }

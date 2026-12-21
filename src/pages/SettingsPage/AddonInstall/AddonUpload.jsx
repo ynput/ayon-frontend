@@ -12,7 +12,7 @@ import {
   useCreateDependencyPackageMutation,
 } from '@queries/dependencyPackages/updateDependencyPackages'
 import { onUploadFinished, onUploadProgress } from '@state/context'
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { getRequestErrorString } from '@shared/util'
 import AddonManager from './AddonManager'
 

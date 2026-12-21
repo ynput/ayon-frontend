@@ -9,7 +9,7 @@ import {
 } from '@shared/api'
 import * as Styled from './EntityPanelUploader.styled'
 import Dropzone, { DropzoneType } from './Dropzone'
-import axios from 'axios'
+import axios from '../../util/axios'
 import { toast } from 'react-toastify'
 import { useReviewablesUpload } from '../ReviewablesList'
 import { useDetailsPanelContext } from '@shared/context'

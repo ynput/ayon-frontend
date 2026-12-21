@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useListBundlesQuery } from '@shared/api'
-import { coerce, compareBuild } from 'semver'
+import coerce from 'semver/functions/coerce'
+import compareBuild from 'semver/functions/compare-build'
 import { useLocalStorage } from '@shared/hooks'
 import { toast } from 'react-toastify'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'

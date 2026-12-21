@@ -1,6 +1,6 @@
 import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { useDispatch } from 'react-redux'
 import { Icon } from '@ynput/ayon-react-components'
 import { toast } from 'react-toastify'

@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { useDispatch } from 'react-redux'
 import { login } from '@state/user'
 import api from '@shared/api'
