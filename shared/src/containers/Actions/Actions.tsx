@@ -13,11 +13,19 @@ import { ActionsDropdown, ActionsDropdownProps } from './ActionsDropdown'
 import ActionIcon from './ActionIcon'
 import type { ActionTriggersProps } from '@shared/hooks/useActionTriggers'
 import { useActionTriggers } from '@shared/hooks/useActionTriggers'
-import { ActionConfigDialog } from './ActionConfigDialog'
-import { InteractiveActionDialog, InteractiveForm } from './InteractiveActionDialog'
+import type { InteractiveForm } from './InteractiveActionDialog'
+import { lazyComponent } from '@shared/util/lazyComponent'
 import { getRequestErrorString } from '@shared/util'
 import type { BundleMode } from '@shared/util/getBundleMode'
 import { useGlobalContext } from '@shared/context'
+
+// the forms (and their markdown labels) load when an action asks for one
+const ActionConfigDialog = lazyComponent(() =>
+  import('./ActionConfigDialog').then((m) => m.ActionConfigDialog),
+)
+const InteractiveActionDialog = lazyComponent(() =>
+  import('./InteractiveActionDialog').then((m) => m.InteractiveActionDialog),
+)
 
 const placeholder = {
   identifier: 'placeholder',
@@ -368,18 +376,22 @@ export const Actions = ({
         align={align}
         {...pt?.dropdown}
       />
-      <ActionConfigDialog
-        action={actionBeingConfigured}
-        // @ts-expect-error
-        context={context}
-        onClose={() => setActionBeingConfigured(null)}
-      />
-      <InteractiveActionDialog
-        interactiveForm={interactiveForm}
-        onClose={() => setInteractiveForm(null)}
-        // @ts-expect-error
-        onSubmit={handleSubmitInteractiveForm}
-      />
+      {actionBeingConfigured && (
+        <ActionConfigDialog
+          action={actionBeingConfigured}
+          // @ts-expect-error
+          context={context}
+          onClose={() => setActionBeingConfigured(null)}
+        />
+      )}
+      {interactiveForm && (
+        <InteractiveActionDialog
+          interactiveForm={interactiveForm}
+          onClose={() => setInteractiveForm(null)}
+          // @ts-expect-error
+          onSubmit={handleSubmitInteractiveForm}
+        />
+      )}
     </Styled.Actions>
   )
 }

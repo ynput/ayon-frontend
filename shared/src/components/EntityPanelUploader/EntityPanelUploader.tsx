@@ -9,7 +9,6 @@ import {
 } from '@shared/api'
 import * as Styled from './EntityPanelUploader.styled'
 import Dropzone, { DropzoneType } from './Dropzone'
-import axios from '../../util/axios'
 import { toast } from 'react-toastify'
 import { useReviewablesUpload } from '../ReviewablesList'
 import { useDetailsPanelContext } from '@shared/context'
@@ -249,6 +248,8 @@ export const EntityPanelUploader = ({
         throw new Error('File is not an image')
       }
 
+      // axios loads with the first upload
+      const { default: axios } = await import('../../util/axios')
       let promises = []
       for (const entity of entities) {
         const { id, entityType, projectName } = entity

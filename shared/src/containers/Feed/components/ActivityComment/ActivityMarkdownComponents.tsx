@@ -7,16 +7,9 @@ import SourceCommentReference from './SourceCommentReference'
 import RelativeLink from './RelativeLink'
 import { getActivityLink } from '../../helpers/getActivityLink'
 
-export const allowedRefTypes = [
-  'user',
-  'team',
-  'task',
-  'folder',
-  'version',
-  'representation',
-  'workfile',
-  'product',
-]
+import { allowedRefTypes } from './allowedRefTypes'
+
+export { allowedRefTypes }
 const sanitizeURL = (url = '') => {
   // ensure that the url is valid https url
   // or a valid {type}:{id} reference

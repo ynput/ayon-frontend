@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { getRequestErrorString } from '@shared/util'
-import axios from '@shared/util/axios'
 import { toast } from 'react-toastify'
 
 interface UseSetThumbnailFromFrameProps {
@@ -27,6 +26,8 @@ const useSetThumbnailFromFrame = ({
     if (!canSetThumbnail || isSettingThumbnail || !projectName || !fileId || !targets.length) return
     setIsSettingThumbnail(true)
     try {
+      // axios loads with the first use
+      const { default: axios } = await import('@shared/util/axios')
       const results = await Promise.allSettled(
         targets.map(({ entityType, entityId }) =>
           axios.post(`/api/projects/${projectName}/${entityType}/${entityId}/thumbnail/fromFile`, {

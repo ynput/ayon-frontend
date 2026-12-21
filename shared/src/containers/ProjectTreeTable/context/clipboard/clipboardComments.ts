@@ -1,5 +1,5 @@
 import type { EntityComment } from '@shared/api'
-import { allowedRefTypes } from '@shared/containers/Feed/components/ActivityComment/ActivityMarkdownComponents'
+import { allowedRefTypes } from '@shared/containers/Feed/components/ActivityComment/allowedRefTypes'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
