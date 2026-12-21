@@ -7,6 +7,7 @@ import { federation } from '@module-federation/vite'
 import { dependencies } from './package.json'
 import { lodashEs } from './vite-plugins/lodashEs'
 import { pureModules } from './vite-plugins/pureModules'
+import { redirectImports } from './vite-plugins/redirectImports'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -101,6 +102,14 @@ export default ({ mode }) => {
     plugins: [
       lodashEs(['src', 'shared/src']),
       pureModules(['src', 'shared/src', 'addon/src']),
+      redirectImports([
+        // the date picker (and the date-fns it brings) loads with the first date field
+        {
+          source: 'react-datepicker',
+          importer: /@ynput\/ayon-react-components\//,
+          to: 'src/lazy/LazyDatePicker.tsx',
+        },
+      ]),
       federation({
         name: 'host',
         remotes: {},
