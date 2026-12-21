@@ -165,16 +165,25 @@ test.describe('mention picker without the Power Pack', () => {
     await panel.commentEditor.pressSequentially('@v001')
     await expect(panel.mentionOption('renderMain - v001')).toBeVisible()
 
+    // no project search without the licence, also once the search debounce is over
+    const projectSearches: string[] = []
+    page.on('request', (request) => {
+      if (/\/projects\/[^/]+\/search\?/.test(request.url())) projectSearches.push(request.url())
+    })
+
     // folders, near or far, and far tasks and versions
     for (const query of ['sh010', 'sh020', ...FAR_QUERIES]) {
       await clear(panel.commentEditor)
       await panel.commentEditor.pressSequentially(`@${query}`)
       await expect(panel.commentEditor).toHaveText(`@${query}`)
+      // longer than the search debounce: a search would have started by now
+      await page.waitForTimeout(600)
       await expect(
         panel.mentionOptions.filter({ hasText: /Folder$|fxsim|renderFar|sh030|sq020/ }),
         `"@${query}" offers a folder or a far entity`,
       ).toHaveCount(0)
     }
+    expect(projectSearches).toEqual([])
   })
 
   test('folders, browsing and dragging rows in are Power Pack features', async ({
@@ -400,7 +409,11 @@ test.describe('mention picker with the Power Pack', () => {
     const panel = await openLighting(page, projectName)
     await panel.openCommentBox()
 
-    await panel.commentEditor.pressSequentially('@comp')
+    // two characters already search the project
+    await panel.commentEditor.pressSequentially('@co')
+    await expect(panel.mentionOptions.filter({ hasText: /sh03\d - comp/ }).first()).toBeVisible()
+    await panel.commentEditor.pressSequentially('mp')
+    await expect(panel.commentEditor).toHaveText('@comp')
     await expect(panel.mentionOptions.filter({ hasText: /sh03\d - comp/ }).first()).toBeVisible()
     const names = await panel.mentionOptionNames()
     expect(names.length).toBeLessThanOrEqual(5)

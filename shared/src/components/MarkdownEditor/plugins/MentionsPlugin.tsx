@@ -341,11 +341,13 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
   const lastResult = searchResult?.search === search ? searchResult : null
   // every word has to match, so more words find nothing once fewer found nothing (e.g. a
   // sentence typed after an unpicked `@name`). Only whole words: `v1` and `v12` are different
-  // versions, and commas search alternatives.
+  // versions, and commas search alternatives. A search of only short words searched nothing, so
+  // its empty result says nothing about the next word.
   const isNarrowingEmpty =
     !!lastResult &&
     !lastResult.error &&
     !lastResult.items.length &&
+    lastResult.text.split(/[\s/]+/).some((word) => word.length >= MIN_SEARCH_LENGTH) &&
     lastResult.scope === searchScope &&
     searchText.startsWith(`${lastResult.text} `) &&
     !searchText.includes(',')
@@ -459,6 +461,14 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
     editor.update(() => $insertMentions(items, getBrowsedNode(session.nodeKey)))
     editor.focus()
   }
+
+  // browsing went away while open (e.g. the licence): the picked entities can't come any more,
+  // the trigger is text again
+  useEffect(() => {
+    if (!browsing || source.browse) return
+    setBrowsing(null)
+    editor.update(() => getBrowsedNode(browsing.nodeKey)?.setMode('normal'))
+  }, [browsing, source.browse, setBrowsing, editor])
 
   // back to the picker, with the same filter
   const handleBrowseClose = (session: Browsing) => {
