@@ -476,7 +476,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           {
             id: 'hierarchy-filter',
             label: 'Filter folders',
-            icon: 'filter_list',
+            icon: 'filter_alt',
             // while it filters, it is a highlighted header button
             isPinned: !!folderFilter,
             active: showFilter,
@@ -627,7 +627,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           {noFolderMatches && (
             <EmptyPlaceholder
               className="compact"
-              icon="filter_list_off"
+              icon="filter_alt_off"
               message="No folders match the filter"
             >
               <Button label="Clear filter" onClick={() => handleFolderFilterChange(undefined)} />
