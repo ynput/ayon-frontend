@@ -1,31 +1,32 @@
-import { useState, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useSelector, useDispatch } from 'react-redux'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 
-import AddonSettings from '@containers/AddonSettings'
-
-import ProjectAnatomy from './ProjectAnatomy'
-import ProjectRoots from './ProjectRoots'
-import NewProjectDialog from './NewProjectDialog'
-
 import { selectProject } from '@state/context'
 import { useDeleteProjectMutation, useUpdateProjectMutation } from '@shared/api'
 import { getProjectDisplayName } from '@shared/util'
-import TeamsPage from '../TeamsPage'
 import ProjectManagerPageContainer from './ProjectManagerPageContainer'
 import ProjectManagerPageLayout from './ProjectManagerPageLayout'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import { confirmDelete } from '@shared/util'
 import useUserProjectPermissions, { UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
-import ProjectUserAccess from './Users/ProjectUserAccess'
-import ProjectPermissions from './ProjectPermissions'
 import { isActiveDecider, projectSorter, Module, ModuleList, ModulePath } from './mappers'
 import { replaceQueryParams } from '@helpers/url'
 import HelpButton from '@components/HelpButton/HelpButton'
 import { ProjectContextProvider, useGlobalContext } from '@shared/context'
+import LoadingPage from '@pages/LoadingPage'
+
+// each tab loads when it is opened
+const AddonSettings = lazy(() => import('@containers/AddonSettings'))
+const ProjectAnatomy = lazy(() => import('./ProjectAnatomy'))
+const ProjectRoots = lazy(() => import('./ProjectRoots'))
+const NewProjectDialog = lazy(() => import('./NewProjectDialog'))
+const TeamsPage = lazy(() => import('../TeamsPage'))
+const ProjectUserAccess = lazy(() => import('./Users/ProjectUserAccess'))
+const ProjectPermissions = lazy(() => import('./ProjectPermissions'))
 
 const ProjectSettings = ({ projectList, projectManager, projectName }) => {
   return (
@@ -211,34 +212,38 @@ const ProjectManagerPage = () => {
       <AppNavLinks links={linksWithProject} />
       <ProjectContextProvider>
         {/* container wraps all modules and provides selectedProject, ProjectList comp and Toolbar comp as props */}
-        <ProjectManagerPageContainer
-          selection={selectedProject}
-          onSelect={setSelectedProject}
-          onNoProject={(s) => setSelectedProject(s)}
-          isUser={isUser}
-          onNewProject={() => setShowNewProject(true)}
-          onDeleteProject={handleDeleteProject}
-          onActivateProject={handleActivateProject}
-          customSort={projectSorter({ isLoadingUserPermissions, userPermissions, module })}
-          isActiveCallable={isActiveDecider({ userPermissions, projectName, module })}
-        >
-          {module === Module.anatomy && <ProjectAnatomy />}
-          {module === Module.projectSettings && <ProjectSettings />}
-          {module === Module.siteSettings && <SiteSettings />}
-          {module === Module.projectAccess && <ProjectUserAccess onSelect={setSelectedProject} />}
-          {module === Module.roots && <ProjectRoots userPermissions={userPermissions} />}
-          {module === Module.teams && <TeamsPage />}
-          {module === Module.permissions && <ProjectPermissions />}
-        </ProjectManagerPageContainer>
+        <Suspense fallback={<LoadingPage />}>
+          <ProjectManagerPageContainer
+            selection={selectedProject}
+            onSelect={setSelectedProject}
+            onNoProject={(s) => setSelectedProject(s)}
+            isUser={isUser}
+            onNewProject={() => setShowNewProject(true)}
+            onDeleteProject={handleDeleteProject}
+            onActivateProject={handleActivateProject}
+            customSort={projectSorter({ isLoadingUserPermissions, userPermissions, module })}
+            isActiveCallable={isActiveDecider({ userPermissions, projectName, module })}
+          >
+            {module === Module.anatomy && <ProjectAnatomy />}
+            {module === Module.projectSettings && <ProjectSettings />}
+            {module === Module.siteSettings && <SiteSettings />}
+            {module === Module.projectAccess && <ProjectUserAccess onSelect={setSelectedProject} />}
+            {module === Module.roots && <ProjectRoots userPermissions={userPermissions} />}
+            {module === Module.teams && <TeamsPage />}
+            {module === Module.permissions && <ProjectPermissions />}
+          </ProjectManagerPageContainer>
+        </Suspense>
       </ProjectContextProvider>
 
       {showNewProject && (
-        <NewProjectDialog
-          onHide={(name) => {
-            setShowNewProject(false)
-            if (name) setSelectedProject(name)
-          }}
-        />
+        <Suspense fallback={null}>
+          <NewProjectDialog
+            onHide={(name) => {
+              setShowNewProject(false)
+              if (name) setSelectedProject(name)
+            }}
+          />
+        </Suspense>
       )}
     </>
   )
