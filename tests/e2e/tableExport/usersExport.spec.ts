@@ -236,15 +236,25 @@ test.describe('users table export', () => {
   })
 
   test('an older Power Pack asks for an update before opening user export', async ({ page }) => {
+    let installed = ''
     await page.route('**/api/frontendModules*', async (route) => {
       const response = await route.fetch()
       const modules = await response.json()
       await route.fulfill({
         response,
-        json: modules.map((m: any) =>
-          m.addonName === 'powerpack' ? { ...m, addonVersion: '1.7.0' } : m,
-        ),
+        json: modules.map((m: any) => {
+          if (m.addonName !== 'powerpack') return m
+          installed = m.addonVersion
+          return { ...m, addonVersion: '1.7.0' }
+        }),
       })
+    })
+    await page.route('**/addons/powerpack/1.7.0/frontend/modules/**', async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replace('/addons/powerpack/1.7.0/', `/addons/powerpack/${installed}/`)
+      await route.fulfill({ response: await route.fetch({ url }) })
     })
     const users = new UsersSettingsPage(page)
     await users.goto()
