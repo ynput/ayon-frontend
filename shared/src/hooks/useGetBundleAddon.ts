@@ -1,6 +1,7 @@
 // a hook that checks if an addon is in the bundle the user's addon modules come from
 import { useCallback } from 'react'
-import semver from 'semver'
+import gte from 'semver/functions/gte'
+import coerce from 'semver/functions/coerce'
 import { useRemoteModules } from '@shared/context'
 import type { BundleMode } from '@shared/util'
 
@@ -11,7 +12,7 @@ const matchesVersion = (version: string, { version: exact, minVersion }: Version
   if (!minVersion) return true
   try {
     return (
-      semver.gte(version, minVersion) || semver.gte(semver.coerce(version) || '0.0.0', minVersion)
+      gte(version, minVersion) || gte(coerce(version) || '0.0.0', minVersion)
     )
   } catch {
     return false

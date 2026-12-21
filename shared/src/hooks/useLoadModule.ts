@@ -1,7 +1,7 @@
 import { useRemoteModules } from '@shared/context'
 import { loadRemote } from '@module-federation/enhanced/runtime'
 import { useEffect, useRef, useState } from 'react'
-import semver from 'semver'
+import gte from 'semver/functions/gte'
 
 interface Props<T> {
   addon: string
@@ -55,7 +55,7 @@ export const useLoadModule = <T>({
     // check remote meets minimum version requirement
     if (
       minVersion &&
-      !semver.gte(initializedRemote.addonVersion, minVersion) &&
+      !gte(initializedRemote.addonVersion, minVersion) &&
       minVersion + '-dev' !== initializedRemote.addonVersion
     ) {
       console.log('remote version does not meet minimum requirement', {

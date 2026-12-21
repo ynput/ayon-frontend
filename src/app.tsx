@@ -79,7 +79,7 @@ import { getAuthReturn } from '@helpers/authReturn'
 // hooks
 import useTooltip from '@hooks/Tooltip/useTooltip'
 import { useAppTheme } from '@hooks/useAppTheme'
-import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerDialog'
+import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerOutlet'
 import getTrialDates from '@components/TrialBanner/helpers/getTrialDates'
 import {
   DetailsPanelFloating,
