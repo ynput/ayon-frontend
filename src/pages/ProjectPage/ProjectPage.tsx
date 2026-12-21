@@ -12,6 +12,7 @@ import ProjectAddon from '../ProjectAddon'
 import WorkfilesPage from '../WorkfilesPage'
 import TasksProgressPage from '../TasksProgressPage'
 import ProjectListsPage from '../ProjectListsPage'
+import { ProjectFeedbackPage } from '../FeedbackPage'
 
 import { selectProject, setOpenProject } from '@state/project'
 import { useGetProjectAddonsQuery } from '@shared/api'
@@ -72,6 +73,7 @@ const BUILT_IN_MODULES = [
   'products',
   'lists',
   'reviews',
+  'feedback',
   'workfiles',
 ]
 
@@ -366,6 +368,12 @@ const ProjectPageInner = () => {
         viewType: 'reviews',
         startContent: <RemotePageBundleDot bundle={getAddonBundle('review')} />,
       },
+      {
+        name: 'Feedback',
+        path: `/projects/${projectName}/feedback`,
+        module: 'feedback',
+        viewType: 'feedback',
+      },
       ...ownedTabs.map(({ name, module: addonModule, viewType, addon }) => {
         const page = addonPages.find((p) => p.id === addonModule)
         return {
@@ -489,6 +497,8 @@ const ProjectPageInner = () => {
           hasReviewAddon={hasReview}
         />
       )
+    } else if (module === 'feedback') {
+      component = <ProjectFeedbackPage projectName={projectName} />
     } else if (module === 'workfiles') {
       component = <WorkfilesPage />
     } else if (foundAddon) {

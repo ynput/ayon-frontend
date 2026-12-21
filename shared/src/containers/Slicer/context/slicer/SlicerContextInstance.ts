@@ -34,6 +34,15 @@ export const SLICER_PAGES_CONFIG: SlicerConfig = {
       { value: 'entityList' },
     ],
   },
+  feedback: {
+    fields: [
+      { value: 'hierarchy' },
+      { value: 'author', label: 'Comment author' },
+      { value: 'status', label: 'Entity status' },
+      { value: 'taskType' },
+      { value: 'productType' },
+    ],
+  },
 }
 
 export const useSlicerContext = () => {
