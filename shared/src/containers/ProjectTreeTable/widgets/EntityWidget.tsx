@@ -6,6 +6,7 @@ import { EntityIcon } from '@shared/components/EntityIcon/EntityIcon'
 import { DetailsPanelEntityContext } from '../context/details-panel-entity'
 import { useOptionalSelectedRowsContext } from '../context/selected-rows'
 import { StyledBaseTextWidget } from './TextWidget.styled'
+import { useProjectTableContext } from '../context/project-table'
 import { getCellId, READ_ONLY } from '../utils'
 import { Icon } from '@ynput/ayon-react-components'
 
@@ -66,6 +67,7 @@ export const EntityWidget: FC<EntityWidgetProps> = ({
   className,
   isLoading,
 }) => {
+  const { onOpenFolder } = useProjectTableContext()
   const entityContext = useContext(DetailsPanelEntityContext)
   const selectedRowsContext = useOptionalSelectedRowsContext()
 
@@ -90,7 +92,23 @@ export const EntityWidget: FC<EntityWidgetProps> = ({
       onMouseDown={handleMouseDown}
       data-tooltip-delay={200}
     >
-      <EntityButton onMouseDown={openEntity}>
+      <EntityButton
+        onMouseDown={(event) => {
+          if (
+            event.detail === 2 &&
+            event.button === 0 &&
+            entityType === 'folder' &&
+            entityId &&
+            onOpenFolder
+          ) {
+            event.stopPropagation()
+            event.preventDefault()
+            onOpenFolder(entityId, event)
+            return
+          }
+          openEntity(event)
+        }}
+      >
         {subType && <EntityIcon entity={{ entityType, subType }} />}
         {String(value ?? '')}
         <OpenIcon icon="dock_to_left" />

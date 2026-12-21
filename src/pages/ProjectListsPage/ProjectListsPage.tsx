@@ -326,6 +326,9 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
                 onOpenPlayer={handleOpenPlayer}
                 onResetView={(selectedList?.count || 0) > 0 ? handleResetView : undefined}
                 hiddenListIds={hiddenListIds}
+                onOpenFolder={(folderId, originalEvent) =>
+                  props.getFolderLink(folderId, 'products')?.command({ originalEvent })
+                }
                 SubtasksManager={SubtasksManager}
                 useParams={useParams}
                 useNavigate={useNavigate}

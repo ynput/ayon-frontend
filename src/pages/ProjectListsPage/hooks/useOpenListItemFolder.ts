@@ -7,6 +7,7 @@ import { useProjectContext } from '@shared/context'
 import { ENTITY_LINK_STATE } from '@shared/util'
 import type { CommandEvent } from '@shared/containers/ContextMenu'
 import {
+  ENTITY_COLUMN_IDS,
   useDetailsPanelEntityContext,
   type ContextMenuItemConstructor,
 } from '@shared/containers/ProjectTreeTable'
@@ -18,7 +19,7 @@ export type FolderPage = 'products' | 'overview'
 const useOpenListItemFolder = () => {
   const { projectName } = useProjectContext()
   const navigate = useNavigate()
-  const { clearSelectedEntity } = useDetailsPanelEntityContext()
+  const { clearSelectedEntity, setSelectedEntity } = useDetailsPanelEntityContext()
 
   const getFolderLink = useCallback(
     (folderId: string, page: FolderPage) => {
@@ -26,6 +27,7 @@ const useOpenListItemFolder = () => {
       if (!href) return
       return {
         href,
+        showDetails: () => setSelectedEntity({ entityId: folderId, entityType: 'folder' }),
         command: ({ originalEvent: e }: Pick<CommandEvent, 'originalEvent'>) => {
           if (e.metaKey || e.ctrlKey) return window.open(href, '_blank')
           clearSelectedEntity()
@@ -33,16 +35,26 @@ const useOpenListItemFolder = () => {
         },
       }
     },
-    [projectName, navigate, clearSelectedEntity],
+    [projectName, navigate, clearSelectedEntity, setSelectedEntity],
   )
 
   const openFolderMenuItems: ContextMenuItemConstructor = (_e, cell) => {
     const item = cell.data as EntityListItemWithLinks | undefined
-    const folderId = item && extractFolderId(item, item.entityType)
+    if (!item) return undefined
+    const folderCell = cell.columnId === ENTITY_COLUMN_IDS.folder
+    const folderId =
+      folderCell && item.entityType === 'folder'
+        ? item.parentId ?? item.folderId
+        : extractFolderId(item, item.entityType)
     if (!folderId || cell.isGroup) return undefined
 
     return [
-      { label: 'Open in products', icon: 'open_in_new', ...getFolderLink(folderId, 'products') },
+      {
+        label: 'Open in products',
+        shortcut: folderCell ? 'Double click name' : undefined,
+        icon: 'open_in_new',
+        ...getFolderLink(folderId, 'products'),
+      },
       { label: 'Open in overview', icon: 'open_in_new', ...getFolderLink(folderId, 'overview') },
     ]
   }
