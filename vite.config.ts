@@ -151,10 +151,18 @@ export default ({ mode }) => {
       // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
       needsInterop: ['react', 'react-dom'],
     },
+    experimental: {
+      // URLs in js (module preload lists, imported assets) resolve against import.meta.url
+      renderBuiltUrl: (_filename: string, { hostType }: { hostType: string }) =>
+        hostType === 'js' ? { relative: true } : undefined,
+    },
     build: {
       target: 'chrome89',
-      // Disable module preload to prevent hardcoded URLs
-      modulePreload: false,
+      // A lazy chunk's static imports download with it, in parallel: without this each level of
+      // imports is another round trip (pages split into many chunks are ~12 levels deep).
+      // The preload URLs are relative to the importing chunk (renderBuiltUrl below), so no base
+      // URL is written into the chunks.
+      modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
         output: {

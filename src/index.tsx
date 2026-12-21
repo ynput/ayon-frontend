@@ -22,7 +22,6 @@ import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 // styles
 import 'react-toastify/dist/ReactToastify.css'
 import 'primereact/resources/primereact.min.css'
-import 'primeicons/primeicons.css'
 import '@ynput/ayon-react-components/dist/style.css'
 import './styles/loadingShimmer.scss'
 import './styles/index.scss'
@@ -41,6 +40,9 @@ window.senderId = uuid()
 
 // ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
 afterStartup(() => void loadOverlayScrollbars())
+// the app draws no primeicons (primereact 9.6 uses svg icons), but addons may use `pi pi-*` classes:
+// load the icon font's css after start up instead of blocking the first paint
+afterStartup(() => void import('primeicons/primeicons.css'))
 
 // an axios request that answers 401: the session is gone, back to the login page
 setAxiosUnauthorizedHandler(() => {
