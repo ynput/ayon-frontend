@@ -215,7 +215,9 @@ const ProjectOverviewPage: FC = () => {
 
     // Expand folders in both table and slicer
     updateExpanded(data.expandedFolders)
-    // in the hierarchy panel, wherever it is: the first panel may slice by another field
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(sliceType, 'hierarchy')
+    }
     slicer.setPanelExpanded('hierarchy', data.expandedFolders)
     slicer.setPanelSelection('hierarchy', data.selectedFolders)
 

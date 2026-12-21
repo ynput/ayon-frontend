@@ -1,7 +1,9 @@
+import { Locator } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { adminCredentials, menuItem } from '@ynput/ayon-e2e'
 import { DashboardProjectsPage } from '../pages/DashboardProjectsPage'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
+import { MEDIA } from '../media'
 
 test.describe('dashboard projects', () => {
   test('pin a project from the menu of a project that is not selected', async ({
@@ -73,5 +75,29 @@ test.describe('dashboard projects', () => {
     } finally {
       await api.deleteProject(other)
     }
+  })
+
+  test('details panel shows a thumbnail uploaded from the table', async ({ page, projectName }) => {
+    const projects = new DashboardProjectsPage(page)
+    await projects.onlyShow([projectName])
+    await projects.goto()
+    await projects.row(projectName).click()
+    await projects.expectSelection([projectName])
+
+    const panelImage = page.locator('.details').getByAltText(`Entity thumbnail ${projectName}`)
+    const naturalWidth = (image: Locator) =>
+      image.evaluate((img: HTMLImageElement) => img.naturalWidth)
+    // a new project has no thumbnail: the server sends a 1px placeholder
+    await expect.poll(() => naturalWidth(panelImage)).toBe(1)
+
+    await projects
+      .row(projectName)
+      .locator('input[type="file"]')
+      .setInputFiles(MEDIA.stillImage.path)
+    await expect
+      .poll(() => naturalWidth(projects.row(projectName).locator('img')))
+      .toBe(MEDIA.stillImage.width)
+
+    await expect.poll(() => naturalWidth(panelImage)).toBe(MEDIA.stillImage.width)
   })
 })

@@ -23,6 +23,7 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'header.item': { label: 'Example header item', icon, placement: 'right', run: exampleRun },
   'detailsPanel.tab': { label: 'Example tab', icon, component: exampleView },
   'detailsPanel.menuItem': { label: 'Example menu item', icon, run: exampleRun },
+  'activityFeed.headerItem': { label: 'Example', icon, run: exampleRun },
   'listDetails.tab': { label: 'Example tab', icon, component: exampleView },
   'projectList.menuItem': { label: 'Example menu item', icon, run: exampleRun },
   'lists.menuItem': { label: 'Example menu item', icon, run: exampleRun },
@@ -40,6 +41,7 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'addonSettings.tab': { label: 'Example tab', icon, component: exampleView },
   'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
+  'projectSearch.pick': { component: exampleInline },
 }
 
 /** What a slot's example is filled in from: the parts of its definition or declaration it needs. */

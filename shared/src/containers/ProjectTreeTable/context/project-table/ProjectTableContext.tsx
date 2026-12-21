@@ -81,6 +81,7 @@ export interface ProjectTableContextType {
   onSyncData: ProjectTableProviderProps['onSyncData']
   getEntityById: (id: string, field?: string) => EntityMap | undefined // if the entity is not found, we explicity search for the field
   isRowReadOnly: (rowId: string) => boolean // TableRow.readOnly or the table's readOnly: no cell of the row can be edited
+  getRowById: (rowId: string) => TableRow | undefined // any row of tableData, sub rows included
   readOnly?: boolean // the whole table: nothing can be edited
   tableId: string // marks the table's container, so its key handlers skip other tables' keys
   loadingLinksEntityIds?: Set<string>
@@ -137,9 +138,6 @@ export interface ProjectTableContextType {
 
   // lists not shown in the list columns, e.g. the list being viewed
   hiddenListIds?: string[]
-
-  // double-clicking a folder in the Folder column: the page opens it (e.g. on another page)
-  onOpenFolder?: ProjectTableProviderProps['onOpenFolder']
 
   // router hooks
   useParams?: typeof useParams
@@ -258,8 +256,6 @@ export interface ProjectTableProviderProps {
   // views
   onResetView?: () => void
   hiddenListIds?: string[]
-  // without it, double-clicking a folder in the Folder column opens its details
-  onOpenFolder?: (folderId: string, event: React.MouseEvent) => void
   // no row can be edited
   readOnly?: boolean
   // router hooks
@@ -319,7 +315,6 @@ export const ProjectTableProvider = ({
   // views
   onResetView,
   hiddenListIds,
-  onOpenFolder,
   readOnly,
   useParams,
   useNavigate,
@@ -410,23 +405,25 @@ export const ProjectTableProvider = ({
     [foldersMap, tasksMap, entitiesMap],
   )
 
-  // rows marked read-only (TableRow.readOnly, or all with readOnly): every edit path skips them
-  const readOnlyRowIds = useMemo(() => {
-    const ids = new Set<string>()
+  // every row by id, sub rows included (e.g. for the parents a parent column edits)
+  const rowsById = useMemo(() => {
+    const map = new Map<string, TableRow>()
     const walk = (rows: TableRow[]) => {
       for (const row of rows) {
-        if (row.readOnly) ids.add(row.id)
+        map.set(row.id, row)
         if (row.subRows?.length) walk(row.subRows)
       }
     }
     walk(tableData)
-    return ids
+    return map
   }, [tableData])
+  const getRowById = useCallback((rowId: string) => rowsById.get(rowId), [rowsById])
   const tableId = useId()
 
+  // rows marked read-only (TableRow.readOnly, or all with readOnly): every edit path skips them
   const isRowReadOnly = useCallback(
-    (rowId: string) => !!readOnly || readOnlyRowIds.has(rowId),
-    [readOnly, readOnlyRowIds],
+    (rowId: string) => !!readOnly || !!rowsById.get(rowId)?.readOnly,
+    [readOnly, rowsById],
   )
 
   // get folder relationship functions
@@ -538,6 +535,7 @@ export const ProjectTableProvider = ({
         toggleExpands,
         getEntityById,
         isRowReadOnly,
+        getRowById,
         readOnly,
         tableId,
         // folder relationships
@@ -558,7 +556,6 @@ export const ProjectTableProvider = ({
         // views
         onResetView,
         hiddenListIds,
-        onOpenFolder,
         // router hooks
         useParams,
         useNavigate,

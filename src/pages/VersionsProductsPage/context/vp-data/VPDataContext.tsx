@@ -24,6 +24,7 @@ import { useBuildVersionsTableData } from '../../hooks/useBuildVersionsTableData
 import {
   checkColumnVisibility,
   getColumnSortKey,
+  getFolderAttribSortKey,
   TableRow,
   useExpandedState,
   useProjectDataContext,
@@ -496,10 +497,13 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
           // saved views can hold a non-string sort id (e.g. from an older server); skip it instead of crashing
           .filter((sort) => typeof sort.id === 'string' && sort.id)
           .map((sort) => {
-            const key = SORT_BY_FIELD_MAP[sort.id] || getColumnSortKey(sort.id, true, 'product')
+            const key =
+              SORT_BY_FIELD_MAP[sort.id] ||
+              getFolderAttribSortKey(sort.id) ||
+              getColumnSortKey(sort.id, true, 'product')?.replace('attrib_', 'attrib.')
             const isExcluded = !!key && EXCLUDED_SORT_FIELDS[entityType].includes(key)
             return {
-              key: isExcluded ? undefined : key?.replace('attrib_', 'attrib.'),
+              key: isExcluded ? undefined : key,
               desc: sort.desc,
             }
           }),

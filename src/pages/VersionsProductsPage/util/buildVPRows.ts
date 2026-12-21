@@ -18,6 +18,7 @@ type LinksMap = Map<string, LinksTableData>
 const buildFolderParentEntity = (folder: ProductNode['folder'], linksMap?: LinksMap) => ({
   id: folder.id,
   entityType: 'folder' as const,
+  parentId: folder.parentId || undefined,
   name: folder.name,
   label: folder.label || folder.name,
   status: folder.status,
@@ -28,7 +29,8 @@ const buildFolderParentEntity = (folder: ProductNode['folder'], linksMap?: Links
   updatedBy: folder.updatedBy,
   thumbnailHash: folder.thumbnailHash,
   attrib: folder.attrib || {},
-  ownAttrib: Object.keys(folder.attrib || {}),
+  // attrib has the inherited values too
+  ownAttrib: folder.ownAttrib,
   subType: folder.folderType || '',
   links: linksMap?.get(folder.id),
 })

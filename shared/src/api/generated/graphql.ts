@@ -1896,8 +1896,8 @@ export type GetListItemsQuery = { project: { entityLists: { pageInfo: { hasNextP
                 | { label: string | null, status: string, tags: Array<string>, folderType: string, path: string | null, ownAttrib: Array<string>, hasReviewables: boolean, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folderId: string, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
                 | { status: string, tags: Array<string>, productType: string, folderId: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string } }
                 | { active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string> }
-                | { label: string | null, status: string, tags: Array<string>, taskType: string, assignees: Array<string>, ownAttrib: Array<string>, hasReviewables: boolean, folderId: string, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string }, subtasks: Array<{ id: string, name: string, label: string, assignees: Array<string>, description: string | null, startDate: unknown, endDate: unknown, isDone: boolean }>, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
-                | { status: string, tags: Array<string>, hasReviewables: boolean, author: string | null, version: number, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, product: { id: string, name: string, productType: string, productBaseType: string | null, folderId: string, folder: { id: string, name: string, label: string | null, path: string | null, folderType: string } }, task: { id: string, name: string, label: string | null, taskType: string } | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
+                | { label: string | null, status: string, tags: Array<string>, taskType: string, assignees: Array<string>, ownAttrib: Array<string>, hasReviewables: boolean, folderId: string, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string, attrib: unknown }, subtasks: Array<{ id: string, name: string, label: string, assignees: Array<string>, description: string | null, startDate: unknown, endDate: unknown, isDone: boolean }>, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
+                | { status: string, tags: Array<string>, hasReviewables: boolean, author: string | null, version: number, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, product: { id: string, name: string, productType: string, productBaseType: string | null, folderId: string, folder: { id: string, name: string, label: string | null, path: string | null, folderType: string, attrib: unknown } }, task: { id: string, name: string, label: string | null, taskType: string } | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null }
                 | { active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string> }
                | null }> } } }> } } };
 
@@ -1964,9 +1964,9 @@ type ListItemFragment_ProductNode_Fragment = { status: string, tags: Array<strin
 
 type ListItemFragment_RepresentationNode_Fragment = { active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string> };
 
-type ListItemFragment_TaskNode_Fragment = { label: string | null, status: string, tags: Array<string>, taskType: string, assignees: Array<string>, ownAttrib: Array<string>, hasReviewables: boolean, folderId: string, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string }, subtasks: Array<{ id: string, name: string, label: string, assignees: Array<string>, description: string | null, startDate: unknown, endDate: unknown, isDone: boolean }>, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
+type ListItemFragment_TaskNode_Fragment = { label: string | null, status: string, tags: Array<string>, taskType: string, assignees: Array<string>, ownAttrib: Array<string>, hasReviewables: boolean, folderId: string, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, folder: { name: string, label: string | null, path: string | null, folderType: string, attrib: unknown }, subtasks: Array<{ id: string, name: string, label: string, assignees: Array<string>, description: string | null, startDate: unknown, endDate: unknown, isDone: boolean }>, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
-type ListItemFragment_VersionNode_Fragment = { status: string, tags: Array<string>, hasReviewables: boolean, author: string | null, version: number, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, product: { id: string, name: string, productType: string, productBaseType: string | null, folderId: string, folder: { id: string, name: string, label: string | null, path: string | null, folderType: string } }, task: { id: string, name: string, label: string | null, taskType: string } | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
+type ListItemFragment_VersionNode_Fragment = { status: string, tags: Array<string>, hasReviewables: boolean, author: string | null, version: number, thumbnailHash: string, active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string>, product: { id: string, name: string, productType: string, productBaseType: string | null, folderId: string, folder: { id: string, name: string, label: string | null, path: string | null, folderType: string, attrib: unknown } }, task: { id: string, name: string, label: string | null, taskType: string } | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
 type ListItemFragment_WorkfileNode_Fragment = { active: boolean, name: string, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, parents: Array<string> };
 
@@ -2135,7 +2135,7 @@ export type GetAllProjectUsersAsAssigneeQueryVariables = Exact<{
 
 export type GetAllProjectUsersAsAssigneeQuery = { users: { edges: Array<{ node: { name: string, updatedAt: unknown, attrib: unknown } }> } };
 
-export type VpFolderFragment = { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string };
+export type VpFolderFragment = { id: string, parentId: string | null, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string, ownAttrib: Array<string> };
 
 export type GetLatestProductVersionQueryVariables = Exact<{
   projectName: string;
@@ -2165,7 +2165,7 @@ export type GetProductsQueryVariables = Exact<{
 }>;
 
 
-export type GetProductsQuery = { project: { products: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { id: string, name: string, folderId: string, active: boolean, status: string, tags: Array<string>, type: string, productType: string, productBaseType: string | null, allAttrib: string, parents: Array<string>, createdAt: unknown, updatedAt: unknown, createdBy: string | null, updatedBy: string | null, featuredVersion: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } | null, versions: Array<{ id: string, name: string, version: number }>, folder: { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string } } }> } } };
+export type GetProductsQuery = { project: { products: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { id: string, name: string, folderId: string, active: boolean, status: string, tags: Array<string>, type: string, productType: string, productBaseType: string | null, allAttrib: string, parents: Array<string>, createdAt: unknown, updatedAt: unknown, createdBy: string | null, updatedBy: string | null, featuredVersion: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } | null, versions: Array<{ id: string, name: string, version: number }>, folder: { id: string, parentId: string | null, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string, ownAttrib: Array<string> } } }> } } };
 
 export type GetProductsColumnStatsQueryVariables = Exact<{
   projectName: string;
@@ -2207,7 +2207,7 @@ export type GetVersionsQueryVariables = Exact<{
 }>;
 
 
-export type GetVersionsQuery = { project: { versions: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } }> } } };
+export type GetVersionsQuery = { project: { versions: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, parentId: string | null, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string, ownAttrib: Array<string> } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } }> } } };
 
 export type GetVersionsAttribsQueryVariables = Exact<{
   projectName: string;
@@ -2237,7 +2237,7 @@ export type GetVersionsByProductIdQueryVariables = Exact<{
 }>;
 
 
-export type GetVersionsByProductIdQuery = { project: { versions: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } }> } } };
+export type GetVersionsByProductIdQuery = { project: { versions: { pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean }, edges: Array<{ cursor: string | null, node: { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, parentId: string | null, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string, ownAttrib: Array<string> } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null } }> } } };
 
 export type GetVersionsColumnStatsQueryVariables = Exact<{
   projectName: string;
@@ -2263,7 +2263,7 @@ export type PageInfoFragment = { startCursor: string | null, endCursor: string |
 
 export type VersionBaseFragment = { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
-export type VersionExtendedFragment = { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
+export type VersionExtendedFragment = { name: string, id: string, hasReviewables: boolean, parents: Array<string>, path: string | null, active: boolean, allAttrib: string, author: string | null, createdAt: unknown, createdBy: string | null, status: string, tags: Array<string>, updatedAt: unknown, updatedBy: string | null, thumbnailHash: string, version: number, featuredVersionType: string | null, heroVersionId: string | null, task: { id: string, taskType: string, label: string | null, name: string, status: string, allAttrib: string } | null, product: { id: string, name: string, productType: string, productBaseType: string | null, allAttrib: string, folder: { id: string, parentId: string | null, name: string, label: string | null, folderType: string, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, active: boolean, hasReviewables: boolean, allAttrib: string, ownAttrib: Array<string> } }, latestComments?: Array<{ activityId: string, body: string, author: string | null, createdAt: string }> | null };
 
 export type GetInboxHasUnreadQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -2499,6 +2499,7 @@ export const ListItemFragmentFragmentDoc = new TypedDocumentString(`
       label
       path
       folderType
+      attrib
     }
     subtasks {
       ...SubTaskFragment
@@ -2558,6 +2559,7 @@ export const ListItemFragmentFragmentDoc = new TypedDocumentString(`
         label
         path
         folderType
+        attrib
       }
     }
     task {
@@ -2726,6 +2728,7 @@ export const VersionBaseFragmentDoc = new TypedDocumentString(`
 export const VpFolderFragmentDoc = new TypedDocumentString(`
     fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -2739,6 +2742,7 @@ export const VpFolderFragmentDoc = new TypedDocumentString(`
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }
     `, {"fragmentName":"VPFolder"});
 export const VersionExtendedFragmentDoc = new TypedDocumentString(`
@@ -2766,6 +2770,7 @@ export const VersionExtendedFragmentDoc = new TypedDocumentString(`
 }
     fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -2779,6 +2784,7 @@ export const VersionExtendedFragmentDoc = new TypedDocumentString(`
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }
 fragment VersionBase on VersionNode {
   name
@@ -3365,6 +3371,7 @@ export const GetListItemsDocument = new TypedDocumentString(`
       label
       path
       folderType
+      attrib
     }
     subtasks {
       ...SubTaskFragment
@@ -3424,6 +3431,7 @@ export const GetListItemsDocument = new TypedDocumentString(`
         label
         path
         folderType
+        attrib
       }
     }
     task {
@@ -4137,6 +4145,7 @@ export const GetProductsDocument = new TypedDocumentString(`
 }
     fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -4150,6 +4159,7 @@ export const GetProductsDocument = new TypedDocumentString(`
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }
 fragment PageInfo on PageInfo {
   startCursor
@@ -4259,6 +4269,7 @@ export const GetVersionsDocument = new TypedDocumentString(`
 }
     fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -4272,6 +4283,7 @@ export const GetVersionsDocument = new TypedDocumentString(`
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }
 fragment PageInfo on PageInfo {
   startCursor
@@ -4374,6 +4386,7 @@ export const GetVersionsByProductIdDocument = new TypedDocumentString(`
 }
     fragment VPFolder on FolderNode {
   id
+  parentId
   name
   label
   folderType
@@ -4387,6 +4400,7 @@ export const GetVersionsByProductIdDocument = new TypedDocumentString(`
   active
   hasReviewables
   allAttrib
+  ownAttrib
 }
 fragment PageInfo on PageInfo {
   startCursor

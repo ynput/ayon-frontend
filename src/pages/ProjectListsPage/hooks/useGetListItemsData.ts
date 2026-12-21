@@ -32,7 +32,10 @@ import {
   useProjectDataContext,
   useViewsContext,
 } from '@shared/containers'
-import { getColumnSortKey } from '@shared/containers/ProjectTreeTable/buildTreeTableColumns'
+import {
+  getColumnSortKey,
+  getFolderAttribSortKey,
+} from '@shared/containers/ProjectTreeTable/buildTreeTableColumns'
 import { useAppDispatch } from '@state/store'
 import { COMPARE_ENTITY_COLUMN_PREFIX } from '../listValues/columns'
 import { toEntityValueKeys } from '../listValues/entityValueFilter'
@@ -130,6 +133,8 @@ const useGetListItemsData = ({
     }
 
     if (scopedTypeSortKeys[sorting]) return scopedTypeSortKeys[sorting]
+    const folderAttribSortKey = getFolderAttribSortKey(sorting)
+    if (folderAttribSortKey) return folderAttribSortKey
     // compare view column with the entities' values
     if (sorting.startsWith(COMPARE_ENTITY_COLUMN_PREFIX)) {
       return `entityAttrib.${sorting.slice(COMPARE_ENTITY_COLUMN_PREFIX.length)}`

@@ -5,7 +5,6 @@ import { CellValue } from './CellWidget'
 import { EntityIcon } from '@shared/components/EntityIcon/EntityIcon'
 import { DetailsPanelEntityContext } from '../context/details-panel-entity'
 import { useOptionalSelectedRowsContext } from '../context/selected-rows'
-import { useProjectTableContext } from '../context/project-table'
 import { StyledBaseTextWidget } from './TextWidget.styled'
 import { getCellId, READ_ONLY } from '../utils'
 import { Icon } from '@ynput/ayon-react-components'
@@ -69,7 +68,6 @@ export const EntityWidget: FC<EntityWidgetProps> = ({
 }) => {
   const entityContext = useContext(DetailsPanelEntityContext)
   const selectedRowsContext = useOptionalSelectedRowsContext()
-  const { onOpenFolder } = useProjectTableContext()
 
   const openEntity = (event: React.MouseEvent<HTMLDivElement>) => {
     if (event.button !== 0 || !entityId || !entityContext) {
@@ -82,16 +80,11 @@ export const EntityWidget: FC<EntityWidgetProps> = ({
   }
 
   const handleMouseDown: MouseEventHandler<HTMLDivElement> = (event) => {
-    if (event.detail !== 2) return
-    if (entityType === 'folder' && entityId && onOpenFolder && event.button === 0) {
-      event.preventDefault()
-      onOpenFolder(entityId, event)
-    } else openEntity(event)
+    if (event.detail === 2) openEntity(event)
   }
 
   return (
     <EntityCell
-      // the table's cell id: the cell menu finds the cell by it
       id={getCellId(rowId, columnId)}
       className={clsx(ENTITY_WIDGET_CLASS, READ_ONLY, className, { loading: isLoading })}
       onMouseDown={handleMouseDown}

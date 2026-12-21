@@ -15,6 +15,7 @@ interface UseEntityFieldsProps {
   entityType?: string
   folderHasVersions?: boolean
   attribAccess?: AttribAccess
+  isAdmin?: boolean
 }
 
 export const useEntityFields = ({
@@ -26,6 +27,7 @@ export const useEntityFields = ({
   entityType,
   folderHasVersions,
   attribAccess,
+  isAdmin,
 }: UseEntityFieldsProps) => {
   const fields: AttributeField[] = useMemo(() => {
     const { readableAttributes, writableAttributes, writableFields } = attribAccess || {}
@@ -145,7 +147,7 @@ export const useEntityFields = ({
           .map((attr) => ({
             name: 'attrib.' + attr.name,
             data: attr.data,
-            ...(isEntityAttribLocked(entityType, attr) ? { readonly: true } : {}),
+            ...(isEntityAttribLocked(entityType, attr, isAdmin) ? { readonly: true } : {}),
             ...(writableAttributes && !writableAttributes.includes(attr.name)
               ? { readonly: true }
               : {}),
@@ -194,6 +196,7 @@ export const useEntityFields = ({
     entityType,
     folderHasVersions,
     attribAccess,
+    isAdmin,
   ])
 
   const editableFields = fields.filter((field) =>

@@ -57,14 +57,21 @@ const useHistory = (maxHistorySize = 50): UseHistoryReturn => {
         if (typeof entity === 'function') {
           acc[2].push(entity)
         } else if (entity.wasInherited) {
-          acc[1].push({
-            entityId: entity.id,
-            entityType: entity.type,
-            folderId: entity.folderId,
-            attribs: [entity.field],
-            ownAttrib: entity.ownAttrib,
-            rowId: entity.rowId,
-          })
+          // one inherit per entity, like a clear makes: one per attribute would each patch the
+          // entity's cache and the products page keeps only the last of them
+          const inherit = acc[1].find((e) => e.entityId === entity.id)
+          if (inherit) {
+            inherit.attribs.push(entity.field)
+          } else {
+            acc[1].push({
+              entityId: entity.id,
+              entityType: entity.type,
+              folderId: entity.folderId,
+              attribs: [entity.field],
+              ownAttrib: entity.ownAttrib,
+              rowId: entity.rowId,
+            })
+          }
         } else {
           acc[0].push(entity)
         }

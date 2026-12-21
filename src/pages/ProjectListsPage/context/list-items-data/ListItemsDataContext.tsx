@@ -114,8 +114,8 @@ export interface ListItemsDataContextValue {
   // context menu items
   // actions
   contextMenuItems: ContextMenuItemConstructors
-  // open an item's folder on Products or Overview (the Folder column, Review's playlist)
-  openFolder: ReturnType<typeof useOpenListItemFolder>['openFolder']
+  // open an item's folder on Products or Overview (Review playlist)
+  getFolderLink: ReturnType<typeof useOpenListItemFolder>['getFolderLink']
   // delete (remove) from list
   deleteListItems: UseDeleteListItemsReturn['deleteListItems']
   deleteListItemAction: UseDeleteListItemsReturn['deleteListItemAction']
@@ -142,9 +142,13 @@ interface ListItemsDataProviderProps {
   children: ReactNode
 }
 
+// A Review session's sort option as the column id that useGetListItemsData turns into the
+// server's sort key. The others (status, version, attributes) are column ids already.
 const reviewSortKeys = new Map([
-  ['task', 'task_id'],
-  ['product', 'product_id'],
+  // the server can't sort list items by task name: this keeps each task's versions together
+  ['task', 'taskId'],
+  ['taskType', 'task_subType'],
+  ['productType', 'subType'],
   ['path', 'name'],
   ['versionAuthor', 'author'],
 ])
@@ -481,7 +485,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   }
 
   // the item's folder (a version's shot) on Products or Overview
-  const { openFolder, openFolderMenuItems } = useOpenListItemFolder()
+  const { getFolderLink, openFolderMenuItems } = useOpenListItemFolder()
 
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonEntityTopItems = useAddonEntityMenuItems('lists', 'top')
@@ -546,7 +550,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         onUpdateColumns,
         // actions
         contextMenuItems,
-        openFolder,
+        getFolderLink,
         // delete (remove) from list
         deleteListItems,
         deleteListItemAction,

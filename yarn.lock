@@ -2909,10 +2909,10 @@
     react-toastify "^9.0.3"
     sass "1.99.0"
 
-"@ynput/ayon-react-components@^1.33.1":
-  version "1.33.1"
-  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.33.1.tgz#445f2cf24c5ae8d500b68f70f8424ed761db6dd1"
-  integrity sha512-qseaNk1SWFdOh3N0/UGawYBAzk0xlvWgfdXGdqJA9/LUgh/m+z7U7GtjSMLyQxFnRZCJHP2s+Wm5gmogA/ibTA==
+"@ynput/ayon-react-components@^1.36.0":
+  version "1.36.0"
+  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.36.0.tgz#f89f15acd67b032de1d3182d6831750128dd463d"
+  integrity sha512-OL7faLM3LK5vDrQGbDGvN7WTT1U+NtpiWXBF7HhkFbeRBQQtwvWZggc6Y2JEMfe+YVXWAXsD/dY0pCz+QVmEZw==
   dependencies:
     clsx "^2.1.1"
     match-sorter "^8.2.0"
@@ -6079,10 +6079,10 @@ mimic-function@^5.0.0:
   resolved "https://registry.yarnpkg.com/mimic-function/-/mimic-function-5.0.1.tgz#acbe2b3349f99b9deaca7fb70e48b83e94e67076"
   integrity sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==
 
-minimatch@10.2.3, minimatch@11.0.9, minimatch@^10.0.0, minimatch@^10.2.2, minimatch@^10.2.4:
-  version "11.0.9"
-  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.9.tgz#00d0088671fa0d872ba1e2578f5abf3be0fe878e"
-  integrity sha512-KCFkfyjqerNlSstjlhIGNXIKZGA/6O4V4RlhZ+Dsr621SPPw0mzlypE9D9ZOoPiVefHID+j7/XuMMlqfD/F60Q==
+minimatch@10.2.3, minimatch@11.0.10, minimatch@^10.0.0, minimatch@^10.2.2, minimatch@^10.2.4:
+  version "11.0.10"
+  resolved "https://registry.yarnpkg.com/minimatch/-/minimatch-11.0.10.tgz#082ab490cc2f93849ecd04eed8175060fdd7c5c8"
+  integrity sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==
   dependencies:
     "@isaacs/nonrecursive-glob-match" "^1.1.0"
     brace-expansion "^5.0.12"
@@ -7253,10 +7253,10 @@ searchhash@1.2.13:
   resolved "https://registry.yarnpkg.com/searchhash/-/searchhash-1.2.13.tgz#21ab4dfddd6fba77e0eea0d3cd02a5df10630ff5"
   integrity sha512-izO1KItScKi0KXI5vah56QmRTZ/8H5fRGaOI85zKg/3S/gXLSakvlXVzmV7FNSZ64l8SwAN0LkaG32wv80b2Jw==
 
-semver@7.7.4, semver@^7.3.5, semver@^7.7.3, semver@~7.7.4:
-  version "7.7.4"
-  resolved "https://registry.yarnpkg.com/semver/-/semver-7.7.4.tgz#28464e36060e991fa7a11d0279d2d3f3b57a7e8a"
-  integrity sha512-vFKC2IEtQnVhpT78h1Yp8wzwrf8CM+MzKMHGJZfBtzhZNycRFnXsHk6E5TxIkkMsgNS7mdX3AGB7x2QM2di4lA==
+semver@7.8.6, semver@^7.3.5, semver@^7.7.3, semver@~7.7.4:
+  version "7.8.6"
+  resolved "https://registry.yarnpkg.com/semver/-/semver-7.8.6.tgz#67c0cda133a3ceb6f70b803e67625bf969000424"
+  integrity sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==
 
 semver@^6.3.1:
   version "6.3.1"
@@ -8224,10 +8224,10 @@ vite-plugin-linter@4.0.0:
     eslint "10.2.0"
     typescript "6.0.2"
 
-vite@7.3.7:
-  version "7.3.7"
-  resolved "https://registry.yarnpkg.com/vite/-/vite-7.3.7.tgz#017a80fdce051003a4aa290dddd0b159aa769282"
-  integrity sha512-AHEzTORMbi7/7aXp7w7KZ5+DCUdSeLsJz0grY8xHpc9DHdYb0vQu6DqJfm2tOw3gDExNgPgnJTXxM6syYFHaCA==
+vite@7.3.8:
+  version "7.3.8"
+  resolved "https://registry.yarnpkg.com/vite/-/vite-7.3.8.tgz#3ca056297e2bf004fe5a7e40b03c18a7aa133ada"
+  integrity sha512-3tTi78MAKhVk9h+YZVXMQ8POmneJuE97QUPAWtJghHzhH7BAyiqQOC2KZh1DWOsu/USB2cRXhznPByaabvYXfw==
   dependencies:
     esbuild "^0.27.0 || ^0.28.0"
     fdir "^6.5.0"

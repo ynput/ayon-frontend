@@ -218,6 +218,50 @@ export class ListsPage {
     return this.itemsTable.locator('tbody td.name')
   }
 
+  // FLAG: header names change on hover (their icon buttons appear), so headers are found by data-column-id
+  itemColumnHeader(columnId: string) {
+    return this.itemsTable.locator(`th[data-column-id="${columnId}"]`)
+  }
+
+  async itemColumnMenu(columnId: string, item: string) {
+    const header = this.itemColumnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'more_horiz', exact: true }).click()
+    await menuItem(this.page, item).click()
+  }
+
+  // FLAG: the sort button is icon-only and only shows while the header is hovered
+  async toggleItemSort(columnId: string) {
+    const header = this.itemColumnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'sort', exact: true }).click()
+  }
+
+  async openSortSettings() {
+    await this.page.getByRole('button', { name: 'settings Customize', exact: true }).click()
+    await this.page.locator('.setting-option').filter({ hasText: 'Sort' }).click()
+    await expect(this.page.locator('.sort-settings')).toBeVisible()
+  }
+
+  availableSortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .available [data-sort-id="${columnId}"]`)
+  }
+
+  sortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .sorted [data-sort-id="${columnId}"]`)
+  }
+
+  async addSortKey(columnId: string) {
+    await this.availableSortKey(columnId).click()
+    await expect(this.sortKey(columnId)).toBeVisible()
+  }
+
+  async flipSortKey(columnId: string) {
+    await this.sortKey(columnId)
+      .getByRole('button', { name: /^arrow_(up|down)ward$/ })
+      .click()
+  }
+
   itemRow(label: string) {
     return this.itemsTable
       .getByRole('row')
@@ -278,6 +322,12 @@ export class ListsPage {
     await expect(cell).toHaveClass(/selected/)
   }
 
+  /** Select the cells of one item row from one column to another, as a click and a Shift+click */
+  async selectItemRange(label: string, fromColumnId: string, toColumnId: string) {
+    await this.clickItemCell(label, fromColumnId)
+    await this.clickItemCell(label, toColumnId, { shift: true })
+  }
+
   async pickForSelectedCells(value: string) {
     await this.page.keyboard.press('Enter')
     await this.page.locator(`.options [data-value="${value}"]`).first().click()
@@ -298,6 +348,15 @@ export class ListsPage {
     await expect(input).toBeHidden()
     await this.page.keyboard.press('Escape')
     await expect(this.page.locator('td.editing')).toHaveCount(0)
+  }
+
+  /** Type into a number or text item cell and press Enter; leaves it to the caller to wait for the result */
+  async typeInItemCell(cell: Locator, value: string) {
+    await cell.dblclick()
+    const input = cell.locator('input')
+    await expect(input).toBeFocused()
+    await input.fill(value)
+    await input.press('Enter')
   }
 
   /** Power Pack 1.8.2: the "List values" switch, off by default, shows the items' values instead of the entities' */

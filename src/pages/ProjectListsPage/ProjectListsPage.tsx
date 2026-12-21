@@ -35,6 +35,7 @@ import {
   SelectionCellsProvider,
   TreeTableExtraColumn,
   useCellEditing,
+  useProjectDataContext,
   type ProjectTreeTableProps,
 } from '@shared/containers/ProjectTreeTable'
 import OverviewActions from '@pages/ProjectOverviewPage/components/OverviewActions'
@@ -172,7 +173,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   const {
     selectedListId,
     contextMenuItems,
-    openFolder,
     attribFields,
     columns,
     onUpdateColumns,
@@ -189,15 +189,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   }, [resetWorkingView, setPinnedSlice])
   const { SubtasksManager } = useSubtasksModulesContext()
 
-  // merge attribFields with listAttributes
-  const mergedAttribFields = useMemo(
-    () => [
-      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
-      ...attribFields,
-    ],
-    [listAttributes, attribFields, selectedList],
-  )
-
   const { updateEntities, getFoldersTasks } = useTableQueriesHelper({
     projectName: projectName,
   })
@@ -212,8 +203,32 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
     entityType: selectedList?.entityType,
   })
 
+  // merge attribFields with listAttributes, plus the attributes only folders have for the folder
+  // attribute columns (attribFields has the list entity's attributes only)
+  const { attribFields: projectAttribFields } = useProjectDataContext()
+  const hasFolderColumns = listColumnConfig.includeParents.includes('folder')
+  const mergedAttribFields = useMemo(
+    () => [
+      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
+      ...attribFields,
+      ...(hasFolderColumns
+        ? projectAttribFields.filter(
+            (field) =>
+              field.scope?.includes('folder') && !attribFields.some((a) => a.name === field.name),
+          )
+        : []),
+    ],
+    [listAttributes, attribFields, selectedList, hasFolderColumns, projectAttribFields],
+  )
+
   // list values: column header actions, entity field icons and the compare view columns
-  const { isPowerFeature } = useListValuesContext()
+  const { isPowerFeature, readsEntityValue } = useListValuesContext()
+  // list values are saved on the list items; only edits of the entities need the version warning
+  const writesEntityAttrib = useCallback(
+    (attrib: string, meta?: Record<string, any>) =>
+      meta?.listValueTarget === 'entity' || readsEntityValue(attrib),
+    [readsEntityValue],
+  )
   const { compareView } = props
   const { compareColumns, compareColumnIds } = useCompareColumns({
     attribFields,
@@ -311,10 +326,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
                 onOpenPlayer={handleOpenPlayer}
                 onResetView={(selectedList?.count || 0) > 0 ? handleResetView : undefined}
                 hiddenListIds={hiddenListIds}
-                // double-clicking a shot in the Folder column opens it on Products
-                onOpenFolder={(folderId, e) =>
-                  openFolder(folderId, 'products', e.metaKey || e.ctrlKey)
-                }
                 SubtasksManager={SubtasksManager}
                 useParams={useParams}
                 useNavigate={useNavigate}
@@ -324,7 +335,7 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
               >
                 <SelectionCellsProvider>
                   <SelectedRowsProvider>
-                    <CellEditingProvider>
+                    <CellEditingProvider writesEntityAttrib={writesEntityAttrib}>
                       <ProjectLists
                         extraColumns={extraColumns}
                         columnsConfig={columnsConfig}
@@ -386,7 +397,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
     deleteListItemAction,
     refetch: refetchListItems,
     onSyncData,
-    openFolder,
+    getFolderLink,
   } = useListItemsDataContext()
 
   const { selectedCells, setSelectedCells, setFocusedCellId, setAnchorCell, clearSelection } =
@@ -586,7 +597,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
                 onOpenInViewer={(state) => {
                   handleOpenPlayer(state, { quickView: true })
                 }}
-                onOpenFolder={openFolder}
+                getFolderLink={getFolderLink}
                 onItemsChanged={(clips, promise, type) => {
                   // backwards compatibility for old review addon versions
                   if (!clips) {

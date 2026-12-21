@@ -104,6 +104,7 @@ export const AYON_PLACES: readonly CatalogPlace[] = [
     slots: [
       { slot: 'detailsPanel.tab', label: 'Tab' },
       { slot: 'detailsPanel.menuItem', label: 'More menu item' },
+      { slot: 'activityFeed.headerItem', label: 'Activity header item' },
     ],
   },
   {

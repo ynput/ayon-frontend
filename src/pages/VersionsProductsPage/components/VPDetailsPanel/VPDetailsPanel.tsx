@@ -106,7 +106,9 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
     }
 
     // Expand folders in slicer
-    // in the hierarchy panel, wherever it is: the first panel may slice by another field
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(slicer.sliceType, 'hierarchy')
+    }
     slicer.setPanelExpanded('hierarchy', data.expandedFolders)
     slicer.setPanelSelection('hierarchy', data.selectedFolders)
 

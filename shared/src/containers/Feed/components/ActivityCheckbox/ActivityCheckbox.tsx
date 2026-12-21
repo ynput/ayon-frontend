@@ -4,13 +4,14 @@ import { DoneCheckbox } from '@shared/components/DoneCheckbox/DoneCheckbox'
 
 export interface ActivityCheckboxProps {
   checked: boolean
+  disabled?: boolean
   onChange: (event: React.ChangeEvent<HTMLInputElement>) => void
 }
 
-const ActivityCheckbox = ({ checked, onChange }: ActivityCheckboxProps) => {
+const ActivityCheckbox = ({ checked, disabled = false, onChange }: ActivityCheckboxProps) => {
   return (
     <Styled.Checkbox className={clsx({ checked })}>
-      <input checked={checked} disabled={false} onChange={onChange} type="checkbox" />
+      <input checked={checked} disabled={disabled} onChange={onChange} type="checkbox" />
       <DoneCheckbox checked={checked} />
     </Styled.Checkbox>
   )
