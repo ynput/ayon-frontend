@@ -5,7 +5,9 @@ export const clipboardError = (error: string) => toast.error(error)
 
 // Parse clipboard text into rows and columns
 export const parseClipboardText = (clipboardText: string): ParsedClipboardData[] => {
-  const rows = clipboardText.trim().split('\n')
+  // trim all whitespace but tabs: a row's empty first or last cell ends in a tab, and dropping it
+  // shifts the values or turns a two-cell row into one value pasted into every cell
+  const rows = clipboardText.replace(/^[^\S\t]+|[^\S\t]+$/g, '').split('\n')
   const parsedData: ParsedClipboardData[] = []
 
   // Store original column order for validation

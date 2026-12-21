@@ -322,6 +322,12 @@ export class ListsPage {
     await expect(cell).toHaveClass(/selected/)
   }
 
+  /** Select the cells of one item row from one column to another, as a click and a Shift+click */
+  async selectItemRange(label: string, fromColumnId: string, toColumnId: string) {
+    await this.clickItemCell(label, fromColumnId)
+    await this.clickItemCell(label, toColumnId, { shift: true })
+  }
+
   async pickForSelectedCells(value: string) {
     await this.page.keyboard.press('Enter')
     await this.page.locator(`.options [data-value="${value}"]`).first().click()

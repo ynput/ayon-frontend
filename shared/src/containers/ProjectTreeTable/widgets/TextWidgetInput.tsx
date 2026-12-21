@@ -39,6 +39,8 @@ export const TextWidgetInput = forwardRef<HTMLInputElement, TextWidgetInputProps
     const [value, setValue] = useState(initialValue)
     const inputRef = useRef<HTMLInputElement>(null)
     const escapePressed = useRef(false)
+    // Enter already saved: the blur that follows (focus moving to the cell) must not save again
+    const enterPressed = useRef(false)
 
     const originalValue = useRef(initialValue)
 
@@ -105,6 +107,7 @@ export const TextWidgetInput = forwardRef<HTMLInputElement, TextWidgetInputProps
 
         // Always trigger onChange on Enter, even if value hasn't changed
         if (type === 'string' || validatedValue !== null) {
+          enterPressed.current = true
           onChange(validatedValue, 'Enter')
         } else {
           const fieldTypeLabel = type === 'integer' ? 'integer' : 'number'
@@ -124,7 +127,7 @@ export const TextWidgetInput = forwardRef<HTMLInputElement, TextWidgetInputProps
         return
       }
 
-      if (!escapePressed.current) {
+      if (!escapePressed.current && !enterPressed.current) {
         const validatedValue = validateAndConvertValue(value)
 
         if (!hasValueChanged(validatedValue)) {
@@ -140,8 +143,9 @@ export const TextWidgetInput = forwardRef<HTMLInputElement, TextWidgetInputProps
         }
       }
 
-      // Reset the flag
+      // Reset the flags
       escapePressed.current = false
+      enterPressed.current = false
     }
 
     return (
