@@ -109,6 +109,12 @@ export default ({ mode }) => {
           importer: /@ynput\/ayon-react-components\//,
           to: 'src/lazy/LazyDatePicker.tsx',
         },
+        // the scrollbars of the dropdown lists load after start up
+        {
+          source: 'overlayscrollbars-react',
+          importer: /@ynput\/ayon-react-components\//,
+          to: 'src/lazy/LazyOverlayScrollbars.tsx',
+        },
       ]),
       federation({
         name: 'host',

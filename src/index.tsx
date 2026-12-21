@@ -16,6 +16,8 @@ shareHostModules()
 provideAddonHost()
 // keep this entry free of components so hot updates never re-run it (see AppRoot.tsx)
 import AppRoot from './AppRoot'
+import { afterStartup } from '@shared/util'
+import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 
 // styles
 import 'react-toastify/dist/ReactToastify.css'
@@ -36,6 +38,9 @@ declare global {
 }
 
 window.senderId = uuid()
+
+// ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
+afterStartup(() => void loadOverlayScrollbars())
 
 axios.interceptors.response.use(
   (response: AxiosResponse) => {
