@@ -4,11 +4,7 @@ import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
-import {
-  pagePowerPackVersion,
-  powerSearchUnavailable,
-  withoutPowerLicense,
-} from '../support/addons'
+import { pagePowerPack, powerSearchUnavailable, withoutPowerLicense } from '../support/addons'
 
 /**
  * The commented task is sq010/sh010/lighting. Near it: its sibling task comp, its folder sh010, the
@@ -290,7 +286,7 @@ test.describe('mention picker with the Power Pack', () => {
   test.beforeEach(async ({ api }) => {
     const reason = await powerSearchUnavailable(api)
     test.skip(!!reason, reason)
-    version = (await pagePowerPackVersion(api)).version
+    version = (await pagePowerPack(api)).version
   })
 
   test('a mention button picks a folder, the comment links it and shows in its feed', async ({
