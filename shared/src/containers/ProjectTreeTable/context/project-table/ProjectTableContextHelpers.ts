@@ -1,4 +1,4 @@
-import { ROW_ID_SEPARATOR } from '../../hooks/useBuildGroupByTableData'
+import { ROW_ID_SEPARATOR } from '../../constants'
 
 // kept out of ProjectTableContextInstance: this import closes a cycle back to the provider,
 // and a context module inside a cycle gets re-created on hot updates

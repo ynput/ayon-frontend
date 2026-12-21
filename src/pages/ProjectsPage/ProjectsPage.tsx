@@ -21,7 +21,6 @@ import {
 } from '@shared/containers/ListTable'
 import * as Styled from './ProjectsPage.styled'
 import { Button, SortCardType, SortingDropdown, Toolbar } from '@ynput/ayon-react-components'
-import { ProjectDetailsPanel } from './components/ProjectDetailsPanel/ProjectDetailsPanel'
 import { ProjectsPageTableSettings } from './components/ProjectsPageTableSettings'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
@@ -33,6 +32,12 @@ import { DEFAULT_COLUMNS_PROJECT, GROUP_BY_FOLDER_KEY } from './constants'
 import { ProjectFolderFormDialog, useProjectMenuController } from '@shared/containers/ProjectsTable'
 import { useProjectsListAppProps } from '@containers/ProjectsList/useProjectsListAppProps'
 import { getMaxDepth } from './utils'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the project panel (description editor, activity) loads when a project is selected
+const ProjectDetailsPanel = lazyComponent(() =>
+  import('./components/ProjectDetailsPanel/ProjectDetailsPanel').then((m) => m.ProjectDetailsPanel),
+)
 
 interface ProjectsPageProps {
   onNewProject: () => void
