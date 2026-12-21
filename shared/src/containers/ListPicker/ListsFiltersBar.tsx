@@ -18,7 +18,7 @@ const Container = styled.div`
   .search-filter.compact .search-bar > .icon.search {
     font-size: 0;
     &::after {
-      content: 'filter_list';
+      content: 'filter_alt';
       font-size: 20px;
     }
   }

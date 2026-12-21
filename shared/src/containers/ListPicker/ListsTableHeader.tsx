@@ -231,7 +231,7 @@ export const ListsTableHeader: FC<ListsTableHeaderProps> = ({
           {
             id: 'filter',
             label: 'Filter lists',
-            icon: 'filter_list',
+            icon: 'filter_alt',
             onClick: () => {
               if (!barVisible) return openFiltersBar()
               closeFiltersBar()
