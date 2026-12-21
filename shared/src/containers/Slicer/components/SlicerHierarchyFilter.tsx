@@ -14,7 +14,7 @@ import type { SimpleTableRow } from '@shared/containers/SimpleTable/SimpleTable.
 import { usePowerpack } from '@shared/context'
 
 const Wrapper = styled.div`
-  padding: 0 4px 4px;
+  padding: 4px;
 `
 
 type AttributeValues = NonNullable<BuildFilterOptions['data']['attributes']>

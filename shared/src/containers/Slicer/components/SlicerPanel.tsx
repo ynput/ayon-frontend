@@ -286,6 +286,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     () => (folderFilter ? filterHierarchyRows(sliceTableData, folderFilter) : sliceTableData),
     [folderFilter, sliceTableData],
   )
+  const noFolderMatches = !!folderFilter && !tableData.length && !!sliceTableData.length
   // the hierarchy panel is named after the tree, but what it lists is folders
   const searchSubject = isHierarchy ? 'Folders' : sliceTypeLabel
 
@@ -475,7 +476,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           {
             id: 'hierarchy-filter',
             label: 'Filter folders',
-            icon: 'filter_alt',
+            icon: 'filter_list',
             // while it filters, it is a highlighted header button
             isPinned: !!folderFilter,
             active: showFilter,
@@ -623,6 +624,15 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
             rowContextMenuBuilders={rowContextMenuBuilders}
             addonShortcuts={{ table: 'slicer', projectName }}
           />
+          {noFolderMatches && (
+            <EmptyPlaceholder
+              className="compact"
+              icon="filter_list_off"
+              message="No folders match the filter"
+            >
+              <Button label="Clear filter" onClick={() => handleFolderFilterChange(undefined)} />
+            </EmptyPlaceholder>
+          )}
           {allRowsHidden && (
             <EmptyPlaceholder className="compact" icon="visibility_off" message="All rows are empty">
               <Button label="Show empty rows" onClick={() => setHideEmptyRows(false)} />
