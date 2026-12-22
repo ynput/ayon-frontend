@@ -194,8 +194,8 @@ export const client = {
 
 // errors in the shape every RTK Query error has here: { status, data: { code, detail, ... } }
 const graphqlError = ({ status, body, text }: GraphqlRequestError): FetchBaseQueryError => {
-  // not a GraphQL response: its text, as graphql-request gave it
-  if (text !== undefined) return { status, data: text }
+  // not a GraphQL response: its text as the detail
+  if (text !== undefined) return { status, data: { code: status, detail: text } }
   if (body.errors?.length) {
     return {
       status,
