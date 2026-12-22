@@ -1,12 +1,10 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo } from 'react'
 import { toast } from 'react-toastify'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
 import { Splitter, SplitterPanel } from 'primereact/splitter'
 import { TablePanel, Button, Spacer, Section, Toolbar } from '@ynput/ayon-react-components'
 import ServiceDialog from './NewServiceDialog'
 import ServiceDetailsPanel from './ServiceDetailsPanel'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable } from '@shared/containers'
 import { confirmDelete } from '@shared/util'
 import styled from 'styled-components'
 import { useListServicesQuery } from '@queries/services/getServices'
@@ -20,6 +18,7 @@ const StatusBadge = styled.span`
   padding: 1px 6px;
   border-radius: var(--border-radius-m);
   line-height: 20px;
+  white-space: nowrap;
   background-color: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
 
@@ -69,6 +68,33 @@ const formatStatus = (rowData) => {
   )
 }
 
+const COLUMNS = [
+  {
+    id: 'name',
+    header: 'Service name',
+    accessorKey: 'name',
+    size: 170,
+    meta: { listTableGrow: true },
+  },
+  { id: 'addonName', header: 'Addon name', accessorKey: 'addonName', size: 110 },
+  { id: 'addonVersion', header: 'Addon version', accessorKey: 'addonVersion', size: 110 },
+  { id: 'service', header: 'Service', accessorKey: 'service', size: 110 },
+  { id: 'hostname', header: 'Host', accessorKey: 'hostname', size: 110 },
+  {
+    id: 'variant',
+    header: 'Settings variant',
+    accessorFn: ({ data }) => data?.env?.AYON_DEFAULT_SETTINGS_VARIANT,
+    size: 120,
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    accessorKey: 'isRunning',
+    size: 160,
+    cell: ({ row }) => formatStatus(row.original),
+  },
+]
+
 const detailsMinWidth = 450
 const detailsMaxWidth = '40vw'
 const detailsMaxMaxWidth = 700
@@ -78,10 +104,10 @@ const ServicesPage = () => {
   const [editingService, setEditingService] = useState(null)
   const [selectedServices, setSelectedServices] = useState([])
 
-  const { data: servicesData } = useListServicesQuery(undefined, {
+  const { data: servicesData, isLoading } = useListServicesQuery(undefined, {
     pollingInterval: 2000,
   })
-  const { services = [] } = servicesData || {}
+  const services = useMemo(() => servicesData?.services || [], [servicesData])
 
   const [deleteService] = useDeleteServiceMutation()
 
@@ -89,9 +115,7 @@ const ServicesPage = () => {
     confirmDelete({
       label: 'Services',
       accept: async () => {
-        const patches = selected ? selected : selectedServices
-
-        const promises = patches.map((serviceName) => {
+        const promises = selected.map((serviceName) => {
           return deleteService({ name: serviceName }).unwrap()
         })
 
@@ -109,9 +133,7 @@ const ServicesPage = () => {
   const [patchService] = usePatchServiceMutation()
 
   const toggleShouldRun = async (selected, shouldRun) => {
-    const patches = selected ? selected : selectedServices
-
-    const promises = patches.map((serviceName) => {
+    const promises = selected.map((serviceName) => {
       return patchService({ serviceName, patchServiceRequestModel: { shouldRun } }).unwrap()
     })
 
@@ -164,60 +186,44 @@ const ServicesPage = () => {
     setEditingService(null)
   }
 
-  const selection = useMemo(() => {
-    if (!services) return []
-    return services.filter((i) => selectedServices.includes(i.name))
-  }, [selectedServices, services])
+  const selection = useMemo(
+    () => services.filter((i) => selectedServices.includes(i.name)),
+    [selectedServices, services],
+  )
 
   const selectedService = useMemo(() => {
     if (selection.length === 0) return null
     return selection[0]
   }, [selection])
 
-  const getCtxMenuItems = useCallback(
-    (data) => {
-      const serviceName = data?.name
+  const getMenuItems = (_e, { selectedRows }) => {
+    const isSingleService = selectedRows.length === 1
 
-      const services = selectedServices.includes(serviceName) ? selectedServices : [serviceName]
-      const isSingleService = services.length === 1
-      const singleService = isSingleService ? services[0] : null
-
-      const serviceObj = isSingleService
-        ? servicesData?.services?.find((s) => s.name === singleService)
-        : null
-
-      return [
-        {
-          label: 'Start selected',
-          disabled: !services.length,
-          command: () => toggleShouldRun(services, true),
-          icon: 'check',
-        },
-        {
-          label: 'Stop selected',
-          disabled: !services.length,
-          command: () => toggleShouldRun(services, false),
-          icon: 'cancel',
-        },
-        {
-          label: 'Edit service',
-          disabled: !isSingleService,
-          command: () => handleEditService(serviceObj),
-          icon: 'edit',
-        },
-        {
-          label: 'Delete selected',
-          disabled: !services.length,
-          command: () => deleteSelected(services),
-          danger: true,
-          icon: 'delete',
-        },
-      ]
-    },
-    [selectedServices, servicesData?.services],
-  )
-
-  const [ctxMenuShow] = useCreateContextMenu([])
+    return [
+      {
+        label: 'Start selected',
+        command: () => toggleShouldRun(selectedRows, true),
+        icon: 'check',
+      },
+      {
+        label: 'Stop selected',
+        command: () => toggleShouldRun(selectedRows, false),
+        icon: 'cancel',
+      },
+      {
+        label: 'Edit service',
+        disabled: !isSingleService,
+        command: () => handleEditService(services.find((s) => s.name === selectedRows[0])),
+        icon: 'edit',
+      },
+      {
+        label: 'Delete selected',
+        command: () => deleteSelected(selectedRows),
+        danger: true,
+        icon: 'delete',
+      },
+    ]
+  }
 
   // Generate dynamic title based on selected service
   const pageTitle = useMemo(() => {
@@ -254,39 +260,19 @@ const ServicesPage = () => {
           >
             <SplitterPanel size={70}>
               <TablePanel style={{ height: '100%' }}>
-                <DataTable
-                  value={services}
-                  scrollable="true"
-                  scrollHeight="flex"
-                  dataKey="name"
-                  className="standard-rows"
-                  selectionMode="multiple"
-                  selection={selection}
-                  onContextMenu={(e) => ctxMenuShow(e.originalEvent, getCtxMenuItems(e.data))}
-                  onSelectionChange={(e) => setSelectedServices(e.value.map((i) => i.name))}
-                  onContextMenuSelectionChange={(e) => {
-                    if (!selectedServices.includes(e.value.name))
-                      setSelectedServices([e.value.name])
-                  }}
-                >
-                  <Column field="name" header="Service name" sortable />
-                  <Column field="addonName" header="Addon name" sortable />
-                  <Column field="addonVersion" header="Addon version" sortable />
-                  <Column field="service" header="Service" sortable />
-                  <Column field="hostname" header="Host" sortable />
-                  <Column
-                    field="data.env.AYON_DEFAULT_SETTINGS_VARIANT"
-                    header="Settings variant"
-                    sortable
-                  />
-                  <Column
-                    field="isRunning"
-                    header="Status"
-                    body={formatStatus}
-                    style={{ maxWidth: 130 }}
-                    sortable
-                  />
-                </DataTable>
+                <RecordsTable
+                  ariaLabel="Services"
+                  data={services}
+                  columns={COLUMNS}
+                  getRowId={(service) => service.name}
+                  isLoading={isLoading}
+                  emptyMessage="No services"
+                  enableSorting
+                  multiSelection
+                  selectedRows={selection.map((service) => service.name)}
+                  onSelectedRowsChange={setSelectedServices}
+                  rowContextMenuBuilders={[getMenuItems]}
+                />
               </TablePanel>
             </SplitterPanel>
             {selectedService ? (
