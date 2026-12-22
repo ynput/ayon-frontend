@@ -76,10 +76,21 @@ export function useTableSelection<TData extends RowData>({
     [selectedRows, rows, onSelectedRowsChange, multiSelection, toggleOnClick, tableContainerRef],
   )
 
+  // select one row without a click: the arrow keys and a shift range go on from it
+  const selectRow = useCallback(
+    (rowId: string) => {
+      onSelectedRowsChange?.([rowId])
+      anchorRowIdRef.current = rowId
+      setActiveRowId(rowId)
+    },
+    [onSelectedRowsChange],
+  )
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
       e.preventDefault()
+      if (!rows.length) return
 
       const direction = e.key === 'ArrowDown' ? 1 : -1
       // With one selectable row the selection is the position: it can move without a click here,
@@ -129,5 +140,5 @@ export function useTableSelection<TData extends RowData>({
     [activeRowIndex, rows, selectedRows, onSelectedRowsChange, multiSelection, rowVirtualizer],
   )
 
-  return { activeRowIndex, handleRowClick, handleKeyDown }
+  return { activeRowIndex, selectRow, handleRowClick, handleKeyDown }
 }
