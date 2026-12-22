@@ -146,7 +146,7 @@ test.describe('workfiles', () => {
     await api.createFolder(projectName, { name: 'hero', folderType: 'Asset' })
     await api.createFolder(projectName, { name: 'refs', folderType: 'Library' })
     const workfiles = new WorkfilesPage(page)
-    await workfiles.gotoFromProjectsManager(projectName)
+    await workfiles.goto(projectName)
     await expect(workfiles.row('hero')).toBeVisible()
 
     await workfiles.toggleFolderTypes('Shot')

@@ -1,28 +1,11 @@
 import { expect, Locator, Page } from '@playwright/test'
 import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
-import { ProjectsManagerPage } from './ProjectsManagerPage'
 
 export class WorkfilesPage {
   constructor(readonly page: Page) {}
 
   async goto(project: string) {
     await this.page.goto(`/projects/${project}/workfiles`)
-    await expect(this.page.getByPlaceholder('Filter folders')).toBeVisible({ timeout: 30_000 })
-  }
-
-  /**
-   * Opens the page from Manage projects.
-   * FLAG: opened directly, the folder type filter can have no types: only the query behind Manage
-   * projects > Roots fills `state.project.foldersOrder`, for the projects opened after it has loaded
-   */
-  async gotoFromProjectsManager(project: string) {
-    const manager = new ProjectsManagerPage(this.page)
-    await manager.goto('roots')
-    await expect(
-      this.page.getByText('No sites found').or(this.page.locator('form')).first(),
-    ).toBeVisible({ timeout: 30_000 })
-    await manager.openProject(project)
-    await this.page.getByRole('link', { name: 'Workfiles', exact: true }).click()
     await expect(this.page.getByPlaceholder('Filter folders')).toBeVisible({ timeout: 30_000 })
   }
 
