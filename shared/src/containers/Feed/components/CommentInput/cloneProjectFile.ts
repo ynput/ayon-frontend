@@ -1,4 +1,3 @@
-import axios from '../../../../util/axios'
 import { uploadFile } from './helpers'
 
 // download a project file and upload it again, so a copied comment owns its own files
@@ -9,6 +8,7 @@ export const cloneProjectFile = async (
   mime?: string,
   onProgress?: (e: any, file: File) => void,
 ) => {
+  const { default: axios } = await import('../../../../util/axios')
   const { data: blob } = await axios.get<Blob>(`/api/projects/${projectName}/files/${id}`, {
     responseType: 'blob',
   })

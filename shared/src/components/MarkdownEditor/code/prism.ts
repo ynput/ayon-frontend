@@ -1,5 +1,7 @@
 // Prism with the languages we offer, shared by the editor (lexical code highlighting) and the
 // comment renderer so code looks the same in both. Prism must load before its language components.
+// It is a large download: load it with `loadPrism()` / `usePrism()` (loadPrism.ts), not statically.
+// The language list and token classes, which need no Prism, are in languages.ts.
 import Prism from 'prismjs'
 import 'prismjs/components/prism-clike'
 import 'prismjs/components/prism-c'
@@ -28,40 +30,6 @@ import 'prismjs/components/prism-powershell'
 
 export { Prism }
 
-// languages in the code block language picker, the value is written as the fence info string
-export const CODE_LANGUAGES: { value: string; label: string }[] = [
-  { value: '', label: 'Plain text' },
-  { value: 'bash', label: 'Bash' },
-  { value: 'c', label: 'C' },
-  { value: 'cpp', label: 'C++' },
-  { value: 'csharp', label: 'C#' },
-  { value: 'css', label: 'CSS' },
-  { value: 'diff', label: 'Diff' },
-  { value: 'glsl', label: 'GLSL' },
-  { value: 'go', label: 'Go' },
-  { value: 'hlsl', label: 'HLSL' },
-  { value: 'html', label: 'HTML' },
-  { value: 'ini', label: 'INI' },
-  { value: 'java', label: 'Java' },
-  { value: 'javascript', label: 'JavaScript' },
-  { value: 'json', label: 'JSON' },
-  { value: 'lua', label: 'Lua' },
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'mel', label: 'MEL' },
-  { value: 'powershell', label: 'PowerShell' },
-  { value: 'python', label: 'Python' },
-  { value: 'rust', label: 'Rust' },
-  { value: 'sql', label: 'SQL' },
-  { value: 'toml', label: 'TOML' },
-  { value: 'typescript', label: 'TypeScript' },
-  { value: 'vex', label: 'VEX' },
-  { value: 'xml', label: 'XML' },
-  { value: 'yaml', label: 'YAML' },
-]
-
-export const getCodeLanguageLabel = (language?: string | null) =>
-  CODE_LANGUAGES.find((option) => option.value === (language || ''))?.label || language || ''
-
 // the grammar for a language or alias (py, sh, yml...), undefined when prism doesn't know it
 export const getPrismGrammar = (language?: string | null) => {
   if (!language) return undefined
@@ -75,43 +43,3 @@ export const highlightCode = (code: string, language?: string | null): string | 
   if (!grammar || !language) return null
   return Prism.highlight(code, grammar, language.toLowerCase())
 }
-
-// prism token types, highlighted with `token <type>` classes in the editor like prism does
-const TOKEN_TYPES = [
-  'atrule',
-  'attr',
-  'attr-name',
-  'attr-value',
-  'boolean',
-  'builtin',
-  'cdata',
-  'char',
-  'class',
-  'class-name',
-  'comment',
-  'constant',
-  'deleted',
-  'doctype',
-  'entity',
-  'function',
-  'important',
-  'inserted',
-  'keyword',
-  'namespace',
-  'number',
-  'operator',
-  'prolog',
-  'property',
-  'punctuation',
-  'regex',
-  'selector',
-  'string',
-  'symbol',
-  'tag',
-  'url',
-  'variable',
-]
-
-export const CODE_HIGHLIGHT_THEME: Record<string, string> = Object.fromEntries(
-  TOKEN_TYPES.map((type) => [type, `token ${type}`]),
-)

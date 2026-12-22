@@ -162,7 +162,7 @@ Pass `commands: EditorCommand[]` (`types.ts`: `id`, `label`, `icon`, `keywords`,
 
 ### Code blocks
 
-- `code/prism.ts` is the single Prism setup: the languages and `CODE_LANGUAGES` for the picker. The editor uses it for highlighting, and the feed's `codeTag` uses it through `highlightCode`. Add languages there, importing dependencies first.
+- `code/prism.ts` is the single Prism setup: the Prism language components, `highlightCode` and `getPrismGrammar`. Prism is a large download, so nothing imports it statically: `CodeHighlightPlugin` registers highlighting once `loadPrism()` (`code/loadPrism.ts`) has loaded it, and the feed's `codeTag` renders a block plain until `usePrism()` has it. `CODE_LANGUAGES` for the picker and the token classes are in `code/languages.ts`, which has no Prism. Add a language to both files, importing its dependencies first in `prism.ts`.
 - Token colours come from `codeTokenStyles` (`code/codeTheme.ts`), shared by `MarkdownEditor.styled.ts` and `ActivityComment.styled.ts`.
 - Code blocks are 0.9em (12.6px), matching inline code. **Keep the editor and feed code block styles identical**: background, padding, line height and font size.
 

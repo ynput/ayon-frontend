@@ -24,7 +24,6 @@ import {
 } from '@shared/context'
 
 import DetailsPanelHeader from './components/DetailsPanelHeader/DetailsPanelHeader'
-import DetailsPanelFiles from './components/DetailsPanelFiles'
 import NewerVersionBanner, { type ResolveVersionJump } from './components/NewerVersionBanner'
 import { getNewerLatestVersion } from './components/NewerVersionBanner/NewerVersionBannerHelpers'
 import {
@@ -43,6 +42,12 @@ import { entitiesWithoutFeed } from './DetailsPanelHelpers'
 import { useDetailsPanelTabSlot } from './hooks/useDetailsPanelTabSlot'
 import { PanelTabSearch } from '@shared/components/PanelTabs'
 import { TabbedPanel, type TabbedPanelTab } from '@shared/components/TabbedPanel'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the files tab (versions only) brings the representations table: load it when the tab opens
+const DetailsPanelFiles = lazyComponent(() =>
+  import('./components/DetailsPanelFiles/DetailsPanelFiles').then((m) => m.default),
+)
 
 type User = { avatarUrl: string; name: string; fullName?: string }
 

@@ -21,10 +21,7 @@ export const parseImages = (body) => {
 }
 
 import { parseFilename } from '@shared/util/parseFilename'
-import axios from '../../../../util/axios'
 const abortController = new AbortController()
-const cancelToken = axios.CancelToken
-const cancelTokenSource = cancelToken.source()
 import { toast } from 'react-toastify'
 
 type UploadedFile = {
@@ -33,13 +30,14 @@ type UploadedFile = {
 }
 
 // upload a file to the project, used by the comment input
-export const uploadFile = (file, projectName, onUploadProgress): Promise<UploadedFile> => {
+export const uploadFile = async (file, projectName, onUploadProgress): Promise<UploadedFile> => {
+  // axios loads with the first upload
+  const { default: axios } = await import('../../../../util/axios')
   return new Promise((resolve, reject) => {
     const formData = new FormData()
     formData.append('image', file)
     const opts = {
       signal: abortController.signal,
-      cancelToken: cancelTokenSource.token,
       onUploadProgress: (e) => onUploadProgress && onUploadProgress(e, file),
       headers: {
         'Content-Type': file.type,
