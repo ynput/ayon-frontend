@@ -23,7 +23,7 @@ import useTableLoadingData from '@hooks/useTableLoadingData'
 import { CellWithIcon } from '@components/icons'
 import { useProjectContext } from '@shared/context'
 import { FlatHeaderTablePanel } from './FlatHeaderTablePanel.styled'
-import { useGetBundleAddon } from '@shared/hooks'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 const TaskList = ({ style = {}, autoSelect = false }) => {
   const { getTaskType } = useProjectContext()
@@ -134,6 +134,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
       dispatch(openViewer({ taskId: id, projectName: projectName, quickView }))
     }
   }
+  const canCompare = useCanCompareInViewer()
   const compareInViewer = useCompareInViewer()
   const compareTasks = (taskIds) =>
     compareInViewer(
@@ -155,7 +156,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
       openInViewer(firstSelected, true)
     }
 
-    if (isCompareKey(event) && Object.keys(selectedTasks).length === 2) {
+    if (canCompare && isCompareKey(event) && Object.keys(selectedTasks).length === 2) {
       event.preventDefault()
       compareTasks(Object.keys(selectedTasks))
       return
@@ -164,9 +165,6 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     // if using arrow keys change selection
     handleTableKeyDown(event)
   }
-
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
 
   // CONTEXT MENU
   const ctxMenuItems = (selected = []) => {
@@ -183,7 +181,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
       {
         ...COMPARE_MENU_ITEM,
         command: () => compareTasks(selected),
-        hidden: !hasReviewAddon || selected.length !== 2,
+        hidden: !canCompare || selected.length !== 2,
       },
       {
         label: 'Upload version',

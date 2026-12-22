@@ -2,6 +2,7 @@ import { $Any } from '@types'
 import { useOpenTaskInViewer } from './useOpenTaskInViewer'
 import { useSelector } from 'react-redux'
 import { isCompareKey, useCompareInViewer } from '@containers/Viewer/useCompareInViewer'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 type Props = {
   tasks: $Any[]
@@ -14,10 +15,11 @@ type Props = {
 export const useTaskSpacebarViewer = ({ tasks = [] }: Props) => {
   const openTaskInViewer = useOpenTaskInViewer()
   const selected = useSelector((state: $Any) => state.dashboard.tasks.selected)
+  const canCompare = useCanCompareInViewer()
   const compareInViewer = useCompareInViewer()
 
   const handleSpacebar = (e: React.KeyboardEvent<any>) => {
-    const isCompare = isCompareKey(e)
+    const isCompare = canCompare && isCompareKey(e)
     if (e.key !== ' ' && !isCompare) return
 
     const activeElement = document.activeElement as HTMLElement

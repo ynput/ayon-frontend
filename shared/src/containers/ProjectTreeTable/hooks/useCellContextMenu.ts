@@ -25,6 +25,7 @@ import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
 import { useProjectContext, useTableExportContext } from '@shared/context'
+import { useCanCompareInViewer } from '@shared/hooks'
 import { useHierarchySelection } from '@shared/containers/Slicer/hooks/useHierarchySelection'
 import {
   newEntityDefinitions,
@@ -109,6 +110,7 @@ const useCellContextMenu = ({
     onOpenPlayer,
     isRowReadOnly,
   } = useProjectTableContext()
+  const canCompare = useCanCompareInViewer()
 
   // Merge context menu items from props and context
   const contextMenuItems = useMemo(
@@ -257,7 +259,7 @@ const useCellContextMenu = ({
         icon: 'compare',
         shortcut: 'C',
         command: () => compareIds && onOpenPlayer?.(compareIds),
-        hidden: hidden || !compareIds || !onOpenPlayer,
+        hidden: hidden || !canCompare || !compareIds || !onOpenPlayer,
       },
     ]
   }

@@ -9,7 +9,7 @@ import { useDetailsPanelEntityContext } from '../context/details-panel-entity'
 import { getCompareViewerIds, getEntitiesViewerIds, getEntityViewierIds } from '../utils'
 import type { EntityMap } from '../types/table'
 import { isEntityRestricted, READ_ONLY } from '../utils/restrictedEntity'
-import { useGetBundleAddon } from '@shared/hooks'
+import { useCanCompareInViewer } from '@shared/hooks'
 import { useTaskColumnsContext } from '../taskColumns/TaskColumnsContextInstance'
 import { isTaskColumnId } from '../taskColumns/taskColumnsHelpers'
 
@@ -42,8 +42,7 @@ export default function useKeyboardNavigation() {
     [focusCell],
   )
 
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
+  const canCompare = useCanCompareInViewer()
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -281,7 +280,7 @@ export default function useKeyboardNavigation() {
           break
         }
         case 'c': {
-          if (!hasReviewAddon) return
+          if (!canCompare) return
           // the two selected rows' versions, compared in the viewer; Ctrl/Cmd+C copies
           if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) return
 
@@ -325,7 +324,7 @@ export default function useKeyboardNavigation() {
       setSelectedEntity,
       canOpenRenameDialog,
       tableId,
-      hasReviewAddon,
+      canCompare,
       taskColumns,
     ],
   )

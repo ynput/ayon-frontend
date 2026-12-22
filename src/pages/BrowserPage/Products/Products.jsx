@@ -8,7 +8,7 @@ import { TimestampField } from '@containers/fieldFormat'
 import usePubSub from '@hooks/usePubSub'
 // shared
 import { DetailsDialog, EmptyPlaceholder, ValuePill } from '@shared/components'
-import { useGetBundleAddon, useLocalStorage, useScopedStatuses } from '@shared/hooks'
+import { useCanCompareInViewer, useLocalStorage, useScopedStatuses } from '@shared/hooks'
 import api, { useUpdateEntitiesMutation } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { groupResult, confirmDelete, getEntityTypeIcon } from '@shared/util'
@@ -571,6 +571,7 @@ const Products = () => {
   // viewer open
   const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
 
+  const canCompare = useCanCompareInViewer()
   const compareInViewer = useCompareInViewer()
   const compareVersions = (versionIds) =>
     compareInViewer(
@@ -632,9 +633,6 @@ const Products = () => {
     })
   }
 
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
-
   const ctxMenuItems = (id, selectedProducts, selectedVersions) => {
     const selectedProductsData = productsData.filter((p) => selectedProducts.includes(p.id))
     const firstProductData = selectedProductsData[0] || {}
@@ -649,7 +647,7 @@ const Products = () => {
       {
         ...COMPARE_MENU_ITEM,
         command: () => compareVersions(selectedVersions),
-        hidden: !hasReviewAddon || selectedVersions.length !== 2,
+        hidden: !canCompare || selectedVersions.length !== 2,
       },
       {
         label: 'Upload version',
@@ -704,7 +702,7 @@ const Products = () => {
   }
 
   const handleKeyDown = (e) => {
-    if (isCompareKey(e) && focusedVersions.length === 2) {
+    if (canCompare && isCompareKey(e) && focusedVersions.length === 2) {
       e.preventDefault()
       compareVersions(focusedVersions)
       return

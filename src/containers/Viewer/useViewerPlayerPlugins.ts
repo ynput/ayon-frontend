@@ -1,4 +1,5 @@
 import { useLoadModule } from '@shared/hooks/useLoadModule'
+import { REVIEW_VIEWER_MIN_VERSION } from '@shared/hooks/useCanCompareInViewer'
 import type { PlayerPlugins } from '@ynput/ayon-player/plugins'
 
 /**
@@ -11,9 +12,6 @@ export type UseViewerPlayerPlugins = () => ViewerPlayerPluginsResult
 
 const useNoPlugins: UseViewerPlayerPlugins = () => ({ isLoading: false, plugins: null })
 
-// the first Review version that exposes ViewerPlayerPlugins
-const REVIEW_MIN_VERSION = '1.0.12'
-
 /**
  * Loads Review's player plugins hook. Returns the fallback (no plugins) when Review is not
  * installed or too old. The player calls plugin hooks conditionally, so its plugin set must not
@@ -25,7 +23,7 @@ const useViewerPlayerPlugins = () =>
     remote: 'review',
     module: 'ViewerPlayerPlugins',
     fallback: useNoPlugins,
-    minVersion: REVIEW_MIN_VERSION,
+    minVersion: REVIEW_VIEWER_MIN_VERSION,
   })
 
 export default useViewerPlayerPlugins

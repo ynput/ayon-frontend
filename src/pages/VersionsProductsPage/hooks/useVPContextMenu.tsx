@@ -18,7 +18,7 @@ import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useVersionUploadContext } from '@shared/components'
 import { versionNodeToEditorVersionNode } from '../util'
 import { useProjectContext, useDeleteEntitiesContext, type DeletableEntity } from '@shared/context'
-import { useGetBundleAddon } from '@shared/hooks'
+import { useCanCompareInViewer } from '@shared/hooks'
 import useOpenListItemFolder from '@pages/ProjectListsPage/hooks/useOpenListItemFolder'
 
 // prefer the cell selection; fall back to checkbox/row selection only when no body cells
@@ -171,8 +171,7 @@ export const useVPContextMenu = (callbacks?: {
     [entitiesMap, onOpenPlayer],
   )
 
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
+  const canCompare = useCanCompareInViewer()
 
   // the two selected items' versions, compared in the viewer
   const compareViewerItem: ContextMenuItemConstructor = useCallback(
@@ -181,7 +180,7 @@ export const useVPContextMenu = (callbacks?: {
         (meta.selectedRows as string[]).flatMap((id) => getEntityById(id) ?? []),
       )
 
-      if (!compareIds || !onOpenPlayer || !hasReviewAddon) return undefined
+      if (!compareIds || !onOpenPlayer || !canCompare) return undefined
       return {
         label: 'Compare in viewer',
         icon: 'compare',
@@ -190,7 +189,7 @@ export const useVPContextMenu = (callbacks?: {
         hidden: cell.isGroup,
       }
     },
-    [getEntityById, onOpenPlayer, hasReviewAddon],
+    [getEntityById, onOpenPlayer, canCompare],
   )
 
   // the product's or version's shot on the Overview page

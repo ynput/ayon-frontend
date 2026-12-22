@@ -6,6 +6,7 @@ import {
   getEntityViewierIds,
   useProjectTableContext,
 } from '@shared/containers'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 interface UseGridKeyboardNavigationProps {
   gridData: Array<{ id: string; entityType: string }>
@@ -31,6 +32,7 @@ export const useGridKeyboardNavigation = ({
   onTabPress,
 }: UseGridKeyboardNavigationProps) => {
   const { getEntityById, onOpenPlayer, playerOpen } = useProjectTableContext()
+  const canCompare = useCanCompareInViewer()
   // Track the anchor point for shift selections
   const shiftAnchorIndexRef = useRef<number | null>(null)
   // Track the current position (where the user navigated to last)
@@ -300,6 +302,7 @@ export const useGridKeyboardNavigation = ({
         }
 
         case 'c': {
+          if (!canCompare) break
           // the two selected items' versions, compared in the viewer; Ctrl/Cmd+C copies
           if (playerOpen || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) break
           if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) break
@@ -334,6 +337,7 @@ export const useGridKeyboardNavigation = ({
       gridContainerRef,
       onEnterPress,
       onTabPress,
+      canCompare,
       selectedCells,
       gridColumnId,
       rowSelectionColumnId,

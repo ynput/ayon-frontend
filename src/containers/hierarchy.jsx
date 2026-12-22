@@ -22,7 +22,7 @@ import {
 import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
-import { useGetBundleAddon } from '@shared/hooks'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 // the placeholder reads like the filter input next to it, on the same baseline
 const FolderTypeSelect = styled(MultiSelect)`
@@ -311,6 +311,7 @@ const Hierarchy = (props) => {
     }
   }
 
+  const canCompare = useCanCompareInViewer()
   const compareInViewer = useCompareInViewer()
   const compareFolders = (folderIds) =>
     compareInViewer(
@@ -338,7 +339,7 @@ const Hierarchy = (props) => {
       return
     }
 
-    if (isCompareKey(event) && Object.keys(selectedFolders).length === 2) {
+    if (canCompare && isCompareKey(event) && Object.keys(selectedFolders).length === 2) {
       event.preventDefault()
       compareFolders(Object.keys(selectedFolders))
       return
@@ -347,9 +348,6 @@ const Hierarchy = (props) => {
     // if using arrow keys change selection
     handleTableKeyDown(event)
   }
-
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: '1.0.18' })
 
   // Context Menu
   // const {openContext, useCreateContextMenu} = useContextMenu()
@@ -365,7 +363,7 @@ const Hierarchy = (props) => {
       {
         ...COMPARE_MENU_ITEM,
         command: () => compareFolders(selected),
-        hidden: !hasReviewAddon || selected.length !== 2,
+        hidden: !canCompare || selected.length !== 2,
       },
       {
         label: 'Upload version',

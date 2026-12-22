@@ -46,9 +46,7 @@ import {
   isCompareKey,
   useCompareInViewer,
 } from '@containers/Viewer/useCompareInViewer'
-import { useGetBundleAddon } from '@shared/hooks'
-
-const MIN_REVIEW_VERSION = '1.0.18'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 export type TaskFieldChange = (
   task: string,
@@ -211,15 +209,13 @@ export const TasksProgressTable = ({
     onOpenViewer({ taskIds: shownIds.filter((id) => taskIds.includes(id)), quickView: true })
   }
 
+  const canCompare = useCanCompareInViewer()
   const compareInViewer = useCompareInViewer()
   const compareTasks = (taskIds: string[]) =>
     compareInViewer(
       projectName,
       taskIds.map((id) => ({ taskId: id })),
     )
-
-  const { getBundleAddonVersion } = useGetBundleAddon()
-  const hasReviewAddon = !!getBundleAddonVersion('review', { minVersion: MIN_REVIEW_VERSION })
 
   const buildContextMenu = (selection: string[]) => {
     const selectedEntities = selection.map((id) => ({ entityId: id, entityType: 'task' }))
@@ -239,7 +235,7 @@ export const TasksProgressTable = ({
       {
         ...COMPARE_MENU_ITEM,
         command: () => compareTasks(selection),
-        hidden: !hasReviewAddon || selection.length !== 2,
+        hidden: !canCompare || selection.length !== 2,
       },
       {
         label: 'Add to list',
@@ -501,7 +497,7 @@ export const TasksProgressTable = ({
                       e.preventDefault()
                       openTasksInViewer(isSelected ? selectedTasks : [task.id])
                     }
-                    if (isCompareKey(e) && selectedTasks.length === 2) {
+                    if (canCompare && isCompareKey(e) && selectedTasks.length === 2) {
                       e.preventDefault()
                       compareTasks(selectedTasks)
                     }
