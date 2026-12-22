@@ -23,7 +23,8 @@ import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 import 'react-toastify/dist/ReactToastify.css'
 // the rules of the primereact components the app and addons use (vite-plugins/splitPrimeReactCss.ts)
 import 'virtual:primereact-core.css'
-import '@ynput/ayon-react-components/dist/style.css'
+// ARC's styles, with the theme of the primereact components in use (the rest: below)
+import 'virtual:arc-core.css'
 import './styles/loadingShimmer.scss'
 import './styles/index.scss'
 import 'react-perfect-scrollbar/dist/css/styles.css'
@@ -46,6 +47,7 @@ afterStartup(() => void loadOverlayScrollbars())
 afterStartup(() => void import('primeicons/primeicons.css'))
 // the other primereact components' css, for addons that use them
 afterStartup(() => void import('virtual:primereact-rest.css'))
+afterStartup(() => void import('virtual:arc-rest.css'))
 
 // an axios request that answers 401: the session is gone, back to the login page
 setAxiosUnauthorizedHandler(() => {
