@@ -1,7 +1,7 @@
 import { FC, useCallback, useState } from 'react'
 import VersionsProductsPageProviders from './providers'
 import { Section } from '@ynput/ayon-react-components'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import {
   Slicer,
   SLICER_PAGES_CONFIG,

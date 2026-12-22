@@ -1,6 +1,6 @@
 import { Button, Dialog, Section } from '@ynput/ayon-react-components'
 import { toast } from 'react-toastify'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { useListAddonsQuery, useListBundlesQuery, useUpdateBundleMutation } from '@shared/api'
 import { useMemo, useState } from 'react'
 import { transformAddonsWithBundles } from './helpers'
