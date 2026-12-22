@@ -6,7 +6,7 @@ import {
 } from '@shared/containers/ProjectTreeTable'
 import { FC, useCallback, useEffect, useMemo, useRef } from 'react'
 import { ListsProvider, useListsContext } from './context'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { Icon, Section, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import { ListsDataProvider } from './context/lists-data'

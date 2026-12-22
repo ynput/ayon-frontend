@@ -1,5 +1,5 @@
 import { Section, Toolbar } from '@ynput/ayon-react-components'
-import { Splitter } from 'primereact/splitter'
+import { Splitter } from '@shared/components/Splitter'
 import styled from 'styled-components'
 
 export const Tools = styled(Toolbar)`

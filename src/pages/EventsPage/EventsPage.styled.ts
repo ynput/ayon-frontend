@@ -1,6 +1,6 @@
 import styled, { keyframes } from 'styled-components'
 import { theme } from '@ynput/ayon-react-components'
-import { Splitter } from 'primereact/splitter'
+import { Splitter } from '@shared/components/Splitter'
 
 const spin = keyframes`
   to { transform: rotate(360deg); }

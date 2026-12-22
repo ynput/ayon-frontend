@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useRef, useState } from 'react'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import styled from 'styled-components'
 
 import type { OnAddToList } from '../hooks/useHierarchyContextMenuItems'
