@@ -1,23 +1,22 @@
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
+import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
 
-import { TreeTable } from 'primereact/treetable'
-import { Column } from 'primereact/column'
-
 import { DetailsDialog, useVersionUploadContext } from '@shared/components'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { useTableKeyboardNavigation, extractIdFromClassList } from '@shared/containers/Feed'
-import { setFocusedTasks, setPairing, setUri, updateBrowserFilters } from '@state/context'
-import { toast } from 'react-toastify'
+import SimpleTable, {
+  Container,
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+} from '@shared/containers/SimpleTable'
+import { useProjectContext } from '@shared/context'
+import { getRequestErrorString } from '@shared/util'
+import { setFocusedTasks, setPairing, updateBrowserFilters } from '@state/context'
 import { useGetTasksQuery } from '@queries/getTasks'
 import NoEntityFound from '@components/NoEntityFound'
 import { openViewer } from '@/features/viewer'
-import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
-import { CellWithIcon } from '@components/icons'
-import { useProjectContext } from '@shared/context'
-import { FlatHeaderTablePanel } from './FlatHeaderTablePanel.styled'
+import { getPairingColor } from '@/helpers/getPairingColor'
+import { PanelTitle } from './PanelTitle.styled'
 
 const TaskList = ({ style = {}, autoSelect = false }) => {
   const { getTaskType } = useProjectContext()
@@ -34,85 +33,71 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   const { onOpenVersionUpload } = useVersionUploadContext()
 
   const [showDetail, setShowDetail] = useState(false)
-
-  const tableRef = useRef(null)
+  // groups start open
+  const [expanded, setExpanded] = useState(true)
 
   //
   // Hooks
   //
 
-  let {
+  // tasks of the same name (in several folders) come as one group
+  const {
     data: tasksData = [],
     isFetching,
     isError,
+    error,
   } = useGetTasksQuery({ projectName, folderIds, userName }, { skip: !folderIds.length })
 
-  const selectedTasks = useMemo(() => {
-    const r = {}
-    for (const tid of focusedTasks) r[tid] = true
-    return r
-  }, [focusedTasks])
+  const tasks = useMemo(
+    () => tasksData.flatMap((node) => node.children || node).map((node) => node.data),
+    [tasksData],
+  )
 
   // when folder selection changes try to keep the same task(name) selected
   useEffect(() => {
-    if (autoSelect && !isFetching && tasksData.length && previousTasksNames.length) {
+    if (autoSelect && !isFetching && tasks.length && previousTasksNames.length) {
       // filter out tasks with different names to
-
-      const matchedTasks = tasksData.filter((task) => previousTasksNames.includes(task.data.name))
-
-      const matchedTasksIds = matchedTasks.map((task) => task.data.id)
-      const matchedTasksNames = matchedTasks.map((task) => task.data.name)
-      const matchedTasksSubTypes = matchedTasks.map((task) => task.data.taskType)
-
-      dispatch(
-        setFocusedTasks({
-          ids: matchedTasksIds,
-          names: matchedTasksNames,
-          subTypes: matchedTasksSubTypes,
-        }),
-      )
-      // set pairing
-      setPairs(matchedTasksIds)
+      selectTasks(tasks.filter((task) => previousTasksNames.includes(task.name)))
     }
-  }, [folderIds, isFetching, autoSelect, tasksData, dispatch])
+  }, [folderIds, isFetching, autoSelect, tasks, dispatch])
+
+  useEffect(() => {
+    if (isError) toast.error(`Unable to load tasks.`, { toastId: 'task-list-error' })
+  }, [isError])
 
   //
   // Handlers
   //
 
-  const setPairs = (taskIds) => {
-    let pairs = []
-    for (const tid of taskIds) {
-      pairs.push({
-        taskId: tid,
-      })
-    }
-    dispatch(setPairing(pairs))
+  const selectTasks = (selected) => {
+    const ids = selected.map((task) => task.id)
+    dispatch(setPairing(ids.map((taskId) => ({ taskId }))))
+    dispatch(
+      setFocusedTasks({
+        ids,
+        names: selected.map((task) => task.name),
+        subTypes: selected.map((task) => task.taskType),
+      }),
+    )
   }
 
-  const onSelectionChange = (event) => {
-    const taskIds = Object.keys(event.value).filter((k) => k.length === 32)
+  const onRowSelectionChange = (selection) => {
+    const selected = Object.keys(selection).flatMap(
+      (id) => tasks.find((task) => task.id === id) || [],
+    )
+    // the arrow keys pass over a group: the selection stays until the next task
+    if (!selected.length && Object.keys(selection).length) return
+    selectTasks(selected)
+  }
 
-    setPairs(taskIds)
-
-    const names = [],
-      subTypes = []
-    for (const tid of taskIds) {
-      const task = tasksData.find((t) => t.data?.id === tid)
-      if (task) {
-        names.push(task.data?.name)
-        subTypes.push(task.data?.taskType)
-      }
-    }
-
-    dispatch(setFocusedTasks({ ids: taskIds, names, subTypes }))
+  // a click below the tasks
+  const handleDeselect = (e) => {
+    if (!e.target.closest('tr')) selectTasks([])
   }
 
   const handleFilterProductsBySelected = (selected = []) => {
     // get taskTypes based on selected tasks
-    const taskTypes = selected.map(
-      (taskId) => tasksData.find((task) => task.data.id === taskId)?.data?.taskType,
-    )
+    const taskTypes = selected.map((taskId) => tasks.find((task) => task.id === taskId)?.taskType)
 
     // filter out duplicates
     const uniqueTaskTypes = [...new Set(taskTypes)]
@@ -128,28 +113,14 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
       dispatch(openViewer({ taskId: id, projectName: projectName, quickView }))
     }
   }
-  const handleTableKeyDown = useTableKeyboardNavigation({
-    tableRef,
-    treeData: tasksData,
-    selection: selectedTasks,
-    onSelectionChange: ({ object }) => onSelectionChange({ value: object }),
-  })
-
-  const handleKeyDown = (event) => {
-    if (event.key === ' ') {
-      event.preventDefault()
-      const firstSelected = Object.keys(selectedTasks)[0]
-      openInViewer(firstSelected, true)
-    }
-
-    // if using arrow keys change selection
-    handleTableKeyDown(event)
-  }
 
   // CONTEXT MENU
-  const ctxMenuItems = (selected = []) => {
-    const firstSelected = selected[0]
-    const firstSelectedData = tasksData.find((task) => task.data.id === firstSelected)
+  const getMenuItems = (_e, { rowId, selectedRows: selected }) => {
+    const task = tasks.find((task) => task.id === rowId)
+    // a group has no menu
+    if (!task) return []
+    // the menu acts on the selected tasks
+    if (!focusedTasks.includes(rowId)) selectTasks([task])
 
     return [
       {
@@ -164,7 +135,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
         command: () =>
           onOpenVersionUpload?.({
             taskId: selected[0],
-            folderId: firstSelectedData?.data?.folderId,
+            folderId: tasks.find((task) => task.id === selected[0])?.folderId,
           }),
         disabled: selected.length !== 1,
         hidden: !onOpenVersionUpload,
@@ -187,97 +158,42 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     ]
   }
 
-  const [ctxMenuShow] = useCreateContextMenu()
+  //
+  // Rows
+  //
 
-  const onContextMenu = (event) => {
-    let newFocused = [...focusedTasks]
-    const itemId = event.node.data.id
-    if (itemId && !focusedTasks?.includes(itemId)) {
-      // if the selection does not include the clicked node, new selection is the clicked node
-      newFocused = [itemId]
-      const subType = event.node.data.taskType
-      const name = event.node.data.name
-      // update selection state
-      dispatch(setPairing([{ taskId: itemId }]))
-      dispatch(setFocusedTasks({ ids: [itemId], subTypes: [subType], names: [name] }))
-    }
+  const rows = useMemo(() => {
+    const taskRow = (task) => ({
+      id: task.id,
+      name: task.name,
+      label: task.label || task.name,
+      icon: task.active ? getTaskType(task.taskType)?.icon : 'visibility_off',
+      // an inactive task stays grey
+      iconColor: task.active ? getPairingColor(pairing, task.id) : undefined,
+      inactive: !task.active,
+      // tasks of several folders differ by their folder, the icon shows the type
+      badge: folderIds.length > 1 ? task.folderName : task.taskType,
+      subRows: [],
+      data: { id: task.id },
+    })
 
-    ctxMenuShow(event.originalEvent, ctxMenuItems(newFocused))
-  }
-
-  const nameRenderer = (node) => {
-    const isActive = node.data.active
-    const isGroup = node.data.isGroup
-
-    const generateIcon = () => {
-      if (!isActive) return 'visibility_off'
-      if (isGroup) return 'folder'
-      return getTaskType(node.data.taskType)?.icon
-    }
-
-    let className = ''
-
-    // Apply color styles only if item is active, the inactive item will remain gray
-    if (isActive) {
-      let i = 0
-      for (const pair of pairing) {
-        i++
-        if (pair.taskId === node.data.id) {
-          className = `row-hl-${i}`
-          break
-        }
+    return tasksData.map(({ key, data, children }) => {
+      if (!children) return taskRow(data)
+      const [first] = children
+      return {
+        id: key,
+        name: data.name,
+        label: first.data.label || data.name,
+        icon: getTaskType(first.data.taskType)?.icon,
+        badge: first.data.taskType,
+        inactive: children.every((child) => !child.data.active),
+        subRows: children.map((child) => taskRow(child.data)),
+        data: { id: key },
       }
-    }
+    })
+  }, [tasksData, pairing, folderIds, getTaskType])
 
-    const opacityStyle = isActive ? { opacity: 1 } : { opacity: 0.5 }
-
-    return (
-      <CellWithIcon
-        icon={generateIcon()}
-        text={node.data.label}
-        iconClassName={className}
-        name={node.data.name}
-        iconStyle={opacityStyle}
-        textStyle={opacityStyle}
-      />
-    )
-  }
-
-  const renderTaskType = (node) => {
-    const isActive = node.data.active
-    const taskType = node.data.taskType
-    const resolveActiveOpacity = { opacity: isActive ? 1 : 0.3 }
-    return <span style={resolveActiveOpacity}>{taskType}</span>
-  }
-
-  // every hook runs before the early return below, or React fails with error #300
-  const tableData = useTableLoadingData(tasksData, isFetching, 6)
-
-  if (isError) {
-    // runs on every render while the request fails: one toast, not one per render
-    toast.error(`Unable to load tasks.`, { toastId: 'task-list-error' })
-    return <>Error</>
-  }
-
-  const handleDeselect = (e) => {
-    const tableRefElement = tableRef.current?.getElement()
-
-    const tableHeader = tableRefElement?.querySelector('table')
-    const table = tableRefElement?.querySelector('.p-treetable-scrollable-body-table')
-
-    // check if e.target is inside either table or tableHeader
-    // do nothing
-    if (tableHeader?.contains(e.target) || table?.contains(e.target)) return
-
-    // deselect all
-    dispatch(setFocusedTasks({ ids: [], names: [], subTypes: [] }))
-    // remove paring
-    dispatch(setPairing([]))
-  }
-
-  const noTasks = !isFetching && tasksData.length === 0
-  // rows only indent for the expander when tasks are grouped (same name in several folders)
-  const hasGroups = tasksData.some((task) => task.children?.length)
+  const noTasks = !isFetching && !isError && !rows.length
 
   //
   // Render
@@ -285,54 +201,55 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
 
   return (
     <Section style={style}>
-      <FlatHeaderTablePanel>
-        <DetailsDialog
-          projectName={projectName}
-          entityType="task"
-          entityIds={focusedTasks}
-          visible={showDetail}
-          onHide={() => setShowDetail(false)}
-        />
+      <Container>
+        <PanelTitle>Tasks</PanelTitle>
         {noTasks ? (
           <NoEntityFound
             type="task"
             label={!folderIds.length ? 'Select a folder to see its tasks' : undefined}
           />
         ) : (
-          <TreeTable
-            value={tableData}
-            scrollable="true"
-            scrollHeight="100%"
-            emptyMessage=" "
-            selectionMode="multiple"
-            selectionKeys={selectedTasks}
-            onSelectionChange={onSelectionChange}
-            onContextMenu={onContextMenu}
-            className={clsx('no-row-dividers', { loading: isFetching })}
-            ref={tableRef}
-            rowClassName={(rowData) => ({
-              ['id-' + rowData.key]: true,
-              compact: true,
-              loading: isFetching,
-            })}
-            pt={{
-              root: {
-                onKeyDown: handleKeyDown,
-                onClick: handleDeselect,
-              },
-            }}
+          <SimpleTableProvider
+            rowSelection={Object.fromEntries(focusedTasks.map((id) => [id, true]))}
+            onRowSelectionChange={onRowSelectionChange}
+            expanded={expanded}
+            setExpanded={setExpanded}
           >
-            <Column field="name" header="Task" expander={hasGroups} body={nameRenderer} />
-            {folderIds.length > 1 && <Column field="folderName" header="Folder" />}
-            <Column
-              field="taskType"
-              header="Task type"
-              style={{ width: 90 }}
-              body={renderTaskType}
-            />
-          </TreeTable>
+            <SimpleTable
+              data={rows}
+              isLoading={isFetching}
+              error={isError ? getRequestErrorString(error) : undefined}
+              isExpandable={rows.some((row) => row.subRows.length)}
+              enableClickToDeselect={false}
+              onClick={handleDeselect}
+              rowContextMenuBuilders={[getMenuItems]}
+            >
+              {(props, row) => (
+                <SimpleTableCellTemplate
+                  {...props}
+                  pt={{ text: { title: row.original.name } }}
+                  // a group opens and closes
+                  onClick={row.getCanExpand() ? props.onExpandClick : props.onClick}
+                  onKeyDown={(e) => {
+                    if (e.key !== ' ') return props.onKeyDown(e)
+                    e.preventDefault()
+                    e.stopPropagation()
+                    if (row.getCanExpand()) return props.onExpandClick(e)
+                    openInViewer(focusedTasks[0] || row.id, true)
+                  }}
+                />
+              )}
+            </SimpleTable>
+          </SimpleTableProvider>
         )}
-      </FlatHeaderTablePanel>
+      </Container>
+      <DetailsDialog
+        projectName={projectName}
+        entityType="task"
+        entityIds={focusedTasks}
+        visible={showDetail}
+        onHide={() => setShowDetail(false)}
+      />
     </Section>
   )
 }

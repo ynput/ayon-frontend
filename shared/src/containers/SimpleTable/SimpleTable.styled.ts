@@ -152,6 +152,14 @@ export const Cell = styled.div`
     color: var(--md-sys-color-outline);
     padding-right: 4px;
 
+    /* one line, a long one gives way to the row's name */
+    .badge-text {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* an icon tag, the size of an action button */
     .badge-icon {
       padding: var(--padding-s);

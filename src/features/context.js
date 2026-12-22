@@ -465,6 +465,10 @@ export const {
   onFilePreviewClose,
 } = contextSlice.actions
 
+// the update gets the folders open by then: opening a folder with all its subfolders is one per folder
+export const updateExpandedFolders = (update) => (dispatch, getState) =>
+  dispatch(setExpandedFolders(update(getState().context.expandedFolders)))
+
 export default contextSlice.reducer
 
 // topics that need to set localStorage. If there is no explicit value, it will be the payload value

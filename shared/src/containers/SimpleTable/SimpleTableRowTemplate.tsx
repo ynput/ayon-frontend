@@ -216,7 +216,7 @@ export const SimpleTableCellTemplate = forwardRef<HTMLDivElement, SimpleTableCel
             <Spacer className="spacer" />
             {badge?.toString() && (
               <div className="badges">
-                {typeof badge === 'string' ? <span>{badge}</span> : badge}
+                {typeof badge === 'string' ? <span className="badge-text">{badge}</span> : badge}
               </div>
             )}
             {actions && (

@@ -33,6 +33,39 @@ test.describe('workfiles', () => {
     expect(await api.workfileExists(projectName, keep)).toBe(true)
   })
 
+  test('picking a second folder keeps the task selected in both', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (const name of ['sh010', 'sh020']) {
+      const folder = await api.createFolder(projectName, { name, folderType: 'Shot' })
+      const task = await api.createTask(projectName, {
+        folderId: folder.id,
+        name: 'lighting',
+        taskType: 'Lighting',
+      })
+      await api.createWorkfile(projectName, {
+        taskId: task.id,
+        path: `{root[work]}/${name}/lighting/${name}_v001.ma`,
+      })
+    }
+
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.openTask('sh010', 'lighting')
+    await expect(workfiles.row('sh010_v001.ma')).toBeVisible()
+    await expect(workfiles.row('sh020_v001.ma')).toBeHidden()
+
+    await workfiles.row('sh020').click({ modifiers: ['ControlOrMeta'] })
+
+    // the two tasks are a group, each with its folder
+    await expect(workfiles.row('lighting').filter({ hasText: 'sh010' })).toBeVisible()
+    await expect(workfiles.row('lighting').filter({ hasText: 'sh020' })).toBeVisible()
+    await expect(workfiles.row('sh010_v001.ma')).toBeVisible()
+    await expect(workfiles.row('sh020_v001.ma')).toBeVisible()
+  })
+
   test('a failed task request keeps the page usable', async ({ page, api, projectName }) => {
     for (const name of ['sh010', 'sh020']) {
       const folder = await api.createFolder(projectName, { name, folderType: 'Shot' })
