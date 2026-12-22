@@ -1,3 +1,5 @@
 export * from './ListTable'
+export * from './RecordsTable'
+export type { RecordsTableState } from './hooks/useRecordsTableState'
 export * from './ListTableWidgets'
 export * from './utils/buildGroupedData'

@@ -107,6 +107,15 @@ export function SortableTHComponent<TData extends RowData>({
       })}
       {...(enabled ? { ...attributes, ...listeners } : {})}
       role="columnheader"
+      aria-sort={
+        canSort
+          ? isSorted === 'asc'
+            ? 'ascending'
+            : isSorted === 'desc'
+            ? 'descending'
+            : 'none'
+          : undefined
+      }
     >
       <Styled.THContent>
         {header.isPlaceholder

@@ -1,9 +1,9 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
+import { useCallback, useMemo } from 'react'
 import { TablePanel, Section, Button } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 
 import { TimestampField } from '@containers/fieldFormat'
+import { RecordsTable } from '@shared/containers'
 import { useGetUserSessionsQuery } from '@shared/api'
 import { useInvalidateUserSessionMutation } from '@shared/api'
 
@@ -23,6 +23,8 @@ const InvalidateButton = styled(Button)`
   }
 `
 
+const getSessionId = (session) => session.token
+
 const SessionList = ({ userName }) => {
   const {
     data: sessionList = [],
@@ -33,73 +35,87 @@ const SessionList = ({ userName }) => {
 
   const [invalidateToken] = useInvalidateUserSessionMutation()
 
-  const invalidate = (token) => {
-    invalidateToken({
-      name: userName,
-      token,
-    })
-      .unwrap()
-      .then(() => {
-        console.log('Session invalidated')
-        if (token === localStorage.getItem('accessToken')) {
-          localStorage.removeItem('accessToken')
-          window.location.reload()
-        } else {
-          refetch()
-        }
+  const invalidate = useCallback(
+    (token) => {
+      invalidateToken({
+        name: userName,
+        token,
       })
-      .catch((err) => console.log('Unable to invalidate the session', err))
-  }
+        .unwrap()
+        .then(() => {
+          console.log('Session invalidated')
+          if (token === localStorage.getItem('accessToken')) {
+            localStorage.removeItem('accessToken')
+            window.location.reload()
+          } else {
+            refetch()
+          }
+        })
+        .catch((err) => console.log('Unable to invalidate the session', err))
+    },
+    [userName, invalidateToken, refetch],
+  )
+
+  const columns = useMemo(
+    () => [
+      { id: 'ip', header: 'IP', size: 200, accessorFn: (s) => s.clientInfo?.ip },
+      {
+        id: 'platform',
+        header: 'Platform',
+        size: 160,
+        accessorFn: (s) => s.clientInfo?.agent?.platform,
+      },
+      { id: 'client', header: 'Client', size: 160, accessorFn: (s) => s.clientInfo?.agent?.client },
+      { id: 'device', header: 'Device', size: 160, accessorFn: (s) => s.clientInfo?.agent?.device },
+      {
+        id: 'country',
+        header: 'Country',
+        size: 160,
+        accessorFn: (s) => s.clientInfo?.location?.country,
+      },
+      { id: 'city', header: 'City', size: 160, accessorFn: (s) => s.clientInfo?.location?.city },
+      {
+        id: 'lastUsed',
+        header: 'Last active',
+        size: 180,
+        accessorKey: 'lastUsed',
+        cell: ({ getValue }) =>
+          getValue() ? <TimestampField value={new Date(getValue() * 1000).toISOString()} /> : null,
+      },
+      {
+        id: 'invalidate',
+        header: 'Invalidate',
+        size: 140,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <InvalidateButton
+            variant="text"
+            label="Invalidate"
+            onClick={() => invalidate(row.original.token)}
+          />
+        ),
+      },
+    ],
+    [invalidate],
+  )
+
+  // this browser's session
+  const currentSession = useMemo(() => [localStorage.getItem('accessToken')], [])
 
   return (
     <main>
       <Section style={{ flexGrow: 2 }}>
-        <TablePanel loading={isLoading || isUninitialized ? 'true' : undefined}>
-          <DataTable
-            value={sessionList}
-            className="standard-rows"
-            scrollable="true"
-            scrollHeight="flex"
-            responsive="true"
-            selectionMode="single"
-            rowClassName={(rowData) => {
-              return {
-                'p-highlight': rowData.token === localStorage.getItem('accessToken'),
-              }
-            }}
-          >
-            <Column field="clientInfo.ip" header="IP" />
-            <Column field="clientInfo.agent.platform" header="Platform" style={{ maxWidth: 160 }} />
-            <Column field="clientInfo.agent.client" header="Client" style={{ maxWidth: 160 }} />
-            <Column field="clientInfo.agent.device" header="Device" style={{ maxWidth: 160 }} />
-            <Column
-              field="clientInfo.location.country"
-              header="Country"
-              style={{ maxWidth: 160 }}
-            />
-            <Column field="clientInfo.location.city" header="City" style={{ maxWidth: 160 }} />
-            <Column
-              field="lastUsed"
-              header="Last active"
-              body={(rowData) => {
-                if (!rowData?.lastUsed) return ''
-                const date = new Date(rowData.lastUsed * 1000)
-                return <TimestampField value={date.toISOString()} />
-              }}
-              style={{ maxWidth: 160 }}
-            />
-            <Column
-              header="Invalidate"
-              body={(rowData) => (
-                <InvalidateButton
-                  variant="text"
-                  label="Invalidate"
-                  onClick={() => invalidate(rowData.token)}
-                />
-              )}
-              style={{ maxWidth: 160 }}
-            />
-          </DataTable>
+        <TablePanel>
+          <RecordsTable
+            ariaLabel="Sessions"
+            data={sessionList}
+            columns={columns}
+            getRowId={getSessionId}
+            isLoading={isLoading || isUninitialized}
+            emptyMessage="No sessions"
+            enableSorting
+            selectedRows={currentSession}
+          />
         </TablePanel>
       </Section>
     </main>

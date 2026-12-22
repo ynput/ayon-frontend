@@ -73,6 +73,7 @@ export function ListTable<TData extends RowData>({
   selectedRows = [],
   onSelectedRowsChange,
   multiSelection = false,
+  toggleOnClick = true,
   cellWrapper,
   columnAttributeData,
   dataTypeWidgets,
@@ -95,6 +96,7 @@ export function ListTable<TData extends RowData>({
   getIsRowInactive,
   getRowClassName,
   variant = 'default',
+  hideHeader = false,
   scrollToSelection = false,
   ariaLabel,
 }: ListTableProps<TData>) {
@@ -223,7 +225,7 @@ export function ListTable<TData extends RowData>({
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => (isDataVariant ? Styled.DATA_ROW_HEIGHT : 44),
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: isDataVariant ? Styled.DATA_HEADER_HEIGHT : 0,
+    scrollPaddingEnd: isDataVariant && !hideHeader ? Styled.DATA_HEADER_HEIGHT : 0,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -235,6 +237,7 @@ export function ListTable<TData extends RowData>({
     selectedRows,
     onSelectedRowsChange,
     multiSelection,
+    toggleOnClick,
     rowVirtualizer,
     tableContainerRef,
   })
@@ -379,7 +382,7 @@ export function ListTable<TData extends RowData>({
           onDragCancel={handleColumnDragCancel}
           modifiers={[restrictToHorizontalAxis]}
         >
-          <Styled.THead role="rowgroup">
+          <Styled.THead role="rowgroup" className={clsx({ hidden: hideHeader })}>
             {table.getHeaderGroups().map((headerGroup) => (
               <Styled.HeaderTR key={headerGroup.id} role="row" aria-rowindex={1}>
                 <SortableContext
@@ -462,6 +465,7 @@ export function ListTable<TData extends RowData>({
                     key={row.id}
                     tableId={tableId}
                     row={row}
+                    columns={columns}
                     virtualRow={virtualRow}
                     isSelected={selectedRows.includes(row.id)}
                     rowIndex={virtualRow.index}

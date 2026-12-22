@@ -82,6 +82,9 @@ export interface ListTableProps<TData> {
   selectedRows?: string[]
   onSelectedRowsChange?: (ids: string[]) => void
   multiSelection?: boolean
+  // Clicking a selected row deselects it. Off: a click always selects the row and only that one,
+  // and clicking a button, link or input inside a row does not select it
+  toggleOnClick?: boolean
   cellWrapper?: CellWrapperRenderer<TData>
   columnAttributeData?: ListTableColumnAttributeData
   dataTypeWidgets?: ListTableDataTypeWidgets<TData>
@@ -111,6 +114,8 @@ export interface ListTableProps<TData> {
   // 'data': compact, flush rows for read only records such as logs. Columns keep their width and
   // the table scrolls sideways when they don't fit.
   variant?: 'default' | 'data'
+  // For a table whose one column needs no title
+  hideHeader?: boolean
   // Scroll to the selected row when the selection changes from outside the table
   scrollToSelection?: boolean
   // Name of the table for screen readers

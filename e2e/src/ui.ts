@@ -48,8 +48,14 @@ export const formRow = (scope: Page | Locator, label: string) =>
 // FLAG: InputSwitch hides its unnamed checkbox (0x0, opacity 0), so `.check()` never sees it as visible
 export const switchBody = (scope: Locator) => scope.locator('label.switch-body')
 
-// FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
+// FLAG: primereact table rows do not set aria-selected, there selection is only the `p-highlight`
+// class. AYON's own tables (ListTable, RecordsTable) set aria-selected.
+const isRowSelected = (row: Locator) =>
+  row.evaluate(
+    (el) => el.getAttribute('aria-selected') === 'true' || el.classList.contains('p-highlight'),
+  )
+
 export const expectRowSelection = async (selected: Locator[], notSelected: Locator[] = []) => {
-  for (const row of selected) await expect(row).toHaveClass(/\bp-highlight\b/)
-  for (const row of notSelected) await expect(row).not.toHaveClass(/\bp-highlight\b/)
+  for (const row of selected) await expect.poll(() => isRowSelected(row)).toBe(true)
+  for (const row of notSelected) await expect.poll(() => isRowSelected(row)).toBe(false)
 }

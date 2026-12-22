@@ -1,7 +1,7 @@
 import React from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Row, RowData } from '@tanstack/react-table'
+import { ColumnDef, Row, RowData } from '@tanstack/react-table'
 import clsx from 'clsx'
 import * as Styled from './ListTable.styled'
 import {
@@ -26,6 +26,8 @@ const isPlaceholderRowValue = (value: unknown): value is { __listTablePlaceholde
 interface DraggableRowProps<TData extends RowData> {
   tableId: string
   row: Row<TData>
+  // not read here: the rows are memoized, and new columns can draw other cells for the same row
+  columns: ColumnDef<TData, any>[]
   virtualRow: any
   isSelected: boolean
   rowIndex: number

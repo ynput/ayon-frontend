@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Row, RowData } from '@tanstack/react-table'
 import { Virtualizer } from '@tanstack/react-virtual'
 
@@ -7,6 +7,7 @@ interface UseTableSelectionOptions<TData extends RowData> {
   selectedRows: string[]
   onSelectedRowsChange?: (ids: string[]) => void
   multiSelection: boolean
+  toggleOnClick: boolean
   rowVirtualizer: Virtualizer<HTMLDivElement, Element>
   tableContainerRef: React.RefObject<HTMLDivElement>
 }
@@ -15,25 +16,38 @@ const isGroupRow = <TData extends RowData>(row: Row<TData>) => {
   return !!row.original && typeof row.original === 'object' && '__listTableGroup' in row.original
 }
 
+const isInteractive = (target: EventTarget) =>
+  target instanceof Element && !!target.closest('button, a, input, textarea, select, label')
+
 export function useTableSelection<TData extends RowData>({
   rows,
   selectedRows,
   onSelectedRowsChange,
   multiSelection,
+  toggleOnClick,
   rowVirtualizer,
   tableContainerRef,
 }: UseTableSelectionOptions<TData>) {
-  const [activeRowIndex, setActiveRowIndex] = useState(-1)
-  const lastSelectedIndexRef = useRef(-1)
+  // by id: after a sort, a filter or a reload an index is another row
+  const [activeRowId, setActiveRowId] = useState<string>()
+  const anchorRowIdRef = useRef<string>()
+  const activeRowIndex = useMemo(
+    () => (activeRowId === undefined ? -1 : rows.findIndex((row) => row.id === activeRowId)),
+    [rows, activeRowId],
+  )
 
   const handleRowClick = useCallback(
     (rowId: string, rowIndex: number, e: React.MouseEvent) => {
       const row = rows[rowIndex]
       if (row && isGroupRow(row)) return
+      if (!toggleOnClick && isInteractive(e.target)) return
 
-      if (multiSelection && e.shiftKey && lastSelectedIndexRef.current >= 0) {
-        const start = Math.min(lastSelectedIndexRef.current, rowIndex)
-        const end = Math.max(lastSelectedIndexRef.current, rowIndex)
+      const anchorIndex =
+        multiSelection && e.shiftKey ? rows.findIndex((r) => r.id === anchorRowIdRef.current) : -1
+
+      if (anchorIndex >= 0) {
+        const start = Math.min(anchorIndex, rowIndex)
+        const end = Math.max(anchorIndex, rowIndex)
         const rangeIds = rows
           .slice(start, end + 1)
           .filter((candidateRow) => !isGroupRow(candidateRow))
@@ -49,17 +63,17 @@ export function useTableSelection<TData extends RowData>({
         } else {
           onSelectedRowsChange?.([...selectedRows, rowId])
         }
-        lastSelectedIndexRef.current = rowIndex
-      } else if (selectedRows.includes(rowId)) {
+        anchorRowIdRef.current = rowId
+      } else if (toggleOnClick && selectedRows.includes(rowId)) {
         onSelectedRowsChange?.(selectedRows.filter((id) => id !== rowId))
       } else {
         onSelectedRowsChange?.([rowId])
-        lastSelectedIndexRef.current = rowIndex
+        anchorRowIdRef.current = rowId
       }
-      setActiveRowIndex(rowIndex)
+      setActiveRowId(rowId)
       tableContainerRef.current?.focus()
     },
-    [selectedRows, rows, onSelectedRowsChange, multiSelection, tableContainerRef],
+    [selectedRows, rows, onSelectedRowsChange, multiSelection, toggleOnClick, tableContainerRef],
   )
 
   const handleKeyDown = useCallback(
@@ -106,10 +120,10 @@ export function useTableSelection<TData extends RowData>({
         }
       } else {
         onSelectedRowsChange?.([newRowId])
-        lastSelectedIndexRef.current = newIndex
+        anchorRowIdRef.current = newRowId
       }
 
-      setActiveRowIndex(newIndex)
+      setActiveRowId(newRowId)
       rowVirtualizer.scrollToIndex(newIndex, { behavior: 'smooth' })
     },
     [activeRowIndex, rows, selectedRows, onSelectedRowsChange, multiSelection, rowVirtualizer],

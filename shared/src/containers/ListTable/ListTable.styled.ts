@@ -301,6 +301,10 @@ export const THead = styled.thead`
   min-height: 34px;
   z-index: 10;
   background-color: var(--md-sys-color-surface-container-low);
+
+  &.hidden {
+    display: none !important;
+  }
 `
 
 export const HeaderTR = styled.tr`
@@ -471,7 +475,7 @@ export const DraggedColumnHeader = styled.th`
   height: 30px;
 `
 
-export const THContent = styled.span`
+export const THContent = styled.span.attrs({ className: 'th-content' })`
   display: flex;
   align-items: center;
   gap: 4px;
