@@ -103,6 +103,9 @@ export interface ListTableProps<TData> {
   enableColumnResizing?: boolean
   columnSizing?: ColumnSizingState
   onColumnSizingChange?: (sizing: ColumnSizingState) => void
+  // Until a column is resized, narrow the columns to the width of the table, down to their minSize.
+  // Every column needs an id.
+  fitColumns?: boolean
   // Sorting
   enableSorting?: boolean
   sorting?: SortingState

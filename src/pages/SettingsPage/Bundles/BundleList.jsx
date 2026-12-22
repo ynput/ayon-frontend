@@ -37,7 +37,13 @@ const COLUMNS = [
     meta: { listTableGrow: true },
     accessorFn: (b) => (b.isArchived ? `${b.name} (archived)` : b.name),
   },
-  { id: 'status', header: 'Status', size: 170, cell: ({ row }) => formatStatus(row.original) },
+  {
+    id: 'status',
+    header: 'Status',
+    size: 170,
+    minSize: 100,
+    cell: ({ row }) => formatStatus(row.original),
+  },
 ]
 
 const getBundleId = (bundle) => bundle.name
