@@ -91,4 +91,32 @@ test.describe('access groups', () => {
       await api.deleteAccessGroup(other)
     }
   })
+
+  test("clear a project's own settings of an access group", async ({
+    page,
+    api,
+    projectName,
+    accessGroup,
+  }) => {
+    const permissions = await api.getAccessGroup(accessGroup)
+    await api.put(`/api/accessGroups/${accessGroup}/${projectName}`, {
+      ...permissions,
+      create: { enabled: true, access_list: [] },
+    })
+    const groups = new AccessGroupsPage(page)
+    await groups.gotoProject(projectName)
+    await groups.select(accessGroup, 'Restrict folder creation')
+    await expect(groups.restrictionCheckbox('Restrict folder creation')).toBeChecked()
+
+    await groups.row(accessGroup).click({ button: 'right' })
+    await menuItem(page, 'Clear overrides').click()
+    await confirmDialog(page).getByRole('button', { name: 'Clear' }).click()
+
+    await expect
+      .poll(async () => (await api.get(`/api/accessGroups/${projectName}`)) as { name: string }[])
+      .toContainEqual(expect.objectContaining({ name: accessGroup, isProjectLevel: false }))
+    await expect(groups.restrictionCheckbox('Restrict folder creation')).not.toBeChecked()
+    // the studio's group is still there
+    expect(await api.listAccessGroupNames()).toContain(accessGroup)
+  })
 })
