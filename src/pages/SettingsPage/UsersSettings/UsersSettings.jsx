@@ -16,7 +16,7 @@ import {
 } from '@shared/api'
 import UserDetail from './userDetail'
 import UserList from './UserList'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { getRequestErrorString } from '@shared/util'
 import { useSelector } from 'react-redux'
 import UsersOverview from './UsersOverview'

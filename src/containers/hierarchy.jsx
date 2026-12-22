@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import styled from 'styled-components'
-import { Section, Toolbar } from '@ynput/ayon-react-components'
-import { MultiSelect } from 'primereact/multiselect'
+import { Dropdown, Section, Toolbar } from '@ynput/ayon-react-components'
 import { DetailsDialog } from '@shared/components'
 import SearchInput from '@components/SearchInput'
 import NoEntityFound from '@components/NoEntityFound'
@@ -20,15 +19,15 @@ import { openViewer } from '@/features/viewer'
 import HierarchyExpandFolders from './HierarchyExpandFolders'
 import { PanelTitle } from './PanelTitle.styled'
 
-// the placeholder reads like the filter input next to it, on the same baseline
-const FolderTypeSelect = styled(MultiSelect)`
-  .p-multiselect-label {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
+// in a narrow pane the folder types give way before the filter does
+const FolderTypeSelect = styled(Dropdown)`
+  flex: 0 1 150px;
+  min-width: 0;
 
-  .p-multiselect-label.p-placeholder {
+  /* the placeholder reads like the filter input next to it (the dropdown dims it inline) */
+  .placeholder {
     color: var(--md-sys-color-outline);
+    opacity: 1 !important;
   }
 `
 
@@ -47,19 +46,7 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
   //
 
   const { folderTypes } = useProjectContext()
-  const folderTypeList = folderTypes.map(({ name }) => ({ label: name, value: name }))
-
-  // Custom "selected folder type" render template for the multiselect
-  // component
-
-  const selectedTypeTemplate = (option) => {
-    if (option) {
-      const folder_type_label = option ? option.replace(/[a-z]/g, '') : '??'
-      return <span style={{ marginRight: '8px' }}>{folder_type_label}</span>
-    }
-    // nothing selected: the multiselect shows its placeholder
-    return null
-  }
+  const folderTypeList = folderTypes.map(({ name, icon }) => ({ label: name, value: name, icon }))
 
   //
   // Folders
@@ -144,12 +131,13 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
             value={selectedFolderTypes}
             options={folderTypeList}
             placeholder="Folder types"
-            showClear={true}
-            optionLabel="label"
             disabled={!projectName || isLoading}
-            selectedItemTemplate={selectedTypeTemplate}
-            onChange={(e) => setSelectedFolderTypes(e.value || [])}
-            style={{ flexBasis: 150, flexShrink: 1, minWidth: 0 }}
+            onChange={(value) => setSelectedFolderTypes(value || [])}
+            onClear={!!selectedFolderTypes.length && (() => setSelectedFolderTypes([]))}
+            clearTooltip="Clear folder types"
+            multiSelect
+            checkboxes
+            onSelectAll
           />
         </Toolbar>
 
