@@ -88,6 +88,11 @@ export class UsersSettingsPage {
     await expect(this.row(name)).toHaveAttribute('aria-selected', String(selected))
   }
 
+  async expectOnlySelected(selected: string[], notSelected: string[]) {
+    for (const name of selected) await this.expectSelected(name)
+    for (const name of notSelected) await this.expectSelected(name, false)
+  }
+
   async select(name: string) {
     await this.row(name).click()
     await this.expectSelected(name)

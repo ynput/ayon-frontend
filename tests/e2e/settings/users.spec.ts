@@ -191,6 +191,57 @@ test.describe('users settings', () => {
     await expect(users.activeRow.getByRole('checkbox')).not.toBeChecked()
   })
 
+  test('move and extend the selection with the arrow keys', async ({ page, createUser }) => {
+    const prefix = uniqueName('keys')
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((letter) => `${prefix}_${letter}`)
+    for (const name of [a, b, c, d]) await createUser({ name })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await users.select(a)
+
+    await page.keyboard.press('ArrowDown')
+    await users.expectOnlySelected([b], [a, c, d])
+
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+ArrowDown')
+    await users.expectOnlySelected([b, c, d], [a])
+    await expect(page.getByText('3 Users Selected')).toBeVisible()
+
+    await page.keyboard.press('Shift+ArrowUp')
+    await users.expectOnlySelected([b, c], [a, d])
+
+    // a ctrl click on a selected user takes it out, and the arrow keys go on from there
+    await users.row(b).click({ modifiers: ['ControlOrMeta'] })
+    await users.expectOnlySelected([c], [a, b, d])
+    await page.keyboard.press('ArrowUp')
+    await users.expectOnlySelected([a], [b, c, d])
+  })
+
+  test('the sort is kept after a reload', async ({ page, createUser }) => {
+    const prefix = uniqueName('sort')
+    const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b, isManager: true })
+    await createUser({ name: c })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
+
+    await users.sort('Username', 'ascending')
+    await users.sort('Username', 'descending')
+    await expect.poll(() => users.visibleNames()).toEqual([c, b, a])
+    await page.reload()
+    await expect.poll(() => users.visibleNames()).toEqual([c, b, a])
+
+    // managers before users
+    await users.sort('Access level', 'ascending')
+    await expect.poll(async () => (await users.visibleNames())[0]).toBe(b)
+    await page.reload()
+    await expect.poll(async () => (await users.visibleNames())[0]).toBe(b)
+    await users.sort('Access level', 'descending')
+    await expect.poll(async () => (await users.visibleNames())[2]).toBe(b)
+  })
+
   test.describe('with thousands of users', () => {
     const COUNT = 3000
     const bulkName = (i: number) => `bulk_${String(i).padStart(4, '0')}`
