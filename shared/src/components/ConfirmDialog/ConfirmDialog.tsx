@@ -50,7 +50,7 @@ export const ConfirmDialog = () => {
       isOpen
       header={header}
       size="sm"
-      className={clsx('p-confirm-dialog', className)}
+      className={clsx('confirm-dialog', className)}
       style={style}
       onClose={() => hideConfirmDialog('cancel')}
       // like primereact's: a click beside the dialog does not answer it
@@ -62,14 +62,14 @@ export const ConfirmDialog = () => {
               ref={rejectRef}
               variant="text"
               label={rejectLabel}
-              className={clsx('p-confirm-dialog-reject', rejectClassName)}
+              className={rejectClassName}
               onClick={onReject}
             />
             <Button
               ref={acceptRef}
               variant={isDanger ? 'danger' : 'filled'}
               label={acceptLabel}
-              className={clsx('p-confirm-dialog-accept', acceptClassName)}
+              className={acceptClassName}
               onClick={onAccept}
             />
           </Styled.Footer>
