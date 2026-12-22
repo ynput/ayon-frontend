@@ -175,4 +175,79 @@ test.describe('project teams', () => {
       .poll(async () => (await api.getTeamMembers(projectName, 'comp_team'))?.[0]?.leader)
       .toBe(true)
   })
+
+  test('a closed group of users stays closed when another team is picked', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const access = { accessGroups: { [projectName]: [accessGroup] } }
+    const animator = await createUser(access)
+    const lighter = await createUser(access)
+    await api.createTeam(projectName, 'anim_team', [{ name: animator.name }])
+    await api.createTeam(projectName, 'light_team', [{ name: lighter.name }])
+    const teams = new TeamsPage(page)
+    await teams.goto(projectName)
+    await teams.selectTeam('anim_team')
+    await expect(teams.userRow(animator.name)).toBeVisible()
+    await expect(teams.userRow(lighter.name)).toBeVisible()
+
+    await teams.userGroup('On a selected team').click()
+    await expect(teams.userRow(animator.name)).toBeHidden()
+    await teams.selectTeam('light_team')
+
+    // the users change places: the group that is closed now has the lighter
+    await expect(teams.userRow(animator.name)).toBeVisible()
+    await expect(teams.userRow(lighter.name)).toBeHidden()
+    await teams.userGroup('On a selected team').click()
+    await expect(teams.userRow(lighter.name)).toBeVisible()
+  })
+
+  test('shift click selects a range of users, and a role is set on all of them', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const names: string[] = []
+    for (let i = 0; i < 4; i++) {
+      names.push((await createUser({ accessGroups: { [projectName]: [accessGroup] } })).name)
+    }
+    // the order of the list
+    const [first, second, third, lead] = names.sort((a, b) => a.localeCompare(b))
+    await api.createTeam(projectName, 'comp_team', [
+      ...[first, second, third].map((name) => ({ name })),
+      { name: lead, roles: ['lead', 'review'] },
+    ])
+    const teams = new TeamsPage(page)
+    await teams.goto(projectName)
+    await teams.selectTeam('comp_team')
+    await teams.selectUser(first)
+
+    await teams.selectUsersUpTo(third)
+    await expectRowSelection(
+      [first, second, third].map((name) => teams.userRow(name)),
+      [teams.userRow(lead)],
+    )
+    await teams.addRole('lead')
+
+    for (const name of [first, second, third]) {
+      await expect(teams.userRow(name)).toContainText('lead')
+    }
+    await expect
+      .poll(async () =>
+        Object.fromEntries(
+          (await api.getTeamMembers(projectName, 'comp_team'))!.map((m) => [m.name, m.roles]),
+        ),
+      )
+      .toEqual({
+        [first]: ['lead'],
+        [second]: ['lead'],
+        [third]: ['lead'],
+        [lead]: ['lead', 'review'],
+      })
+  })
 })
