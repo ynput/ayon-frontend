@@ -1,7 +1,14 @@
 import { Button } from '@ynput/ayon-react-components'
 import styled, { keyframes } from 'styled-components'
 
-// the panel sliding in on the left, above the overlay
+const SlideInAnimation = keyframes`
+  from {
+    translate: -16px 0;
+    opacity: 0;
+  }
+`
+
+// the panel on the left, above the overlay: an overlay surface like the menus and dialogs
 export const ProjectSidebar = styled.div`
   position: fixed;
   z-index: 1100;
@@ -14,9 +21,11 @@ export const ProjectSidebar = styled.div`
   flex-direction: column;
   outline: none;
 
-  background: none;
-
+  background-color: var(--md-sys-color-surface-overlay);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--border-radius-l);
   box-shadow: var(--md-sys-elevation-overlay);
+  animation: ${SlideInAnimation} 0.1s ease-out;
 
   overflow: hidden;
 
@@ -36,9 +45,7 @@ export const ProjectSidebar = styled.div`
     gap: var(--base-gap-large);
 
     section {
-      background-color: var(--md-sys-color-surface-container-high);
-      color: var(--md-sys-color-on-surface);
-      border-radius: var(--border-radius-l);
+      background-color: transparent;
       gap: var(--base-gap-large);
       padding: 8px;
       overflow: hidden;
@@ -79,7 +86,7 @@ export const All = styled.div`
   }
   /* Override hover color for rows in menu */
   .menu-list td > div:hover {
-    background-color: var(--md-sys-color-surface-container-high-hover);
+    background-color: var(--md-sys-color-surface-overlay-hover);
   }
 `
 
