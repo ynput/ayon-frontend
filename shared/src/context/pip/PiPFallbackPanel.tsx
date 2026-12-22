@@ -15,7 +15,8 @@ const Layer = styled.div`
 
 const slideIn = keyframes`
   from {
-    transform: translate3d(100%, 0, 0);
+    translate: 16px 0;
+    opacity: 0;
   }
 `
 
@@ -27,15 +28,14 @@ const Panel = styled.div`
   width: 480px;
   height: min(720px, 90vh);
   max-height: 90%;
-  margin: 0.75rem;
+  margin: 8px;
   pointer-events: auto;
   background: var(--md-sys-color-surface-overlay);
   border: solid 1px var(--md-sys-color-outline-variant);
-  border-radius: 10px;
+  border-radius: var(--border-radius-l);
   overflow: hidden;
-  box-shadow: 0 0 1px 1px light-dark(var(--md-sys-color-outline-variant), #000),
-    0 11px 15px -7px #0003, 0 24px 38px 3px #00000024, 0 9px 46px 8px #0000001f;
-  animation: ${slideIn} 0.3s ease-out;
+  box-shadow: var(--md-sys-elevation-overlay);
+  animation: ${slideIn} 0.1s ease-out;
 `
 
 // an invisible strip along the top edge to drag the panel by
