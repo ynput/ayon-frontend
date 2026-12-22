@@ -361,7 +361,10 @@ test.describe('mention picker with the Power Pack', () => {
     await panel.openCommentBox()
 
     await panel.commentEditor.pressSequentially('Like @')
-    await panel.mentionOptions.last().click()
+    // nothing typed: no suggestions, only the project search, picked so Enter opens it
+    await expect(panel.mentionOptions).toHaveText([/Search project…$/])
+    await expect(page.getByText('Type to search across the project')).toBeVisible()
+    await page.keyboard.press('Enter')
     const picker = dialog(page, 'Find in project')
     // it opens on the project search, the field focused
     await expect(picker.getByRole('combobox', { name: 'Search' })).toBeFocused()

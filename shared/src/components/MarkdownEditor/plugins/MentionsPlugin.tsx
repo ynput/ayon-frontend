@@ -404,8 +404,12 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
     ? [filter]
     : null
 
+  // nothing typed yet and a project search to go to: no suggestions, so its option is the one
+  // picked and `@` + Enter opens it. A filtered picker lists its type.
+  const isAwaitingSearch = !!browseTypes && !filter && !searchText
+
   const results = useMemo(() => {
-    if (query === null) return []
+    if (query === null || isAwaitingSearch) return []
     const given = source.getOptions({ trigger, search: searchText, filter })
     // the browse option takes the last slot
     const max = browseTypes ? limit - 1 : limit
@@ -415,7 +419,17 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
     const found = (searchItems ?? []).filter((item) => !listed.has(getItemKey(item)))
     const givenSlots = found.length ? Math.max(max - found.length, max - MIN_SEARCH_SLOTS) : max
     return [...given.slice(0, givenSlots), ...found].slice(0, max)
-  }, [query, searchText, trigger, filter, source, limit, searchItems, browseTypes])
+  }, [
+    query,
+    searchText,
+    trigger,
+    filter,
+    source,
+    limit,
+    searchItems,
+    browseTypes,
+    isAwaitingSearch,
+  ])
   const hasResults = results.length > 0
 
   // nothing matches the search, the menu gets out of the way with nothing left to pick (enter
@@ -672,7 +686,9 @@ const MentionsPlugin = ({ source, menuParent, placement = 'inline' }: MentionsPl
               }
               emptyMessage={
                 searchError ||
-                (isSearching
+                (isAwaitingSearch
+                  ? 'Type to search across the project'
+                  : isSearching
                   ? 'Searching…'
                   : search && filter && !searchText
                   ? 'Type to search'
