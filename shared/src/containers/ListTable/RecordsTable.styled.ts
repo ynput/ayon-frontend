@@ -6,6 +6,7 @@ export const Wrapper = styled.div`
   min-width: 0;
   min-height: 0;
   height: 100%;
+  --data-row-divider: 1px solid var(--color-table-border);
 
   .ellipsis {
     overflow: hidden;
@@ -17,6 +18,7 @@ export const Wrapper = styled.div`
   .table-list-row.loading {
     height: 28px;
     margin-top: 2px;
+    --data-row-divider: 0;
   }
 
   &:not(.selectable) .inner-td {
