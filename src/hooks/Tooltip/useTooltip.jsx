@@ -3,7 +3,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import * as Styled from './Tooltip.styled'
 import { ShortcutTag } from '@ynput/ayon-react-components'
 
-const TooltipMarkdown = lazy(() => import('./TooltipMarkdown'))
+// outside the app's error boundary: a failed download (e.g. after an update) shows the plain text
+const TooltipMarkdown = lazy(() =>
+  import('./TooltipMarkdown').catch(() => ({ default: ({ children }) => children })),
+)
 
 const getTooltipId = (tooltip, shortcut, id) => {
   return snakeCase(tooltip + ' ' + shortcut + ' ' + id)

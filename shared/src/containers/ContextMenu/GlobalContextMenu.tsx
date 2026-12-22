@@ -5,7 +5,8 @@ import { MenuStyles } from '../../components/Menu/MenuStyles'
 import { afterStartup } from '../../util/afterStartup'
 
 // the menu's code (primereact) loads after start up, or with the first right-click before that
-const GlobalContextMenuPopup = lazy(() => import('./GlobalContextMenuPopup'))
+const loadPopup = () => import('./GlobalContextMenuPopup')
+const GlobalContextMenuPopup = lazy(loadPopup)
 
 export const GlobalContextMenu = () => {
   const { ref } = useContextMenu()
@@ -39,7 +40,17 @@ export const GlobalContextMenu = () => {
     }
   }, [ref])
 
-  useEffect(() => afterStartup(() => setLoad(true)), [])
+  // a failed download in the background is not shown: a right-click tries again
+  useEffect(
+    () =>
+      afterStartup(() =>
+        loadPopup().then(
+          () => setLoad(true),
+          () => {},
+        ),
+      ),
+    [],
+  )
 
   return (
     <>

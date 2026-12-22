@@ -4,7 +4,10 @@ import {
   useGetKanbanQuery,
   useGetAttributeConfigQuery,
 } from '@shared/api'
-import { DetailsPanel, DetailsPanelSlideOut } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { filterProjectStatuses } from '@shared/hooks'
 import { getPriorityOptions } from '@shared/util'
 import { useScopedDetailsPanel } from '@shared/context'

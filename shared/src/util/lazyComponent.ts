@@ -16,7 +16,8 @@ export const lazyComponent = <P extends object>(
     (promise ??= load().then(
       (component) => ({ default: component }),
       (error) => {
-        // a failed download (e.g. a new deploy) is tried again on the next render
+        // a failed preload (e.g. after a new deploy) is tried again by the next preload or the
+        // first render; once it has rendered, React.lazy keeps the failure
         promise = undefined
         throw error
       },
