@@ -26,7 +26,7 @@ export const lazyComponent = <P extends object>(
     createElement(
       Suspense,
       { fallback: fallback ? fallback(props) : null },
-      createElement(Lazy as ComponentType<P>, props),
+      createElement(Lazy as unknown as ComponentType<P>, props),
     )
   return Object.assign(LazyComponent, { preload })
 }

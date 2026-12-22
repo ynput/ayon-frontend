@@ -5,7 +5,7 @@ import { forwardRef, lazy, Suspense } from 'react'
 // loads the first time one renders instead of with the start up bundle.
 const DatePicker = lazy(() => import('react-datepicker'))
 
-const LazyDatePicker = forwardRef<unknown, any>((props, ref) => (
+const LazyDatePicker = forwardRef<any, any>((props, ref) => (
   <Suspense
     fallback={
       <input

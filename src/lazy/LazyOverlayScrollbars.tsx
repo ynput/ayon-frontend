@@ -8,7 +8,7 @@ const Scrollbars = lazy(() =>
   loadOverlayScrollbars().then((m) => ({ default: m.OverlayScrollbarsComponent })),
 )
 
-export const OverlayScrollbarsComponent = forwardRef<unknown, any>((props, ref) => (
+export const OverlayScrollbarsComponent = forwardRef<any, any>((props, ref) => (
   <Suspense
     fallback={
       <div className={props.className} style={{ overflow: 'auto', ...props.style }}>

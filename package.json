@@ -59,7 +59,6 @@
     "@rjsf/utils": "5.22.1",
     "@rjsf/validator-ajv8": "5.22.1",
     "@rtk-query/codegen-openapi": "2.2.0",
-    "@rtk-query/graphql-request-base-query": "2.3.2",
     "@tanstack/match-sorter-utils": "8.19.4",
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.13.23",
@@ -75,7 +74,6 @@
     "emojilib": "2.4.0",
     "fscreen": "1.2.0",
     "graphql": "16.13.2",
-    "graphql-request": "7.4.0",
     "html-to-image": "1.11.13",
     "lexical": "0.51.0",
     "lodash": "4.18.1",
@@ -92,7 +90,6 @@
     "react-dom": "18.3.1",
     "react-error-boundary": "4.1.2",
     "react-full-screen": "1.1.1",
-    "react-helmet": "6.1.0",
     "react-intersection-observer": "9.16.0",
     "react-markdown": "10.1.0",
     "react-perfect-scrollbar": "1.5.8",
@@ -166,7 +163,6 @@
     "vite-plugin-linter": "4.0.0"
   },
   "resolutions": {
-    "graphql-request": "7.4.0",
     "lodash": "4.18.1",
     "axios": "1.20.0",
     "undici": "7.30.1",
