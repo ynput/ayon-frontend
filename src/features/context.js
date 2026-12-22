@@ -4,13 +4,6 @@ import { cloneDeep, get, set } from 'lodash'
 
 const initialState = {
   expandedFolders: {},
-  expandedProducts: {},
-  expandedRepresentations: {},
-  filters: {
-    browser: {
-      productTaskTypes: [],
-    },
-  },
   focused: {
     type: null,
     subTypes: [],
@@ -21,7 +14,6 @@ const initialState = {
     tasks: [],
     tasksNames: [],
     workfiles: [],
-    lastFocused: null,
   },
   selectedVersions: {},
   pairing: [],
@@ -40,9 +32,6 @@ const initialState = {
 // TODO: remove focus local keys marked with // as they are not used anymore
 const localStorageKeys = [
   'expandedFolders',
-  'expandedProducts',
-  'expandedRepresentations',
-  'filters.browser.productTaskTypes',
   'focused.type', //
   'focused.subTypes', //
   'focused.folders', //
@@ -107,16 +96,6 @@ const reducers = {
       payload: true,
     },
   },
-  setExpandedProducts: {
-    expandedProducts: {
-      payload: true,
-    },
-  },
-  setExpandedReps: {
-    expandedRepresentations: {
-      payload: true,
-    },
-  },
   setFocusedFolders: {
     'focused.type': {
       value: 'folder',
@@ -137,20 +116,6 @@ const reducers = {
       value: [],
     },
     pairing: {
-      value: [],
-    },
-  },
-  setFocusedProducts: {
-    'focused.type': {
-      value: 'product',
-    },
-    'focused.subTypes': {
-      payload: 'subTypes',
-    },
-    'focused.products': {
-      payload: 'ids',
-    },
-    'focused.versions': {
       value: [],
     },
   },
@@ -183,53 +148,9 @@ const reducers = {
       payload: true,
     },
   },
-  setFocusedRepresentations: {
-    'focused.type': {
-      value: 'representation',
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-  },
-  setFocusedVersions: {
-    'focused.type': {
-      value: 'version',
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-    'focused.versions': {
-      payload: true,
-    },
-    'focused.tasks': {
-      value: [],
-    },
-  },
-  setFocusedType: {
-    'focused.type': {
-      payload: 'type',
-    },
-  },
   setSelectedVersions: {
     selectedVersions: {
       payload: true,
-    },
-  },
-  clearFocus: {
-    'focused.type': {
-      value: null,
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-    'focused.folders': {
-      value: [],
-    },
-    'focused.products': {
-      value: [],
-    },
-    'focused.versions': {
-      value: [],
     },
   },
   setPairing: {
@@ -272,11 +193,6 @@ const reducers = {
     },
     'focused.subTypes': {
       value: [],
-    },
-  },
-  updateBrowserFilters: {
-    'filters.browser.productTaskTypes': {
-      payload: 'productTaskTypes',
     },
   },
 }
@@ -323,17 +239,8 @@ const contextSlice = createSlice({
     setExpandedFolders: (state, action) => {
       updateStateWithReducer(reducers.setExpandedFolders, state, action)
     },
-    setExpandedProducts: (state, action) => {
-      updateStateWithReducer(reducers.setExpandedProducts, state, action)
-    },
-    setExpandedReps: (state, action) => {
-      updateStateWithReducer(reducers.setExpandedReps, state, action)
-    },
     setFocusedFolders: (state, action) => {
       updateStateWithReducer(reducers.setFocusedFolders, state, action)
-    },
-    setFocusedProducts: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedProducts, state, action)
     },
     setFocusedTasks: (state, action) => {
       updateStateWithReducer(reducers.setFocusedTasks, state, action)
@@ -341,20 +248,8 @@ const contextSlice = createSlice({
     setFocusedWorkfiles: (state, action) => {
       updateStateWithReducer(reducers.setFocusedWorkfiles, state, action)
     },
-    setFocusedRepresentations: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedRepresentations, state, action)
-    },
-    setFocusedVersions: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedVersions, state, action)
-    },
-    setFocusedType: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedType, state, action)
-    },
     setSelectedVersions: (state, action) => {
       updateStateWithReducer(reducers.setSelectedVersions, state, action)
-    },
-    clearFocus: (state) => {
-      updateStateWithReducer(reducers.clearFocus, state)
     },
     setPairing: (state, action) => {
       updateStateWithReducer(reducers.setPairing, state, action)
@@ -367,12 +262,6 @@ const contextSlice = createSlice({
     },
     onUriNavigate: (state, action) => {
       updateStateWithReducer(reducers.onUriNavigate, state, action)
-    },
-    updateBrowserFilters: (state, action) => {
-      updateStateWithReducer(reducers.updateBrowserFilters, state, action)
-    },
-    onFocusChanged: (state, action) => {
-      state.focused.lastFocused = action.payload
     },
     setReload: (state, action) => {
       state.reload = {
@@ -436,29 +325,21 @@ const contextSlice = createSlice({
 
 export const {
   setFocusedFolders,
-  setFocusedProducts,
-  setFocusedVersions,
   setFocusedTasks,
   setFocusedWorkfiles,
-  setFocusedRepresentations,
   setSelectedVersions,
   setExpandedFolders,
-  setExpandedReps,
-  setExpandedProducts,
   setPairing,
   setReload,
-  setFocusedType,
   setUri,
   productSelected,
   projectSelected,
   onShare,
   closeShare,
   selectProject,
-  onFocusChanged,
   onUploadProgress,
   onUploadFinished,
   onUriNavigate,
-  updateBrowserFilters,
   onCommentImageOpen,
   onCommentImageIndexChange,
   onCommentImageActivityAndIndexChange,

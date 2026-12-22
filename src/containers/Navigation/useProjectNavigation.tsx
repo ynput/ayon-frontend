@@ -5,7 +5,6 @@ import type { Contribution } from '@ynput/ayon-addon'
 import { contributionTags, useHiddenContributions, useSidebarGroups } from '@ynput/ayon-addon/host'
 import { useGetProjectAddonsQuery } from '@shared/api'
 import { useGetBundleAddon } from '@shared/hooks'
-import { useGlobalContext } from '@shared/context'
 import type { RemoteAddonProject } from '@shared/context'
 import { useAppSelector } from '@state/store'
 import { useLoadRemotePages } from '@/remote/useLoadRemotePages'
@@ -23,10 +22,9 @@ import { withPinnedTabs } from './pins/PinnedViews'
 import { pinnedViewPath } from './pins/pins'
 import { builtInPinPages, PINNED_PAGES, TASK_PROGRESS_VIEW } from './pins/types'
 
-export const BROWSER_FLAG = 'enable-legacy-version-browser'
-
 // modules rendered by this repo, they don't need to wait for addon remote modules to load
-// (`tasks`: the Task progress page's address, which opens the Overview's Task progress view)
+// (`tasks`: the Task progress page's address, which opens the Overview's Task progress view;
+// `browser`: the removed version browser's address, which opens Products)
 export const PROJECT_BUILT_IN_MODULES = [
   'overview',
   'tasks',
@@ -73,9 +71,6 @@ export const isHiddenOwnedPage = (hiddenPages: Contribution<'project.page'>[], m
  * from them. The project page renders from the same data, so its tabs and pages always agree.
  */
 export const useProjectNavigation = (projectName: string) => {
-  const { siteInfo } = useGlobalContext()
-  // null in the generated type, a default value only covers undefined
-  const frontendFlags = siteInfo?.frontendFlags ?? []
   const isManager = useAppSelector((state) => state.user.data.isManager)
   const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
 
@@ -126,8 +121,6 @@ export const useProjectNavigation = (projectName: string) => {
   // from an addon without pages here) moves its pages into its item
   const sidebarGroups = useSidebarGroups()
 
-  const showBrowser = frontendFlags.includes(BROWSER_FLAG)
-
   // saved views pinned as tabs, after Production's own
   const pinPages = useMemo(() => builtInPinPages(projectName), [projectName])
   const pinnedViews = usePinnedViews(pinPages, projectName)
@@ -166,14 +159,6 @@ export const useProjectNavigation = (projectName: string) => {
           pinnedView: TASK_PROGRESS_VIEW.id,
           arrangedAs: TASK_PROGRESS_VIEW.tabId,
           startContent: <Icon icon={PINNED_PAGES.overview.icon} className="pin-icon" />,
-        },
-        {
-          name: 'Browser',
-          path: path('browser'),
-          module: 'browser',
-          uriSync: true,
-          deprecated: true,
-          enabled: showBrowser,
         },
         {
           name: 'Products',
@@ -319,7 +304,6 @@ export const useProjectNavigation = (projectName: string) => {
     return withPinnedTabs(items, pinned, projectName)
   }, [
     projectName,
-    showBrowser,
     hiddenPages,
     addonPages,
     sidebarGroups,
