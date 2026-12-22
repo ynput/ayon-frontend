@@ -103,8 +103,7 @@ export const Splitter = styled.div`
       cursor: col-resize;
     }
     > .splitter-gutter::before {
-      box-shadow:
-        0 -5px 0 var(--md-sys-color-outline-variant),
+      box-shadow: 0 -5px 0 var(--md-sys-color-outline-variant),
         0 5px 0 var(--md-sys-color-outline-variant);
     }
     > .splitter-gutter::after {
@@ -120,8 +119,7 @@ export const Splitter = styled.div`
       cursor: row-resize;
     }
     > .splitter-gutter::before {
-      box-shadow:
-        -5px 0 0 var(--md-sys-color-outline-variant),
+      box-shadow: -5px 0 0 var(--md-sys-color-outline-variant),
         5px 0 0 var(--md-sys-color-outline-variant);
     }
     > .splitter-gutter::after {
