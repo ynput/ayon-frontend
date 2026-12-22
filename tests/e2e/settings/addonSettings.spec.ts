@@ -1,5 +1,13 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
+
+/** The addon list, once it has loaded */
+const addonList = async (page: Page) => {
+  const list = page.getByRole('grid', { name: 'Addons' })
+  await expect(page.locator('.records-table', { has: list })).not.toHaveAttribute('aria-busy')
+  return list
+}
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -7,8 +15,7 @@ test.describe('addon settings', () => {
     api,
   }) => {
     await page.goto('/settings/studio')
-    const list = page.locator('.addon-list-table')
-    await expect(list).not.toHaveClass(/\bloading\b/)
+    const list = await addonList(page)
     const rows = await list
       .locator('tbody tr')
       .evaluateAll((trs) =>
@@ -19,7 +26,9 @@ test.describe('addon settings', () => {
     const { addons } = await api.get('/api/addons')
     const otherName = addons.find((a: any) => a.title === otherTitle).name
     const addonRow = (title: string) =>
-      list.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) })
+      list
+        .getByRole('row')
+        .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
     const selected = addonRow(selectedTitle)
     const other = addonRow(otherTitle)
 
@@ -69,15 +78,16 @@ test.describe('addon settings', () => {
     })
 
     await page.goto('/settings/studio')
-    const list = page.locator('.addon-list-table')
-    await expect(list).not.toHaveClass(/\bloading\b/)
+    const list = await addonList(page)
     const titles = await list
       .locator('tbody tr td:first-child')
       .evaluateAll((tds) => tds.map((td) => td.textContent!.trim()))
     test.skip(titles.length < 2, 'the production bundle needs two addons with settings')
     const [firstTitle, otherTitle] = titles
     const addonRow = (title: string) =>
-      list.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) })
+      list
+        .getByRole('row')
+        .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
     const search = page.getByPlaceholder('Search and filter settings')
 
     // no addon selected: the header is hidden; selecting one shows it
@@ -111,11 +121,10 @@ test.describe('addon settings', () => {
 
   test('the changes panel shows the whole revert button of an unsaved change', async ({ page }) => {
     await page.goto('/settings/studio')
-    const list = page.locator('.addon-list-table')
-    await expect(list).not.toHaveClass(/\bloading\b/)
+    const list = await addonList(page)
     const core = list
       .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
     test.skip(!(await core.count()), 'the production bundle needs the core addon')
     await core.click()
 
@@ -160,11 +169,10 @@ test.describe('addon settings', () => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/settings/studio')
-    const list = page.locator('.addon-list-table')
-    await expect(list).not.toHaveClass(/\bloading\b/)
+    const list = await addonList(page)
     const core = list
       .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
     test.skip(!(await core.count()), 'the production bundle needs the core addon')
     await core.click()
 

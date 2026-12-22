@@ -1,30 +1,22 @@
 import ayonClient from '@/ayon'
-import { useMemo, useEffect } from 'react'
+import { useEffect } from 'react'
 import { Section, TablePanel } from '@ynput/ayon-react-components'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
 import { useLocalStorage } from '@shared/hooks'
 import { EmptyPlaceholder } from '@shared/components'
+import { RecordsTable } from '@shared/containers'
+
+const COLUMNS = [
+  { id: 'id', header: 'Site ID', accessorKey: 'id', size: 150, meta: { listTableGrow: true } },
+  { id: 'platform', header: 'Platform', accessorKey: 'platform', size: 110 },
+]
 
 const SiteList = ({ value, onChange, style, multiselect = false }) => {
   const [preferredSite, setPreferredSite] = useLocalStorage('prefferedSite', null)
-  const selection = useMemo(() => {
-    if (multiselect)
-      return ayonClient.settings.sites.filter((site) => (value || []).includes(site.id))
+  const selection = (multiselect ? value : value && [value]) || []
 
-    // single selection
-    return ayonClient.settings.sites.find((site) => site.id === value)
-  }, [value, multiselect])
-
-  const onSelectionChange = (e) => {
-    if (multiselect) {
-      const newSelection = e.value.map((site) => site.id)
-      onChange(newSelection)
-      setPreferredSite(newSelection[0])
-    } else {
-      onChange(e.value?.id)
-      setPreferredSite(e.value?.id)
-    }
+  const onSelectionChange = (siteIds) => {
+    onChange(multiselect ? siteIds : siteIds[0])
+    setPreferredSite(siteIds[0])
   }
 
   useEffect(() => {
@@ -40,20 +32,15 @@ const SiteList = ({ value, onChange, style, multiselect = false }) => {
     <Section style={style}>
       <TablePanel>
         {ayonClient.settings.sites.length ? (
-          <DataTable
-            value={ayonClient.settings.sites}
-            className="standard-rows"
-            scrollable="true"
-            scrollHeight="flex"
-            selectionMode="multiple"
-            responsive="true"
-            dataKey="id"
-            selection={selection}
-            onSelectionChange={onSelectionChange}
-          >
-            <Column field="id" header="Site ID" />
-            <Column field="platform" header="Platform" />
-          </DataTable>
+          <RecordsTable
+            ariaLabel="Sites"
+            data={ayonClient.settings.sites}
+            columns={COLUMNS}
+            getRowId={(site) => site.id}
+            multiSelection={multiselect}
+            selectedRows={selection}
+            onSelectedRowsChange={onSelectionChange}
+          />
         ) : (
           <EmptyPlaceholder className="compact" icon="computer" message="No sites found" />
         )}

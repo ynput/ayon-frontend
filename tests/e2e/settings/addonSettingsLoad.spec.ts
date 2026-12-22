@@ -33,9 +33,9 @@ test.describe('addon settings loading', () => {
 
     await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
     const core = page
-      .locator('.addon-list-table')
+      .getByRole('grid', { name: 'Addons' })
       .getByRole('row')
-      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
     await Promise.all([answered('settings'), answered('overrides'), core.click()])
     release()
     const editor = new SettingsEditor(page)

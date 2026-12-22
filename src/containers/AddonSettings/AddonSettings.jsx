@@ -2,8 +2,6 @@ import { useState, useMemo, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-
 import {
   Button,
   Spacer,
@@ -759,11 +757,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
   // Addon list context menu
 
-  const [addonListContextMenu] = useCreateContextMenu([])
-  const showAddonListContextMenu = (e) => {
-    if (!e.data?.name) return
-    const isSelected = selectedAddons.some((addon) => addon.name === e.data.name)
-    const targetAddons = isSelected ? selectedAddons : [e.data]
+  const getAddonMenuItems = (clickedAddon) => {
+    const isSelected = selectedAddons.some((addon) => addon.name === clickedAddon.name)
+    const targetAddons = isSelected ? selectedAddons : [clickedAddon]
     // the dialogs act on the selected addons, so an action selects a right-clicked addon first
     const withSelection = (open) => () => {
       if (!isSelected) onSelectAddon(targetAddons)
@@ -782,7 +778,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         disabled: targetAddons.length !== 1,
       })
     }
-    addonListContextMenu(e.originalEvent, menuItems)
+    return menuItems
   }
 
   //
@@ -988,10 +984,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     >
       <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
         {/* the variant buttons shorten their labels by its width (VariantSelector) */}
-        <Section
-          className="standard-rows"
-          style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
-        >
+        <Section style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}>
           {addonListHeader}
           {showCopySettings && (
             <CopySettingsDialog
@@ -1033,7 +1026,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             changedAddonKeys={Object.keys(changedKeys || {})}
             projectName={projectName}
             siteSettings={showSites}
-            onContextMenu={showAddonListContextMenu}
+            getMenuItems={getAddonMenuItems}
           />
 
           {showSites && (

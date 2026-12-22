@@ -1,19 +1,17 @@
 import { useMemo, useEffect, useState, FC } from 'react'
 import { Icon, Section, TablePanel } from '@ynput/ayon-react-components'
 
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
-
 import { useGetAddonSettingsListQuery } from '@queries/addonSettings'
 import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
 import { useURIContext } from '@shared/context'
 import { AddonSettingsItemModel } from '@shared/api'
 import { EmptyPlaceholder } from '@shared/components'
+import { RecordsTable, type RecordsTableProps } from '@shared/containers'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import { getRequestErrorString } from '@shared/util'
 
 interface Addon extends AddonSettingsItemModel {
-  key?: string
+  key: string
   variant: 'production' | 'staging'
 }
 
@@ -28,7 +26,7 @@ interface SettingsAddonListProps {
   selectedAddons: Addon[]
   setSelectedAddons: (addons: Addon[]) => void
   setBundleName?: (name: string | null) => void
-  onContextMenu?: (event: any) => void
+  getMenuItems?: (addon: Addon) => ContextMenuItemType[]
   variant?: 'production' | 'staging'
   bundleName?: string | null
   projectBundleName?: string | null
@@ -43,7 +41,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   selectedAddons,
   setSelectedAddons,
   setBundleName,
-  onContextMenu,
+  getMenuItems,
   variant = 'production',
   bundleName = null,
   projectBundleName = null,
@@ -138,36 +136,22 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
     }
   }, [uriType, settings, addons, selectedAddons, setSelectedAddons, onAddonFocus])
 
-  const onSelectionChange = (e: any) => {
-    // if e.value is an array [], just set the selection
-
-    if (Array.isArray(e.value) && e.value?.length) {
-      setPreferredSelection(e.value)
-      setSelectedAddons(e.value)
-      return
-    }
-
-    if (e.value?.name) {
-      const index = selectedAddons.findIndex((a) => a.name === e.value.name)
-      if (index > -1) return
-      setSelectedAddons([e.value])
-    }
+  const onSelectionChange = (keys: string[]) => {
+    // in the order they were selected in
+    const selection = keys.flatMap((key) => addons.find((addon) => addon.key === key) || [])
+    // the last selected addon stays selected
+    if (!selection.length) return
+    setPreferredSelection(selection)
+    setSelectedAddons(selection)
   }
 
-  const rowDataClassNameFormatter = (rowData: Addon) => {
-    return clsx({
-      changed: changedAddonKeys && rowData.key && changedAddonKeys.includes(rowData.key),
-      'broken-addon-row': rowData.isBroken,
-      'changed-site': rowData.hasProjectSiteOverrides,
-      'changed-project': rowData.hasProjectOverrides,
-      'changed-studio': rowData.hasStudioOverrides,
-      loading: isLoading,
+  const getRowClassName = (addon: Addon) =>
+    clsx({
+      changed: changedAddonKeys?.includes(addon.key),
+      'broken-addon-row': addon.isBroken,
+      'changed-project': addon.hasProjectOverrides,
+      'changed-studio': addon.hasStudioOverrides,
     })
-  }
-
-  let tableData = useTableLoadingData(addons, isLoading, 40)
-
-  if (isError) tableData = []
 
   // the server answers "Bundle not found" when no bundle is set to the variant
   // (dev bundles come in as the variant and keep the server's message)
@@ -179,48 +163,59 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
       ? `No bundle set to ${variant}`
       : getRequestErrorString(error) || 'Unable to load addons'
 
-  const formatVersion = (rowData: Addon) => {
-    let v = rowData.version
-    if ((data?.inheritedAddons || []).includes(rowData.name)) v = `${v} (Inherited)`
-    return v
-  }
-
-  const formatTitle = (rowData: Addon) => {
-    if (!rowData.isBroken) return rowData.title
-    return (
-      <span
-        style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-        data-tooltip={rowData.reason?.error || 'Settings could not be loaded'}
-      >
-        <Icon icon="error" style={{ color: 'var(--md-sys-color-error)', fontSize: 18 }} />
-        {rowData.title}
-      </span>
-    )
-  }
+  const inheritedAddons = data?.inheritedAddons
+  const columns = useMemo<RecordsTableProps<Addon>['columns']>(
+    () => [
+      {
+        id: 'title',
+        header: 'Addon',
+        accessorKey: 'title',
+        size: 150,
+        meta: { listTableGrow: true },
+        cell: ({ row: { original: addon } }) =>
+          addon.isBroken ? (
+            <>
+              <Icon icon="error" style={{ color: 'var(--md-sys-color-error)', fontSize: 18 }} />
+              <span
+                className="ellipsis"
+                data-tooltip={addon.reason?.error || 'Settings could not be loaded'}
+              >
+                {addon.title}
+              </span>
+            </>
+          ) : (
+            addon.title
+          ),
+      },
+      {
+        id: 'version',
+        header: 'Version',
+        accessorFn: ({ name, version }) =>
+          inheritedAddons?.includes(name) ? `${version} (Inherited)` : version,
+        size: 110,
+      },
+    ],
+    [inheritedAddons],
+  )
 
   return (
     <Section>
       <TablePanel>
-        {tableData.length ? (
-          <DataTable
-            value={tableData}
-            selectionMode="multiple"
-            scrollable={true}
-            scrollHeight="flex"
-            selection={selectedAddons}
-            onSelectionChange={onSelectionChange}
-            onContextMenu={onContextMenu}
-            className={clsx('addon-list-table', { loading: isLoading })}
-            rowClassName={rowDataClassNameFormatter}
-          >
-            <Column field="title" header="Addon" body={formatTitle} />
-            <Column
-              field="version"
-              header="Version"
-              style={{ maxWidth: 110 }}
-              body={formatVersion}
-            />
-          </DataTable>
+        {!isError && (isLoading || addons.length) ? (
+          <RecordsTable
+            ariaLabel="Addons"
+            data={addons}
+            columns={columns}
+            getRowId={(addon) => addon.key}
+            isLoading={isLoading}
+            loadingRows={40}
+            multiSelection
+            selectedRows={selectedAddons.map((addon) => addon.key)}
+            onSelectedRowsChange={onSelectionChange}
+            getRowClassName={getRowClassName}
+            selectOnContextMenu={false}
+            rowContextMenuBuilders={getMenuItems && [(_e, { row }) => getMenuItems(row.original)]}
+          />
         ) : (
           <EmptyPlaceholder
             className="compact"

@@ -43,7 +43,7 @@ export interface RecordsTableProps<TData extends RowData> extends PassedProps<TD
   /**
    * Every column needs an id; it is part of css variables, so letters, digits, - and _ only.
    * `cell` is called as a function: render a component from it to use hooks. Without one the value
-   * is shown as text.
+   * is shown as text, as is a string that it returns.
    */
   columns: ColumnDef<TData, any>[]
   getRowId: (row: TData) => string
@@ -109,8 +109,9 @@ const useStableCells = <TData extends RowData>(columns: ColumnDef<TData, any>[])
           cellsRef.current.set(id, (context: CellContext<TData, any>) => {
             if (isLoadingRow(context.row.original)) return null
             const cell = columnsRef.current.find((c) => c.id === id)?.cell
-            if (typeof cell === 'function') return cell(context)
-            return cell ?? <TextCell value={context.getValue()} />
+            if (cell === undefined) return <TextCell value={context.getValue()} />
+            const content = typeof cell === 'function' ? cell(context) : cell
+            return typeof content === 'string' ? <TextCell value={content} /> : content
           })
         }
         // the first click on a sort button sorts up, whatever the values are
