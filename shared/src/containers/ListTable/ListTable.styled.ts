@@ -273,6 +273,7 @@ export const TableContainer = styled.div`
         left: 0 !important;
         gap: var(--base-gap-small);
         border: 0;
+        border-bottom: var(--data-row-divider, 0);
         border-radius: 0;
         background-color: transparent;
       }
@@ -284,6 +285,7 @@ export const TableContainer = styled.div`
 
       &.selected td .inner-td {
         border: 0;
+        border-bottom: var(--data-row-divider, 0);
         background-color: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
       }
