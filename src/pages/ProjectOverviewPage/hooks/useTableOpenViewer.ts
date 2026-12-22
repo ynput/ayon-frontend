@@ -1,9 +1,8 @@
 import { ProjectTableProviderProps } from '@shared/containers'
 import { useAppDispatch } from '@state/store'
-import { openViewer, ViewerState } from '@state/viewer'
+import { MAX_VIEWER_VERSIONS, openViewer, ViewerState } from '@state/viewer'
 import { useCallback } from 'react'
 import { useCompareInViewer, useVersionOfTarget } from '@containers/Viewer/useCompareInViewer'
-import { limitViewerVersions } from '@containers/Viewer/limitViewerVersions'
 
 export interface TableOpenViewerProps {
   projectName: string
@@ -22,10 +21,14 @@ const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
       }
 
       if (targetIds.timelineTargets) {
+        if (targetIds.timelineTargets.length > MAX_VIEWER_VERSIONS) {
+          dispatch(openViewer({ projectName, tooManyTargets: targetIds.timelineTargets }))
+          return
+        }
         // shortcut: one request per entity, the bulk endpoint doesn't say which folder or task a
-        // version is from; the limit keeps large selections from flooding the server
+        // version is from; needs a backend change to raise the limit
         const found = await Promise.all(
-          limitViewerVersions(targetIds.timelineTargets).map(async (target) => ({
+          targetIds.timelineTargets.map(async (target) => ({
             target,
             versionId: await versionOf(projectName, target),
           })),
@@ -63,7 +66,7 @@ const useTableOpenViewer = ({ projectName }: TableOpenViewerProps) => {
       if (targetIds.versionId) {
         // several versions (a multi-selection) play one after another on a timeline
         payload.versionIds = targetIds.versionIds?.length
-          ? limitViewerVersions(targetIds.versionIds)
+          ? targetIds.versionIds
           : [targetIds.versionId]
         payload.selectedProductId = targetIds.productId
         payload.folderId = targetIds.folderId

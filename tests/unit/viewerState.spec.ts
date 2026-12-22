@@ -1,14 +1,43 @@
 import './support/browserGlobals'
 import { expect, test } from '@playwright/test'
 import searchParamsMiddleware from '../../src/features/middleware/searchParamsMiddleware'
-import { MAX_VIEWER_VERSIONS, openViewer, viewerSearchParams } from '../../src/features/viewer'
+import reducer, {
+  MAX_VIEWER_VERSIONS,
+  openViewer,
+  viewerSearchParams,
+} from '../../src/features/viewer'
+import { getSessionEntities } from '../../src/containers/Viewer/viewerTargets'
 
-test('the viewer opens at most MAX_VIEWER_VERSIONS versions', () => {
-  const versionIds = Array.from({ length: MAX_VIEWER_VERSIONS + 10 }, (_, i) => `v${i}`)
+test('a selection over the limit opens the viewer without its versions', () => {
+  const versionIds = Array.from({ length: MAX_VIEWER_VERSIONS + 1 }, (_, i) => `v${i}`)
 
-  const { payload } = openViewer({ projectName: 'demo', folderId: 'f1', versionIds })
+  const state = reducer(undefined, openViewer({ projectName: 'demo', folderId: 'f1', versionIds }))
 
-  expect(payload.versionIds).toEqual(versionIds.slice(0, MAX_VIEWER_VERSIONS))
+  expect(state).toMatchObject({ isOpen: true, folderId: null, versionIds: [] })
+  expect(state.tooManyTargets).toHaveLength(versionIds.length)
+
+  const atLimit = reducer(
+    state,
+    openViewer({ projectName: 'demo', folderId: 'f1', versionIds: versionIds.slice(1) }),
+  )
+  expect(atLimit).toMatchObject({ versionIds: versionIds.slice(1), tooManyTargets: null })
+})
+
+test('a review session is made from targets of one type', () => {
+  const version = { versionId: 'v1', productId: 'p1', folderId: 'f1' }
+
+  expect(getSessionEntities([version, { ...version, versionId: 'v2' }])).toEqual({
+    entityType: 'version',
+    entityIds: ['v1', 'v2'],
+  })
+  expect(getSessionEntities([{ folderId: 'f1' }, { folderId: 'f2' }])).toEqual({
+    entityType: 'folder',
+    entityIds: ['f1', 'f2'],
+  })
+  expect(getSessionEntities([{ taskId: 't1' }])).toEqual({ entityType: 'task', entityIds: ['t1'] })
+  // these need each target's version
+  expect(getSessionEntities([{ folderId: 'f1' }, { taskId: 't1' }])).toBeUndefined()
+  expect(getSessionEntities([{ productId: 'p1' }])).toBeUndefined()
 })
 
 test('a comparison is in the URL until the viewer opens something else', () => {

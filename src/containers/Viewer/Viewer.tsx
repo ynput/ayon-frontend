@@ -10,6 +10,7 @@ import { ComparisonRenderStyle, Comparisons, PlayerPlugins } from '@ynput/ayon-p
 import type { Clip } from '@ynput/ayon-player/model'
 import { updateSelection, updateProduct } from '@state/viewer'
 import ViewerEmpty from './ViewerEmpty'
+import ViewerTooMany from './ViewerTooMany'
 import ViewerSidebarProviders, { VIEWER_AUDIO_KEY } from './ViewerSidebarProviders'
 import { ViewerCloseContext } from './ViewerCloseContextInstance'
 import useViewerPlayerPlugins, { type UseViewerPlayerPlugins } from './useViewerPlayerPlugins'
@@ -557,11 +558,7 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
 const InsecureContext = ({ onClose }: ViewerProps) => (
   <Styled.Message>
     <h2>The viewer needs HTTPS</h2>
-    <p>
-      You opened AYON over http://, and browsers only allow the viewer&apos;s video and image
-      playback on a secure connection. Open AYON with an https:// address, or ask your administrator
-      to set up HTTPS for this server.
-    </p>
+    <p>Ask your administrator to set it up for this server.</p>
     {onClose && <Button onClick={onClose} label="Close" />}
   </Styled.Message>
 )
@@ -587,7 +584,7 @@ const ViewerWithPlugins = ({
 }
 
 const Viewer = ({ onClose }: ViewerProps) => {
-  const { projectName } = useAppSelector((state) => state.viewer)
+  const { projectName, tooManyTargets } = useAppSelector((state) => state.viewer)
   const [useReviewPlugins, { isLoading }] = useViewerPlayerPlugins()
 
   if (!projectName) {
@@ -595,6 +592,7 @@ const Viewer = ({ onClose }: ViewerProps) => {
     return null
   }
   if (!window.isSecureContext) return <InsecureContext onClose={onClose} />
+  if (tooManyTargets) return <ViewerTooMany onClose={onClose} />
   if (isLoading) return null
 
   return (

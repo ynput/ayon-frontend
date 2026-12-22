@@ -13,7 +13,15 @@ export const initialStateQueryParams: Record<string, { key: string; initial: any
 }
 
 /** The most versions the viewer plays one after another. */
-export const MAX_VIEWER_VERSIONS = 50
+export const MAX_VIEWER_VERSIONS = 20
+
+/** Something to show in the viewer: a version, or an entity it picks a version of. */
+export type ViewerTarget = {
+  versionId?: string | null
+  taskId?: string
+  folderId?: string
+  productId?: string
+}
 
 const initialStateFromQueryParams: ViewerState = Object.entries(initialStateQueryParams).reduce(
   (acc: Partial<ViewerState>, [key, value]) => {
@@ -40,6 +48,8 @@ export interface ViewerState {
   goToPosition: number | null
   // open with the first clip compared to the second (versionIds holds both)
   compare: boolean
+  // a selection over MAX_VIEWER_VERSIONS: the viewer opens with a message instead of loading it
+  tooManyTargets: ViewerTarget[] | null
 }
 
 const initialState: ViewerState = {
@@ -52,6 +62,7 @@ const initialState: ViewerState = {
   goToPosition: null,
   // a string when it comes from the URL
   compare: String(initialStateFromQueryParams.compare) === 'true',
+  tooManyTargets: null,
 }
 
 const viewerSlice = createSlice({
@@ -71,8 +82,16 @@ const viewerSlice = createSlice({
         state.reviewableIds = payload.reviewableIds ?? []
         state.goToPosition = payload.goToPosition ?? null
         state.compare = !!payload.compare
+        state.tooManyTargets = payload.tooManyTargets ?? null
 
-        if (state.productId || state.taskId || state.folderId || state.compare) state.isOpen = true
+        if (
+          state.productId ||
+          state.taskId ||
+          state.folderId ||
+          state.compare ||
+          state.tooManyTargets
+        )
+          state.isOpen = true
       },
       // a new target replaces the previous one — default every id so a stale
       // product/task/folder can't leak through (e.g. opening from the slide-out)
@@ -85,10 +104,12 @@ const viewerSlice = createSlice({
           versionIds: [],
           reviewableIds: [],
           compare: false,
-          ...payload,
-          ...(payload.versionIds && {
-            versionIds: payload.versionIds.slice(0, MAX_VIEWER_VERSIONS),
-          }),
+          ...(payload.versionIds && payload.versionIds.length > MAX_VIEWER_VERSIONS
+            ? {
+                projectName: payload.projectName,
+                tooManyTargets: payload.versionIds.map((versionId) => ({ versionId })),
+              }
+            : payload),
         },
       }),
     },
@@ -129,6 +150,7 @@ const viewerSlice = createSlice({
       state.goToFrame = null
       state.goToPosition = null
       state.compare = false
+      state.tooManyTargets = null
     },
     toggleUpload: (state: ViewerState, { payload }: PayloadAction<boolean>) => {
       state.upload = payload

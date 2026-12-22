@@ -5,15 +5,8 @@ import { getReviewApi } from '@shared/api'
 import type { GetViewerReviewablesParams } from '@shared/api'
 import { useAppDispatch } from '@state/store'
 import { openViewer } from '@state/viewer'
+import type { ViewerTarget } from '@state/viewer'
 import { byVersionNumber, latestReviewableDate } from './viewerClips'
-
-/** An entity to compare or play: a version, or a task, folder or product the viewer picks a version of. */
-export type CompareTarget = {
-  versionId?: string | null
-  taskId?: string
-  folderId?: string
-  productId?: string
-}
 
 export const COMPARE_MENU_ITEM = { label: 'Compare in viewer', icon: 'compare', shortcut: 'C' }
 
@@ -39,7 +32,7 @@ export const useVersionOfTarget = () => {
   const dispatch = useAppDispatch()
 
   return useCallback(
-    async (projectName: string, { versionId, ...target }: CompareTarget) => {
+    async (projectName: string, { versionId, ...target }: ViewerTarget) => {
       if (versionId) return versionId
       const query = dispatch(
         getReviewApi.endpoints.getViewerReviewables.initiate({
@@ -72,7 +65,7 @@ export const useCompareInViewer = () => {
   const versionOf = useVersionOfTarget()
 
   return useCallback(
-    async (projectName: string | undefined, targets: CompareTarget[]) => {
+    async (projectName: string | undefined, targets: ViewerTarget[]) => {
       if (!projectName || targets.length !== 2) return
       const versionIds = await Promise.all(targets.map((t) => versionOf(projectName, t)))
       if (versionIds.some((id) => !id)) {

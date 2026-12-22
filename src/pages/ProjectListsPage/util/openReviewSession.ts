@@ -11,7 +11,7 @@ type OpenReviewSessionArgs = {
 
 /**
  * Opens the entities in an unsaved review session in a new tab, with the Review addon's
- * "Open in review" action.
+ * "Open in review" action. Returns whether it did.
  */
 export const openReviewSession = async ({
   executeAction,
@@ -19,7 +19,7 @@ export const openReviewSession = async ({
   reviewAddonVersion,
   entityType,
   entityIds,
-}: OpenReviewSessionArgs) => {
+}: OpenReviewSessionArgs): Promise<boolean> => {
   const loadingToast = toast.loading('Opening review session...')
   try {
     const result = await executeAction({
@@ -37,9 +37,11 @@ export const openReviewSession = async ({
         autoClose: 3000,
       })
       window.open(payload.uri, '_blank')
+      return true
     } else {
       toast.update(loadingToast, {
-        render: 'Unexpected response from review addon',
+        // e.g. nothing in the selection has a reviewable
+        render: result.message || 'Unexpected response from review addon',
         type: 'error',
         isLoading: false,
         autoClose: 5000,
@@ -54,4 +56,5 @@ export const openReviewSession = async ({
       autoClose: 5000,
     })
   }
+  return false
 }

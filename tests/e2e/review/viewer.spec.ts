@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import { menuItem } from '@ynput/ayon-e2e'
 import { MEDIA } from '../media'
 import { DetailsPanel } from '../pages/DetailsPanel'
+import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from './seed'
@@ -342,5 +343,38 @@ test.describe('viewer', () => {
     await page.keyboard.press('Escape')
     await expect(viewer.root).toBeHidden()
     expect(new URL(page.url()).searchParams.has('viewer_compare')).toBe(false)
+  })
+  test('a selection over the limit shows a message instead of loading', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (let i = 1; i <= 21; i++) {
+      const name = `sh${String(i).padStart(2, '0')}`
+      await api.createFolder(projectName, { name, folderType: 'Shot' })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    // root folders are not sorted by name, so select from the first row down
+    await page.locator('td.name').first().click()
+    for (let i = 1; i < 21; i++) await page.keyboard.press('Shift+ArrowDown')
+    await expect(page.locator('td.name.selected')).toHaveCount(21)
+
+    await page.keyboard.press(' ')
+
+    const viewer = new ViewerPage(page)
+    await expect(viewer.root.getByText('21 items is too many for the viewer')).toBeVisible()
+    await expect(viewer.root.getByRole('button', { name: 'Open in review session' })).toBeVisible()
+    await expect(viewer.canvas).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(viewer.root).toBeHidden()
+
+    await page.locator('td.name').first().click()
+    for (let i = 1; i < 20; i++) await page.keyboard.press('Shift+ArrowDown')
+    await expect(page.locator('td.name.selected')).toHaveCount(20)
+    await page.keyboard.press(' ')
+
+    await expect(viewer.root).toBeVisible()
+    await expect(viewer.root.getByText(/too many/)).toBeHidden()
   })
 })

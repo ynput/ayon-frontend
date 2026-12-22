@@ -130,9 +130,13 @@ export const Message = styled.div`
   }
 
   p {
-    max-width: 60ch;
     margin: 0;
   }
+`
+
+export const MessageButtons = styled.div`
+  display: flex;
+  gap: var(--base-gap-large);
 `
 
 export const Sidebar = styled.div`
