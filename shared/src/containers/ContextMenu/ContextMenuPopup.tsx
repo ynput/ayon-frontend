@@ -91,10 +91,16 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
   }
 
   return (
-    <ul ref={listRef} className={clsx('context-menu-list', { submenu: !root })} role={root ? 'none' : 'menu'}>
+    <ul
+      ref={listRef}
+      className={clsx('context-menu-list', { submenu: !root })}
+      role={root ? 'none' : 'menu'}
+    >
       {model.map((item, index) => {
         if (item.separator)
-          return <li key={`separator_${index}`} className="context-menu-separator" role="separator" />
+          return (
+            <li key={`separator_${index}`} className="context-menu-separator" role="separator" />
+          )
         if (item.visible === false) return null
         const active = activeItem === item
         const content = item.template ?? (
@@ -212,11 +218,7 @@ export const ContextMenuPopup = memo(
       if (!point) return null
 
       return createPortal(
-        <div
-          ref={menuRef}
-          className="context-menu"
-          role="menu"
-        >
+        <div ref={menuRef} className="context-menu" role="menu">
           <Submenu key={showId} model={model || []} root onLeafClick={onLeafClick} />
         </div>,
         appendTo || document.body,
