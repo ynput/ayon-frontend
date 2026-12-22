@@ -314,7 +314,8 @@ const ProjectMenu = ({ isOpen, onHide }) => {
 
   return (
     <>
-      {createPortal(<Styled.Overlay />, document.body)}
+      {/* a click beside the menu closes it, as primereact's Sidebar did */}
+      {createPortal(<Styled.Overlay onClick={handleHide} />, document.body)}
       <Styled.ProjectSidebar
         ref={menuRef}
         className="project-menu"
