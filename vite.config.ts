@@ -125,6 +125,18 @@ export default ({ mode }) => {
           importer: new RegExp(`/@uiw/react-textarea-code-editor/esm/${file}\\.js$`),
           to: 'src/lazy/textareaCodeEditorUtils.ts',
         })),
+        // parts of primereact's tables that AYON doesn't use (paginator, column filters, header tooltips)
+        ...[
+          'primereact/paginator',
+          'primereact/dropdown',
+          'primereact/tooltip',
+          'primereact/button',
+          'primereact/inputtext',
+        ].map((source) => ({
+          source,
+          importer: /\/primereact\/(datatable|treetable)\//,
+          to: 'src/lazy/primereactUnusedTableParts.ts',
+        })),
       ]),
       federation({
         name: 'host',
