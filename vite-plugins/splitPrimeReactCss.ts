@@ -71,7 +71,6 @@ const CORE_GROUPS = [
   'virtualscroller',
   'dialog',
   'confirm',
-  'selectbutton',
   'buttonset',
   'button',
   'contextmenu',
