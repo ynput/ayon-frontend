@@ -9,7 +9,7 @@ import {
 } from '@tanstack/react-table'
 import clsx from 'clsx'
 import { ListTable } from './ListTable'
-import type { ListTableProps, ListTableRowContextMenuBuilder } from './ListTable.types'
+import type { ListTableProps } from './ListTable.types'
 import * as Styled from './RecordsTable.styled'
 import { RowDragHandle } from './RowDragHandle'
 import { useRecordsTableState } from './hooks/useRecordsTableState'
@@ -31,6 +31,7 @@ type PassedProps<TData> = Pick<
   | 'getRowClassName'
   | 'scrollToSelection'
   | 'toggleOnClick'
+  | 'selectOnContextMenu'
   | 'hideHeader'
   | 'rowHeight'
   | 'sorting'
@@ -57,8 +58,6 @@ export interface RecordsTableProps<TData extends RowData> extends PassedProps<TD
    * Rows without a group come last. Not for sortable tables: groups have no values to sort by.
    */
   getGroup?: (row: TData) => string | undefined
-  /** Right-clicking a row outside the selection selects it. The menu gets the row either way. */
-  selectOnContextMenu?: boolean
   isLoading?: boolean
   /** How many rows shimmer while loading */
   loadingRows?: number
@@ -221,19 +220,6 @@ export const RecordsTable = <TData extends RowData>({
   const handleExpandedChange = (next: ExpandedState) =>
     setClosedGroups(next === true ? [] : groupIds.filter((id) => !next[id]))
 
-  const menuBuilders = useMemo(() => {
-    if (!rowContextMenuBuilders?.length || isLoading) return undefined
-    if (!selectOnContextMenu) return rowContextMenuBuilders
-    const selectRow: ListTableRowContextMenuBuilder<TData> = (
-      _e,
-      { isSelected, isGroupRow, rowId },
-    ) => {
-      if (!isSelected && !isGroupRow) onSelectedRowsChange?.([rowId])
-      return undefined
-    }
-    return [selectRow, ...rowContextMenuBuilders]
-  }, [rowContextMenuBuilders, onSelectedRowsChange, selectOnContextMenu, isLoading])
-
   return (
     <Styled.Wrapper
       className={clsx('records-table', { selectable: !!onSelectedRowsChange }, className)}
@@ -276,7 +262,8 @@ export const RecordsTable = <TData extends RowData>({
         toggleOnClick={toggleOnClick}
         selectedRows={selectedRows}
         onSelectedRowsChange={isLoading ? undefined : onSelectedRowsChange}
-        rowContextMenuBuilders={menuBuilders}
+        selectOnContextMenu={selectOnContextMenu}
+        rowContextMenuBuilders={isLoading ? undefined : rowContextMenuBuilders}
       />
       {!isLoading && !data.length && emptyMessage && (
         <Styled.EmptyMessage>{emptyMessage}</Styled.EmptyMessage>
