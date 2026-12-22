@@ -95,7 +95,8 @@ export const Cell = styled.div`
     flex: 1; // path ellipsis first before value
   }
 
-  .loading {
+  /* a placeholder row */
+  &.loading {
     pointer-events: none;
   }
 
