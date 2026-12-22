@@ -4,7 +4,7 @@ import ActivityItem from './components/ActivityItem'
 import CommentInput from './components/CommentInput/CommentInput'
 import { VersionReviewFeedback, type CommentDuplicate } from './components/CommentInput/types'
 import * as Styled from './Feed.styled'
-import useCommentMutations, { Activity } from './hooks/useCommentMutations'
+import useCommentMutations, { Activity, type CommentTarget } from './hooks/useCommentMutations'
 import useTransformActivities from './hooks/useTransformActivities'
 import { InView } from 'react-intersection-observer'
 import useSaveScrollPos from './hooks/useSaveScrollPos'
@@ -32,6 +32,8 @@ import { UserImage } from '@shared/components/UserImage/UserImage'
 import * as CreationStyled from './components/ActivityAssigneeChange/ActivityAssigneeChange.styled'
 import { useOriginFrameStarts } from './hooks/useOriginFrameStarts'
 
+export type { CommentTarget }
+
 // number of activities to get
 export const activitiesLast = 30
 
@@ -48,6 +50,11 @@ export type FeedProps = {
   saveCommentDrafts?: boolean
   /** no box to write a comment, for a feed that is only looked at */
   noCommentInput?: boolean
+  /**
+   * where a new comment goes, when not on the feed's entities: e.g. a product's feed shows its
+   * versions' activity, and a comment goes on the product (which the feed's entities include)
+   */
+  commentTarget?: CommentTarget
 }
 
 export const Feed = ({
@@ -60,6 +67,7 @@ export const Feed = ({
   versionReview = false,
   saveCommentDrafts = true,
   noCommentInput = false,
+  commentTarget,
 }: FeedProps) => {
   const {
     projectName,
@@ -245,6 +253,7 @@ export const Feed = ({
     projectName,
     entityType: entityType,
     entities,
+    commentTarget,
     filter: feedFilter,
     entityListId,
   })
