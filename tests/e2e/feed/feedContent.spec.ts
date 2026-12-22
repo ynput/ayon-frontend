@@ -90,7 +90,7 @@ test.describe('feed content', () => {
     projectName,
   }) => {
     const { version } = await setup(api, projectName, { publish: true })
-    await api.uploadReviewable(projectName, version!.id, MEDIA.stillImage.path)
+    const { fileId } = await api.uploadReviewable(projectName, version!.id, MEDIA.stillImage.path)
     const panel = await openDetails(page, projectName, 'lighting')
     const published = panel.activity(/published a version/)
     await expect(published).toContainText(/renderMain.*v001/)
@@ -100,7 +100,7 @@ test.describe('feed content', () => {
 
     const viewer = new ViewerPage(page)
     await viewer.expectVersion('v001')
-    await viewer.expectImage(MEDIA.stillImage.fileName, MEDIA.stillImage)
+    await viewer.expectShown(fileId, MEDIA.stillImage)
   })
 
   test('show only published versions in the feed', async ({ page, api, projectName }) => {

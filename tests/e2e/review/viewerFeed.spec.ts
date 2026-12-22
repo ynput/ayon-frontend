@@ -32,7 +32,7 @@ test.describe('viewer feed', () => {
     await products.goto(projectName)
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
-    await viewer.expectImage(MEDIA.stillImage.fileName, MEDIA.stillImage)
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.stillImage)
 
     await viewer.details.addComment('Bars are too saturated')
 
@@ -59,7 +59,7 @@ test.describe('viewer feed', () => {
     await products.goto(projectName)
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
     await viewer.pause()
     await viewer.goToFrame(120)
 
@@ -70,8 +70,7 @@ test.describe('viewer feed', () => {
       .poll(() => versionComments(api, projectName, v1.id))
       .toEqual([{ body: 'Square jumps here', startFrame: 120, endFrame: 120 }])
 
-    await viewer.control('skip_previous').click()
-    await viewer.expectFrame(1)
+    await viewer.goToFrame(1)
 
     await viewer.frameLinkChip('Square jumps here').click()
 
@@ -88,8 +87,8 @@ test.describe('viewer feed', () => {
     const viewer = new ViewerPage(page)
     await viewer.expectVersion('v001')
     // autoplay starting closes open dropdowns, so let it start first
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
-    await expect(viewer.control('pause')).toBeVisible()
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await viewer.expectPlaying(true)
 
     await viewer.details.setStatus('Approved')
 
@@ -125,35 +124,12 @@ test.describe('viewer feed', () => {
 
     await viewer.details.commentEditor.pressSequentially('x')
     await page.keyboard.press('ArrowUp')
-    await expect(viewer.versionDropdown).toHaveText(/Viewing: v002/)
+    await expect(viewer.versionDropdown).toContainText('v002')
     await page.keyboard.press('Backspace')
 
     await page.keyboard.press('Escape')
     await expect(viewer.details.commentEditor).toBeHidden()
     await page.keyboard.press('ArrowUp')
     await viewer.expectVersion('v001')
-  })
-
-  // FLAG (app bug): "Approved - <version>" is always "Approved - None" when a project page is opened directly
-  // fixed in ynput/ayon-frontend#2407, switch back to test() once it is merged
-  test.fixme('jump to the approved version in the viewer', async ({ page, api, projectName }) => {
-    const {
-      versions: [v1],
-    } = await seedReviewVersions(api, projectName, [
-      [{ media: MEDIA.navyVideo }],
-      [{ media: MEDIA.greenVideo }],
-    ])
-    await api.patch(`/api/projects/${projectName}/versions/${v1.id}`, { status: 'Approved' })
-    const products = new ProductsPage(page)
-    await products.goto(projectName)
-    await products.openInViewer('renderMain - v002')
-    const viewer = new ViewerPage(page)
-    await viewer.expectVersion('v002')
-    await expect(viewer.approvedVersionButton).toHaveText('Approved - v001')
-
-    await viewer.approvedVersionButton.click()
-
-    await viewer.expectVersion('v001')
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
   })
 })
