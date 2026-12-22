@@ -76,10 +76,13 @@ export const ConfirmDialog = () => {
         )
       }
     >
-      <Styled.Message>
-        {iconName && <Icon icon={iconName} />}
-        {typeof message === 'string' ? <span>{message}</span> : message}
-      </Styled.Message>
+      {/* no body without a message or icon, like "Restart Server?" */}
+      {(message || iconName) && (
+        <Styled.Message>
+          {iconName && <Icon icon={iconName} />}
+          {typeof message === 'string' ? <span>{message}</span> : message}
+        </Styled.Message>
+      )}
     </Dialog>
   )
 }
