@@ -363,7 +363,7 @@ test.describe('viewer', () => {
     await page.keyboard.press(' ')
 
     const viewer = new ViewerPage(page)
-    await expect(viewer.root.getByText('21 items is too many for the viewer')).toBeVisible()
+    await expect(viewer.root.getByText('Too many clips for the viewer (21 / max 20)')).toBeVisible()
     await expect(viewer.root.getByRole('button', { name: 'Open in review session' })).toBeVisible()
     await expect(viewer.canvas).toHaveCount(0)
     await page.keyboard.press('Escape')

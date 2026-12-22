@@ -43,8 +43,9 @@ const ViewerTooMany = ({ onClose }: { onClose?: () => void }) => {
 
   return (
     <Styled.Message>
-      <h2>{targets.length} items is too many for the viewer</h2>
-      <p>It plays up to {MAX_VIEWER_VERSIONS}.</p>
+      <h2>
+        Too many clips for the viewer ({targets.length} / max {MAX_VIEWER_VERSIONS})
+      </h2>
       <Styled.MessageButtons>
         {onClose && <Button onClick={onClose} label="Close" variant="text" />}
         <Button
