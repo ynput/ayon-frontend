@@ -77,14 +77,21 @@ const COLUMNS = [
     meta: { listTableGrow: true },
   },
   { id: 'addonName', header: 'Addon name', accessorKey: 'addonName', size: 110 },
-  { id: 'addonVersion', header: 'Addon version', accessorKey: 'addonVersion', size: 110 },
+  {
+    id: 'addonVersion',
+    header: 'Addon version',
+    accessorKey: 'addonVersion',
+    size: 120,
+    minSize: 110,
+  },
   { id: 'service', header: 'Service', accessorKey: 'service', size: 110 },
   { id: 'hostname', header: 'Host', accessorKey: 'hostname', size: 110 },
   {
     id: 'variant',
     header: 'Settings variant',
     accessorFn: ({ data }) => data?.env?.AYON_DEFAULT_SETTINGS_VARIANT,
-    size: 120,
+    size: 130,
+    minSize: 120,
   },
   {
     id: 'status',
