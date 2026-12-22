@@ -192,7 +192,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
         header: 'Version',
         accessorFn: ({ name, version }) =>
           inheritedAddons?.includes(name) ? `${version} (Inherited)` : version,
-        size: 110,
+        size: inheritedAddons?.length ? 130 : 92,
       },
     ],
     [inheritedAddons],
