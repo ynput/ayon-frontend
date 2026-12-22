@@ -75,9 +75,9 @@ export class AccountPage {
   /** Drags the edge between the column and the next one */
   async widenSessionsColumn(header: string, by: number) {
     const { x, y, width, height } = (await this.sessionsHeader(header).boundingBox())!
-    await this.page.mouse.move(x + width - 2, y + height / 2)
+    await this.page.mouse.move(x + width, y + height / 2)
     await this.page.mouse.down()
-    await this.page.mouse.move(x + width - 2 + by, y + height / 2, { steps: 10 })
+    await this.page.mouse.move(x + width + by, y + height / 2, { steps: 10 })
     await this.page.mouse.up()
   }
 }
