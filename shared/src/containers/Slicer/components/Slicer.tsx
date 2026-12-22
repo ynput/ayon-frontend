@@ -1,5 +1,5 @@
 import { FC, useCallback, useEffect, useRef, useState } from 'react'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import styled from 'styled-components'
 
 import type { OnAddToList } from '../hooks/useHierarchyContextMenuItems'
@@ -14,7 +14,7 @@ import type { MultiEntityMoveData, OpenMoveDialog } from '@shared/containers/Mov
 import SlicerPanel from './SlicerPanel'
 
 // a collapsed panel is fixed at its header height, so the gutters either side of it have
-// nothing to resize. primereact renders panel, gutter, panel, ... as siblings.
+// nothing to resize. The splitter renders panel, gutter, panel, ... as siblings.
 const PanelStack = styled.div<{ $deadGutters: number[] }>`
   height: 100%;
   width: 100%;
@@ -25,7 +25,7 @@ const PanelStack = styled.div<{ $deadGutters: number[] }>`
     $deadGutters
       .map(
         (index) => `
-    & > .p-splitter > :nth-child(${index * 2 + 2}) {
+    & > .splitter > :nth-child(${index * 2 + 2}) {
       pointer-events: none;
       cursor: default;
     }
