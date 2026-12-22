@@ -85,6 +85,8 @@ export interface ListTableProps<TData> {
   // Clicking a selected row deselects it. Off: a click always selects the row and only that one,
   // and clicking a button, link or input inside a row does not select it
   toggleOnClick?: boolean
+  // Right-clicking a row outside the selection selects it. The menu gets the row either way.
+  selectOnContextMenu?: boolean
   cellWrapper?: CellWrapperRenderer<TData>
   columnAttributeData?: ListTableColumnAttributeData
   dataTypeWidgets?: ListTableDataTypeWidgets<TData>
