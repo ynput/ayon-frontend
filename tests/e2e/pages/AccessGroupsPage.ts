@@ -14,6 +14,14 @@ export class AccessGroupsPage {
     await expect(this.page.getByRole('button', { name: 'New access group' })).toBeVisible()
   }
 
+  /** Manage projects > Project permissions: the same groups with the project's own settings */
+  async gotoProject(project: string) {
+    await this.page.goto(`/manageProjects/permissions?project=${project}`)
+    await expect(this.page.getByRole('grid', { name: 'Access groups' })).toBeVisible({
+      timeout: 30_000,
+    })
+  }
+
   row(name: string) {
     return this.page
       .getByRole('grid', { name: 'Access groups' })
@@ -24,10 +32,10 @@ export class AccessGroupsPage {
     await expect(this.row(name)).toHaveAttribute('aria-selected', String(selected))
   }
 
-  async select(name: string) {
+  async select(name: string, section = 'Studio permissions') {
     await this.row(name).click()
     await this.expectSelected(name)
-    await expect(this.editor.sectionHeader('Studio permissions')).toBeVisible()
+    await expect(this.editor.sectionHeader(section)).toBeVisible()
   }
 
   restrictionCheckbox(title: string) {
