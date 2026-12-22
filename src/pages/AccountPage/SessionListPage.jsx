@@ -78,6 +78,7 @@ const SessionList = ({ userName }) => {
         id: 'lastUsed',
         header: 'Last active',
         size: 180,
+        minSize: 170,
         accessorKey: 'lastUsed',
         cell: ({ getValue }) =>
           getValue() ? <TimestampField value={new Date(getValue() * 1000).toISOString()} /> : null,

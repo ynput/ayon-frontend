@@ -21,6 +21,10 @@ export const Wrapper = styled.div`
     --data-row-divider: 0;
   }
 
+  .inner-td {
+    white-space: nowrap;
+  }
+
   &:not(.selectable) .inner-td {
     cursor: default;
   }
