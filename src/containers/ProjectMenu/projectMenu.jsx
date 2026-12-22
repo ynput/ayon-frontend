@@ -43,9 +43,6 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     }
   }, [isOpen, setAllowed])
 
-  // the header renders the menu only while it is open: allow all shortcuts again when it closes
-  useEffect(() => () => setAllowed([]), [setAllowed])
-
   useEffect(() => {
     if (isOpen) menuRef.current?.focus()
   }, [menuRef.current, isOpen])

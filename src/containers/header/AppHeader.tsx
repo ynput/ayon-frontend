@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { UserImage } from '@shared/components'
@@ -48,6 +48,10 @@ const UserButton = styled(HeaderButton)`
 const Header: React.FC = () => {
   const dispatch = useAppDispatch()
   const { menuOpen, toggleMenuOpen, setMenuOpen } = useMenuContext()
+
+  // the project menu loads on its first open, then stays mounted so it keeps its expanded folders
+  const [projectMenuLoaded, setProjectMenuLoaded] = useState(false)
+  if (menuOpen === 'project' && !projectMenuLoaded) setProjectMenuLoaded(true)
   const handleToggleMenu = (menu: string | false) => toggleMenuOpen(menu)
   const handleSetMenu = (menu: string | false) => setMenuOpen(menu)
   const location = useLocation()
@@ -118,7 +122,9 @@ const Header: React.FC = () => {
 
         {!user.data.isGuest && <AddonHeaderItems placement="left" />}
 
-        {menuOpen === 'project' && <ProjectMenu isOpen onHide={() => handleSetMenu(false)} />}
+        {projectMenuLoaded && (
+          <ProjectMenu isOpen={menuOpen === 'project'} onHide={() => handleSetMenu(false)} />
+        )}
       </FlexWrapper>
 
       <Breadcrumbs />
