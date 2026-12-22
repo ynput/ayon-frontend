@@ -435,6 +435,8 @@ const Hierarchy = (props) => {
             onClear={!!selectedFolderTypes.length && (() => setSelectedFolderTypes([]))}
             clearTooltip="Clear folder types"
             multiSelect
+            checkboxes
+            onSelectAll
           />
         </Toolbar>
 
