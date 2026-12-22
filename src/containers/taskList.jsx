@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
@@ -54,12 +54,16 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   )
 
   // when folder selection changes try to keep the same task(name) selected
+  // once per selection: a reload of the same folders leaves the tasks the user picked since
+  const matchedFolderIdsRef = useRef()
   useEffect(() => {
-    if (autoSelect && !isFetching && tasks.length && previousTasksNames.length) {
+    if (!autoSelect || isFetching || isError || matchedFolderIdsRef.current === folderIds) return
+    matchedFolderIdsRef.current = folderIds
+    if (tasks.length && previousTasksNames.length) {
       // filter out tasks with different names to
       selectTasks(tasks.filter((task) => previousTasksNames.includes(task.name)))
     }
-  }, [folderIds, isFetching, autoSelect, tasks, dispatch])
+  }, [folderIds, isFetching, isError, autoSelect, tasks, dispatch])
 
   useEffect(() => {
     if (isError) toast.error(`Unable to load tasks.`, { toastId: 'task-list-error' })

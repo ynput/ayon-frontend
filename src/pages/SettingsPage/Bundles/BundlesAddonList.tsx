@@ -308,6 +308,8 @@ const BundlesAddonList: React.FC<BundlesAddonListProps> = ({
       id: 'version',
       header: 'Version',
       accessorKey: 'version',
+      // compared lists share the sort: by version an addon would be on another row in each
+      enableSorting: !onSortingChange,
       size: 216,
       cell: ({ row }) => renderVersion(row.original),
     },

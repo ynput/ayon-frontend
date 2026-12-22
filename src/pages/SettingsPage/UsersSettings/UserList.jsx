@@ -211,6 +211,8 @@ const UserList = ({
       // only columns with a value can sort; the comparators read the user
       accessorFn: getUserId,
       sortingFn: (a, b) => comparators[column.id](a.original, b.original),
+      // the comparators place the users without a value, the same way in the export
+      sortUndefined: false,
       ...column,
     }))
   }, [userPools])
