@@ -388,6 +388,49 @@ test.describe('mention picker with the Power Pack', () => {
       .toEqual([`Like [sh030/renderFar/v001](version:${farVersion.id})`])
   })
 
+  test('Escape in the browsed picker closes only the picker, the description stays in edit', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await setup(api, projectName)
+    const panel = await openLighting(page, projectName)
+    await panel.openTab('details')
+    await panel.description.click()
+    const editor = panel.description.locator('[contenteditable="true"]')
+    await editor.pressSequentially('Draft @')
+    await panel.mentionOptions.last().click()
+    const picker = dialog(page, 'Find in project')
+    await picker.getByRole('button', { name: 'Browse project' }).first().click()
+    await picker.getByRole('row', { name: /sq020/ }).click()
+    await page.keyboard.press('Escape')
+
+    await expect(picker).toBeHidden()
+    await expect(panel.root).toBeVisible()
+    await expect(editor).toContainText('Draft')
+  })
+
+  test('deselecting a folder deselects its hidden task', async ({ page, api, projectName }) => {
+    await setup(api, projectName)
+    const panel = await openLighting(page, projectName)
+    await panel.openCommentBox()
+    await panel.commentEditor.pressSequentially('Like @')
+    await panel.mentionOptions.last().click()
+    const picker = dialog(page, 'Find in project')
+    await picker.getByRole('button', { name: 'Browse project' }).first().click()
+
+    await picker.getByRole('row', { name: /sq020/ }).locator('.expander').click()
+    // the folder column comes first; the task rows name their folder too
+    const sh030 = picker.getByRole('row', { name: /sh030/ }).first()
+    await sh030.click()
+    await picker.getByRole('row', { name: /fxsim/ }).click()
+    await expect(picker.getByRole('button', { name: 'Select 1 task' })).toBeEnabled()
+    await sh030.click()
+
+    await expect(picker.getByRole('row', { name: /fxsim/ })).toHaveCount(0)
+    await expect(picker.getByRole('button', { name: 'Select 1 task' })).toHaveCount(0)
+  })
+
   test('dragging rows by their icon from the overview mentions them', async ({
     page,
     api,

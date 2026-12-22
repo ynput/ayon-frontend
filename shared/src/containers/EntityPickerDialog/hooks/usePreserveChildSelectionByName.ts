@@ -9,6 +9,9 @@ interface UsePreserveChildSelectionByNameProps {
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
   paused?: boolean // while search results replace the columns
+  // types whose selection clears the other types listed: a match is dropped while one of those is
+  // selected
+  exclusive?: Partial<Record<PickerEntityType, PickerEntityType[]>>
 }
 
 interface PreserveState {
@@ -20,6 +23,8 @@ interface PreserveState {
   skipDetection: boolean
   // Previous selection keys of every type, to detect changes
   prevKeys: Record<string, string>
+  // the latest selection, for the matching (it runs on data changes)
+  rowSelection?: PickerSelection
 }
 
 export const usePreserveChildSelectionByName = ({
@@ -28,6 +33,7 @@ export const usePreserveChildSelectionByName = ({
   rowSelection,
   setEntityRowSelection,
   paused,
+  exclusive,
 }: UsePreserveChildSelectionByNameProps) => {
   const stateRef = useRef<PreserveState>({
     selectedNames: {},
@@ -97,6 +103,7 @@ export const usePreserveChildSelectionByName = ({
   // Effect 2 — Continuously track the names of selected entities (runs AFTER Effect 1)
   useEffect(() => {
     const state = stateRef.current
+    state.rowSelection = rowSelection
 
     for (const type of entityHierarchy) {
       const selection = rowSelection[type] || {}
@@ -131,6 +138,15 @@ export const usePreserveChildSelectionByName = ({
         )
       if (hasParentPending) continue
 
+      // the user picked a type that this one would clear: drop this match and the ones below it
+      const isOutranked = exclusive?.[type]?.some((other) =>
+        Object.values(state.rowSelection?.[other] || {}).some(Boolean),
+      )
+      if (isOutranked) {
+        for (const child of entityHierarchy.slice(typeIndex)) delete state.pendingNameMatches[child]
+        continue
+      }
+
       const { isLoading, data } = entityData[type]
       if (isLoading) continue
 
@@ -155,5 +171,5 @@ export const usePreserveChildSelectionByName = ({
       state.skipDetection = true
       setEntityRowSelection(newSelection, type)
     }
-  }, [entityHierarchy, entityData, setEntityRowSelection, paused])
+  }, [entityHierarchy, entityData, setEntityRowSelection, paused, exclusive])
 }

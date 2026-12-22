@@ -17,11 +17,17 @@ Addons render the dialog with its props, so treat the props as public API: add p
 - Without `entityType` the dialog works like a file browser: the folder tree, then the tasks and products of the
   selected folders, then the versions of the selected products. Columns appear as the selection opens them.
 - A task selection clears products and versions, a product selection clears tasks: one path at a time.
+- Deselecting every folder clears tasks, products and versions, and deselecting every product clears versions: a
+  hidden column keeps no selection. A product matched by name (`usePreserveChildSelectionByName`, `exclusive`)
+  is dropped when the user picked a task while the products loaded.
 - It picks the deepest selected row whose type is in `entityTypes` (default folder, task, version); a product only
   opens its versions. `onSubmit` gets the picked type as its third argument.
 - The project search covers all of `entityTypes`, and `initialQuery` opens the dialog searching. A single pick
   replaces the pick of any other type.
 - Mentions use it for "Search project…" (`MentionEntityPicker`).
+
+- Escape closes the picker only: its `onClose` stops the key, so the document listeners behind it (the
+  overview table, the details panel) don't see it.
 
 ## Data
 - Folders come from the project's folders context and are filtered on the client. The other columns are server pages

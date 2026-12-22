@@ -104,6 +104,11 @@ const BROWSE_EXCLUSIVE: Partial<Record<PickerEntityType, PickerEntityType[]>> = 
   task: ['product', 'version'],
   product: ['task'],
 }
+// the columns a selection opens: emptying it hides them, so their selection goes too
+const BROWSE_CHILDREN: Partial<Record<PickerEntityType, PickerEntityType[]>> = {
+  folder: ['task', 'product', 'version'],
+  product: ['version'],
+}
 
 export interface EntityPickerDialogProps extends Pick<DialogProps, 'onClose'> {
   projectName: string // The name of the project
@@ -198,8 +203,11 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
 
   // helper function to set the row selection for each entity type
   const setEntityRowSelection = (selection: RowSelectionState, type: PickerEntityType) => {
-    const cleared =
-      isBrowsing && Object.values(selection).some(Boolean) ? BROWSE_EXCLUSIVE[type] : []
+    const cleared = !isBrowsing
+      ? []
+      : Object.values(selection).some(Boolean)
+      ? BROWSE_EXCLUSIVE[type]
+      : BROWSE_CHILDREN[type]
     setRowSelection((prev) => ({
       ...prev,
       ...Object.fromEntries((cleared ?? []).map((other) => [other, {}])),
@@ -316,6 +324,8 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   usePreserveChildSelectionByName({
     // tasks and products are siblings when browsing, not a chain
     entityHierarchy: isBrowsing ? entityHierarchies.version : entityHierarchy,
+    // a task picked while products load wins over a product matched by name
+    exclusive: isBrowsing ? BROWSE_EXCLUSIVE : undefined,
     entityData,
     rowSelection,
     setEntityRowSelection,
@@ -458,6 +468,12 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
   return (
     <Dialog
       {...props}
+      // Escape closes the picker only, not also the table or panel behind it (their listeners
+      // are on the document)
+      onClose={(e) => {
+        if ('key' in e) e.stopPropagation()
+        props.onClose?.(e)
+      }}
       ref={dialogRef}
       className="entity-picker-dialog block-shortcuts"
       header={entityType ? `Select ${upperFirst(entityType)}` : 'Find in project'}
@@ -571,9 +587,12 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
               }
               onScrollBottom={() => handleFetchNextPage(tableEntityType)}
               // bring a preselected or revealed row into view, it can be far down a long list
+              // (once the columns show: a hidden table has no rows to scroll to)
               scrollToRowId={
-                searchPicks.revealedIds[tableEntityType] ??
-                Object.keys(initSelectionState[tableEntityType])[0]
+                isProjectSearching
+                  ? undefined
+                  : searchPicks.revealedIds[tableEntityType] ??
+                    Object.keys(initSelectionState[tableEntityType])[0]
               }
               // keep the focus in the search bar
               focusScrolledRow={!projectSearch.contribution}
