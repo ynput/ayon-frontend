@@ -153,6 +153,29 @@ test.describe('users settings', () => {
     await expect(users.row(user.name)).toContainText('Manager')
   })
 
+  test('pick the access level with the keyboard', async ({ page, api, createUser }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(user.name)
+    const level = (name: 'User' | 'Manager') => users.accessLevelButton(name)
+    await level('User').focus()
+
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Space')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await users.save()
+
+    await expect.poll(async () => (await api.getUser(user.name)).data.isManager).toBe(true)
+  })
+
   test('typing in the filter keeps unsaved changes in the user panel', async ({
     page,
     createUser,
