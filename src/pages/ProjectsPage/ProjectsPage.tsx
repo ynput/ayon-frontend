@@ -22,7 +22,7 @@ import {
 import * as Styled from './ProjectsPage.styled'
 import { Button, SortCardType, SortingDropdown, Toolbar } from '@ynput/ayon-react-components'
 import { ProjectsPageTableSettings } from './components/ProjectsPageTableSettings'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 import useShortcuts from '@hooks/useShortcuts'
 import { SettingsPanelProvider, usePowerpack, useSettingsPanel } from '@shared/context'

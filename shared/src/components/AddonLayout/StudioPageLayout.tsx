@@ -3,7 +3,7 @@
 // project list. The app passes the list what needs its routes and store (open, manage, ...).
 import type { ReactNode } from 'react'
 import type { ProjectListProps, StudioPageLayoutProps } from '@ynput/ayon-addon'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import ProjectsList from '@shared/containers/ProjectsTable/ProjectsList/ProjectsList'
 import type { ProjectsListProps } from '@shared/containers/ProjectsTable/ProjectsList/ProjectsList'
 import { ProjectsListSplitter } from '@shared/containers/ProjectsTable/ProjectsList/ProjectsList.styled'
