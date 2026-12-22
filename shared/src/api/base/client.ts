@@ -137,7 +137,12 @@ const prepareHeaders = (headers: any) => {
 type GraphqlErrorBody = { errors?: { message: string }[]; [key: string]: unknown }
 
 export class GraphqlRequestError extends Error {
-  constructor(public status: number, public body: GraphqlErrorBody) {
+  constructor(
+    public status: number,
+    public body: GraphqlErrorBody,
+    // the response text when it is not a GraphQL response (a proxy's error page, an empty body)
+    public text?: string,
+  ) {
     super(body.errors?.map(({ message }) => message).join('; ') || `GraphQL error ${status}`)
   }
 }
@@ -163,13 +168,17 @@ const requestGraphql = async (
     signal,
   })
   const text = await response.text()
-  let body: GraphqlErrorBody & { data?: unknown }
+  let body: (GraphqlErrorBody & { data?: unknown }) | null = null
   try {
     body = JSON.parse(text)
   } catch {
-    body = { error: text }
+    // not JSON: handled below
   }
-  if (!response.ok || body.errors?.length) {
+  if (!body || typeof body !== 'object') {
+    throw new GraphqlRequestError(response.status, {}, text)
+  }
+  // an error status (its JSON detail kept), GraphQL errors, or a 200 without data
+  if (!response.ok || body.errors?.length || !('data' in body)) {
     throw new GraphqlRequestError(response.status, body)
   }
   return body.data
@@ -184,7 +193,9 @@ export const client = {
 }
 
 // errors in the shape every RTK Query error has here: { status, data: { code, detail, ... } }
-const graphqlError = ({ status, body }: GraphqlRequestError): FetchBaseQueryError => {
+const graphqlError = ({ status, body, text }: GraphqlRequestError): FetchBaseQueryError => {
+  // not a GraphQL response: its text, as graphql-request gave it
+  if (text !== undefined) return { status, data: text }
   if (body.errors?.length) {
     return {
       status,
