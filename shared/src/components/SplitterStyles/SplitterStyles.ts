@@ -1,6 +1,7 @@
 import { createGlobalStyle } from 'styled-components'
 
-// Styles every PrimeReact Splitter gutter on the page (including ones rendered by other libraries).
+// Styles PrimeReact Splitter gutters like ours (components/Splitter): addons still render PrimeReact's.
+// Remove it, and the 'splitter' group in vite-plugins/splitPrimeReactCss.ts, once none do.
 // Idle: subtle three dots in the middle hint the gap is resizable.
 // Hover/drag: the dots fade out and a full-length primary pill fades in.
 // Render once near the root of the app/addon: <SplitterStyles />
