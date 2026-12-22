@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Dialog } from '@ynput/ayon-react-components'
 import AddonUpload from '@pages/SettingsPage/AddonInstall/AddonUpload'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 import { toast } from 'react-toastify'
 import styled from 'styled-components'
 import { useAddonInstallEvents } from './useAddonInstallEvents'

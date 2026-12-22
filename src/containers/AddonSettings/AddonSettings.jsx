@@ -34,7 +34,7 @@ import {
 
 import { usePromoteBundleMutation } from '@shared/api'
 import { useListBundlesQuery } from '@shared/api'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 
 import { getValueByPath, setValueByPath, sameKeysStructure, compareObjects } from './utils'
 import arrayEquals from '@helpers/arrayEquals'
