@@ -128,6 +128,11 @@ export const Message = styled.div`
   h2 {
     margin: 0;
   }
+
+  p {
+    max-width: 60ch;
+    margin: 0;
+  }
 `
 
 export const Sidebar = styled.div`

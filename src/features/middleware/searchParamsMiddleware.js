@@ -23,7 +23,8 @@ const searchParamsMiddleware = (types) => () => (next) => (action) => {
       // remove last value from query params
       urlParams.delete(key)
       // if value is null or undefined or is empty, do nothing else
-      if (newValue === null || newValue === undefined || isEmpty(newValue)) return
+      // (lodash calls every boolean empty)
+      if (newValue !== true && isEmpty(newValue)) return
       // if value is an array, add each value to the query params
       if (Array.isArray(newValue)) {
         newValue.forEach((val) => urlParams.append(key, val))

@@ -9,7 +9,11 @@ export const initialStateQueryParams: Record<string, { key: string; initial: any
   folderId: { key: 'viewer_folder', initial: null },
   versionIds: { key: 'viewer_version', initial: [] },
   reviewableIds: { key: 'reviewable_id', initial: [] },
+  compare: { key: 'viewer_compare', initial: false },
 }
+
+/** The most versions the viewer plays one after another. */
+export const MAX_VIEWER_VERSIONS = 50
 
 const initialStateFromQueryParams: ViewerState = Object.entries(initialStateQueryParams).reduce(
   (acc: Partial<ViewerState>, [key, value]) => {
@@ -46,7 +50,8 @@ const initialState: ViewerState = {
   quickView: false, // used to open quick view mode (reduced UI for quick view)
   goToFrame: null,
   goToPosition: null,
-  compare: false,
+  // a string when it comes from the URL
+  compare: String(initialStateFromQueryParams.compare) === 'true',
 }
 
 const viewerSlice = createSlice({
@@ -79,7 +84,11 @@ const viewerSlice = createSlice({
           folderId: null,
           versionIds: [],
           reviewableIds: [],
+          compare: false,
           ...payload,
+          ...(payload.versionIds && {
+            versionIds: payload.versionIds.slice(0, MAX_VIEWER_VERSIONS),
+          }),
         },
       }),
     },
@@ -161,6 +170,7 @@ const viewerReducerSearchParams = {
     'versionIds',
     'projectName',
     'reviewableIds',
+    'compare',
   ],
   updateProduct: ['selectedProductId'],
   updateSelection: ['versionIds', 'reviewableIds'],
@@ -172,6 +182,7 @@ const viewerReducerSearchParams = {
     { state: 'folderId', value: null },
     { state: 'reviewableIds', value: [] },
     { state: 'selectedProductId', value: null },
+    { state: 'compare', value: null },
   ],
 }
 

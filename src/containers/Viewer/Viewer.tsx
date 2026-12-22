@@ -29,7 +29,7 @@ import {
   useProjectContext,
   useScopedDetailsPanel,
 } from '@shared/context'
-import { useGetBundleAddon, useLocalStorage } from '@shared/hooks'
+import { useGetBundleAddon, useLocalStorage, useSessionStorage } from '@shared/hooks'
 import { openReviewSession } from '@pages/ProjectListsPage/util/openReviewSession'
 import AnnotationsPlaceholder from './ViewerAnnotationsPlaceholder'
 import { useViewerPowerPackPlugins } from './useViewerPowerPackPlugins'
@@ -334,11 +334,12 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
     [project, projectName, user],
   )
 
-  const [theaterEnabled, setTheaterEnabled] = useState(false)
+  // kept for the browser session, between viewer openings
+  const [theaterEnabled, setTheaterEnabled] = useSessionStorage('viewer-theater-mode', false)
 
   const toggleTheater = useCallback(() => {
     setTheaterEnabled((v) => !v)
-  }, [])
+  }, [setTheaterEnabled])
 
   const allPlugins: PlayerPlugins = useMemo(() => {
     const config = { ...plugins, Sidebar: sidebarPlugin }
@@ -490,7 +491,8 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
               user={user as any}
               theatreContainerRef={containerRef}
               plugins={allPlugins}
-              isSubscribed={!!plugins}
+              // enables the comparison; ViewerSidebarProviders gives the comments their own licence
+              isSubscribed={!!plugins?.Comparison}
               onChangeReviewable={handleReviewableChange}
               initial={initial}
               onChangeView={handleViewChange}
@@ -554,10 +556,11 @@ const ViewerBody = ({ onClose, plugins }: ViewerProps & { plugins: PlayerPlugins
 // expose on HTTPS (or localhost).
 const InsecureContext = ({ onClose }: ViewerProps) => (
   <Styled.Message>
-    <h2>The viewer needs a secure connection</h2>
+    <h2>The viewer needs HTTPS</h2>
     <p>
-      Your browser only enables video playback over HTTPS. Open AYON with an https:// address, or
-      ask your administrator to set up HTTPS for this server.
+      You opened AYON over http://, and browsers only allow the viewer&apos;s video and image
+      playback on a secure connection. Open AYON with an https:// address, or ask your administrator
+      to set up HTTPS for this server.
     </p>
     {onClose && <Button onClick={onClose} label="Close" />}
   </Styled.Message>

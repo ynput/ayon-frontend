@@ -292,14 +292,6 @@ const getReviewApi = enhancedApi.injectEndpoints({
             },
             { forceRefetch: true },
           )
-
-          const result = await dispatch(
-            reviewablesApi.endpoints.getReviewablesForFolder.initiate(
-              { folderId, projectName },
-              { forceRefetch: true },
-            ),
-          )
-          result.error
         }
 
         if (!query)

@@ -22,6 +22,8 @@ const ViewerSidebarProviders = ({ children, detailsPanel }: SidebarProvidersProp
   return (
     <DetailsPanelProvider
       {...detailsPanel}
+      // the player's is the Review licence; the provider checks Power Pack's itself
+      hasLicense={undefined}
       viewer={page.viewer}
       onOpenViewer={page.onOpenViewer}
       SubtasksManager={page.SubtasksManager}
