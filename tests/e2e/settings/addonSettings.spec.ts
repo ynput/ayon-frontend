@@ -135,12 +135,12 @@ test.describe('addon settings', () => {
     await page.keyboard.type('x')
     await page.keyboard.press('Tab')
 
-    const changes = page.locator('.p-treetable')
-    const revert = changes.getByRole('button', { name: 'delete', exact: true })
+    const change = page.locator('tr').filter({ hasText: 'studio_name' })
+    const revert = change.getByRole('button', { name: 'delete', exact: true })
     await expect(revert).toBeVisible()
-    const changesBox = (await changes.boundingBox())!
+    const changeBox = (await change.boundingBox())!
     const revertBox = (await revert.boundingBox())!
-    expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changesBox.x + changesBox.width)
+    expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changeBox.x + changeBox.width)
   })
 
   test('the addon list shows why it could not be loaded', async ({ page }) => {

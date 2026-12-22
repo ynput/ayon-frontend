@@ -1,147 +1,96 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { functionalUpdate } from '@tanstack/react-table'
 
-import { TreeTable } from 'primereact/treetable'
-import { Column } from 'primereact/column'
-import { Section, TablePanel, Button } from '@ynput/ayon-react-components'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { Badge, BadgeWrapper, EmptyPlaceholder } from '@shared/components'
+import { Button } from '@ynput/ayon-react-components'
+import { Badge, EmptyPlaceholder } from '@shared/components'
+import SimpleTable, {
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+} from '@shared/containers/SimpleTable'
 
 // onFocus({ addonName, addonVersion, variant, projectKey, siteId, path }) shows the clicked change
 const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
-  const [expandedKeys, setExpandedKeys] = useState({})
-  const [selectedKeys, setSelectedKeys] = useState({})
-  const [knownAddonKeys, setKnownAddonKeys] = useState({})
+  const [selection, setSelection] = useState({})
+  // the addons the user closed: the others, also ones that get their first change, are open
+  const [closed, setClosed] = useState({})
 
-  useEffect(() => {
-    const newExpandedKeys = {}
-    for (const change in changes || {}) {
-      if (!(change in knownAddonKeys)) {
-        newExpandedKeys[change] = true
-      }
-    }
-    setExpandedKeys((k) => ({ ...k, ...newExpandedKeys }))
-    setKnownAddonKeys((k) => ({ ...k, ...newExpandedKeys }))
-  }, [changes])
+  const rows = useMemo(() => {
+    const revertButton = (addonKey, path) => (
+      <Button
+        variant="text"
+        icon="delete"
+        style={{ padding: 4 }}
+        onClick={() => onRevert({ [addonKey]: [path] })}
+      />
+    )
 
-  const changesTree = useMemo(() => {
-    let result = []
+    return Object.entries(changes || {})
+      .filter(([, addonChanges]) => addonChanges?.length)
+      .map(([addonKey, addonChanges]) => {
+        const [addonName, addonVersion, variant, siteName, projectName] = addonKey.split('|')
+        const label = `${addonName} ${addonVersion}`
 
-    for (const addonKey in changes) {
-      const [addonName, addonVersion, variant, _siteName, _projectName] = addonKey.split('|')
-      const siteName = _siteName === '_' ? null : _siteName
-      const projectName = _projectName === '_' ? null : _projectName
-
-      let name = `${addonName} ${addonVersion}`
-      if (projectName) name += ` (${projectName})`
-      if (siteName) name += ` @${siteName}`
-
-      const addonChanges = changes[addonKey]
-      if (!addonChanges?.length) continue
-
-      const addonUnpins = unpins[addonKey] || []
-
-      const children = addonChanges.map((change) => ({
-        key: `${addonKey}|${change.join('|')}`,
-        expanded: true,
-        data: {
-          name: change.join(' / '),
-          path: change,
-          addonKey: addonKey,
-          isKey: true,
-          isUnpin: addonUnpins.includes(change),
-        },
-      }))
-
-      result.push({
-        key: addonKey,
-        selectable: false,
-        children,
-        data: {
-          name,
-          addonName,
-          addonVersion,
-          variant,
-          siteName,
-          projectName,
-        },
+        return {
+          id: addonKey,
+          name: label,
+          label,
+          badge: (
+            <>
+              <Badge label={variant} />
+              {projectName !== '_' && <Badge color="project" label={projectName} />}
+              {siteName !== '_' && <Badge color="site" label={siteName} />}
+            </>
+          ),
+          subRows: addonChanges.map((path) => {
+            const id = `${addonKey}|${path.join('|')}`
+            const label = path.join(' / ')
+            return {
+              id,
+              name: label,
+              label: label + (unpins[addonKey]?.includes(path) ? ' (unpin)' : ''),
+              endContent: revertButton(addonKey, path),
+              subRows: [],
+              data: { id, addonKey, path },
+            }
+          }),
+          data: { id: addonKey },
+        }
       })
-    }
+  }, [changes, unpins, onRevert])
 
-    return result
-  }, [changes, unpins])
+  const getExpanded = (closed) => Object.fromEntries(rows.map(({ id }) => [id, !closed[id]]))
+  const setExpanded = (update) =>
+    setClosed((closed) => {
+      const expanded = functionalUpdate(update, getExpanded(closed))
+      return { ...closed, ...Object.fromEntries(rows.map(({ id }) => [id, !expanded[id]])) }
+    })
 
-  const changeNameRenderer = (rowData) => {
-    if (rowData.children) {
-      let projectBadge = null
-      if (rowData.data.projectName) {
-        projectBadge = <Badge color="project" label={rowData.data.projectName} />
-      }
-      let siteBadge = null
-      if (rowData.data.siteName) {
-        siteBadge = <Badge color="site" label={rowData.data.siteName} />
-      }
-      return (
-        <div style={{ display: 'inline-flex', flexDirecion: 'row' }}>
-          {rowData.data.addonName} {rowData.data.addonVersion}
-          <BadgeWrapper>
-            <Badge label={rowData.data.variant} />
-            {projectBadge}
-            {siteBadge}
-          </BadgeWrapper>
-        </div>
-      )
-    }
+  const getMenuItems = (_e, { rowId, row, selectedRows }) => {
+    // an addon has no menu
+    if (row.getCanExpand()) return []
+    if (!selection[rowId]) setSelection({ [rowId]: true })
 
-    return rowData.data.path.join(' / ') + (rowData.data.isUnpin ? ' (unpin)' : '')
-  }
-
-  const ctxMenuItems = useMemo(() => {
-    let result = []
-
-    if (onRevert) {
-      result.push({
+    return [
+      {
         label: 'Clear selected',
         icon: 'delete',
         command: () => {
           const result = {}
-          for (const addonKey in changes) {
-            for (const change of changes[addonKey]) {
-              const key = `${addonKey}|${change.join('|')}`
-              if (key in selectedKeys) {
-                if (!(addonKey in result)) result[addonKey] = []
-                result[addonKey].push(change)
-              }
-            }
+          for (const { data } of rows.flatMap((addon) => addon.subRows)) {
+            if (selectedRows.includes(data.id)) (result[data.addonKey] ??= []).push(data.path)
           }
-
           onRevert(result)
         },
-      })
-    }
-    return result
-  }, [selectedKeys])
-
-  const [ctxMenuShow] = useCreateContextMenu(ctxMenuItems)
-
-  const actionRenderer = (rowData) => {
-    if (!rowData.data.isKey) return null
-    const delChange = () => {
-      onRevert({
-        [rowData.data.addonKey]: [rowData.data.path],
-      })
-    }
-    return <Button variant="text" icon="delete" onClick={delChange} />
+      },
+    ]
   }
 
-  const handleSelectionChange = (e) => setSelectedKeys(e.value)
-
   // every click on a change, also on the one already selected, brings the editor to it
-  const handleRowClick = ({ originalEvent, node }) => {
-    const { addonKey, path, isKey } = node.data
-    if (!isKey || !onFocus) return
+  const showChange = (event, { addonKey, path }) => {
+    if (!onFocus) return
     // ctrl / shift build a selection for the context menu, the trash button reverts the change
-    if (originalEvent.metaKey || originalEvent.ctrlKey || originalEvent.shiftKey) return
-    if (originalEvent.target.closest('button')) return
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return
+    if (event.target.closest('button')) return
 
     const [addonName, addonVersion, variant, siteName, projectKey] = addonKey.split('|')
     onFocus({
@@ -154,32 +103,37 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
     })
   }
 
+  if (!rows.length) {
+    return <EmptyPlaceholder className="compact" icon="edit_off" message="No changes" />
+  }
+
   return (
-    <Section>
-      <TablePanel>
-        {changesTree.length ? (
-          <TreeTable
-            className="standard-rows"
-            value={changesTree}
-            expandedKeys={expandedKeys}
-            onToggle={(e) => setExpandedKeys(e.value)}
-            selectionMode="multiple"
-            selectionKeys={selectedKeys}
-            onSelectionChange={handleSelectionChange}
-            onContextMenuSelectionChange={handleSelectionChange}
-            onRowClick={handleRowClick}
-            onContextMenu={(event) => ctxMenuShow(event.originalEvent)}
-            scrollable="true"
-            scrollHeight="100%"
-          >
-            <Column header="Name" body={changeNameRenderer} field="key" expander />
-            <Column header="" body={actionRenderer} style={{ width: 48 }} />
-          </TreeTable>
-        ) : (
-          <EmptyPlaceholder className="compact" icon="edit_off" message="No changes" />
+    <SimpleTableProvider
+      rowSelection={selection}
+      onRowSelectionChange={setSelection}
+      expanded={getExpanded(closed)}
+      setExpanded={setExpanded}
+    >
+      <SimpleTable
+        data={rows}
+        isLoading={false}
+        isExpandable
+        enableClickToDeselect={false}
+        rowContextMenuBuilders={[getMenuItems]}
+      >
+        {(props, row) => (
+          <SimpleTableCellTemplate
+            {...props}
+            onClick={(event) => {
+              // an addon opens and closes
+              if (row.getCanExpand()) return props.onExpandClick(event)
+              props.onClick(event)
+              showChange(event, row.original.data)
+            }}
+          />
         )}
-      </TablePanel>
-    </Section>
+      </SimpleTable>
+    </SimpleTableProvider>
   )
 }
 

@@ -73,7 +73,8 @@ export const Cell = styled.div`
 
   border-radius: var(--border-radius-m);
 
-  .text {
+  /* not a text button in the row: its class is "text" too */
+  .text:not(button) {
     width: 100%;
     overflow: hidden;
     display: flex;
