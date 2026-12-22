@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { toast } from 'react-toastify'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { TablePanel, Button, Spacer, Section, Toolbar } from '@ynput/ayon-react-components'
 import ServiceDialog from './NewServiceDialog'
 import ServiceDetailsPanel from './ServiceDetailsPanel'

@@ -1,10 +1,9 @@
 import { useState, useMemo, useRef } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { toast } from 'react-toastify'
-import { Section, Toolbar } from '@ynput/ayon-react-components'
+import { Dropdown, Section, Toolbar } from '@ynput/ayon-react-components'
 import { Column } from 'primereact/column'
 import { TreeTable } from 'primereact/treetable'
-import { MultiSelect } from 'primereact/multiselect'
 import { EntityIcon, DetailsDialog } from '@shared/components'
 import SearchInput from '@components/SearchInput'
 import { useGetFolderHierarchyQuery } from '@shared/api'
@@ -18,15 +17,15 @@ import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
 
-// the placeholder reads like the filter input next to it, on the same baseline
-const FolderTypeSelect = styled(MultiSelect)`
-  .p-multiselect-label {
-    padding-top: 5px;
-    padding-bottom: 5px;
-  }
+// in a narrow pane the folder types give way before the filter does
+const FolderTypeSelect = styled(Dropdown)`
+  flex: 0 1 150px;
+  min-width: 0;
 
-  .p-multiselect-label.p-placeholder {
+  /* the placeholder reads like the filter input next to it (the dropdown dims it inline) */
+  .placeholder {
     color: var(--md-sys-color-outline);
+    opacity: 1 !important;
   }
 `
 
@@ -89,7 +88,12 @@ const filterHierarchy = (text, folder) => {
 const Hierarchy = (props) => {
   const projectName = useSelector((state) => state.project.name)
   const foldersOrder = useSelector((state) => state.project.foldersOrder || [])
-  const folderTypeList = foldersOrder.map((f) => ({ label: f, value: f }))
+  const folderTypes = useSelector((state) => state.project.folders)
+  const folderTypeList = foldersOrder.map((f) => ({
+    label: f,
+    value: f,
+    icon: folderTypes?.[f]?.icon,
+  }))
   const expandedFolders = useSelector((state) => state.context.expandedFolders)
   const focusedFolders = useSelector((state) => state.context.focused.folders)
 
@@ -97,22 +101,6 @@ const Hierarchy = (props) => {
   const [query, setQuery] = useState('')
   const [selectedFolderTypes, setSelectedFolderTypes] = useState([])
   const [showDetail, setShowDetail] = useState(false)
-
-  //
-  // Folder types
-  //
-
-  // Custom "selected folder type" render template for the multiselect
-  // component
-
-  const selectedTypeTemplate = (option) => {
-    if (option) {
-      const folder_type_label = option ? option.replace(/[a-z]/g, '') : '??'
-      return <span style={{ marginRight: '8px' }}>{folder_type_label}</span>
-    }
-    // nothing selected: the multiselect shows its placeholder
-    return null
-  }
 
   //
   // Hooks
@@ -441,12 +429,13 @@ const Hierarchy = (props) => {
             value={selectedFolderTypes}
             options={folderTypeList}
             placeholder="Folder types"
-            showClear={true}
-            optionLabel="label"
             disabled={!projectName || isFetching}
-            selectedItemTemplate={selectedTypeTemplate}
-            onChange={(e) => setSelectedFolderTypes(e.value || [])}
-            style={{ flexBasis: 150, flexShrink: 1, minWidth: 0 }}
+            onChange={(value) => setSelectedFolderTypes(value || [])}
+            onClear={!!selectedFolderTypes.length && (() => setSelectedFolderTypes([]))}
+            clearTooltip="Clear folder types"
+            multiSelect
+            checkboxes
+            onSelectAll
           />
         </Toolbar>
 
