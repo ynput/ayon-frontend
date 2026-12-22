@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { UserImage } from '@shared/components'
@@ -6,7 +6,7 @@ import { UserImage } from '@shared/components'
 import Breadcrumbs from '../Breadcrumbs/Breadcrumbs'
 import { HeaderButton } from '@shared/components'
 import AppMenu from '@components/Menu/Menus/AppMenu'
-import ProjectMenu from '../ProjectMenu/projectMenu'
+import { lazyComponent } from '@shared/util'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import InstallerDownloadPrompt from '@components/InstallerDownload/InstallerDownloadPrompt'
 import { useMenuContext } from '@shared/context'
@@ -20,6 +20,9 @@ import ReleaseInstallerPrompt from '@containers/ReleaseInstallerDialog/ReleaseIn
 import ChatBubbleButton from './ChatBubbleButton'
 import BundleModeSelector from './BundleMode/BundleMode'
 import AddonHeaderItems from './AddonHeaderItems'
+
+// the project menu (projects table) loads when it first opens
+const ProjectMenu = lazyComponent(() => import('../ProjectMenu/projectMenu').then((m) => m.default))
 
 const FlexWrapper = styled.div`
   display: flex;
@@ -45,6 +48,10 @@ const UserButton = styled(HeaderButton)`
 const Header: React.FC = () => {
   const dispatch = useAppDispatch()
   const { menuOpen, toggleMenuOpen, setMenuOpen } = useMenuContext()
+
+  // the project menu loads on its first open, then stays mounted so it keeps its expanded folders
+  const [projectMenuLoaded, setProjectMenuLoaded] = useState(false)
+  if (menuOpen === 'project' && !projectMenuLoaded) setProjectMenuLoaded(true)
   const handleToggleMenu = (menu: string | false) => toggleMenuOpen(menu)
   const handleSetMenu = (menu: string | false) => setMenuOpen(menu)
   const location = useLocation()
@@ -115,7 +122,9 @@ const Header: React.FC = () => {
 
         {!user.data.isGuest && <AddonHeaderItems placement="left" />}
 
-        <ProjectMenu isOpen={menuOpen === 'project'} onHide={() => handleSetMenu(false)} />
+        {projectMenuLoaded && (
+          <ProjectMenu isOpen={menuOpen === 'project'} onHide={() => handleSetMenu(false)} />
+        )}
       </FlexWrapper>
 
       <Breadcrumbs />

@@ -1,6 +1,6 @@
 import { BorderedSection, InputSwitch, InputText } from '@ynput/ayon-react-components'
 import React, { useMemo } from 'react'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import BundlesAddonList from './BundlesAddonList'
 import * as BundleStyled from './Bundles.styled'
 import * as Styled from './BundleForm.styled'
