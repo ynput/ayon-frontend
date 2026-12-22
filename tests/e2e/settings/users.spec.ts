@@ -274,11 +274,13 @@ test.describe('users settings', () => {
       const target = bulkName(1500)
       // hovering a row in the loop would scroll it back into view
       await users.row(bulkName(0)).hover()
-      await expect(async () => {
+      const firstRow = page.getByRole('row').filter({ hasText: 'bulk_' }).first()
+      while (!(await users.row(target).isVisible())) {
+        const before = await firstRow.textContent()
         // less than the rendered rows, so the target is never skipped
         await page.mouse.wheel(0, 1_500)
-        await expect(users.row(target)).toBeVisible({ timeout: 300 })
-      }).toPass({ intervals: [0] })
+        await expect(firstRow).not.toHaveText(before!)
+      }
 
       // the table remembers this click as the start of a shift click range
       await users.row(bulkName(1499)).click()
