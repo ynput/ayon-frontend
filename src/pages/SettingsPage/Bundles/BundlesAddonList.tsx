@@ -311,6 +311,7 @@ const BundlesAddonList: React.FC<BundlesAddonListProps> = ({
       // compared lists share the sort: by version an addon would be on another row in each
       enableSorting: !onSortingChange,
       size: 216,
+      minSize: 200, // the dropdown and the info icon
       cell: ({ row }) => renderVersion(row.original),
     },
   ]
