@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-table'
 import clsx from 'clsx'
 import { ListTable } from './ListTable'
-import type { ListTableProps, ListTableRowContextMenuBuilder } from './ListTable.types'
+import type { ListTableProps } from './ListTable.types'
 import * as Styled from './RecordsTable.styled'
 import { useRecordsTableState } from './hooks/useRecordsTableState'
 
@@ -28,6 +28,7 @@ type PassedProps<TData> = Pick<
   | 'getRowClassName'
   | 'scrollToSelection'
   | 'toggleOnClick'
+  | 'selectOnContextMenu'
   | 'hideHeader'
   | 'rowHeight'
   | 'sorting'
@@ -48,8 +49,6 @@ export interface RecordsTableProps<TData extends RowData> extends PassedProps<TD
   /** localStorage key that keeps the user's column widths, order and sort */
   stateKey?: string
   defaultSorting?: SortingState
-  /** Right-clicking a row outside the selection selects it. The menu gets the row either way. */
-  selectOnContextMenu?: boolean
   isLoading?: boolean
   /** How many rows shimmer while loading */
   loadingRows?: number
@@ -146,21 +145,11 @@ export const RecordsTable = <TData extends RowData>({
       isLoading
         ? Array.from(
             { length: loadingRows },
-            (_, i) => ({ __recordsTableLoading: `loading-${i}` }) as TData,
+            (_, i) => ({ __recordsTableLoading: `loading-${i}` } as TData),
           )
         : data,
     [data, isLoading, loadingRows],
   )
-
-  const menuBuilders = useMemo(() => {
-    if (!rowContextMenuBuilders?.length || isLoading) return undefined
-    if (!selectOnContextMenu) return rowContextMenuBuilders
-    const selectRow: ListTableRowContextMenuBuilder<TData> = (_e, { isSelected, rowId }) => {
-      if (!isSelected) onSelectedRowsChange?.([rowId])
-      return undefined
-    }
-    return [selectRow, ...rowContextMenuBuilders]
-  }, [rowContextMenuBuilders, onSelectedRowsChange, selectOnContextMenu, isLoading])
 
   return (
     <Styled.Wrapper
@@ -176,7 +165,9 @@ export const RecordsTable = <TData extends RowData>({
         columns={tableColumns}
         defaultColumnVisibility={columnVisibility}
         getRowId={(row) => (isLoadingRow(row) ? row.__recordsTableLoading : getRowId(row))}
-        getRowClassName={(row) => (isLoadingRow(row) ? 'loading shimmer-light' : getRowClassName?.(row))}
+        getRowClassName={(row) =>
+          isLoadingRow(row) ? 'loading shimmer-light' : getRowClassName?.(row)
+        }
         getIsRowInactive={(row) => !isLoadingRow(row) && !!getIsRowInactive?.(row)}
         editable={false}
         onUpdateRow={noUpdate}
@@ -193,7 +184,8 @@ export const RecordsTable = <TData extends RowData>({
         toggleOnClick={toggleOnClick}
         selectedRows={selectedRows}
         onSelectedRowsChange={isLoading ? undefined : onSelectedRowsChange}
-        rowContextMenuBuilders={menuBuilders}
+        selectOnContextMenu={selectOnContextMenu}
+        rowContextMenuBuilders={isLoading ? undefined : rowContextMenuBuilders}
       />
       {!isLoading && !data.length && emptyMessage && (
         <Styled.EmptyMessage>{emptyMessage}</Styled.EmptyMessage>

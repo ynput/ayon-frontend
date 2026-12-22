@@ -74,6 +74,7 @@ export function ListTable<TData extends RowData>({
   onSelectedRowsChange,
   multiSelection = false,
   toggleOnClick = true,
+  selectOnContextMenu = false,
   cellWrapper,
   columnAttributeData,
   dataTypeWidgets,
@@ -233,7 +234,7 @@ export function ListTable<TData extends RowData>({
   const virtualRows = rowVirtualizer.getVirtualItems()
 
   // --- Selection & Keyboard ---
-  const { activeRowIndex, handleRowClick, handleKeyDown } = useTableSelection({
+  const { activeRowIndex, selectRow, handleRowClick, handleKeyDown } = useTableSelection({
     rows,
     selectedRows,
     onSelectedRowsChange,
@@ -299,6 +300,7 @@ export function ListTable<TData extends RowData>({
 
       const isSelected = selectedRows.includes(rowId)
       const nextSelectedRows = isGroupRow || isSelected ? selectedRows : [rowId]
+      if (selectOnContextMenu && !isGroupRow && !isSelected) selectRow(rowId)
 
       const menuItems = rowContextMenuBuilders.flatMap((builder) =>
         toMenuItems(
@@ -318,7 +320,14 @@ export function ListTable<TData extends RowData>({
         showRowContextMenu(e, menuItems)
       }
     },
-    [rowContextMenuBuilders, rows, selectedRows, showRowContextMenu],
+    [
+      rowContextMenuBuilders,
+      rows,
+      selectedRows,
+      showRowContextMenu,
+      selectOnContextMenu,
+      selectRow,
+    ],
   )
 
   // --- Editing ---
