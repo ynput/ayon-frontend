@@ -493,14 +493,14 @@ sessions in their folders, with search, sorting and item counts. Like `EntityPic
 project itself: render it anywhere with no providers around it.
 
 ```tsx
-import { ListPicker, type EntityListRef } from '@ynput/ayon-addon'
+import { ListPicker, type PickedEntityList } from '@ynput/ayon-addon'
 
 {picking && (
   <ListPicker
     projectName={projectName}
     initialSelection={list ? [list] : undefined}
     onClose={() => setPicking(false)}
-    onSubmit={([picked]: EntityListRef[]) => {
+    onSubmit={([picked]: PickedEntityList[]) => {
       setPicking(false)
       setList(picked) // { id, projectName, label, entityListType, entityType, count }
     }}
@@ -510,7 +510,7 @@ import { ListPicker, type EntityListRef } from '@ynput/ayon-addon'
 
 - `entityListTypes`: `['generic']` for lists, `['review-session']` for review sessions; both by
   default, in one table.
-- `onSubmit` gets `EntityListRef[]`: the list's `label`, `entityListType`, the type of its items
+- `onSubmit` gets `PickedEntityList[]`: the list's `label`, `entityListType`, the type of its items
   (`entityType`) and how many it has (`count`). One list unless `multiSelect`. The picker stays
   open until you stop rendering it: close it in `onSubmit` and `onClose`.
 - `initialSelection`: lists (`{ id }` is enough) selected when it opens.
