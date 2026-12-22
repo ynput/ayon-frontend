@@ -16,6 +16,9 @@ export const loadPrism = () =>
     },
   ))
 
+// the prism module if it has loaded already
+export const getLoadedPrism = () => prism
+
 // the prism module once it has loaded, undefined until then (or when not enabled)
 export const usePrism = (enabled = true) => {
   const [module, setModule] = useState(() => prism)

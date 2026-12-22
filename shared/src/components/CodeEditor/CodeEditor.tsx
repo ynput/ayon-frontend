@@ -1,9 +1,15 @@
 import { forwardRef, lazy, Suspense } from 'react'
 import type { TextareaCodeEditorProps } from '@uiw/react-textarea-code-editor'
+import { loadPrism } from '../MarkdownEditor/code/loadPrism'
 
-// @uiw/react-textarea-code-editor bundles syntax highlighting for every refractor language
-// (~1 MB), so it is loaded on first use instead of with the main bundle
-const TextareaCodeEditor = lazy(() => import('@uiw/react-textarea-code-editor'))
+// @uiw/react-textarea-code-editor is loaded on first use instead of with the main bundle. The
+// production build has it highlight with the app's prism (src/lazy/textareaCodeEditorUtils.ts), so
+// prism loads with it; without prism the code shows unhighlighted.
+const TextareaCodeEditor = lazy(() =>
+  Promise.all([import('@uiw/react-textarea-code-editor'), loadPrism().catch(() => undefined)]).then(
+    ([editor]) => editor,
+  ),
+)
 
 export type CodeEditorProps = TextareaCodeEditorProps
 

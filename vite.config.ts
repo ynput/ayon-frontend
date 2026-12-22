@@ -117,6 +117,12 @@ export default ({ mode }) => {
           importer: /@ynput\/ayon-react-components\//,
           to: 'src/lazy/LazyOverlayScrollbars.tsx',
         },
+        // the code editor highlights with the app's prism instead of rehype and every refractor language
+        ...['index', 'shortcuts'].map((file) => ({
+          source: './utils',
+          importer: new RegExp(`/@uiw/react-textarea-code-editor/esm/${file}\\.js$`),
+          to: 'src/lazy/textareaCodeEditorUtils.ts',
+        })),
       ]),
       federation({
         name: 'host',
