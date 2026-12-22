@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import { toast } from 'react-toastify'
-import { Section, Toolbar } from '@ynput/ayon-react-components'
+import { Dropdown, Section, Toolbar } from '@ynput/ayon-react-components'
 import { Column } from 'primereact/column'
 import { TreeTable } from 'primereact/treetable'
 import { EntityIcon, DetailsDialog } from '@shared/components'
@@ -16,10 +16,9 @@ import { openViewer } from '@/features/viewer'
 import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
-import CategorySelect from '@components/CategorySelect/CategorySelect'
 
 // in a narrow pane the folder types give way before the filter does
-const FolderTypeSelect = styled(CategorySelect)`
+const FolderTypeSelect = styled(Dropdown)`
   flex: 0 1 150px;
   min-width: 0;
 
