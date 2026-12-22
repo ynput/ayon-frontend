@@ -1,13 +1,18 @@
 import { Button } from '@ynput/ayon-react-components'
-import { Sidebar } from 'primereact/sidebar'
 import styled, { keyframes } from 'styled-components'
 
-export const ProjectSidebar = styled(Sidebar)`
-  /* height: calc(100% - 42px - 8px) !important;
-  top: 42px; */
+// the panel sliding in on the left, above the overlay
+export const ProjectSidebar = styled.div`
+  position: fixed;
+  z-index: 1100;
+  left: 0;
   margin-left: 8px;
   top: 8px;
-  height: calc(100% - 16px) !important;
+  height: calc(100% - 16px);
+  min-width: 20rem;
+  display: flex;
+  flex-direction: column;
+  outline: none;
 
   background: none;
 
@@ -21,7 +26,9 @@ export const ProjectSidebar = styled(Sidebar)`
     font-weight: 700;
   }
 
-  .p-sidebar-content {
+  .project-menu-content {
+    position: relative;
+    flex-grow: 1;
     padding: 0;
     overflow: hidden;
     display: flex;
@@ -54,10 +61,6 @@ export const ProjectSidebar = styled(Sidebar)`
         background: transparent !important;
       }
     }
-  }
-
-  .p-sidebar-header {
-    display: none;
   }
 
   .menu-item {

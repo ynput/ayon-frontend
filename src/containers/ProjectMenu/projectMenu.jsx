@@ -43,12 +43,11 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     }
   }, [isOpen, setAllowed])
 
-  useEffect(() => {
-    if (menuRef.current && isOpen) {
-      const el = menuRef.current?.getElement()
+  // the header renders the menu only while it is open: allow all shortcuts again when it closes
+  useEffect(() => () => setAllowed([]), [setAllowed])
 
-      if (el) el.focus()
-    }
+  useEffect(() => {
+    if (isOpen) menuRef.current?.focus()
   }, [menuRef.current, isOpen])
 
   const username = useSelector((state) => state.user?.name)
@@ -320,50 +319,48 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     <>
       {createPortal(<Styled.Overlay />, document.body)}
       <Styled.ProjectSidebar
-        position="left"
-        visible={true}
-        modal={false}
-        showCloseIcon={false}
-        onHide={handleHide}
-        closeOnEscape={false}
         ref={menuRef}
         className="project-menu"
+        role="complementary"
+        tabIndex={-1}
       >
-        <Section>
-          {!searchOpen ? (
-            <Styled.Search icon="search" variant="text" onClick={handleSearchClick} />
-          ) : (
-            <SearchInput
-              placeholder="Search projects"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              autoFocus
-              ref={searchRef}
-            />
-          )}
+        <div className="project-menu-content">
+          <Section>
+            {!searchOpen ? (
+              <Styled.Search icon="search" variant="text" onClick={handleSearchClick} />
+            ) : (
+              <SearchInput
+                placeholder="Search projects"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                autoFocus
+                ref={searchRef}
+              />
+            )}
 
-          <Styled.All>
-            <h3>Projects</h3>
-            <ProjectsTable
-              data={filteredProjectTree}
-              isLoading={false}
-              rowSelection={{}}
-              onRowSelectionChange={handleRowSelectionChange}
-              rowPinning={pinned}
-              onRowPinningChange={(newPinning) => {
-                const pinnedProjects = newPinning?.top || []
-                updatePinned(pinnedProjects)
-              }}
-              expanded={expanded}
-              setExpanded={setExpanded}
-              multiSelect={false}
-              readonly={false}
-              selection={[]}
-              onSettingsClick={handleSettingsClick}
-              containerClassName="menu-list"
-            />
-          </Styled.All>
-        </Section>
+            <Styled.All>
+              <h3>Projects</h3>
+              <ProjectsTable
+                data={filteredProjectTree}
+                isLoading={false}
+                rowSelection={{}}
+                onRowSelectionChange={handleRowSelectionChange}
+                rowPinning={pinned}
+                onRowPinningChange={(newPinning) => {
+                  const pinnedProjects = newPinning?.top || []
+                  updatePinned(pinnedProjects)
+                }}
+                expanded={expanded}
+                setExpanded={setExpanded}
+                multiSelect={false}
+                readonly={false}
+                selection={[]}
+                onSettingsClick={handleSettingsClick}
+                containerClassName="menu-list"
+              />
+            </Styled.All>
+          </Section>
+        </div>
       </Styled.ProjectSidebar>
     </>
   )

@@ -80,7 +80,6 @@ const CORE_GROUPS = [
   'submenu',
   'separator',
   'splitter',
-  'sidebar',
   'tooltip',
   'overlaypanel',
   'popover',

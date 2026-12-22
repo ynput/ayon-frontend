@@ -6,7 +6,7 @@ import { UserImage } from '@shared/components'
 import Breadcrumbs from '../Breadcrumbs/Breadcrumbs'
 import { HeaderButton } from '@shared/components'
 import AppMenu from '@components/Menu/Menus/AppMenu'
-import ProjectMenu from '../ProjectMenu/projectMenu'
+import { lazyComponent } from '@shared/util'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import InstallerDownloadPrompt from '@components/InstallerDownload/InstallerDownloadPrompt'
 import { useMenuContext } from '@shared/context'
@@ -20,6 +20,9 @@ import ReleaseInstallerPrompt from '@containers/ReleaseInstallerDialog/ReleaseIn
 import ChatBubbleButton from './ChatBubbleButton'
 import BundleModeSelector from './BundleMode/BundleMode'
 import AddonHeaderItems from './AddonHeaderItems'
+
+// the project menu (projects table) loads when it first opens
+const ProjectMenu = lazyComponent(() => import('../ProjectMenu/projectMenu').then((m) => m.default))
 
 const FlexWrapper = styled.div`
   display: flex;
@@ -115,7 +118,7 @@ const Header: React.FC = () => {
 
         {!user.data.isGuest && <AddonHeaderItems placement="left" />}
 
-        <ProjectMenu isOpen={menuOpen === 'project'} onHide={() => handleSetMenu(false)} />
+        {menuOpen === 'project' && <ProjectMenu isOpen onHide={() => handleSetMenu(false)} />}
       </FlexWrapper>
 
       <Breadcrumbs />
