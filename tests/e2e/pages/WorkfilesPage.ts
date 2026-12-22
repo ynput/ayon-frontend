@@ -1,5 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test'
-import { confirmDialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { ProjectsManagerPage } from './ProjectsManagerPage'
 
 export class WorkfilesPage {
@@ -58,6 +58,15 @@ export class WorkfilesPage {
     await this.row(folderLabel).click()
     await expect(this.row(taskLabel)).toBeVisible()
     await this.row(taskLabel).click()
+  }
+
+  /** Opens "Detail" ("Workfile detail" for a workfile) from the row's menu and returns the dialog */
+  async openDetail(row: Locator, entityType: 'folder' | 'task' | 'workfile') {
+    await row.click({ button: 'right' })
+    await menuItem(this.page, entityType === 'workfile' ? 'Workfile detail' : 'Detail').click()
+    const detail = dialog(this.page, `${entityType} detail`)
+    await expect(detail).toBeVisible()
+    return detail
   }
 
   /** The workfile details' "Path" value, after picking `siteId` in "Path for site" */

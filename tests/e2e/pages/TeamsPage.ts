@@ -32,6 +32,24 @@ export class TeamsPage {
     await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
+  async selectUsersUpTo(name: string) {
+    await this.userRow(name).click({ modifiers: ['Shift'] })
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
+  }
+
+  /** The header row above a group of users, e.g. "On other teams" */
+  userGroup(label: string) {
+    return this.userRow(label)
+  }
+
+  /** Give the selected users a role that a member of the team already has */
+  async addRole(role: string) {
+    await formRow(this.page, 'Roles').locator('.dropdown').click()
+    await this.page.locator(`.options [data-value="${role}"]`).click()
+    await this.page.keyboard.press('Escape')
+    await expect(this.page.locator('.options')).toBeHidden()
+  }
+
   async openUserMenu(user: string) {
     await this.userRow(user).click({ button: 'right' })
     await expect(menuItem(this.page, 'Add to team')).toBeVisible()
