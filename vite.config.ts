@@ -117,6 +117,8 @@ export default ({ mode }) => {
           importer: /@ynput\/ayon-react-components\//,
           to: 'src/lazy/LazyOverlayScrollbars.tsx',
         },
+        // the player's six lodash functions instead of all of lodash
+        { source: 'lodash', importer: /@ynput\/ayon-player\//, to: 'src/lazy/playerLodash.ts' },
         // the code editor highlights with the app's prism instead of rehype and every refractor language
         ...['index', 'shortcuts'].map((file) => ({
           source: './utils',
