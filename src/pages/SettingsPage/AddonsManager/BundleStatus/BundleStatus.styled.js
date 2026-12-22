@@ -16,7 +16,6 @@ const marks = css`
 
 export const StatusDots = styled.div`
   display: flex;
-  justify-content: center;
   align-items: center;
   gap: 4px;
   width: 100%;

@@ -1,19 +1,10 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
+import { useMemo } from 'react'
 import BundleStatus from './BundleStatus/BundleStatus'
 import { Button, Section, TablePanel } from '@ynput/ayon-react-components'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable } from '@shared/containers'
 import { confirmDelete } from '@shared/util'
 import clsx from 'clsx'
 import { EmptyPlaceholder } from '@shared/components'
-import styled from 'styled-components'
-
-// the empty state is drawn over the panel, not as a blank table row
-const StyledTablePanel = styled(TablePanel)`
-  .p-datatable-emptymessage {
-    display: none;
-  }
-`
 
 const AddonsManagerTable = ({
   title = '',
@@ -33,11 +24,10 @@ const AddonsManagerTable = ({
   emptyMuted = false,
   isLoading,
   footer,
-  ...props
 }) => {
   const deleteLabel = isArchive ? 'Archive' : 'Uninstall'
   const deleteIcon = isArchive ? 'archive' : 'delete'
-  const tableSelection = value?.filter((d) => selection.includes(d && d[field]))
+  const tableSelection = value.filter((d) => selection.includes(d[field]))
 
   const handleDelete = async (e, selected) => {
     e?.preventDefault()
@@ -76,14 +66,8 @@ const AddonsManagerTable = ({
     return items
   }
 
-  const [ctxMenuShow] = useCreateContextMenu([])
-
-  const handleContextClick = (e) => {
-    // a right-clicked row outside the selection is acted on alone, without selecting it
-    const contextSelection = selection.includes(e.data[field])
-      ? tableSelection.map((d) => d[field])
-      : [e.data[field]]
-
+  // a right-clicked row outside the selection is acted on alone, without selecting it
+  const getMenuItems = (_e, { selectedRows: contextSelection }) => {
     // check new selection is deletable
     const deleteEnabled =
       contextSelection.length &&
@@ -93,8 +77,41 @@ const AddonsManagerTable = ({
         return false
       })
 
-    ctxMenuShow(e.originalEvent, createContextItems(contextSelection, deleteEnabled))
+    return createContextItems(contextSelection, deleteEnabled)
   }
+
+  const columns = useMemo(
+    () => [
+      {
+        id: 'name',
+        header: title,
+        accessorKey: field,
+        size: 200,
+        meta: { listTableGrow: true },
+        sortingFn: sortFunction ? (a, b) => sortFunction(1)(a.original, b.original) : 'auto',
+        cell: ({ row: { original: d } }) => (
+          <span
+            className="ellipsis"
+            data-tooltip={d.tooltip}
+            data-tooltip-delay={0}
+            data-tooltip-as={'pre'}
+            style={{ width: '100%' }}
+          >
+            {d[field]} {d.suffix}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        header: 'Status',
+        size: 110,
+        // the most used first
+        accessorFn: (d) => -d.status.length,
+        cell: ({ row }) => <BundleStatus statuses={row.original.status} />,
+      },
+    ],
+    [title, field, sortFunction],
+  )
 
   return (
     <Section style={{ height: '100%' }}>
@@ -109,65 +126,29 @@ const AddonsManagerTable = ({
         </Button>
       )}
       {header && header}
-      <StyledTablePanel style={{ height: '100%' }}>
-        <DataTable
-          {...props}
-          value={value}
-          scrollable
-          scrollHeight="flex"
-          selectionMode="multiple"
-          onSelectionChange={(e) => onChange(e.value?.map((d) => d && d[field]))}
-          selection={tableSelection}
-          onContextMenu={handleContextClick}
-          emptyMessage=" "
-          className={clsx('standard-rows', { loading: isLoading })}
-          rowClassName={() => ({ loading: isLoading })}
-        >
-          <Column
-            field={field}
-            header={title}
-            sortable
-            sortFunction={
-              sortFunction
-                ? (event) => event.data.sort((a, b) => sortFunction(event.order)(a, b))
-                : null
-            }
-            body={(d) => (
-              <span
-                data-tooltip={d?.tooltip}
-                data-tooltip-delay={0}
-                data-tooltip-as={'pre'}
-                style={{ width: '100%' }}
-              >
-                {d[field]} {d?.suffix}
-              </span>
-            )}
-          />
-          <Column
-            field="status"
-            header={'Status'}
-            style={{ minWidth: 90, flex: 0 }}
-            headerStyle={{ width: 50 }}
-            body={(d) => <BundleStatus statuses={d.status} />}
-            sortable
-            sortFunction={(event) => {
-              // sort by status length
-              return event.data.sort((a, b) =>
-                event.order === 1
-                  ? b.status.length - a.status.length
-                  : a.status.length - b.status.length,
-              )
-            }}
-          />
-        </DataTable>
-        {!value?.length && !isLoading && (
+      <TablePanel style={{ height: '100%' }}>
+        <RecordsTable
+          ariaLabel={title}
+          data={value}
+          columns={columns}
+          getRowId={(d) => d[field]}
+          isLoading={isLoading}
+          loadingRows={5}
+          enableSorting
+          multiSelection
+          selectedRows={tableSelection.map((d) => d[field])}
+          onSelectedRowsChange={onChange}
+          selectOnContextMenu={false}
+          rowContextMenuBuilders={[getMenuItems]}
+        />
+        {!value.length && !isLoading && (
           <EmptyPlaceholder
             icon={emptyIcon}
             message={emptyMessage}
             className={clsx({ 'compact muted': emptyMuted })}
           />
         )}
-      </StyledTablePanel>
+      </TablePanel>
       {footer}
     </Section>
   )

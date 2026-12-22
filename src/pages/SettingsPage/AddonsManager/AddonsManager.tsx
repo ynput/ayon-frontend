@@ -7,7 +7,6 @@ import { transformAddonsWithBundles } from './helpers'
 import AddonsManagerTable from './AddonsManagerTable'
 import { BundleStatusLegend } from './BundleStatus/BundleStatus'
 import useGetTableData from './useGetTableData'
-import type { TableDataItem } from './useGetTableData'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { onSelectedAddons, onSelectedBundles, onSelectedVersions } from '@state/addonsManager'
 import { useNavigate } from 'react-router-dom'
@@ -65,7 +64,7 @@ const AddonsManager = (): JSX.Element => {
   const [docsAddonName, docsAddonVersion] = (docsVersion || '').split(' ')
 
   // different functions to transform the data for each table
-  let { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
+  const { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
     useGetTableData(addonsVersionsBundles, selectedAddons, selectedVersions, deletedVersions)
 
   // SELECTION HANDLERS vvv
@@ -182,21 +181,6 @@ const AddonsManager = (): JSX.Element => {
       action: () => setUploadOpen('addon'),
     },
   ]
-
-  const loadingData: TableDataItem[] = useMemo(() => {
-    return Array.from({ length: 5 }, (_, i) => ({
-      key: i,
-      data: {},
-      status: [], // Required property for TableDataItem
-    }))
-  }, [])
-
-  // LOADING DUMMY DATA - cast to any[] to work with the table component
-  if (isLoading) {
-    addonsTableData = loadingData as any[]
-    versionsTableData = loadingData as any[]
-    bundlesTableData = loadingData as any[]
-  }
 
   return (
     <Section style={{ overflow: 'hidden' }}>

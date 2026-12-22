@@ -8,7 +8,10 @@ test.describe('addons manager', () => {
     const [selectedName, otherName] = addons.map((a: any) => a.name)
     await page.goto('/settings/addons')
     const addonRow = (name: string) =>
-      page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) })
+      page
+        .getByRole('grid', { name: 'Addons' })
+        .getByRole('row')
+        .filter({ has: page.getByRole('gridcell', { name, exact: true }) })
     const selected = addonRow(selectedName)
     const other = addonRow(otherName)
     await selected.click()
