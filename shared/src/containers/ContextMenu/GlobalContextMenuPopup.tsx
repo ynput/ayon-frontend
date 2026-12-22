@@ -1,5 +1,5 @@
 import { MutableRefObject, useEffect, useState } from 'react'
-import { ContextMenu } from 'primereact-context/contextmenu'
+import { ContextMenuPopup } from './ContextMenuPopup'
 import { useContextMenu } from './context/context-menu'
 
 export interface GlobalContextMenuPopupProps {
@@ -7,7 +7,7 @@ export interface GlobalContextMenuPopupProps {
   pendingEvent: MutableRefObject<object | null>
 }
 
-// The menu itself (primereact), loaded by GlobalContextMenu after start up or on the first right-click.
+// The menu itself, loaded by GlobalContextMenu after start up or on the first right-click.
 const GlobalContextMenuPopup = ({ pendingEvent }: GlobalContextMenuPopupProps) => {
   const { model, ref, isContextOpen, setIsContextOpen, clearContextTarget } = useContextMenu()
   const [appendTo, setAppendTo] = useState<HTMLElement | undefined>()
@@ -48,7 +48,7 @@ const GlobalContextMenuPopup = ({ pendingEvent }: GlobalContextMenuPopupProps) =
   }, [ref, pendingEvent])
 
   return (
-    <ContextMenu
+    <ContextMenuPopup
       model={model}
       ref={ref}
       appendTo={appendTo}
