@@ -24,7 +24,9 @@ const NOT_EXPANDED = {}
 const WorkfileList = ({ style }) => {
   const dispatch = useDispatch()
   const folderIds = useSelector((state) => state.context.focused.folders)
-  const taskIds = useSelector((state) => state.context.focused.tasks)
+  const focusedTasks = useSelector((state) => state.context.focused.tasks)
+  // a group in the task list has no id
+  const taskIds = useMemo(() => focusedTasks.filter(Boolean), [focusedTasks])
   const pairing = useSelector((state) => state.context.pairing)
   const projectName = useSelector((state) => state.project.name)
   const focusedWorkfiles = useSelector((state) => state.context.focused.workfiles)
