@@ -654,13 +654,20 @@ const operationsApiEnhancedInjected = operationsEnhanced.injectEndpoints({
           }
 
           // Extract updated entity IDs (always needed for refetch)
-          const updatedTaskIds = getUpdatedEntityIds(taskOperations)
+          // a created task has its id in its data only, and must be checked against the filters too
+          const updatedTaskIds = getUpdatedEntityIds(
+            taskOperations.map((op) => ({ entityId: op.entityId ?? op.data?.id })),
+          )
           const updatedFolderIds = getUpdatedEntityIds(folderOperations)
 
           // Keep caches from before optimistic changes as well as any loaded meanwhile.
           // An optimistic delete can remove the task's tag from its original cache.
           const stateNow = getState()
           const overviewTaskTags = updatedTaskIds.map((id) => ({ type: 'overviewTask', id }))
+          // a created task is in no cache's tags yet, but was added to every task list of the project
+          if (projectName && taskOperations.some((op) => op.type === 'create')) {
+            overviewTaskTags.push({ type: 'overviewTask', id: projectName })
+          }
           const tasksListInfiniteEntries = new Map(
             [state, stateNow]
               .flatMap((snapshot) =>

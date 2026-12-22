@@ -2,6 +2,11 @@ import type { EntityUri, SettingsUri } from '@shared/context'
 
 export const URL_PARAM_ID = 'uri'
 
+// navigate state for a link to an entity's project/type/id params: the details panel opens that
+// entity again even when the params didn't change (they can be stale: the panel's URL sync
+// doesn't go through the router)
+export const ENTITY_LINK_STATE = { entityLink: true } as const
+
 let handoffUri: string | undefined
 
 // breadcrumbs "go to URI" hands the uri over through the url and reloads;

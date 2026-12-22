@@ -213,7 +213,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   \`\`\`
 - A studio page's \`<ProjectList allProjects />\` has an "All projects" row at the top, selected by
   default: \`selectedProjects\` is empty while it is selected.
-- Links to an entity come from \`entityUrl(entity, { activity? })\`, never a hand-built URL: the page
+- Links to an entity come from \`entityUrl(entity, { activity?, page? })\`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), \`undefined\` for types without a page (e.g. \`workfile\`).
   \`navigateToEntity(entity)\` goes there without reloading, also from \`run\` pieces; it returns
@@ -379,6 +379,67 @@ It only hides UI. The addon's server must still check permissions on every endpo
 call it, and a hidden contribution's data must not depend on the frontend hiding it. A level that is
 not a whole number from 0 to 1000 skips the contribution; \`ayon-addon check\` notes one that is
 none of AYON's levels. The dev shell shows every contribution, whatever the level.
+
+## Where a page goes: sidebar groups
+
+A page (\`project.page\`, \`studio.page\`) is a tab of an item in AYON's sidebar. Its \`group\` names
+the item:
+
+- a group an addon declares in its manifest, \`sidebarGroups\`: the addon's own, or another addon's
+  through that addon's contract package;
+- AYON's \`overview\`: the first item, Overview in a project and My work on Home, for a page that is
+  another view of the same data;
+- AYON's \`schedule\`: Schedule in a project.
+
+\`\`\`ts
+// the manifest of an addon named \`budget\`
+import { defineAddon, projectPage, studioPage } from '@ynput/ayon-addon/manifest'
+
+export default defineAddon({
+  sidebarGroups: [{ id: 'budget', title: 'Budget', icon: 'payments', section: 'plan', order: 40 }],
+  contributes: [
+    studioPage({ id: 'costs', title: 'Costs', group: 'budget', component: () => import('./Costs') }),
+    studioPage({ id: 'rates', title: 'Rates', group: 'budget', component: () => import('./Rates') }),
+    // a tab of Overview in each project
+    projectPage({ id: 'budget', title: 'Budget', group: 'overview', component: () => import('./Budget') }),
+  ],
+})
+\`\`\`
+
+- A group's \`id\` is \`<addon>\` for the addon's main item and \`<addon>/<name>\` for more, with the
+  addon's name from \`package.py\` (\`<name>\`: a letter, then letters, digits and \`_\`). Only that
+  addon can declare it. AYON's groups, another addon's, \`<addon>/<addon>\` and a group already
+  declared are skipped with a console warning naming the addons.
+- \`title\` is required. \`icon\` (a Material Symbols name) defaults to \`extension\`, \`section\`
+  (\`review\`, \`plan\`, \`pipeline\`, \`other\`) to \`other\`; \`order\` places the item in its section,
+  lower first.
+- A group's tabs are its addon's pages in manifest order, then other addons' in the order they
+  load. Its item shows on Home or in a project once one of its pages is there.
+- A page without a \`group\`, or with one no addon declares (its addon isn't installed, a typo), gets
+  an item of its own: its title, the \`extension\` icon, in the last section. The page is never
+  dropped: once every manifest is in, the console says why, and \`ayon-addon check\` warns about it.
+- A contract package (see "Slots of other addons") exports its addon's groups from \`slots.js\` as
+  \`sidebarGroups\`, with a constant for each id (\`export const slots = []\` when it has no slots),
+  and adds them to \`SidebarGroupMap\` in \`index.d.ts\`, so \`group\` autocompletes them:
+
+\`\`\`ts
+// @ynput/ayon-addon-budget/slots.js
+export const BUDGET_SIDEBAR_GROUP = 'budget'
+export const sidebarGroups = [
+  { id: BUDGET_SIDEBAR_GROUP, title: 'Budget', icon: 'payments', section: 'plan', order: 40 },
+]
+export const slots = []
+
+// @ynput/ayon-addon-budget/index.d.ts
+declare module '@ynput/ayon-addon' {
+  interface SidebarGroupMap {
+    budget: true
+  }
+}
+
+// the budget addon's manifest declares them: defineAddon({ sidebarGroups, contributes: [...] })
+// another addon's page joins: studioPage({ id: 'invoices', title: 'Invoices', group: BUDGET_SIDEBAR_GROUP, ... })
+\`\`\`
 
 ## Common errors
 

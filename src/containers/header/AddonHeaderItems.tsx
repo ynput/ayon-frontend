@@ -38,6 +38,8 @@ const AddonHeaderItems = ({ placement }: { placement: 'left' | 'right' }) => {
               variant="nav"
               className={clsx('addon-header-item', { active })}
               data-tooltip={item.tooltip || (placement === 'left' ? undefined : item.label)}
+              // above the button it would be cut off by the window's top
+              data-tooltip-position="bottom"
               data-addon-item={item.key}
               onClick={onClick}
               onMouseEnter={onMouseEnter}

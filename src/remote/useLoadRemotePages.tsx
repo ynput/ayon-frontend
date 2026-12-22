@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useRemoteModules } from '@shared/context'
 import { ModuleSpec, useLoadModules } from '@shared/hooks'
 import { useRemoteBundle } from './useRemoteBundle'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 
 interface ProjectRemoteLoaderProps {
   fallbacks?: Map<string, any>
@@ -64,7 +64,7 @@ export const useLoadRemotePages = ({
 
         return {
           ...fallback,
-          component: showLoadingPage ? LoadingPage : fallback.component,
+          component: showLoadingPage ? PageSkeleton : fallback.component,
           isFallback: true,
         }
       })

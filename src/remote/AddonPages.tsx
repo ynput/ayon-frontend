@@ -12,7 +12,7 @@ import {
 import { useLocalStorage } from '@shared/hooks/useLocalStorage'
 import { useDetailsPanelContext } from '@shared/context'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
-import LoadingPage from '@pages/LoadingPage'
+import PageSkeleton from '@components/PageSkeleton'
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { StudioPageSelectionProvider } from '@shared/components/AddonLayout/StudioPageLayout'
 import { AddonDetailsPanel } from './AddonDetailsPanel'
@@ -101,7 +101,12 @@ export const AddonProjectPage = ({
   const context = useProjectPageSlotContext(projectName)
   // untagged: the page's tab carries the slot inspector's tags, not the whole page
   const page = (
-    <ContributionView contribution={contribution} context={context} loading={<LoadingPage />} untagged />
+    <ContributionView
+      contribution={contribution}
+      context={context}
+      loading={<PageSkeleton />}
+      untagged
+    />
   )
   return contribution.detailsPanel ? (
     // keyed by project: the shown entities belong to one project
@@ -137,7 +142,12 @@ export const AddonStudioPage = ({
   return (
     <StudioPageSelectionProvider value={studioPage}>
       {/* untagged: the page's tab carries the slot inspector's tags, not the whole page */}
-      <ContributionView contribution={contribution} context={context} loading={<LoadingPage />} untagged />
+      <ContributionView
+        contribution={contribution}
+        context={context}
+        loading={<PageSkeleton />}
+        untagged
+      />
     </StudioPageSelectionProvider>
   )
 }

@@ -80,6 +80,8 @@ export interface SlicerContextValue {
   setSearchMatchesByPanel: React.Dispatch<React.SetStateAction<Record<string, string[]>>>
   getSliceSort: (sliceType: SliceType) => SliceSort
   setSliceSort: (sliceType: SliceType, sort: SliceSort) => void
+  hideEmptyRows: boolean
+  setHideEmptyRows: (hide: boolean) => void
   isViewSyncPending: boolean
   pinnedSlice: PinnedSlice | null
   setPinnedSlice: React.Dispatch<React.SetStateAction<PinnedSlice | null>>
@@ -222,6 +224,15 @@ export const SlicerProvider = ({
       updateViewSettings({ sliceSorts: { ...sliceSorts, [type]: sort } }, noOp, noOp, {})
     },
     [updateViewSettings, sliceSorts],
+  )
+
+  const hideEmptyRows = !!slicerViewSettings?.hideEmptySliceRows
+  const setHideEmptyRows = useCallback(
+    (hide: boolean) => {
+      const noOp = () => {}
+      updateViewSettings({ hideEmptySliceRows: hide }, noOp, noOp, {})
+    },
+    [updateViewSettings],
   )
 
   const togglePanelCollapsed = useCallback(
@@ -434,6 +445,8 @@ export const SlicerProvider = ({
       setSearchMatchesByPanel,
       getSliceSort,
       setSliceSort,
+      hideEmptyRows,
+      setHideEmptyRows,
       // ROW SELECTION
       rowSelection,
       onRowSelectionChange,
@@ -461,6 +474,8 @@ export const SlicerProvider = ({
       searchMatchesByPanel,
       getSliceSort,
       setSliceSort,
+      hideEmptyRows,
+      setHideEmptyRows,
       addSlicePanel,
       removeSlicePanel,
       setPanelSliceType,

@@ -35,6 +35,7 @@ import {
   SelectionCellsProvider,
   TreeTableExtraColumn,
   useCellEditing,
+  useProjectDataContext,
   type ProjectTreeTableProps,
 } from '@shared/containers/ProjectTreeTable'
 import OverviewActions from '@pages/ProjectOverviewPage/components/OverviewActions'
@@ -188,15 +189,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   }, [resetWorkingView, setPinnedSlice])
   const { SubtasksManager } = useSubtasksModulesContext()
 
-  // merge attribFields with listAttributes
-  const mergedAttribFields = useMemo(
-    () => [
-      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
-      ...attribFields,
-    ],
-    [listAttributes, attribFields, selectedList],
-  )
-
   const { updateEntities, getFoldersTasks } = useTableQueriesHelper({
     projectName: projectName,
   })
@@ -211,8 +203,32 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
     entityType: selectedList?.entityType,
   })
 
+  // merge attribFields with listAttributes, plus the attributes only folders have for the folder
+  // attribute columns (attribFields has the list entity's attributes only)
+  const { attribFields: projectAttribFields } = useProjectDataContext()
+  const hasFolderColumns = listColumnConfig.includeParents.includes('folder')
+  const mergedAttribFields = useMemo(
+    () => [
+      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
+      ...attribFields,
+      ...(hasFolderColumns
+        ? projectAttribFields.filter(
+            (field) =>
+              field.scope?.includes('folder') && !attribFields.some((a) => a.name === field.name),
+          )
+        : []),
+    ],
+    [listAttributes, attribFields, selectedList, hasFolderColumns, projectAttribFields],
+  )
+
   // list values: column header actions, entity field icons and the compare view columns
-  const { isPowerFeature } = useListValuesContext()
+  const { isPowerFeature, readsEntityValue } = useListValuesContext()
+  // list values are saved on the list items; only edits of the entities need the version warning
+  const writesEntityAttrib = useCallback(
+    (attrib: string, meta?: Record<string, any>) =>
+      meta?.listValueTarget === 'entity' || readsEntityValue(attrib),
+    [readsEntityValue],
+  )
   const { compareView } = props
   const { compareColumns, compareColumnIds } = useCompareColumns({
     attribFields,
@@ -310,6 +326,9 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
                 onOpenPlayer={handleOpenPlayer}
                 onResetView={(selectedList?.count || 0) > 0 ? handleResetView : undefined}
                 hiddenListIds={hiddenListIds}
+                onOpenFolder={(folderId, originalEvent) =>
+                  props.getFolderLink(folderId, 'products')?.command({ originalEvent })
+                }
                 SubtasksManager={SubtasksManager}
                 useParams={useParams}
                 useNavigate={useNavigate}
@@ -319,7 +338,7 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
               >
                 <SelectionCellsProvider>
                   <SelectedRowsProvider>
-                    <CellEditingProvider>
+                    <CellEditingProvider writesEntityAttrib={writesEntityAttrib}>
                       <ProjectLists
                         extraColumns={extraColumns}
                         columnsConfig={columnsConfig}
@@ -381,6 +400,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
     deleteListItemAction,
     refetch: refetchListItems,
     onSyncData,
+    getFolderLink,
   } = useListItemsDataContext()
 
   const { selectedCells, setSelectedCells, setFocusedCellId, setAnchorCell, clearSelection } =
@@ -477,8 +497,6 @@ const ProjectLists: FC<ProjectListsProps> = ({
   const { gridHeight, displayStyle, onUpdateDisplayStyle, onUpdateDisplayStyleWithPersistence } =
     useReviewCardsSettingsContext()
 
-  const pageDisplayStyle = isReview ? displayStyle : 'table' // force table view for non-review pages, as we do not have cards modules for them
-
   const {
     ReviewSessionCards,
     ReviewSessionCardsProvider,
@@ -488,6 +506,9 @@ const ProjectLists: FC<ProjectListsProps> = ({
     outdated: reviewSessionCardsOutdated,
     allModulesLoaded: reviewModulesLoaded,
   } = useReviewSessionCardsModules({ skip: !isReview })
+  // table view for non-review pages (no cards modules for them), and for review when its addon is
+  // too old for the cards: derived on every render, so a view saved in another mode shows too
+  const pageDisplayStyle = isReview && !reviewSessionCardsOutdated ? displayStyle : 'table'
 
   const handleOpenPlayer = useTableOpenViewer({ projectName: projectName })
 
@@ -497,13 +518,6 @@ const ProjectLists: FC<ProjectListsProps> = ({
   const { scrollToRowId, onScrolledToRow } = useListItemDeepLink()
   // last selection reported by the review cards
   const cardsSelectionRef = useRef<string[]>([])
-
-  // if the addon is outdated, make sure we land in table view
-  useEffect(() => {
-    if (!reviewSessionCardsOutdated) return
-    onUpdateDisplayStyle('table')
-    onUpdateDisplayStyleWithPersistence('table')
-  }, [reviewSessionCardsOutdated])
 
   // only the first visit: the splitter keeps the sizes the user drags to
   const sidebarSize = getSidebarDefaultSize()
@@ -580,6 +594,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
                 onOpenInViewer={(state) => {
                   handleOpenPlayer(state, { quickView: true })
                 }}
+                getFolderLink={getFolderLink}
                 onItemsChanged={(clips, promise, type) => {
                   // backwards compatibility for old review addon versions
                   if (!clips) {

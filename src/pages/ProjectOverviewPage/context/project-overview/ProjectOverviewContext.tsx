@@ -1,5 +1,5 @@
 // React imports
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 
 // Third-party libraries
 import { ExpandedState } from '@tanstack/react-table'
@@ -42,8 +42,10 @@ import {
 // Local context and hooks
 import { useSelectedEntityIds, useSlicerPanelSelections } from '@shared/containers/Slicer'
 import { useProjectOverviewStats } from '../../hooks/useProjectOverviewStats'
+import { useNewEntitiesFeedback } from '../../hooks/useNewEntitiesFeedback'
 import { useProjectContext, useProjectFoldersContext } from '@shared/context'
 import { splitClientFiltersByScope, splitFiltersByScope } from '@shared/components'
+import { splitAdvancedFilterByScope } from '@shared/containers/ProjectTreeTable/utils/advancedFilter'
 import { ProjectOverviewContext } from './ProjectOverviewContextInstance'
 import { useAppDispatch } from '@state/store'
 import useOverviewContextMenu from '../../hooks/useOverviewContextMenu'
@@ -130,6 +132,8 @@ export const ProjectOverviewProvider = ({
     onUpdateGroupBy: _updateGroupByAtomic,
     filters: queryFilters,
     onUpdateFilters: setQueryFilters,
+    advancedFilter,
+    onUpdateAdvancedFilter: setAdvancedFilter,
   } = useOverviewViewSettings({ viewSettings, updateViewSettings })
 
   const { onLinkColumnsVisibleChange, isLinkColumnShown } = useLinkColumnsVisibility(
@@ -223,6 +227,12 @@ export const ProjectOverviewProvider = ({
     )
   }, [queryFilters])
 
+  // The advanced filter per scope, merged into every filter built below
+  const { task: advancedTaskFilter, folder: advancedFolderFilter } = useMemo(
+    () => splitAdvancedFilterByScope(advancedFilter, ['task', 'folder'], 'task'),
+    [advancedFilter],
+  )
+
   // Separate slicer filters into different types
   const validScopes: ('task' | 'folder')[] = ['task', 'folder']
   const attribScopeMap = useMemo(
@@ -248,6 +258,7 @@ export const ProjectOverviewProvider = ({
   // Combine slicer filters with task/folder filters
   const combinedTaskFilter = useQueryFilters({
     queryFilters: taskFilter,
+    advancedFilter: advancedTaskFilter,
     sliceFilters: slicerTaskFilters,
     config: { searchKey: 'name' },
   })
@@ -255,6 +266,7 @@ export const ProjectOverviewProvider = ({
   // the task queries (folderFilter) have no folder text search, so a search would be dropped there
   const combinedFolderFilter = useQueryFilters({
     queryFilters: folderFilter,
+    advancedFilter: advancedFolderFilter,
     sliceFilters: slicerFolderFilters,
   })
 
@@ -344,11 +356,13 @@ export const ProjectOverviewProvider = ({
       )
       const countsTaskFilter = buildQueryFilters({
         queryFilters: taskFilter,
+        advancedFilter: advancedTaskFilter,
         sliceFilters: otherTaskFilters,
         config: { searchKey: 'name' },
       })
       const countsFolderFilter = buildQueryFilters({
         queryFilters: folderFilter,
+        advancedFilter: advancedFolderFilter,
         sliceFilters: otherFolderFilters,
       })
       // a panel's own search leaving nothing must not zero its own counts
@@ -376,6 +390,8 @@ export const ProjectOverviewProvider = ({
       attribScopeMap,
       taskFilter,
       folderFilter,
+      advancedTaskFilter,
+      advancedFolderFilter,
       projectName,
       selectedFolders,
       selectedTaskIds,
@@ -410,6 +426,29 @@ export const ProjectOverviewProvider = ({
     excludeSelectedFolders: !listPanelSelected,
   })
 
+  // folders and tasks the user creates show while they are highlighted, whatever the filters
+  const fetchedRef = useRef<{
+    getFilterMatches: ReturnType<typeof useFetchOverviewData>['getFilterMatches']
+    entitiesMap: ReturnType<typeof useEntitiesMap>
+  }>()
+  const newEntities = useNewEntitiesFeedback({
+    projectName,
+    filtersKey: JSON.stringify([
+      combinedTaskFilter.filterString || '',
+      combinedTaskFilter.search || '',
+      combinedFolderFilter.filterString || '',
+      combinedFolderFilter.search || '',
+    ]),
+    canClearFilters: !!queryFilters?.conditions?.length,
+    // set below, once the data is fetched
+    getFilterMatches: (entities) => fetchedRef.current!.getFilterMatches(entities),
+    getEntityLabel: (id) => {
+      const entity = fetchedRef.current?.entitiesMap.get(id)
+      return entity ? entity.label || entity.name : undefined
+    },
+    onClearFilters: () => setQueryFilters({}),
+  })
+
   // DATA FETCHING
   const {
     foldersMap,
@@ -425,6 +464,7 @@ export const ProjectOverviewProvider = ({
     error: dataError,
     softError,
     softErrorAction,
+    getFilterMatches,
   } = useFetchOverviewData({
     projectName,
     selectedFolders,
@@ -441,6 +481,8 @@ export const ProjectOverviewProvider = ({
       filterString: combinedFolderFilter.filterString,
       search: combinedFolderFilter.search,
     },
+    keepFolderIds: newEntities.keepFolderIds,
+    keepTaskIds: newEntities.keepTaskIds,
     expanded,
     sorting: sorting,
     groupBy: viewGroupByObj,
@@ -463,6 +505,7 @@ export const ProjectOverviewProvider = ({
 
   // combine foldersMap and tasksMap into a single map
   const entitiesMap = useEntitiesMap({ foldersMap, tasksMap })
+  fetchedRef.current = { getFilterMatches, entitiesMap }
   const error =
     getRequestErrorString(groupingError) || getRequestErrorString(dataError) || undefined
 
@@ -494,7 +537,14 @@ export const ProjectOverviewProvider = ({
         taskStatsLoading,
         folderStatsError,
         taskStatsError,
+        taskStatsArgs,
         taskGroups,
+        // new folders and tasks: scrolled to, highlighted and shown whatever the filters
+        onEntitiesCreated: newEntities.onEntitiesCreated,
+        highlightedRows: newEntities.highlightedRows,
+        scrollToRowId: newEntities.scrollToRowId,
+        rowsToSelect: newEntities.rowsToSelect,
+        onScrolledToRow: newEntities.onScrolledToRow,
         // Separate task and folder filters
         taskFilters: {
           filter: combinedTaskFilter.filter,
@@ -516,6 +566,8 @@ export const ProjectOverviewProvider = ({
           search: combinedTaskFilter.search,
         },
         setQueryFilters,
+        advancedFilter,
+        setAdvancedFilter,
         // Additional filter contexts for dual filtering system
         combinedFilters: queryFiltersResult.combinedFilters,
         displayFilters: queryFiltersResult.displayFilters,

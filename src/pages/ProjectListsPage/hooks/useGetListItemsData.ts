@@ -22,6 +22,7 @@ import {
 } from '@shared/containers/ProjectTreeTable/utils/restrictedEntity'
 import { sanitizeQueryFilter } from '@shared/containers/ProjectTreeTable/utils/sanitizeQueryFilter'
 import { expandRelativeDates } from '@shared/containers/ProjectTreeTable/utils/expandRelativeDates'
+import { mergeQueryFilters } from '@shared/containers/ProjectTreeTable/utils/advancedFilter'
 import { useQueryArgumentChangeLoading } from '@shared/hooks'
 import { buildSortArgs } from '@shared/util'
 import { extractSearchFromFilters } from '../util/searchToQueryFilter'
@@ -32,7 +33,10 @@ import {
   useProjectDataContext,
   useViewsContext,
 } from '@shared/containers'
-import { getColumnSortKey } from '@shared/containers/ProjectTreeTable/buildTreeTableColumns'
+import {
+  getColumnSortKey,
+  getFolderAttribSortKey,
+} from '@shared/containers/ProjectTreeTable/buildTreeTableColumns'
 import { useAppDispatch } from '@state/store'
 import { COMPARE_ENTITY_COLUMN_PREFIX } from '../listValues/columns'
 import { toEntityValueKeys } from '../listValues/entityValueFilter'
@@ -48,6 +52,8 @@ interface UseGetListItemsDataProps {
   listId?: string
   sorting: SortingState
   filters?: QueryFilter
+  // nested filter stored next to `filters`, ANDed with it
+  advancedFilter?: QueryFilter
   skip?: boolean
   entityType?: string
   skipLinks?: boolean
@@ -87,6 +93,7 @@ const useGetListItemsData = ({
   entityType,
   sorting,
   filters = { conditions: [], operator: 'and' },
+  advancedFilter,
   skip,
   skipLinks = true,
   showComments = false,
@@ -109,7 +116,8 @@ const useGetListItemsData = ({
       : undefined
   ) as StatsEntity | undefined
   const statsProjectName = contextProjectName || projectName
-  const { search, filters: filtersWithoutSearch } = extractSearchFromFilters(filters)
+  const { search, filters: simpleFilters } = extractSearchFromFilters(filters)
+  const filtersWithoutSearch = mergeQueryFilters(simpleFilters, advancedFilter)
   const queryFilterString = filtersWithoutSearch.conditions?.length
     ? JSON.stringify(
         toEntityValueKeys(
@@ -130,6 +138,8 @@ const useGetListItemsData = ({
     }
 
     if (scopedTypeSortKeys[sorting]) return scopedTypeSortKeys[sorting]
+    const folderAttribSortKey = getFolderAttribSortKey(sorting)
+    if (folderAttribSortKey) return folderAttribSortKey
     // compare view column with the entities' values
     if (sorting.startsWith(COMPARE_ENTITY_COLUMN_PREFIX)) {
       return `entityAttrib.${sorting.slice(COMPARE_ENTITY_COLUMN_PREFIX.length)}`

@@ -19,6 +19,7 @@ import { useVersionUploadContext } from '@shared/components'
 import { versionNodeToEditorVersionNode } from '../util'
 import { useProjectContext, useDeleteEntitiesContext, type DeletableEntity } from '@shared/context'
 import { useGetBundleAddon } from '@shared/hooks'
+import useOpenListItemFolder from '@pages/ProjectListsPage/hooks/useOpenListItemFolder'
 
 // prefer the cell selection; fall back to checkbox/row selection only when no body cells
 // are selected, then the clicked cell — so a stray row-selection isn't swept in alongside
@@ -43,6 +44,7 @@ export interface VPContextMenuItems {
   showDetailsItem: ContextMenuItemConstructor
   openViewerItem: ContextMenuItemConstructor
   compareViewerItem: ContextMenuItemConstructor
+  openInOverviewItem: ContextMenuItemConstructor
   uploadVersionItem: ContextMenuItemConstructor
   addToListItem: ContextMenuItemConstructor
   productDetailItem: ContextMenuItemConstructor
@@ -65,6 +67,7 @@ export const useVPContextMenu = (callbacks?: {
   const { projectName } = useProjectContext()
   const { deleteEntities } = useDeleteEntitiesContext()
   const { onOpenVersionUpload } = useVersionUploadContext()
+  const { getFolderLink } = useOpenListItemFolder()
 
   // Shared delete version handler — delegates to the standardized delete flow
   const handleDeleteVersion = useCallback(
@@ -188,6 +191,24 @@ export const useVPContextMenu = (callbacks?: {
       }
     },
     [getEntityById, onOpenPlayer, hasReviewAddon],
+  )
+
+  // the product's or version's shot on the Overview page
+  const openInOverviewItem: ContextMenuItemConstructor = useCallback(
+    (_e: any, cell: any, _selected: any, meta: any) => {
+      if (meta.selectedRows.length > 1 || cell.isGroup) return undefined
+      const entity = entitiesMap.get(meta.selectedRows[0] || cell.entityId) as any
+      const folderId: string | undefined =
+        entity?.entityType === 'product'
+          ? entity.folderId
+          : entity?.entityType === 'version'
+          ? entity.product?.folder?.id
+          : undefined
+      const link = folderId && getFolderLink(folderId, 'overview')
+      if (!link) return undefined
+      return { label: 'Open in overview', icon: 'open_in_new', href: link.href, command: link.command }
+    },
+    [entitiesMap, getFolderLink],
   )
 
   // Upload version context menu item
@@ -456,6 +477,7 @@ export const useVPContextMenu = (callbacks?: {
     showDetailsItem,
     openViewerItem,
     compareViewerItem,
+    openInOverviewItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,

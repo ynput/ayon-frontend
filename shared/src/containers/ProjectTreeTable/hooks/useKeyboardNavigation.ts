@@ -7,8 +7,11 @@ import { useProjectTableContext } from '../context/project-table'
 import { useProjectDataContext } from '../context/project-data'
 import { useDetailsPanelEntityContext } from '../context/details-panel-entity'
 import { getCompareViewerIds, getEntitiesViewerIds, getEntityViewierIds } from '../utils'
+import type { EntityMap } from '../types/table'
 import { isEntityRestricted, READ_ONLY } from '../utils/restrictedEntity'
 import { useGetBundleAddon } from '@shared/hooks'
+import { useTaskColumnsContext } from '../taskColumns/TaskColumnsContextInstance'
+import { isTaskColumnId } from '../taskColumns/taskColumnsHelpers'
 
 export default function useKeyboardNavigation() {
   const { attribFields, getEntityById, onOpenPlayer, playerOpen, isRowReadOnly, tableId } =
@@ -28,6 +31,7 @@ export default function useKeyboardNavigation() {
 
   const { setEditingCellId, editingCellId } = useCellEditing()
   const { setSelectedEntity } = useDetailsPanelEntityContext()
+  const taskColumns = useTaskColumnsContext()
 
   const focusCellElement = useCallback(
     (cellId: string) => {
@@ -94,11 +98,39 @@ export default function useKeyboardNavigation() {
         // try to open the player if onOpenPlayer is defined
         if (onOpenPlayer) {
           const entity = getEntityById(entityId)
+          // on a folder row a task column plays its cell's task, not the folder
+          if (entity?.entityType === 'folder' && isTaskColumnId(colId)) {
+            const task = taskColumns?.getCellTask(entityId, colId)
+            if (task) onOpenPlayer({ taskId: task.id }, { quickView: true })
+            return
+          }
           if (entity) {
             const targetIds = getEntityViewierIds(entity)
             onOpenPlayer(targetIds, { quickView: true })
           }
         }
+      }
+
+      // The selected rows' entities in table order. From a task column, the tasks of the selected
+      // task cells instead of their folder rows, like openPlayer.
+      const getSelectedEntities = () => {
+        const entities = new Map<string, EntityMap>()
+        const cells = [...selectedCells]
+          .flatMap((cellId) => parseCellId(cellId) ?? [])
+          .filter((cell) => gridMap.rowIdToIndex.has(cell.rowId))
+          .sort(
+            (a, b) =>
+              gridMap.rowIdToIndex.get(a.rowId)! - gridMap.rowIdToIndex.get(b.rowId)! ||
+              (gridMap.colIdToIndex.get(a.colId) ?? 0) - (gridMap.colIdToIndex.get(b.colId) ?? 0),
+          )
+        for (const cell of cells) {
+          let entity = getEntityById(cell.rowId)
+          if (entity?.entityType === 'folder' && isTaskColumnId(colId)) {
+            entity = taskColumns?.getCellTask(cell.rowId, cell.colId)
+          }
+          if (entity) entities.set(entity.id, entity)
+        }
+        return [...entities.values()]
       }
 
       // Handle different keys
@@ -237,18 +269,9 @@ export default function useKeyboardNavigation() {
           e.preventDefault()
           // several selected rows, this one among them: the viewer plays their versions in
           // table order on a timeline
-          const selectedRowIds = new Set<string>()
-          selectedCells.forEach((cellId) => {
-            const selectedRowId = parseCellId(cellId)?.rowId
-            if (selectedRowId && gridMap.rowIdToIndex.has(selectedRowId)) {
-              selectedRowIds.add(selectedRowId)
-            }
-          })
-
-          if (onOpenPlayer && selectedRowIds.size > 1 && selectedRowIds.has(rowId)) {
-            const entities = [...selectedRowIds]
-              .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)
-              .flatMap((selectedRowId) => getEntityById(selectedRowId) ?? [])
+          const isSelected = [...selectedCells].some((id) => parseCellId(id)?.rowId === rowId)
+          const entities = isSelected ? getSelectedEntities() : []
+          if (onOpenPlayer && entities.length > 1) {
             const targetIds = getEntitiesViewerIds(entities)
             if (targetIds) onOpenPlayer(targetIds, { quickView: true })
             break
@@ -262,19 +285,7 @@ export default function useKeyboardNavigation() {
           // the two selected rows' versions, compared in the viewer; Ctrl/Cmd+C copies
           if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) return
 
-          const compareRowIds = new Set<string>()
-          selectedCells.forEach((cellId) => {
-            const selectedRowId = parseCellId(cellId)?.rowId
-            if (selectedRowId && gridMap.rowIdToIndex.has(selectedRowId)) {
-              compareRowIds.add(selectedRowId)
-            }
-          })
-          const compareIds = getCompareViewerIds(
-            [...compareRowIds]
-              .sort((a, b) => gridMap.rowIdToIndex.get(a)! - gridMap.rowIdToIndex.get(b)!)
-              .flatMap((selectedRowId) => getEntityById(selectedRowId) ?? []),
-          )
-
+          const compareIds = getCompareViewerIds(getSelectedEntities())
           if (!compareIds) return
           e.preventDefault()
           onOpenPlayer(compareIds)
@@ -315,6 +326,7 @@ export default function useKeyboardNavigation() {
       canOpenRenameDialog,
       tableId,
       hasReviewAddon,
+      taskColumns,
     ],
   )
 

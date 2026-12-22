@@ -11,6 +11,8 @@ const getTooltipId = (tooltip, shortcut, id) => {
 
 const useTooltip = () => {
   const tooltipRef = useRef(null)
+  // the element the tooltip is for
+  const targetElementRef = useRef(null)
   const [tooltip, setTooltip] = useState(null)
   const [hasOverflow, setHasOverflow] = useState(false)
 
@@ -49,6 +51,16 @@ const useTooltip = () => {
     const tooltipWidth = tooltipRect.width
     const tooltipHeight = tooltipRect.height
 
+    // beside the target, centred on it (the sidebar's items), kept inside the window
+    if (position === 'right' && target.right + 6 + tooltipWidth <= window.innerWidth) {
+      // the widget's bottom padding is the gap for a tooltip above: not part of the box
+      const top = target.middle - (tooltipHeight - 4) / 2
+      return {
+        x: target.right + 6,
+        y: Math.max(4, Math.min(top, window.innerHeight - tooltipHeight - 4)),
+      }
+    }
+
     // set tooltip left position
     const tooltipLeft = target.x - tooltipWidth / 2
     // set tooltip top position based on position parameter
@@ -57,6 +69,8 @@ const useTooltip = () => {
       tooltipTop = target.y + 35
     } else {
       tooltipTop = target.y - tooltipHeight
+      // no room above (the top bar's buttons): below the target instead
+      if (tooltipTop < 0) tooltipTop = target.bottom + 4
     }
 
     // make sure tooltip is not outside of viewport
@@ -106,6 +120,9 @@ const useTooltip = () => {
     } else {
       setTimeoutId(
         setTimeout(() => {
+          // the element dropped its tooltip while it waited (a sidebar folder that opened): none
+          const element = targetElementRef.current
+          if (element && !element.dataset.tooltip && !element.dataset.shortcut) return
           setIsActive(true)
           setTooltip((t) => ({ ...t, pos: newTooltipPos, hide: false }))
         }, delay),
@@ -181,6 +198,7 @@ const useTooltip = () => {
       // don't rerender if tooltip is already set to same value
       if (tooltip?.id === id) return
 
+      targetElementRef.current = target
       // find center top position of target element
       const targetRect = target.getBoundingClientRect()
 
@@ -206,7 +224,14 @@ const useTooltip = () => {
       if (asData === 'markdown' && (clickableData === undefined || clickable === true))
         clickable = true
 
-      const newTargetPos = { x: targetCenter, y: targetTop }
+      // also its edges, for a tooltip beside it or below it
+      const newTargetPos = {
+        x: targetCenter,
+        y: targetTop,
+        bottom: targetRect.bottom,
+        right: targetRect.right,
+        middle: targetRect.top + targetRect.height / 2,
+      }
       const newTooltip = {
         tooltip: tooltipData ?? '',
         shortcut: shortcutData ?? '',

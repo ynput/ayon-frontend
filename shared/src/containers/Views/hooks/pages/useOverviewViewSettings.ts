@@ -16,12 +16,13 @@ import {
   convertTanstackStatesToColumnConfig,
 } from '@shared/util'
 import { UpdateViewSettingsFn } from '../../utils/viewUpdateHelper'
+import { AdvancedFilterSetting, useAdvancedFilterSetting } from './useAdvancedFilterSetting'
 import { useState, useEffect, useCallback, useMemo } from 'react'
 
 // Import the internal QueryFilter type that the app uses
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 
-type Return = {
+type Return = AdvancedFilterSetting & {
   // Filter management
   filters: QueryFilter
   onUpdateFilters: (filters: QueryFilter) => void
@@ -38,6 +39,12 @@ type Return = {
   // Slicer type management
   sliceType: string | undefined
   onUpdateSliceType: (sliceType: string) => void
+  // Tall rows for the task columns
+  expandRows: boolean
+  onUpdateExpandRows: (expandRows: boolean) => void
+  // Task columns without tasks in scope left out
+  dynamicTaskColumns: boolean
+  onUpdateDynamicTaskColumns: (dynamicTaskColumns: boolean) => void
 }
 
 type Props = {
@@ -50,6 +57,8 @@ export const useOverviewViewSettings = ({ viewSettings, updateViewSettings }: Pr
   const [localFilters, setLocalFilters] = useState<QueryFilter | null>(null)
   const [localHierarchy, setLocalHierarchy] = useState<boolean | null>(null)
   const [localColumns, setLocalColumns] = useState<ColumnsConfig | null>(null)
+  const [localExpandRows, setLocalExpandRows] = useState<boolean | null>(null)
+  const [localDynamicTaskColumns, setLocalDynamicTaskColumns] = useState<boolean | null>(null)
 
   // Get server settings
   const overviewSettings = viewSettings as OverviewSettings
@@ -84,10 +93,25 @@ export const useOverviewViewSettings = ({ viewSettings, updateViewSettings }: Pr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify((viewSettings as OverviewSettings)?.columns)])
 
+  useEffect(() => {
+    setLocalExpandRows(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(viewSettings as OverviewSettings)?.expandRows])
+
+  useEffect(() => {
+    setLocalDynamicTaskColumns(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [(viewSettings as OverviewSettings)?.dynamicTaskColumns])
+
+  const advancedFilterSetting = useAdvancedFilterSetting(viewSettings, updateViewSettings)
+
   // Use local state if available, otherwise use server state
   const filters = localFilters !== null ? localFilters : serverFilters
   const showHierarchy = localHierarchy !== null ? localHierarchy : serverHierarchy
   const columns = localColumns || serverColumns
+  const expandRows = localExpandRows ?? overviewSettings?.expandRows ?? false
+  const dynamicTaskColumns =
+    localDynamicTaskColumns ?? overviewSettings?.dynamicTaskColumns ?? false
 
   // Slice type update handler
   const noop = useCallback(() => {}, [])
@@ -96,6 +120,27 @@ export const useOverviewViewSettings = ({ viewSettings, updateViewSettings }: Pr
       await updateViewSettings({ sliceType: newSliceType }, noop, newSliceType, {
         errorMessage: 'Failed to update slicer type',
       })
+    },
+    [updateViewSettings],
+  )
+
+  const onUpdateExpandRows = useCallback(
+    async (newExpandRows: boolean) => {
+      await updateViewSettings({ expandRows: newExpandRows }, setLocalExpandRows, newExpandRows, {
+        errorMessage: 'Failed to update row expansion',
+      })
+    },
+    [updateViewSettings],
+  )
+
+  const onUpdateDynamicTaskColumns = useCallback(
+    async (newDynamicTaskColumns: boolean) => {
+      await updateViewSettings(
+        { dynamicTaskColumns: newDynamicTaskColumns },
+        setLocalDynamicTaskColumns,
+        newDynamicTaskColumns,
+        { errorMessage: 'Failed to update task columns' },
+      )
     },
     [updateViewSettings],
   )
@@ -215,6 +260,7 @@ export const useOverviewViewSettings = ({ viewSettings, updateViewSettings }: Pr
   return {
     filters,
     onUpdateFilters,
+    ...advancedFilterSetting,
     showHierarchy,
     onUpdateHierarchy,
     columns,
@@ -222,5 +268,9 @@ export const useOverviewViewSettings = ({ viewSettings, updateViewSettings }: Pr
     onUpdateGroupBy,
     sliceType: serverSliceType,
     onUpdateSliceType,
+    expandRows,
+    onUpdateExpandRows,
+    dynamicTaskColumns,
+    onUpdateDynamicTaskColumns,
   }
 }

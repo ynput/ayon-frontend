@@ -20,6 +20,7 @@ import type { DetailsPanelEntityData } from '@shared/api'
 import { getPriorityOptions, getSelectableAssignees } from '@shared/util'
 import { useScopedStatuses } from '@shared/hooks/useScopedStatuses'
 import { useEditProjectTags } from '@shared/hooks/useEditProjectTags'
+import { getPillColors } from '@shared/util/pillColors'
 import { EnumItemDialog } from '@shared/components/EnumItemDialog'
 import { useEntityEditing } from '@shared/components/DetailsPanelDetails/hooks/useEntityEditing'
 import { useDetailsPanelContext } from '@shared/context'
@@ -54,6 +55,11 @@ type DetailsPanelHeaderProps = {
   projectInfo: ProjectInfo
   thumbnailInputRef: RefObject<HTMLInputElement>
   versionsInputRef: RefObject<HTMLInputElement>
+  /**
+   * a preview (DetailsPanel isPreview): the thumbnail across the top, the status next to the name,
+   * read only, and the thumbnail scrubs its filmstrip without opening the viewer
+   */
+  isPreview?: boolean
 }
 
 const DetailsPanelHeader = ({
@@ -71,6 +77,7 @@ const DetailsPanelHeader = ({
   onEntityFocus,
   thumbnailInputRef,
   versionsInputRef,
+  isPreview = false,
 }: DetailsPanelHeaderProps) => {
   const { useSearchParams, useNavigate, bundleMode } = useDetailsPanelContext()
   const navigate = useNavigate()
@@ -172,10 +179,12 @@ const DetailsPanelHeader = ({
     entityType,
   })
   const { writableFields } = attribAccess
-  const canEditStatus = !writableFields || writableFields.includes('status')
-  const canEditTags = !writableFields || writableFields.includes('tags')
+  const canEdit = (field: string) =>
+    !isPreview && (!writableFields || writableFields.includes(field))
+  const canEditStatus = canEdit('status')
+  const canEditTags = canEdit('tags')
   const canEditAssignees =
-    entityType === 'task' && (!writableFields || writableFields.includes('assignees'))
+    !isPreview && entityType === 'task' && (!writableFields || writableFields.includes('assignees'))
 
   const handleUpdate = (field: string, value: any) => {
     if (field !== 'attrib' && writableFields && !writableFields.includes(field)) return
@@ -232,8 +241,55 @@ const DetailsPanelHeader = ({
 
   // Get title and subtitle from the imported function
   const { title, subTitle } = buildDetailsPanelTitles(entities, entityType)
+
+  // tags the user can't edit, and all tags in the preview
+  const readOnlyTags = (
+    <Styled.ReadOnlyTags className="tags-select">
+      {union(...tagsValues).length
+        ? union(...tagsValues).map((tag) => {
+            const color = tagsOptionsObject[tag]?.color
+            return (
+              // tinted, as tags are everywhere else
+              <span key={tag} style={color ? getPillColors(color, 'tinted') : undefined}>
+                {tag}
+              </span>
+            )
+          })
+        : '-'}
+    </Styled.ReadOnlyTags>
+  )
   const status =
     statuses?.length !== 0 && statuses?.find((status) => status.name === statusesValue[0])
+
+  const statusSelect = (
+    <Styled.StatusSelect
+      value={statusesValue}
+      options={statuses || []}
+      disabledValues={disabledStatuses}
+      disableOpen={!canEditStatus}
+      invert
+      style={{ maxWidth: 'unset' }}
+      onChange={(value) => handleUpdate('status', value)}
+      className={clsx('status-select', { loading: isLoading })}
+      align={isCompact || isPreview ? 'right' : 'left'}
+      $textColor={getTextColor(status !== undefined ? (status as Status).color : '#OOO')}
+    />
+  )
+
+  const thumbnail = (
+    <div style={{ position: 'relative' }} className={clsx({ 'wide-thumbnail': isPreview })}>
+      <StackedThumbnails
+        isLoading={isLoading}
+        shimmer={isLoading}
+        thumbnails={thumbnails}
+        onClick={isThumbnailClickable && !isPreview ? handleThumbnailClick : undefined}
+        hoverIcon={isPlayable && !isPreview ? 'play_circle' : undefined}
+        filmstrip={isPlayable}
+      />
+      {isPlayable && <PlayableIcon />}
+    </div>
+  )
+
   return (
     <Styled.HeaderContainer>
       <EntityPanelUploader
@@ -244,21 +300,12 @@ const DetailsPanelHeader = ({
         versionsInputRef={versionsInputRef}
         onVersionCreated={(id) => onEntityFocus?.(id, 'version')}
       >
-        <Styled.Grid className={clsx('details-panel-header', { isCompact })}>
+        {isPreview ? thumbnail : <></>}
+        <Styled.Grid className={clsx('details-panel-header', { isCompact, isPreview })}>
           <Styled.Header
             className={clsx('titles', { isCompact, loading: isLoading }, 'no-shimmer')}
           >
-            <div style={{ position: 'relative' }}>
-              <StackedThumbnails
-                isLoading={isLoading}
-                shimmer={isLoading}
-                thumbnails={thumbnails}
-                onClick={isThumbnailClickable ? handleThumbnailClick : undefined}
-                hoverIcon={isPlayable ? 'play_circle' : undefined}
-                filmstrip={isPlayable}
-              />
-              {isPlayable && <PlayableIcon />}
-            </div>
+            {!isPreview && thumbnail}
             <Styled.Content className={clsx({ loading: isLoading })}>
               <Styled.Title>
                 <h2>{title}</h2>
@@ -289,24 +336,7 @@ const DetailsPanelHeader = ({
                     {projectTags && <EnumItemDialog {...projectTags.dialog} />}
                   </>
                 ) : (
-                  <Styled.ReadOnlyTags className="tags-select">
-                    {union(...tagsValues).length
-                      ? union(...tagsValues).map((tag) => {
-                          const color = tagsOptionsObject[tag]?.color
-                          return (
-                            <span
-                              key={tag}
-                              style={{
-                                backgroundColor: color || undefined,
-                                color: color ? getTextColor(color) : undefined,
-                              }}
-                            >
-                              {tag}
-                            </span>
-                          )
-                        })
-                      : '-'}
-                  </Styled.ReadOnlyTags>
+                  !isPreview && readOnlyTags
                 )}
               </Styled.Title>
               <div className="sub-title">
@@ -316,6 +346,10 @@ const DetailsPanelHeader = ({
                 )}
                 <h3>{subTitle}</h3>
               </div>
+              {/* the preview: the tags on their own row, so the name stays readable */}
+              {isPreview && allTags.length > 0 && (
+                <div className="preview-tags">{readOnlyTags}</div>
+              )}
               {entityType === 'version' && !isMultiple && !isLoading && firstEntity && (
                 <LinkedTaskRow
                   key={firstEntity.id}
@@ -324,19 +358,9 @@ const DetailsPanelHeader = ({
                 />
               )}
             </Styled.Content>
+            {isPreview && <div className="preview-status">{statusSelect}</div>}
           </Styled.Header>
-          <Styled.StatusSelect
-            value={statusesValue}
-            options={statuses || []}
-            disabledValues={disabledStatuses}
-            disableOpen={!canEditStatus}
-            invert
-            style={{ maxWidth: 'unset' }}
-            onChange={(value) => handleUpdate('status', value)}
-            className={clsx('status-select', { loading: isLoading })}
-            align={isCompact ? 'right' : 'left'}
-            $textColor={getTextColor(status !== undefined ? (status as Status).color : '#OOO')}
-          />
+          {!isPreview && statusSelect}
           {!isCompact &&
             (!hasUser || isLoading ? (
               <div></div>
@@ -360,16 +384,18 @@ const DetailsPanelHeader = ({
                 }
               />
             ))}
-          <Actions
-            entities={entities}
-            entityType={entityType}
-            entitySubTypes={entitySubTypes}
-            isLoadingEntity={!!isFetching || !!isLoading}
-            searchParams={searchParams}
-            bundleMode={bundleMode}
-            onSetSearchParams={setSearchParams}
-            onNavigate={navigate}
-          />
+          {!isPreview && (
+            <Actions
+              entities={entities}
+              entityType={entityType}
+              entitySubTypes={entitySubTypes}
+              isLoadingEntity={!!isFetching || !!isLoading}
+              searchParams={searchParams}
+              bundleMode={bundleMode}
+              onSetSearchParams={setSearchParams}
+              onNavigate={navigate}
+            />
+          )}
           {priorities ? (
             <Styled.PriorityEnumDropdown
               options={priorities}
@@ -377,6 +403,7 @@ const DetailsPanelHeader = ({
               value={priorityValues}
               onChange={(value) => handleUpdate('attrib', { priority: value[0] })}
               align="right"
+              disabled={isPreview}
             />
           ) : (
             <div style={{ height: 32 }}></div>

@@ -39,6 +39,7 @@ import type { FieldStats } from '@shared/api'
 import { useReviewCardsSettingsContext } from '../review-cards-settings/ReviewCardsSettingsContextInstance'
 import useViewListItemData from '../../hooks/useViewListItemData'
 import useReplaceListItem from '../../hooks/useReplaceListItem'
+import useOpenListItemFolder from '../../hooks/useOpenListItemFolder'
 import { ListItemsDataContext } from './ListItemsDataContextInstance'
 import { DEFAULT_COLUMN_VISIBILITY, DEFAULT_COLUMNS_BY_TYPE } from './ListItemsDataContextHelpers'
 import { useListValuesContext } from '../list-values'
@@ -52,6 +53,7 @@ import { getListItemValueSources, toListValuesItem } from '../../listValues/list
 import type { CompareSettings, CompareView, ListRef } from '../../listValues/types'
 import { COMPARE_TOO_MANY_ITEMS } from '../../listValues/compareLimit'
 import type { ColumnMenuItemType } from '@shared/components/ColumnHeaderMenuUI'
+import useReviewSessionCardsModules from '../../hooks/useReviewSessionCardsModules'
 
 export type ListItemsMap = Map<string, EntityListItemWithLinks>
 export type TableEntity = EntityListItemWithLinks & { attrib: Record<string, unknown> }
@@ -104,6 +106,9 @@ export interface ListItemsDataContextValue {
   // filters
   listItemsFilters: QueryFilter
   setListItemsFilters: (filters: QueryFilter) => void
+  // nested filter stored next to listItemsFilters, ANDed with it
+  listItemsAdvancedFilter: QueryFilter | undefined
+  setListItemsAdvancedFilter: (filter: QueryFilter | undefined, searchFilter?: QueryFilter) => void
   // folders data
   foldersMap: FolderNodeMap
   tasksMap: TaskNodeMap
@@ -113,6 +118,8 @@ export interface ListItemsDataContextValue {
   // context menu items
   // actions
   contextMenuItems: ContextMenuItemConstructors
+  // open an item's folder on Products or Overview (Review playlist)
+  getFolderLink: ReturnType<typeof useOpenListItemFolder>['getFolderLink']
   // delete (remove) from list
   deleteListItems: UseDeleteListItemsReturn['deleteListItems']
   deleteListItemAction: UseDeleteListItemsReturn['deleteListItemAction']
@@ -139,9 +146,13 @@ interface ListItemsDataProviderProps {
   children: ReactNode
 }
 
+// A Review session's sort option as the column id that useGetListItemsData turns into the
+// server's sort key. The others (status, version, attributes) are column ids already.
 const reviewSortKeys = new Map([
-  ['task', 'task_id'],
-  ['product', 'product_id'],
+  // the server can't sort list items by task name: this keeps each task's versions together
+  ['task', 'taskId'],
+  ['taskType', 'task_subType'],
+  ['productType', 'subType'],
   ['path', 'name'],
   ['versionAuthor', 'author'],
 ])
@@ -177,12 +188,16 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   const {
     filters: listItemsFilters,
     onUpdateFilters: setListItemsFilters,
+    advancedFilter: listItemsAdvancedFilter,
+    onUpdateAdvancedFilter: setListItemsAdvancedFilter,
     columns,
     onUpdateColumns,
   } = useListsViewSettings()
 
-  // non-review lists are always shown as a table, only review lists use the display style
-  const isTableView = !isReview || displayStyle === 'table'
+  // non-review lists are always shown as a table, only review lists use the display style; with a
+  // review addon too old for the cards the page shows the table too (ProjectListsPage)
+  const { outdated: reviewCardsOutdated } = useReviewSessionCardsModules({ skip: !isReview })
+  const isTableView = !isReview || !!reviewCardsOutdated || displayStyle === 'table'
   const skipLinks = !isTableView || !listEntityType || !isLinkColumnShown('primary', listEntityType)
 
   // comments are the heaviest field to resolve, so only fetch them when the column is shown
@@ -209,7 +224,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
 
   const resetFilters = useCallback(() => {
     setListItemsFilters({ conditions: [], operator: 'and' })
-  }, [setListItemsFilters])
+    if (listItemsAdvancedFilter) setListItemsAdvancedFilter(undefined)
+  }, [setListItemsFilters, listItemsAdvancedFilter, setListItemsAdvancedFilter])
 
   // For review sessions, we use the sorting setting stored in the entity list's `data`.
   // This allows us to use the sorting in the review session itself, too.
@@ -252,6 +268,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     listId: selectedListId,
     sorting: reviewSorting ?? columns.sorting ?? [],
     filters: listItemsFilters,
+    advancedFilter: listItemsAdvancedFilter,
     skipLinks: skipLinks,
     showComments,
     isLoadingViews,
@@ -477,6 +494,9 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     }
   }
 
+  // the item's folder (a version's shot) on Products or Overview
+  const { getFolderLink, openFolderMenuItems } = useOpenListItemFolder()
+
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonEntityTopItems = useAddonEntityMenuItems('lists', 'top')
   const addonEntityItems = useAddonEntityMenuItems('lists')
@@ -488,6 +508,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     'separator',
     'show-details',
     'open-viewer',
+    openFolderMenuItems,
     'separator',
     // add context menu to add to lists but filter out own list
     menuItemsAddToList((item) => item.id !== selectedListId),
@@ -530,6 +551,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         // filters
         listItemsFilters,
         setListItemsFilters,
+        listItemsAdvancedFilter,
+        setListItemsAdvancedFilter,
         // folders data
         foldersMap,
         tasksMap,
@@ -539,6 +562,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
         onUpdateColumns,
         // actions
         contextMenuItems,
+        getFolderLink,
         // delete (remove) from list
         deleteListItems,
         deleteListItemAction,

@@ -33,7 +33,8 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
     useVersionsSelectionContext()
   const { selectedEntity, clearSelectedEntity } = useDetailsPanelEntityContext()
   const { setSelectedCells, selectedRows } = useSelectionCellsContext()
-  const { onUpdateViewGroupBy, onUpdateFilters } = useVPViewsContext()
+  const { onUpdateViewGroupBy, onUpdateFilters, advancedFilter, onUpdateAdvancedFilter } =
+    useVPViewsContext()
   const { setExpanded: setProductsExpanded } = useVersionsDataContext()
   const slicer = useSlicerContext()
 
@@ -102,12 +103,16 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
     // Only reset view state
     if (source === 'uri') {
       onUpdateFilters({})
+      if (advancedFilter) onUpdateAdvancedFilter(undefined)
       onUpdateViewGroupBy(undefined)
     }
 
     // Expand folders in slicer
-    slicer.onExpandedChange(data.expandedFolders)
-    slicer.onRowSelectionChange(data.selectedFolders)
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(slicer.sliceType, 'hierarchy')
+    }
+    slicer.setPanelExpanded('hierarchy', data.expandedFolders)
+    slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
     setSelectedCells(

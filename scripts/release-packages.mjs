@@ -18,6 +18,9 @@
 //   yarn release:build                      build:addon and build:e2e
 //   yarn release:publish [pkg ...] [--dry-run] [--yes] [--otp <code>] [--force]
 //                                           build, then npm publish what npm does not have yet, in order
+//   yarn release:rc [pkg[=level] ...] [--tag <name>] [--dry-run] [--yes] [--otp <code>] [--force]
+//                                           publish x.y.z-rc.n of HEAD on any pushed branch under a
+//                                           dist-tag (default rc); writes versions only for the build
 //
 // --repo <dir> runs a command against another checkout or worktree (default: this repo).
 // start, status, changes, interactive bump and publish fetch origin.
@@ -1048,6 +1051,188 @@ const cmdPublish = async (repo, { packages, dryRun, yes, otp, force, expectedVer
   if (!dryRun) return Object.fromEntries(todo)
 }
 
+const npmVersions = (name) => {
+  try {
+    const out = execFileSync('npm', ['view', name, 'versions', '--json', '--prefer-online'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    return [JSON.parse(out)].flat()
+  } catch {
+    return []
+  }
+}
+
+// Packages whose pins name `key` (addon -> shared, addon-dev; shared -> addon-dev)
+const dependentsOf = (repo, key) =>
+  Object.entries(expected(repo, versionsOf(repo)))
+    .filter(([, rows]) => rows.some(([, dep]) => dep === PACKAGES[key].name))
+    .map(([k]) => k)
+
+// A package changed on HEAD since its npm `latest` release, or that release's commit is unknown here
+const changedSinceNpm = (repo, key) => {
+  const head = npmInfo(PACKAGES[key].name).gitHead
+  if (!head || !gitOk(repo, 'cat-file', '-e', `${head}^{commit}`)) return true
+  return !gitOk(repo, 'diff', '--quiet', head, 'HEAD', '--', PACKAGES[key].dir)
+}
+
+// `release:rc` publishes release candidates of the current commit on any pushed branch, under an
+// npm dist-tag other than `latest`, so `yarn add <pkg>` keeps installing the stable release.
+// Nothing is committed: versions and pins are written for the build, then restored.
+// Without arguments it picks the packages that changed since their npm `latest` release; packages
+// that pin a picked package are added so their pins can name the candidate.
+// Version: <x.y.z>-rc.<n>. x.y.z is the branch version when it is newer than npm, else a patch
+// above npm; `<pkg>=<patch|minor|major>` bumps npm's version instead, `<pkg>=x.y.z` sets it.
+// n is the next free candidate number on npm.
+const cmdRc = async (repo, { positional, tag = 'rc', dryRun, yes, otp, force }) => {
+  if (tag === 'latest' || !/^[a-z][a-z0-9._-]*$/i.test(tag) || /^v?\d/.test(tag))
+    die(`--tag must be a dist-tag name such as rc or next, not '${tag}'`)
+  git(repo, 'fetch', '-q', 'origin')
+  const problems = []
+  if (git(repo, 'status', '--porcelain')) problems.push('working tree is not clean')
+  // npm records HEAD as the package's gitHead: others must be able to fetch that commit
+  if (!git(repo, 'branch', '-r', '--contains', 'HEAD'))
+    problems.push('HEAD is not on any origin branch: push it first')
+  if (problems.length && !force)
+    die(`not publishing:\n  ${problems.join('\n  ')}\n(--force to ignore)`)
+
+  const levels = {}
+  for (const item of positional) {
+    const [k, lvl] = item.split('=')
+    if (!Object.hasOwn(PACKAGES, k) || (item.includes('=') && !lvl))
+      die(
+        `expected <${Object.keys(PACKAGES).join('|')}>[=<patch|minor|major|x.y.z>], got '${item}'`,
+      )
+    levels[k] = lvl
+  }
+  const picked = new Set(
+    positional.length ? Object.keys(levels) : PUBLISH_ORDER.filter((k) => changedSinceNpm(repo, k)),
+  )
+  const added = []
+  for (const k of PUBLISH_ORDER) {
+    if (!picked.has(k)) continue
+    for (const d of dependentsOf(repo, k)) {
+      if (!picked.has(d)) added.push(d)
+      picked.add(d)
+    }
+  }
+  if (!picked.size) {
+    section('Nothing to publish')
+    line('No package changed since its npm release. Name packages to publish them anyway.', {
+      tone: 'green',
+    })
+    return
+  }
+
+  const versions = versionsOf(repo)
+  const branchVersions = { ...versions }
+  const todo = []
+  for (const k of PUBLISH_ORDER) {
+    if (!picked.has(k)) continue
+    const name = PACKAGES[k].name
+    const latest = npmInfo(name).version
+    const published = npmVersions(name)
+    if (!latest || !published.length)
+      die(`could not read the npm versions of ${name}; refusing to pick a candidate number`)
+    const level = levels[k]
+    const base = level
+      ? bumped(latest, level)
+      : cmpSemver(versions[k], latest) > 0
+        ? versions[k].split('-')[0]
+        : bumped(latest, 'patch')
+    if (published.includes(base)) die(`${name}@${base} is already released; choose a newer version`)
+    const taken = published
+      .map((v) => v.match(new RegExp(`^${escapeRe(base)}-rc\\.(\\d+)$`))?.[1])
+      .filter(Boolean)
+      .map(Number)
+    versions[k] = `${base}-rc.${taken.length ? Math.max(...taken) + 1 : 0}`
+    todo.push([k, versions[k]])
+  }
+  // a pin to a package that is not published here must already be on npm
+  const want = expected(repo, versions)
+  for (const [k] of todo) {
+    for (const [, dep] of want[k] ?? []) {
+      const key = PUBLISH_ORDER.find((p) => PACKAGES[p].name === dep)
+      if (key && !picked.has(key) && !npmVersions(dep).includes(versions[key]))
+        die(`${PACKAGES[k].name} pins ${dep}@${versions[key]}, which is not on npm: add ${key}`)
+    }
+  }
+
+  const ref = git(repo, 'branch', '--show-current') || 'detached HEAD'
+  section(dryRun ? 'Release candidate plan (DRY RUN)' : 'Release candidate plan')
+  line(`From ${ref} at ${git(repo, 'rev-parse', '--short', 'HEAD')}, npm dist-tag "${tag}".`, {
+    tone: 'muted',
+  })
+  for (const [k, v] of todo)
+    line(`${PACKAGES[k].name}@${v}  (branch ${branchVersions[k]})`, {
+      prefix: '- ',
+      tone: 'yellow',
+    })
+  if (added.length)
+    line(`Added because they pin a candidate: ${added.join(', ')}.`, { tone: 'muted' })
+  line('Versions and pins are written for the build and restored after; nothing is committed.', {
+    tone: 'muted',
+  })
+  if (!yes && !(await confirm('Build these packages and publish the candidates?'))) {
+    line('Stopped before building or publishing.', { tone: 'yellow' })
+    return
+  }
+
+  const originals = new Map()
+  const write = (file, next) => {
+    if (!originals.has(file)) originals.set(file, readFileSync(file, 'utf8'))
+    writeFileSync(file, next)
+  }
+  const restore = () => {
+    for (const [file, text] of originals) writeFileSync(file, text)
+    originals.clear()
+  }
+  // die() calls process.exit, so restore on exit; Ctrl+C exits through it too
+  process.on('exit', restore)
+  process.on('SIGINT', () => process.exit(130))
+  try {
+    for (const [k, v] of todo) {
+      const file = path.join(repo, PACKAGES[k].dir, 'package.json')
+      let next = subJsonString(readFileSync(file, 'utf8'), 'version', v)
+      for (const [section, dep, value] of want[k] ?? [])
+        next = subJsonString(next, dep, value, section)
+      write(file, next)
+    }
+    const agents = path.join(repo, 'addon', 'AGENTS.md')
+    if (picked.has('addon') && existsSync(agents)) {
+      const t = readFileSync(agents, 'utf8')
+      write(
+        agents,
+        t.replace(/^# @ynput\/ayon-addon \S+/m, `# @ynput/ayon-addon ${versions.addon}`),
+      )
+    }
+    cmdBuild(repo)
+    if (!dryRun) ensureNpmLogin()
+    for (const [k, v] of todo) {
+      const args = [
+        'publish',
+        '--access',
+        'public',
+        '--tag',
+        tag,
+        ...(dryRun ? ['--dry-run'] : []),
+        ...(otp ? ['--otp', otp] : []),
+      ]
+      section(`${dryRun ? 'DRY RUN' : 'PUBLISH'}  ${PACKAGES[k].name}@${v}`)
+      line(`npm ${args.join(' ')}`, { tone: 'muted' })
+      const r = spawnSync('npm', args, { cwd: path.join(repo, PACKAGES[k].dir), stdio: 'inherit' })
+      if (r.status !== 0)
+        die(`npm publish failed for ${PACKAGES[k].name}; packages before it were published`)
+    }
+  } finally {
+    restore()
+  }
+  section(dryRun ? 'Dry run complete' : 'Release candidates published')
+  if (dryRun) return line('Nothing was published.', { tone: 'green' })
+  line(`Install with yarn add (or set the version in package.json):`, { tone: 'green' })
+  for (const [k, v] of todo) line(`${PACKAGES[k].name}@${v}`, { prefix: '- ' })
+}
+
 const gh = (repo, ...args) => sh('gh', args, { cwd: repo })
 
 const requireCleanTree = (repo) => {
@@ -1368,8 +1553,12 @@ const USAGE = `usage: yarn release:<command> [options]
     PACKAGES,
   ).join(', ')})
       --dry-run  --yes  --otp <code>  --force
+  rc [pkg[=level] ...]          publish release candidates (x.y.z-rc.n) of HEAD on any pushed branch
+                                under a dist-tag, not latest; no commit. Default: changed packages
+                                and the packages that pin them. level: patch|minor|major|x.y.z
+      --tag <name> (default rc)  --dry-run  --yes  --otp <code>  --force
 
-  --repo <dir>                  another checkout or worktree (default: this one)
+  --repo <dir>                 another checkout or worktree (default: this one)
 
   Colour: yellow = changes/action, green = success/additions, red = errors/breaking signals.
   Dim text is supporting detail. NO_COLOR disables colour; FORCE_COLOR=1 enables it in pipes.
@@ -1384,6 +1573,7 @@ const parse = (argv) => {
     dryRun: false,
     yes: false,
     otp: undefined,
+    tag: undefined,
     force: false,
     positional: [],
   }
@@ -1391,6 +1581,7 @@ const parse = (argv) => {
     const a = argv[i]
     if (a === '--repo') opts.repo = path.resolve(argv[++i] ?? die('--repo needs a directory'))
     else if (a === '--otp') opts.otp = argv[++i] ?? die('--otp needs a code')
+    else if (a === '--tag') opts.tag = argv[++i] ?? die('--tag needs a dist-tag name')
     else if (a === '--json') opts.json = true
     else if (a === '--verbose') opts.verbose = true
     else if (a === '--dry-run') opts.dryRun = true
@@ -1429,6 +1620,9 @@ switch (cmd) {
     await cmdPublish(opts.repo, { ...opts, packages: opts.positional })
     break
   }
+  case 'rc':
+    await cmdRc(opts.repo, opts)
+    break
   default:
     console.log(USAGE)
     process.exitCode = cmd ? 1 : 0
