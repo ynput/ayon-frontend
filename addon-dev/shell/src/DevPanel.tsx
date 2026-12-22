@@ -5,13 +5,14 @@
 // switch, at the right of the top bar) shows the slots' examples and outlines contributions there.
 // Each half scrolls on its own. Everything here is also settable from the URL (params.ts).
 import { useState } from 'react'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
 import { Button, Icon, InputSwitch, InputText } from '@ynput/ayon-react-components'
 import { contributionTitle, getRegistry } from '@ynput/ayon-addon/host'
 import { useGetCurrentUserQuery } from '@ynput/ayon-frontend-shared/api'
 import { clearAccessToken } from '@ynput/ayon-frontend-shared/util'
 import {
   setHighlightedSlot,
+  Splitter,
+  SplitterPanel,
   useSlotInspector,
 } from '@ynput/ayon-frontend-shared/components'
 import { contributionsTo, getPlace, getPlaces, getUsedSlots } from './catalog'
