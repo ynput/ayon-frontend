@@ -220,15 +220,18 @@ test.describe('bundles', () => {
     const [left, right] = [lists.nth(0), lists.nth(1)]
     const addon = (list: Locator, number: string) =>
       list.getByRole('gridcell', { name: `E2E addon ${number}`, exact: true })
-    const expectInView = async (number: string) => {
-      await expect(addon(left, number)).toBeInViewport()
-      await expect(addon(right, number)).toBeInViewport()
+    const expectInView = async (number: string, timeout?: number) => {
+      await expect(addon(left, number)).toBeInViewport({ timeout })
+      await expect(addon(right, number)).toBeInViewport({ timeout })
     }
     await expectInView('01')
 
     await left.hover()
-    await page.mouse.wheel(0, 10_000)
-    await expectInView('60')
+    // an addon's panel above the lists can load after them, which pushes their end out of view
+    await expect(async () => {
+      await page.mouse.wheel(0, 10_000)
+      await expectInView('60', 1000)
+    }).toPass()
     await right.hover()
     await page.mouse.wheel(0, -10_000)
     await expectInView('01')
