@@ -40,15 +40,11 @@ const GlobalContextMenuPopup = ({ pendingEvent }: GlobalContextMenuPopupProps) =
     return () => document.removeEventListener('keydown', onKeyDown, true)
   }, [isContextOpen, ref])
 
-  // the menu's own ref replaced GlobalContextMenu's stand-in: show what was asked meanwhile.
-  // A tick later, because primereact places the menu only when it opens after its first render.
+  // the menu's own ref replaced GlobalContextMenu's stand-in: show what was asked meanwhile
   useEffect(() => {
-    const timeout = setTimeout(() => {
-      const event = pendingEvent.current
-      pendingEvent.current = null
-      if (event) ref.current?.show(event)
-    })
-    return () => clearTimeout(timeout)
+    const event = pendingEvent.current
+    pendingEvent.current = null
+    if (event) ref.current?.show(event)
   }, [ref, pendingEvent])
 
   return (
