@@ -10,27 +10,26 @@ export class TeamsPage {
   }
 
   teamRow(name: string) {
-    return this.page.getByRole('row', { name, exact: true })
+    return this.page.getByRole('grid', { name: 'Teams' }).getByRole('row', { name, exact: true })
   }
 
   userRow(name: string) {
-    return this.page.getByRole('row').filter({ hasText: name })
+    return this.page.getByRole('grid', { name: 'Users' }).getByRole('row').filter({ hasText: name })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async selectTeam(name: string) {
     await this.teamRow(name).click()
-    await expect(this.teamRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.teamRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   async selectUser(name: string) {
     await this.userRow(name).click()
-    await expect(this.userRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   async addUserToSelection(name: string) {
     await this.userRow(name).click({ modifiers: ['ControlOrMeta'] })
-    await expect(this.userRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   async openUserMenu(user: string) {

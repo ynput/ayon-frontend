@@ -1,18 +1,57 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
-import { TablePanel, Section } from '@ynput/ayon-react-components'
-import TeamMemberRow from './TeamMemberRow'
-import { GroupHeader } from './UserListTeams.styled'
-
 import { useMemo } from 'react'
-import addRemoveMembers from './addRemoveMembers'
+import { TablePanel, Section } from '@ynput/ayon-react-components'
+import { RecordsTable } from '@shared/containers'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import TeamMemberRow from './TeamMemberRow'
+import addRemoveMembers from './addRemoveMembers'
 import UsersListTeamsSmall from './UsersListTeamsSmall'
-import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
+
+const getUserGroup = (user) => user.group
+
+// the user's teams: the selected ones first, then the ones they lead
+const UserTeams = ({ teams = {}, selectedTeams }) => {
+  const names = Object.keys(teams).sort(
+    (a, b) =>
+      selectedTeams.includes(b) - selectedTeams.includes(a) || teams[b].leader - teams[a].leader,
+  )
+
+  return (
+    <span className="ellipsis">
+      {names.map((team, i) => (
+        <span
+          key={team}
+          style={{
+            color: teams[team].leader ? 'var(--md-sys-color-tertiary)' : 'inherit',
+            opacity: selectedTeams.includes(team) ? 1 : 0.5,
+          }}
+          data-tooltip={teams[team].leader ? 'Team leader' : undefined}
+        >
+          {team}
+          {i < names.length - 1 && ', '}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const UserRoles = ({ teams = {}, selectedTeams }) => {
+  const rolesOf = (names) => [...new Set(names.flatMap((team) => teams[team].roles))]
+  const roles = rolesOf(Object.keys(teams))
+  const selectedRoles = rolesOf(Object.keys(teams).filter((team) => selectedTeams.includes(team)))
+
+  return (
+    <span className="ellipsis">
+      {roles.map((role, i) => (
+        <span key={role} style={{ opacity: selectedRoles.includes(role) ? 1 : 0.5 }}>
+          {role}
+          {i < roles.length - 1 && ', '}
+        </span>
+      ))}
+    </span>
+  )
+}
 
 const UserListTeams = ({
-  selectedProjects,
   selectedUsers = [],
   userList = [],
   onSelectUsers,
@@ -24,19 +63,6 @@ const UserListTeams = ({
   onUpdateTeams,
   isFullSize = true,
 }) => {
-  // Selection
-  const selection = useMemo(
-    () => userList.filter((user) => selectedUsers.includes(user.name)),
-    [selectedUsers, selectedProjects, userList],
-  )
-
-  const onSelectionChange = (e) => {
-    if (!onSelectUsers) return
-    let result = []
-    for (const user of e.value) result.push(user.name)
-    onSelectUsers(result)
-  }
-
   const handleAddRemove = (add = [], remove = [], users) => {
     const updatedTeams = addRemoveMembers(teams, users, add, remove)
 
@@ -107,45 +133,74 @@ const UserListTeams = ({
     return items
   }
 
-  // create ref and model
   const [contextMenuShow] = useCreateContextMenu([])
 
-  // rows call this with { originalEvent, data }, the panel around the table (a right-click on its
-  // empty space) with the DOM event
-  const handleContext = (e) => {
-    // a right-clicked user that is not selected is acted on alone, without selecting it
-    const name = e.data?.name
-    const users = name && !selectedUsers.includes(name) ? [name] : selectedUsers
-
-    const addToList = getAddToList(users, teams)
-    const removeFromList = getRemoveFromList(users, teams)
-    contextMenuShow(
-      e.originalEvent || e,
-      createListItems(
-        showAllUsers,
-        onShowAllUsers,
-        addToList,
-        removeFromList,
-        handleAddRemove,
-        users,
-      ),
+  const getMenuItems = (users) =>
+    createListItems(
+      showAllUsers,
+      onShowAllUsers,
+      getAddToList(users, teams),
+      getRemoveFromList(users, teams),
+      handleAddRemove,
+      users,
     )
+
+  // a right-click on the empty space around the rows
+  const handleContext = (e) => contextMenuShow(e, getMenuItems(selectedUsers))
+
+  const columns = useMemo(
+    () => [
+      {
+        id: 'name',
+        header: 'Username',
+        accessorKey: 'name',
+        size: 180,
+        cell: ({ row }) => <TeamMemberRow rowData={row.original} />,
+      },
+      {
+        id: 'fullName',
+        header: 'Full name',
+        accessorFn: (user) => user.attrib?.fullName,
+        size: 150,
+      },
+      {
+        id: 'teams',
+        header: 'Teams',
+        accessorKey: 'teamsList',
+        size: 150,
+        meta: { listTableGrow: true },
+        cell: ({ row }) => <UserTeams teams={row.original.teams} selectedTeams={selectedTeams} />,
+      },
+      {
+        id: 'roles',
+        header: 'Roles',
+        accessorKey: 'rolesList',
+        size: 150,
+        cell: ({ row }) => <UserRoles teams={row.original.teams} selectedTeams={selectedTeams} />,
+      },
+    ],
+    [selectedTeams],
+  )
+
+  const tableProps = {
+    ariaLabel: 'Users',
+    data: userList,
+    getRowId: (user) => user.name,
+    getGroup: getUserGroup,
+    isLoading,
+    emptyMessage: 'No users found',
+    multiSelection: true,
+    selectedRows: userList.map((user) => user.name).filter((name) => selectedUsers.includes(name)),
+    onSelectedRowsChange: onSelectUsers,
+    selectOnContextMenu: false,
+    // a right-clicked user that is not selected is acted on alone
+    rowContextMenuBuilders: [
+      (_e, { rowId, isSelected, isGroupRow }) =>
+        getMenuItems(isSelected || isGroupRow ? selectedUsers : [rowId]),
+    ],
   }
 
-  const tableData = useTableLoadingData(userList, isLoading, 10, 'name')
-
-  if (!isFullSize)
-    return (
-      <UsersListTeamsSmall
-        handleContext={handleContext}
-        userList={tableData}
-        isLoading={isLoading}
-        onSelectionChange={onSelectionChange}
-        selection={selection}
-        className={clsx('user-list-table', { loading: isLoading })}
-        rowClassName={() => clsx({ loading: isLoading })}
-      />
-    )
+  if (!isFullSize) return <UsersListTeamsSmall {...tableProps} onContextMenu={handleContext} />
 
   return (
     <Section
@@ -155,107 +210,7 @@ const UserListTeams = ({
       }}
     >
       <TablePanel onContextMenu={handleContext}>
-        <DataTable
-          value={tableData}
-          scrollable="true"
-          scrollHeight="flex"
-          dataKey="name"
-          selectionMode="multiple"
-          className={clsx('user-list-table', 'standard-rows', { loading: isLoading })}
-          rowClassName={() => clsx({ loading: isLoading })}
-          onSelectionChange={onSelectionChange}
-          onContextMenu={handleContext}
-          selection={selection}
-          resizableColumns
-          responsive="true"
-          autoLayout="true"
-          tableStyle={{
-            width: '100%',
-          }}
-          groupRowsBy={'group'}
-          rowGroupMode="subheader"
-          rowGroupHeaderTemplate={(data) => <GroupHeader>{data.group}</GroupHeader>}
-        >
-          <Column
-            field="name"
-            header="Username"
-            body={(rowData) => !isLoading && <TeamMemberRow rowData={rowData} />}
-            style={{
-              width: '20%',
-            }}
-          />
-          <Column
-            field="attrib.fullName"
-            header="Full name"
-            style={{
-              width: '20%',
-            }}
-          />
-          <Column
-            header="Teams"
-            body={(rowData) => {
-              if (!rowData.teams) return null
-              // sort teams by leader and sort teams by if they are selected
-              const teamNames = Object.keys(rowData.teams)
-              teamNames.sort((a, b) => {
-                if (selectedTeams.includes(a) && !selectedTeams.includes(b)) return -1
-                if (!selectedTeams.includes(a) && selectedTeams.includes(b)) return 1
-                if (rowData.teams[a].leader) return -1
-                if (rowData.teams[b].leader) return 1
-                return 0
-              })
-
-              return (
-                <span>
-                  {teamNames.map((team, i, arr) => (
-                    <span
-                      key={team}
-                      style={{
-                        color: rowData.teams[team].leader
-                          ? 'var(--md-sys-color-tertiary)'
-                          : 'inherit',
-                        opacity: selectedTeams.includes(team) ? 1 : 0.5,
-                        marginLeft: i === 0 ? 0 : 4,
-                      }}
-                      data-tooltip={rowData.teams[team].leader ? 'Team leader' : undefined}
-                    >{`${team}${i < arr.length - 1 ? ',' : ''}`}</span>
-                  ))}
-                </span>
-              )
-            }}
-            sortField="teamsList"
-          />
-          <Column
-            header="Roles"
-            body={(rowData) => {
-              const allRoles = []
-              const selectedRoles = []
-
-              for (const team in rowData.teams) {
-                for (const role of rowData.teams[team].roles) {
-                  if (!allRoles.includes(role)) allRoles.push(role)
-                  if (selectedTeams.includes(team) && !selectedRoles.includes(role))
-                    selectedRoles.push(role)
-                }
-              }
-
-              return (
-                <span>
-                  {allRoles.map((role, i, arr) => (
-                    <span
-                      key={role}
-                      style={{
-                        opacity: selectedRoles.includes(role) ? 1 : 0.5,
-                        marginLeft: i === 0 ? 0 : 4,
-                      }}
-                    >{`${role}${i < arr.length - 1 ? ',' : ''}`}</span>
-                  ))}
-                </span>
-              )
-            }}
-            sortField="rolesList"
-          />
-        </DataTable>
+        <RecordsTable {...tableProps} columns={columns} />
       </TablePanel>
     </Section>
   )

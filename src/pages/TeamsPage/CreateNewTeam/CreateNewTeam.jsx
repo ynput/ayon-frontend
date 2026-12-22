@@ -174,7 +174,6 @@ const CreateNewTeam = ({
             onChange={(e) => setSearch(e.target.value)}
           />
           <UserListTeams
-            selectedProjects={[projectName]}
             selectedUsers={selectedUsers}
             onSelectUsers={(users) => setSelectedUsers(users)}
             userList={searchedUsers}

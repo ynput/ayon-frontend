@@ -518,7 +518,6 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
             teams={teams}
             selection={selectedTeams}
             isLoading={isLoadingTeams}
-            multiselect
             onSelect={(teams) => setSelectedTeams(teams)}
             styleSection={{ height: '100%', flex: 0.4 }}
             onDelete={onDelete}
@@ -526,7 +525,6 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
             onNewTeam={() => setCreateTeamOpen(true)}
           />
           <UserListTeams
-            selectedProjects={[projectName]}
             selectedUsers={selectedUsers}
             onSelectUsers={(users) => setSelectedUsers(users)}
             userList={searchedUsers}

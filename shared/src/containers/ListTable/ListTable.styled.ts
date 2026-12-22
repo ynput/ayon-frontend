@@ -260,6 +260,11 @@ export const TableContainer = styled.div`
       background-color: var(--md-sys-color-outline-variant);
     }
 
+    .group-row {
+      height: var(--data-row-height);
+      border-radius: 0;
+    }
+
     .table-list-row {
       height: var(--data-row-height);
       border-radius: 0;
