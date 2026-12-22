@@ -53,6 +53,8 @@ export const ConfirmDialog = () => {
       className={clsx('p-confirm-dialog', className)}
       style={style}
       onClose={() => hideConfirmDialog('cancel')}
+      // like primereact's: a click beside the dialog does not answer it
+      enableBackdropClose={false}
       footer={
         footer ?? (
           <Styled.Footer>
