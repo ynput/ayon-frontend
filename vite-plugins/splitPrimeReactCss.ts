@@ -79,6 +79,7 @@ const CORE_GROUPS = [
   'submenu',
   'separator',
   'splitter',
+  // ARC's css groups some sidebar rules with the dialog's (border, padding)
   'sidebar',
   'tooltip',
   'overlaypanel',
