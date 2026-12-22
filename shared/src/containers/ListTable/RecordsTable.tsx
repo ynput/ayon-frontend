@@ -176,6 +176,7 @@ export const RecordsTable = <TData extends RowData>({
         enableColumnResizing
         columnSizing={state.sizing ?? {}}
         onColumnSizingChange={(sizing) => setState({ sizing })}
+        fitColumns
         columnOrder={state.order}
         onColumnOrderChange={(order) => setState({ order })}
         enableSorting={enableSorting && !isLoading}
