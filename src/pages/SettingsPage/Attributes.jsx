@@ -20,7 +20,7 @@ import { isEqual } from 'lodash'
 const getTypeLabel = ({ data }) => getUiTypeLabel(data?.type, data?.enum, data?.enumResolver)
 
 const COLUMNS = [
-  { id: 'name', header: 'Name', accessorKey: 'name', size: 140 },
+  { id: 'name', header: 'Name', accessorKey: 'name', size: 140, minSize: 130 },
   { id: 'title', header: 'Title', accessorFn: (a) => a.data?.title, size: 140 },
   {
     id: 'origin',
@@ -35,6 +35,7 @@ const COLUMNS = [
     header: 'Scopes',
     accessorKey: 'scope',
     size: 330,
+    minSize: 295,
     sortingFn: (a, b) => (a.original.scope?.length ?? 0) - (b.original.scope?.length ?? 0),
   },
   { id: 'type', header: 'Type', accessorFn: getTypeLabel, size: 150 },
