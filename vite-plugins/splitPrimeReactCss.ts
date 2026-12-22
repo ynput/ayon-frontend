@@ -92,7 +92,6 @@ const CORE_GROUPS = [
   'chips',
   'badge',
   'skeleton',
-  'chart',
   // used by addons through the host's css: progress bars and spinners, password inputs
   'progressbar',
   'progressspinner',
