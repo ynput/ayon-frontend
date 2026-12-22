@@ -519,11 +519,6 @@ a {
   }
 }
 
-// project side bar menu
-.p-sidebar-left {
-  align-items: flex-start;
-}
-
 // if the panel after the splitter gutter is hidden then hide the gutter too
 .p-splitter-gutter:has(+ .p-splitter-panel.hidden) {
   display: none;
@@ -577,11 +572,6 @@ a {
 
 .broken-addon-row {
   color: var(--md-sys-color-error) !important;
-}
-
-.p-sidebar-left .p-sidebar {
-  min-width: 20rem;
-  width: auto;
 }
 
 .sort-asc-icon .icon,

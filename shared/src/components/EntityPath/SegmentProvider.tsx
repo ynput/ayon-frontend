@@ -1,6 +1,6 @@
 import { forwardRef, MouseEvent } from 'react'
 import { ActiveSegment } from './EntityPath.styled'
-import { classNames } from 'primereact/utils'
+import clsx from 'clsx'
 import { PathSegment } from './EntityPath'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
 import { copyToClipboard } from '@shared/util'
@@ -54,7 +54,7 @@ const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
       <ActiveSegment
         onClick={handleClick}
         onContextMenu={handleOnContext}
-        className={classNames({ link: isLinkable, open: isOpen })}
+        className={clsx({ link: isLinkable, open: isOpen })}
         {...props}
         ref={ref}
       >

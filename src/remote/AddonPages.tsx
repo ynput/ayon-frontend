@@ -1,7 +1,7 @@
 import { ContributionView } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
 import { provideHost } from '@ynput/ayon-addon/host'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 import { detailsPanelEntityTypes } from '@shared/api'
 import type { DetailsPanelEntityType } from '@shared/api'

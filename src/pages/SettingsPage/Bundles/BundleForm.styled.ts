@@ -1,5 +1,5 @@
 import styled, { css } from 'styled-components'
-import { Splitter } from 'primereact/splitter'
+import { Splitter } from '@shared/components/Splitter'
 import { theme } from '@ynput/ayon-react-components'
 
 export const FormSplitter = styled(Splitter)`
