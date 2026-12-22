@@ -141,6 +141,10 @@ test.describe('addon settings', () => {
     const changeBox = (await change.boundingBox())!
     const revertBox = (await revert.boundingBox())!
     expect(revertBox.x + revertBox.width).toBeLessThanOrEqual(changeBox.x + changeBox.width)
+
+    // Enter on the button reverts the change, the row does not take the key
+    await revert.press('Enter')
+    await expect(change).toHaveCount(0)
   })
 
   test('the addon list shows why it could not be loaded', async ({ page }) => {
