@@ -1,5 +1,4 @@
 import { Button } from '@ynput/ayon-react-components'
-import { DataTable as BaseDataTable } from 'primereact/datatable'
 import styled from 'styled-components'
 
 // sits on top of the panel below it, so it reads as that panel's title
@@ -15,6 +14,7 @@ export const StyledHeader = styled.p`
 
 export const DataColumn = styled.div`
   display: flex;
+  width: 100%;
   height: 24px;
   align-items: center;
   gap: var(--base-gap-large);
@@ -44,6 +44,9 @@ export const DataColumn = styled.div`
       border-radius: var(--border-radius-m);
     }
   }
+  tr:hover & button {
+    display: flex;
+  }
 `
 export const ActionButton = styled(Button)`
   padding: 0;
@@ -61,31 +64,6 @@ export const CompactPlaceholder = styled.div`
     margin: 0;
     padding: var(--padding-m);
     color: var(--md-ref-palette-neutral-variant60);
-  }
-`
-
-export const DataTable = styled(BaseDataTable)`
-  border-bottom-left-radius: 4px;
-  border-bottom-right-radius: 4px;
-  overflow: hidden;
-  &.fullBorderRadius {
-    border-radius: 4px;
-  }
-
-  /* Make buttons visible on row hover for instant response */
-  tr:hover {
-    button {
-      display: flex;
-    }
-  }
-
-  /* Data attribute-based hover highlighting for better performance */
-  tr[data-hover='true'] {
-    background-color: rgba(0, 0, 0, 0.05);
-
-    button {
-      display: flex;
-    }
   }
 `
 

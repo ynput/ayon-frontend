@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test'
-import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, runPrefix, toast } from '@ynput/ayon-e2e'
 import { ProjectsList } from './ProjectsList'
 import { SettingsEditor } from './SettingsEditor'
 
@@ -83,20 +83,27 @@ export class ProjectsManagerPage {
     await expect(toast(this.page, 'Anatomy saved')).toBeVisible()
   }
 
+  /** The access tab with only the users of this run: the table renders the rows in view */
+  async gotoProjectAccess(project: string) {
+    await this.goto('projectAccess', project)
+    await expect(this.accessUsersTable).toBeVisible()
+    const search = this.page.locator('.search-filter').getByRole('textbox')
+    await search.fill(runPrefix())
+    // Enter keeps the text as a filter and closes the list of options over the table
+    await search.press('Enter')
+    await expect(this.accessUserRow(runPrefix()).first()).toBeVisible()
+  }
+
   get accessUsersTable() {
-    return this.page
-      .getByRole('table')
-      .filter({ has: this.page.getByRole('columnheader', { name: 'Project access groups' }) })
+    return this.page.getByRole('grid', { name: 'All users' })
   }
 
   accessUserRow(user: string) {
     return this.accessUsersTable.getByRole('row').filter({ hasText: user })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async expectAccessUserSelected(user: string, selected = true) {
-    if (selected) await expect(this.accessUserRow(user)).toHaveClass(/\bp-highlight\b/)
-    else await expect(this.accessUserRow(user)).not.toHaveClass(/\bp-highlight\b/)
+    await expect(this.accessUserRow(user)).toHaveAttribute('aria-selected', String(selected))
   }
 
   async selectAccessUser(user: string) {

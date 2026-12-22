@@ -7,13 +7,8 @@ import { $Any } from '@types'
 import { Button, Filter, Toolbar } from '@ynput/ayon-react-components'
 import Shortcuts from '@containers/Shortcuts'
 import { useShortcutsContext } from '@context'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
-import {
-  useGetUsersQuery,
-  useGetStudioAccessGroupsQuery,
-  useListProjectsQuery,
-} from '@shared/api'
+import { useGetUsersQuery, useGetStudioAccessGroupsQuery, useListProjectsQuery } from '@shared/api'
 
 import ProjectManagerPageLayout from '../ProjectManagerPageLayout'
 import {
@@ -149,8 +144,6 @@ const ProjectUserAccess = () => {
     filters.filter((filter: Filter) => filter.label === 'Access Group'),
   )
 
-  const [ctxMenuShow] = useCreateContextMenu([])
-
   const handleUserFilterUpdate = (actionedUsers: string[]) => {
     const otherFilters = filters.filter((filter: Filter) => filter.label !== 'User')
     const newFilterValues = (userFilter.values = users
@@ -193,14 +186,14 @@ const ProjectUserAccess = () => {
     handleAdd({ users: actionedUsers })
   }
 
-  const handleContextMenu = (accessGroup?: string) => (e: $Any) => {
+  const getMenuItems = (user: string, accessGroup?: string) => {
     // a right-clicked user outside the selection is acted on alone, without selecting it
     const isSelected =
       accessGroup === selectedAccessGroupUsers?.accessGroup &&
-      !!selectedAccessGroupUsers?.users.includes(e.data.name)
-    const actionedUsers = isSelected ? selectedAccessGroupUsers!.users : [e.data.name]
+      !!selectedAccessGroupUsers?.users.includes(user)
+    const actionedUsers = isSelected ? selectedAccessGroupUsers!.users : [user]
 
-    let contextMenu = [
+    const items = [
       {
         id: 'add',
         icon: 'add',
@@ -229,11 +222,7 @@ const ProjectUserAccess = () => {
         command: () => handleUserFilterUpdate(actionedUsers),
       },
     ]
-    if (accessGroup === undefined) {
-      contextMenu = contextMenu.filter((item) => item.id !== 'remove')
-    }
-
-    ctxMenuShow(e.originalEvent, contextMenu)
+    return accessGroup === undefined ? items.filter((item) => item.id !== 'remove') : items
   }
 
   const handleAdd = ({ users }: { users: string[] }) => {
@@ -367,13 +356,11 @@ const ProjectUserAccess = () => {
           tableList={filteredUsersWithAccessGroups}
           isLoading={isLoadingUsers || isLoadingAccessGroupsData}
           readOnly={!hasEditRightsOnProject}
-          onContextMenu={(e: $Any) => handleContextMenu()(e)}
+          getMenuItems={(user) => getMenuItems(user)}
           onAdd={handleRowAddButton}
           onSelectUsers={(selection) => setSelectedAccessGroupUsers({ users: selection })}
-          sortable
           showAddButton
           showAccessGroups
-          shimmerEnabled
         />
       </ProjectUserAccessUserListWrapper>
     </>
@@ -408,7 +395,7 @@ const ProjectUserAccess = () => {
                   showAddMoreButton={filteredAccessGroups.length > 1}
                   accessGroup={accessGroup}
                   emptyMessage="No users assigned"
-                  onContextMenu={(e: $Any) => handleContextMenu(accessGroup)(e)}
+                  getMenuItems={(user) => getMenuItems(user, accessGroup)}
                   tableList={members}
                   onSelectUsers={(selection: string[]) =>
                     updateSelectedAccessGroupUsers(accessGroup, selection)

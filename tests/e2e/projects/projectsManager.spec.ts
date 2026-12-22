@@ -223,7 +223,7 @@ test.describe('projects manager', () => {
   }) => {
     const user = await createUser()
     const manager = new ProjectsManagerPage(page)
-    await manager.goto('projectAccess', projectName)
+    await manager.gotoProjectAccess(projectName)
 
     await manager.addProjectAccess(user.name, accessGroup)
 
@@ -243,7 +243,7 @@ test.describe('projects manager', () => {
     const selected = await createUser()
     const target = await createUser()
     const manager = new ProjectsManagerPage(page)
-    await manager.goto('projectAccess', projectName)
+    await manager.gotoProjectAccess(projectName)
     await manager.selectAccessUser(selected.name)
 
     await manager.openAccessUserMenu(target.name)
