@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test'
+import { graphqlOperation } from './graphql'
 
 export const holdFolderTasks = async (page: Page, folderId: string) => {
   let release!: () => void
@@ -7,10 +8,10 @@ export const holdFolderTasks = async (page: Page, folderId: string) => {
   const responseCaptured = new Promise<void>((resolve) => (captured = resolve))
 
   await page.route('**/graphql', async (route) => {
-    const body = route.request().postDataJSON()
+    const request = route.request()
     if (
-      body?.operationName !== 'GetTasksByParent' ||
-      !body.variables?.parentIds?.includes(folderId)
+      graphqlOperation(request) !== 'GetTasksByParent' ||
+      !request.postDataJSON().variables?.parentIds?.includes(folderId)
     ) {
       return route.continue()
     }

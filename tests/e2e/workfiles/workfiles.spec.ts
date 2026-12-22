@@ -102,4 +102,44 @@ test.describe('workfiles', () => {
       await api.deleteSite(site)
     }
   })
+
+  test('filter the folders by type', async ({ page, api, projectName }) => {
+    const sequence = await api.createFolder(projectName, { name: 'sq010', folderType: 'Sequence' })
+    await api.createFolder(projectName, {
+      name: 'sh010',
+      folderType: 'Shot',
+      parentId: sequence.id,
+    })
+    await api.createFolder(projectName, { name: 'hero', folderType: 'Asset' })
+    await api.createFolder(projectName, { name: 'refs', folderType: 'Library' })
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.gotoFromProjectsManager(projectName)
+    await expect(workfiles.row('hero')).toBeVisible()
+
+    await workfiles.toggleFolderTypes('Shot')
+
+    // the sequence stays: it is above a shot
+    await expect(workfiles.row('hero')).toBeHidden()
+    await expect(workfiles.row('refs')).toBeHidden()
+    await expect(workfiles.row('sq010')).toBeVisible()
+
+    await workfiles.toggleFolderTypes('Asset')
+
+    await expect(workfiles.row('hero')).toBeVisible()
+    await expect(workfiles.row('sq010')).toBeVisible()
+    await expect(workfiles.row('refs')).toBeHidden()
+
+    await workfiles.clearFolderTypes()
+
+    await expect(workfiles.row('refs')).toBeVisible()
+    await expect(workfiles.row('hero')).toBeVisible()
+    await expect(workfiles.row('sq010')).toBeVisible()
+
+    await workfiles.toggleFolderTypes('Select All', 'Library')
+
+    // every type is ticked but the library's
+    await expect(workfiles.row('refs')).toBeHidden()
+    await expect(workfiles.row('hero')).toBeVisible()
+    await expect(workfiles.row('sq010')).toBeVisible()
+  })
 })
