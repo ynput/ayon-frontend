@@ -6,7 +6,7 @@ export const Options = styled.div`
   width: fit-content;
   gap: 2px;
   padding: 2px;
-  border-radius: var(--border-radius-l);
+  border-radius: 5px;
   background-color: var(--md-sys-color-surface-container);
 
   button {
