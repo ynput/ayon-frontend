@@ -4545,7 +4545,7 @@ graphql-depth-limit@^1.1.0:
   dependencies:
     arrify "^1.0.1"
 
-graphql-request@7.4.0, "graphql-request@^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0":
+"graphql-request@^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0":
   version "7.4.0"
   resolved "https://registry.yarnpkg.com/graphql-request/-/graphql-request-7.4.0.tgz#97a1fc871e79f682d816963446ac6b7f99c963f9"
   integrity sha512-xfr+zFb/QYbs4l4ty0dltqiXIp07U6sl+tOKAb0t50/EnQek6CVVBLjETXi+FghElytvgaAWtIOt3EV7zLzIAQ==
