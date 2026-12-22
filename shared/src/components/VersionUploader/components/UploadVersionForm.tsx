@@ -15,7 +15,6 @@ import { useVersionUploadContext } from '../context/version-upload'
 import { useProjectContext } from '@shared/context'
 import { useGetTaskQuery } from '@shared/api'
 import { EntityPickerDialog } from '@shared/containers/EntityPickerDialog/EntityPickerDialog'
-import { Skeleton } from 'primereact/skeleton'
 
 const StyledForm = styled.form`
   display: flex;
@@ -396,7 +395,7 @@ export const UploadVersionForm: FC<UploadVersionFormProps> = ({
         <FormRow label={'Task'}>
           <TaskFieldContainer>
             {isTaskLoading ? (
-              <Skeleton height={'20px'} />
+              <div className="loading" style={{ height: 20, width: '100%' }} />
             ) : taskId && taskName ? (
               <>
                 <TaskButton
