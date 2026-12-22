@@ -47,4 +47,20 @@ export const Changes = styled.div`
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  /* an addon's badges go below its name where they don't fit beside it */
+  div:has(> .badges) {
+    flex-wrap: wrap;
+
+    > .text {
+      width: auto;
+      /* beside the arrow */
+      max-width: calc(100% - 28px);
+    }
+
+    > .badges {
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
+  }
 `

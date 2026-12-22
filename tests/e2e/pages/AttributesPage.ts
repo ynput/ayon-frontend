@@ -42,4 +42,36 @@ export class AttributesPage {
     await this.page.mouse.move(x, to.y + to.height / 2, { steps: 10 })
     await this.page.mouse.up()
   }
+
+  handle(name: string) {
+    return this.row(name).getByRole('button', { name: 'Reorder' })
+  }
+
+  /** Moves the row down by its handle: Space picks it up, the arrow keys move it, Space drops it */
+  async moveDownWithKeys(name: string, targets: string[]) {
+    // what a screen reader is told at each step
+    const announced = (text: string) =>
+      expect(this.page.getByRole('status').filter({ hasText: text })).toBeAttached()
+    await this.handle(name).focus()
+    await this.page.keyboard.press('Space')
+    // picked up, it is over its own place
+    await announced(`${name} was moved over droppable area ${name}`)
+    for (const target of targets) {
+      await this.page.keyboard.press('ArrowDown')
+      await announced(`${name} was moved over droppable area ${target}`)
+    }
+    await this.page.keyboard.press('Space')
+    await announced(`${name} was dropped over droppable area ${targets.at(-1)}`)
+  }
+
+  async sort(header: string) {
+    const column = this.page
+      .getByRole('grid', { name: 'Attributes' })
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(header, { exact: true }) })
+    // the sort button shows on hover
+    await column.hover()
+    await column.getByRole('button', { name: 'sort' }).click()
+    return column
+  }
 }

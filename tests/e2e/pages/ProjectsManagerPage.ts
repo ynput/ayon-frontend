@@ -106,6 +106,21 @@ export class ProjectsManagerPage {
     await expect(this.accessUserRow(user)).toHaveAttribute('aria-selected', String(selected))
   }
 
+  /** A user in the list of an access group; the group has no list while nobody is in it */
+  accessGroupUserRow(accessGroup: string, user: string) {
+    return this.page
+      .getByRole('grid', { name: `Users with ${accessGroup} access` })
+      .getByRole('row')
+      .filter({ hasText: user })
+  }
+
+  async selectAccessGroupUser(accessGroup: string, user: string) {
+    const row = this.accessGroupUserRow(accessGroup, user)
+    // the left edge: hovering shows the row's "Add more" and "Remove" buttons from its middle on
+    await row.click({ position: { x: 12, y: 12 } })
+    await expect(row).toHaveAttribute('aria-selected', 'true')
+  }
+
   async selectAccessUser(user: string) {
     await this.accessUserRow(user).click()
     await this.expectAccessUserSelected(user)
@@ -124,6 +139,11 @@ export class ProjectsManagerPage {
   /** "Add access" in the open context menu of `user` */
   async addProjectAccessFromMenu(user: string, accessGroup: string) {
     await menuItem(this.page, 'Add access').click()
+    await this.pickAccessGroup(user, accessGroup)
+  }
+
+  /** Picks the access group in the open "Add access" dialog of `user` and saves */
+  async pickAccessGroup(user: string, accessGroup: string) {
     const addAccess = dialog(this.page, `Add access for ${user}`)
     await expect(addAccess).toBeVisible()
     const group = addAccess.getByTestId(`access-group-${accessGroup}`)
