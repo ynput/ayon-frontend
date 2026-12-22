@@ -1,5 +1,5 @@
 import { Section, Toolbar } from '@ynput/ayon-react-components'
-import { Splitter } from 'primereact/splitter'
+import { Splitter } from '@shared/components/Splitter'
 import styled from 'styled-components'
 
 export const Tools = styled(Toolbar)`
@@ -13,8 +13,8 @@ export const MessagesColumn = styled.div`
   height: 100%;
   overflow: hidden;
 
-  /* doubled to beat InboxSection's ".p-splitter { height: 100% }" */
-  && > .p-splitter {
+  /* doubled to beat InboxSection's ".splitter { height: 100% }" */
+  && > .splitter {
     flex: 1;
     min-height: 0;
     height: auto;
@@ -31,17 +31,17 @@ export const ProjectsSplitter = styled(Splitter)`
 
   overflow: hidden;
 
-  .p-splitter-gutter {
+  .splitter-gutter {
     z-index: 50;
   }
 
   &.no-projects {
-    & > .p-splitter-panel:first-child,
-    & > .p-splitter-gutter {
+    & > .splitter-panel:first-child,
+    & > .splitter-gutter {
       display: none;
     }
 
-    & > .p-splitter-panel:last-child {
+    & > .splitter-panel:last-child {
       flex-basis: 100% !important;
     }
   }
@@ -59,11 +59,11 @@ export const InboxSection = styled(Section)`
     width: unset;
   }
 
-  .p-splitter {
+  .splitter {
     height: 100%;
   }
 
-  .p-splitter-panel {
+  .splitter-panel {
     overflow: hidden;
   }
 `
