@@ -91,6 +91,7 @@ const COLUMNS = [
     header: 'Status',
     accessorKey: 'isRunning',
     size: 160,
+    minSize: 130,
     cell: ({ row }) => formatStatus(row.original),
   },
 ]

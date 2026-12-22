@@ -36,6 +36,7 @@ import { useTableSelection } from './hooks/useTableSelection'
 import { useTableEditing } from './hooks/useTableEditing'
 import { useTableDnd } from './hooks/useTableDnd'
 import { useColumnWidthVars } from './hooks/useColumnWidthVars'
+import { useFittedColumnSizing } from './hooks/useFittedColumnSizing'
 import { useCreateContextMenu } from '../ContextMenu'
 import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
 import type { ListTableProps } from './ListTable.types'
@@ -91,6 +92,7 @@ export function ListTable<TData extends RowData>({
   enableColumnResizing = false,
   columnSizing: columnSizingProp,
   onColumnSizingChange,
+  fitColumns = false,
   enableSorting = false,
   sorting: sortingProp,
   onSortingChange,
@@ -177,7 +179,13 @@ export function ListTable<TData extends RowData>({
   }, [columnVisibility, defaultColumnVisibility, columns])
 
   // Use controlled column sizing if provided, otherwise internal state
-  const columnSizing = columnSizingProp ?? columnSizingLocal
+  const savedColumnSizing = columnSizingProp ?? columnSizingLocal
+  const fittedColumnSizing = useFittedColumnSizing(
+    tableContainerRef,
+    columns,
+    fitColumns && !Object.keys(savedColumnSizing).length,
+  )
+  const columnSizing = fittedColumnSizing ?? savedColumnSizing
   const handleColumnSizingChange = (
     updater: ColumnSizingState | ((prev: ColumnSizingState) => ColumnSizingState),
   ) => {
