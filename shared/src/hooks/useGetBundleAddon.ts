@@ -11,9 +11,7 @@ const matchesVersion = (version: string, { version: exact, minVersion }: Version
   if (exact && version !== exact) return false
   if (!minVersion) return true
   try {
-    return (
-      gte(version, minVersion) || gte(coerce(version) || '0.0.0', minVersion)
-    )
+    return gte(version, minVersion) || gte(coerce(version) || '0.0.0', minVersion)
   } catch {
     return false
   }

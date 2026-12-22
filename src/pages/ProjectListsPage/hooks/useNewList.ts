@@ -131,9 +131,7 @@ const useNewList = ({
     // check if review addon version is available
     if (!reviewVersion) return false
     // check if review addon version is compatible
-    return (
-      gte(reviewVersion, MIN_REVIEW_VERSION) || reviewVersion === MIN_REVIEW_VERSION + '-dev'
-    )
+    return gte(reviewVersion, MIN_REVIEW_VERSION) || reviewVersion === MIN_REVIEW_VERSION + '-dev'
   }, [reviewVersion])
 
   /**

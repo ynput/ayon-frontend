@@ -174,8 +174,7 @@ const makeChecker = (code: string) => {
         )
       case 'CallExpression':
       case 'TaggedTemplateExpression': {
-        const args =
-          node.type === 'CallExpression' ? node.arguments : node.quasi.expressions
+        const args = node.type === 'CallExpression' ? node.arguments : node.quasi.expressions
         if (!args.every(isPure)) return false
         if (hasPureAnnotation(code, node)) return true
         const callee = node.type === 'CallExpression' ? node.callee : node.tag
@@ -208,7 +207,7 @@ const makeChecker = (code: string) => {
   }
   const isPureClass = (node: Node): boolean =>
     (!node.superClass || isPure(node.superClass)) &&
-    !(node.decorators?.length) &&
+    !node.decorators?.length &&
     node.body.body.every((m: Node) => {
       if (m.type === 'StaticBlock') return false
       if (m.computed && !isPure(m.key)) return false
@@ -230,7 +229,8 @@ export const findSideEffect = (code: string, ast: Node): string | null => {
       for (const d of decl.declarations) if (d.id.type === 'Identifier') declared.add(d.id.name)
     }
   }
-  const snippet = (n: Node) => code.slice(n.start, Math.min(n.end, n.start + 100)).replace(/\s+/g, ' ')
+  const snippet = (n: Node) =>
+    code.slice(n.start, Math.min(n.end, n.start + 100)).replace(/\s+/g, ' ')
   for (const stmt of ast.body as Node[]) {
     switch (stmt.type) {
       case 'ImportDeclaration':

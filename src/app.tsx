@@ -362,11 +362,11 @@ const App = () => {
           }}
         >
           <Suspense fallback={<LoadingPage />}>
-          <OnBoardingPage
-            noAdminUser={noAdminUser}
-            onFinish={() => setIsOnboarding(false)}
-            isOnboarding={isOnboarding || noAdminUser}
-          />
+            <OnBoardingPage
+              noAdminUser={noAdminUser}
+              onFinish={() => setIsOnboarding(false)}
+              isOnboarding={isOnboarding || noAdminUser}
+            />
           </Suspense>
         </QueryParamProvider>
       </BrowserRouter>

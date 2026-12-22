@@ -58,14 +58,16 @@ const markdownComponents = {
 const normalizeBreaks = (body: string) =>
   normalizeLegacyMarkdown(body).replace(/<br\s*\/?>/gi, '  \n')
 
-export const CommentBody = memo(({ body }: { body: string }) => (
-  <div className="body">
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      urlTransform={(url) => url}
-      components={markdownComponents}
-    >
-      {normalizeBreaks(body)}
-    </ReactMarkdown>
-  </div>
-))
+export const CommentBody = memo(function CommentBody({ body }: { body: string }) {
+  return (
+    <div className="body">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        urlTransform={(url) => url}
+        components={markdownComponents}
+      >
+        {normalizeBreaks(body)}
+      </ReactMarkdown>
+    </div>
+  )
+})

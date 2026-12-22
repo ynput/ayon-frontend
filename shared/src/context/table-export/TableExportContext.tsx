@@ -46,8 +46,7 @@ export const TableExportProvider = ({ children }: { children: ReactNode }) => {
       const minVersion = source?.minPowerpackVersion
       const isOutdated =
         !installedVersion ||
-        (!!minVersion &&
-          !gte(coerce(installedVersion.addonVersion) || '0.0.0', minVersion))
+        (!!minVersion && !gte(coerce(installedVersion.addonVersion) || '0.0.0', minVersion))
       if (isOutdated)
         return void toast.error(
           `Update to Power Pack ${minVersion || PP_VERSION} to export ${
