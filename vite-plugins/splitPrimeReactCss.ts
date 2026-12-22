@@ -50,7 +50,7 @@ const CORE_GROUPS = [
   'align',
   // .p-scrollbar-measure: tables measure the scrollbar width once, when the first one mounts
   'scrollbar',
-  // used by the app: tables, context menu, dialogs, splitter (ours keeps its class names)
+  // used by the app: tables, context menu, dialogs, splitter (addons still use primereact's)
   'datatable',
   'treetable',
   'column',
@@ -71,7 +71,6 @@ const CORE_GROUPS = [
   'virtualscroller',
   'dialog',
   'confirm',
-  'selectbutton',
   'buttonset',
   'button',
   'menu',
@@ -79,6 +78,7 @@ const CORE_GROUPS = [
   'submenu',
   'separator',
   'splitter',
+  // ARC's css groups some sidebar rules with the dialog's (border, padding)
   'sidebar',
   'tooltip',
   'overlaypanel',
@@ -91,7 +91,6 @@ const CORE_GROUPS = [
   'chips',
   'badge',
   'skeleton',
-  'chart',
   // used by addons through the host's css: progress bars and spinners, password inputs
   'progressbar',
   'progressspinner',

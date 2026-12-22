@@ -1,4 +1,4 @@
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { Section } from '@ynput/ayon-react-components'
 import Hierarchy from '@containers/hierarchy'
 import TaskList from '@containers/taskList'

@@ -1,4 +1,4 @@
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { ReactNode } from 'react'
 import styled from 'styled-components'
 

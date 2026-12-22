@@ -153,6 +153,29 @@ test.describe('users settings', () => {
     await expect(users.row(user.name)).toContainText('Manager')
   })
 
+  test('pick the access level with the keyboard', async ({ page, api, createUser }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(user.name)
+    const level = (name: 'User' | 'Manager') => users.accessLevelButton(name)
+    await level('User').focus()
+
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Space')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await users.save()
+
+    await expect.poll(async () => (await api.getUser(user.name)).data.isManager).toBe(true)
+  })
+
   test('typing in the filter keeps unsaved changes in the user panel', async ({
     page,
     createUser,
@@ -251,11 +274,13 @@ test.describe('users settings', () => {
       const target = bulkName(1500)
       // hovering a row in the loop would scroll it back into view
       await users.row(bulkName(0)).hover()
-      await expect(async () => {
+      const firstRow = page.getByRole('row').filter({ hasText: 'bulk_' }).first()
+      while (!(await users.row(target).isVisible())) {
+        const before = await firstRow.textContent()
         // less than the rendered rows, so the target is never skipped
         await page.mouse.wheel(0, 1_500)
-        await expect(users.row(target)).toBeVisible({ timeout: 300 })
-      }).toPass({ intervals: [0] })
+        await expect(firstRow).not.toHaveText(before!)
+      }
 
       // the table remembers this click as the start of a shift click range
       await users.row(bulkName(1499)).click()
