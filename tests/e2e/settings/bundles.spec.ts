@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { compareBuild } from 'semver'
 import { expect, test } from '../fixtures'
 import { expectRowSelection, menuItem, switchBody, toast, uniqueName } from '@ynput/ayon-e2e'
@@ -19,6 +19,44 @@ const addonRow = (page: Page, title: string) =>
 // FLAG: the bundle form's labels are not associated with their fields
 const fieldRow = (page: Page, label: string) =>
   page.locator('div:has(> .field)').filter({ has: page.getByText(label, { exact: true }) })
+
+const MADE_UP_ADDONS = Array.from({ length: 60 }, (_, i) => {
+  const number = String(i + 1).padStart(2, '0')
+  return {
+    name: `e2e_addon_${number}`,
+    title: `E2E addon ${number}`,
+    addonType: 'server',
+    versions: { '1.0.0': {}, '2.0.0': {} },
+  }
+})
+
+/** Only the page sees these bundles, and the made up addons in place of the server's */
+const withMadeUpBundles = async (page: Page, versions: Record<string, string>) => {
+  await page.route(
+    (url) => url.pathname === '/api/addons',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({
+        response,
+        json: { ...(await response.json()), addons: MADE_UP_ADDONS },
+      })
+    },
+  )
+  await page.route(
+    (url) => url.pathname === '/api/bundles',
+    async (route) => {
+      if (route.request().method() !== 'GET') return route.abort()
+      const response = await route.fetch()
+      const data = await response.json()
+      const bundles = Object.entries(versions).map(([name, version]) => ({
+        name,
+        createdAt: new Date().toISOString(),
+        addons: Object.fromEntries(MADE_UP_ADDONS.map((addon) => [addon.name, version])),
+      }))
+      await route.fulfill({ response, json: { ...data, bundles: [...bundles, ...data.bundles] } })
+    },
+  )
+}
 
 test.describe('bundles', () => {
   // bundles are studio wide, so every bundle a test saves is deleted after it
@@ -167,6 +205,60 @@ test.describe('bundles', () => {
 
     await expect(page.getByText('Bundle has unresolved compatibility errors')).toBeVisible()
     await expect(page.getByText('core: Requires a newer launcher')).toBeVisible()
+  })
+
+  test('two compared bundles scroll and sort together', async ({ page }) => {
+    await withMadeUpBundles(page, { e2e_compare_a: '1.0.0', e2e_compare_b: '2.0.0' })
+    await page.goto('/settings/bundles?bundle=e2e_compare_a')
+    await expect(addonRow(page, 'E2E addon 01')).toBeVisible()
+    await page
+      .getByRole('grid', { name: 'Bundles' })
+      .getByRole('gridcell', { name: 'e2e_compare_b', exact: true })
+      .click({ modifiers: ['ControlOrMeta'] })
+    const lists = page.getByRole('grid', { name: 'Addons' })
+    await expect(lists).toHaveCount(2)
+    const [left, right] = [lists.nth(0), lists.nth(1)]
+    const addon = (list: Locator, number: string) =>
+      list.getByRole('gridcell', { name: `E2E addon ${number}`, exact: true })
+    const expectInView = async (number: string) => {
+      await expect(addon(left, number)).toBeInViewport()
+      await expect(addon(right, number)).toBeInViewport()
+    }
+    await expectInView('01')
+
+    await left.hover()
+    await page.mouse.wheel(0, 10_000)
+    await expectInView('60')
+    await right.hover()
+    await page.mouse.wheel(0, -10_000)
+    await expectInView('01')
+
+    const title = right.getByRole('columnheader').filter({ hasText: 'Title' })
+    for (const direction of ['ascending', 'descending']) {
+      await title.hover()
+      await title.getByRole('button', { name: 'sort' }).click()
+      await expect(title).toHaveAttribute('aria-sort', direction)
+    }
+    await expectInView('60')
+    await expect(addon(left, '01')).not.toBeInViewport()
+  })
+
+  test('the arrow keys go on from a right-clicked addon', async ({ page }) => {
+    await withMadeUpBundles(page, { e2e_saved_bundle_keys: '1.0.0' })
+    await page.goto('/settings/bundles?bundle=e2e_saved_bundle_keys')
+    const [first, second, fourth, fifth] = ['01', '02', '04', '05'].map((number) =>
+      addonRow(page, `E2E addon ${number}`),
+    )
+    await first.getByRole('gridcell', { name: 'E2E addon 01' }).click()
+    await expectRowSelection([first])
+
+    await fourth.getByRole('gridcell', { name: 'E2E addon 04' }).click({ button: 'right' })
+    await expect(menuItem(page, 'View in market')).toBeVisible()
+    await expectRowSelection([fourth], [first])
+    await page.keyboard.press('Escape')
+    await page.getByRole('grid', { name: 'Addons' }).press('ArrowDown')
+
+    await expectRowSelection([fifth], [first, second, fourth])
   })
 
   test('create a bundle', async ({ page, api }) => {

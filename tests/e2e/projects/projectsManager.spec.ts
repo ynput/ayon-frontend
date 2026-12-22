@@ -260,4 +260,78 @@ test.describe('projects manager', () => {
       .toEqual([accessGroup])
     expect((await api.getUser(selected.name)).data.accessGroups?.[projectName]).toBeUndefined()
   })
+
+  test('add access with the A key, remove it with the R key and the context menu', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const target = await createUser()
+    const member = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+    const accessOf = async (user: string) =>
+      (await api.getUser(user)).data.accessGroups?.[projectName] ?? []
+    const manager = new ProjectsManagerPage(page)
+    await manager.gotoProjectAccess(projectName)
+    const targetInGroup = manager.accessGroupUserRow(accessGroup, target.name)
+    const memberInGroup = manager.accessGroupUserRow(accessGroup, member.name)
+    await expect(memberInGroup).toBeVisible()
+    await expect(targetInGroup).toBeHidden()
+
+    await manager.selectAccessUser(target.name)
+    await page.keyboard.press('a')
+    await manager.pickAccessGroup(target.name, accessGroup)
+    await expect(targetInGroup).toBeVisible()
+    await expect.poll(() => accessOf(target.name)).toEqual([accessGroup])
+
+    await manager.selectAccessGroupUser(accessGroup, target.name)
+    await page.keyboard.press('r')
+    await expect(targetInGroup).toBeHidden()
+    await expect.poll(() => accessOf(target.name)).toEqual([])
+    await expect(memberInGroup).toBeVisible()
+    expect(await accessOf(member.name)).toEqual([accessGroup])
+
+    await memberInGroup.click({ button: 'right' })
+    await menuItem(page, 'Remove access').click()
+    await expect(memberInGroup).toBeHidden()
+    await expect.poll(() => accessOf(member.name)).toEqual([])
+  })
+
+  test('two selected projects show the users of both', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const other = await api.createProject({ name: `${projectName}_b` })
+    try {
+      const user = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+      const otherUser = await createUser({ accessGroups: { [other]: [accessGroup] } })
+      // the list renders the rows in view, so the page gets only this test's projects
+      await page.route(
+        (url) => url.pathname === '/api/projects',
+        async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          json.projects = json.projects.filter((p: any) => p.name.startsWith(projectName))
+          await route.fulfill({ response, json })
+        },
+      )
+      const manager = new ProjectsManagerPage(page)
+      await manager.gotoProjectAccess(projectName)
+      await expect(manager.accessGroupUserRow(accessGroup, user.name)).toBeVisible()
+      await expect(manager.accessGroupUserRow(accessGroup, otherUser.name)).toBeHidden()
+
+      await manager.projects.row(other, { exact: true }).click({ modifiers: ['ControlOrMeta'] })
+
+      await expect(manager.accessGroupUserRow(accessGroup, user.name)).toBeVisible()
+      await expect(manager.accessGroupUserRow(accessGroup, otherUser.name)).toBeVisible()
+    } finally {
+      // nothing may query the project while it is dropped
+      await page.goto('about:blank')
+      await api.deleteProject(other)
+    }
+  })
 })
