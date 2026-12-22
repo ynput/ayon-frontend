@@ -52,6 +52,16 @@ const SearchStart = styled(EmptyPlaceholder)`
   justify-content: center;
 `
 
+// a text button in the dialog's footer: the default hover is the dialog's own surface
+const FooterButton = styled(Button)`
+  &&:hover {
+    background-color: var(--md-sys-color-surface-container-highest-hover);
+  }
+  &&:active {
+    background-color: var(--md-sys-color-surface-container-highest-active);
+  }
+`
+
 const TablesContainer = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
@@ -499,7 +509,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
             />
           )}
           {canSearch && (
-            <Button
+            <FooterButton
               label={isProjectSearching ? 'Browse project' : 'Search project'}
               icon={isProjectSearching ? 'account_tree' : 'search'}
               variant="text"
@@ -508,7 +518,7 @@ const EntityPickerDialogContent: FC<EntityPickerDialogProps> = ({
             />
           )}
           {showMoveToRoot && onMoveToRoot && (
-            <Button label="Move to root" variant="text" onClick={onMoveToRoot} />
+            <FooterButton label="Move to root" variant="text" onClick={onMoveToRoot} />
           )}
           <Button
             label={submitLabel}
