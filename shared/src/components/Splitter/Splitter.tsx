@@ -173,14 +173,13 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
       const d = drag.current
       if (!d) return
       drag.current = null
-      setPanelSizes((prev) => {
-        const sizes = panels.map((_, index) => panelSize(prev, index))
-        sizes[d.index] = d.prevSizeNew
-        sizes[d.index + 1] = d.nextSizeNew
-        onResizeEnd?.({ originalEvent: event, sizes })
-        if (stateKey) storage().setItem(stateKey, JSON.stringify(sizes))
-        return sizes
-      })
+      // the sizes when the drag started: nothing else changes them during a drag
+      const sizes = panels.map((_, index) => panelSize(panelSizes, index))
+      sizes[d.index] = d.prevSizeNew
+      sizes[d.index + 1] = d.nextSizeNew
+      setPanelSizes(sizes)
+      onResizeEnd?.({ originalEvent: event, sizes })
+      if (stateKey) storage().setItem(stateKey, JSON.stringify(sizes))
       d.gutter.classList.remove('p-splitter-gutter-resizing')
       elementRef.current?.classList.remove('p-splitter-resizing')
     }
