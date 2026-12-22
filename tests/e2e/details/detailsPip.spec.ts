@@ -53,4 +53,29 @@ test.describe('details panel picture in picture', () => {
     await pipClosed
     await expect(panel.header).toContainText('layout')
   })
+
+  test('the panel opens inside the page where the browser has no picture-in-picture', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await page.addInitScript(() => Reflect.deleteProperty(window, 'documentPictureInPicture'))
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const panel = await overview.openDetails('sh010')
+
+    await panel.moreButton.click()
+    await menuItem(page, 'Picture in picture').click()
+
+    const floating = page.getByTestId('pip-fallback-panel')
+    const frame = floating.frameLocator('[data-testid="details-pip-frame"]')
+    const floatingPanel = new DetailsPanel(page, frame.locator('.details-panel'))
+    // the first load of the app in the frame is slow on a cold dev server
+    await expect(floatingPanel.header).toContainText('sh010', { timeout: 30_000 })
+
+    await floatingPanel.root.getByRole('button', { name: 'close', exact: true }).first().click()
+    await expect(floating).toBeHidden()
+    await expect(panel.header).toContainText('sh010')
+  })
 })

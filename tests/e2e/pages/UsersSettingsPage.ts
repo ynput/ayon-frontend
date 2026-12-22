@@ -160,8 +160,12 @@ export class UsersSettingsPage {
     await expect(checkbox).toBeChecked({ checked: active })
   }
 
+  accessLevelButton(level: 'User' | 'Manager' | 'Admin') {
+    return formRow(this.page, 'Access level').getByRole('button', { name: level })
+  }
+
   async setAccessLevel(level: 'User' | 'Manager' | 'Admin') {
-    const button = formRow(this.page, 'Access level').getByRole('button', { name: level })
+    const button = this.accessLevelButton(level)
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
   }
