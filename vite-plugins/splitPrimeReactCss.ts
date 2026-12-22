@@ -50,7 +50,7 @@ const CORE_GROUPS = [
   'align',
   // .p-scrollbar-measure: tables measure the scrollbar width once, when the first one mounts
   'scrollbar',
-  // used by the app: tables, context menu, dialogs, splitter (ours keeps its class names)
+  // used by the app: tables, context menu, dialogs, splitter (addons still use primereact's)
   'datatable',
   'treetable',
   'column',

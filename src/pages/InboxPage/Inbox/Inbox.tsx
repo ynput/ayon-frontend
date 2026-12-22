@@ -26,7 +26,7 @@ import {
 } from '@shared/api'
 // Components
 import { Button } from '@ynput/ayon-react-components'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import EnableNotifications from '@components/EnableNotifications'
 import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
