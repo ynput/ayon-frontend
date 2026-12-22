@@ -4,14 +4,16 @@ import type { PickerEntityType } from '../EntityPickerDialog'
 
 const SEARCH_TYPES: readonly PickerEntityType[] = ['folder', 'task', 'product', 'version']
 
-// The addon search for the picker's type (projectSearch.pick slot)
-export const useProjectSearchPick = (entityType: PickerEntityType) => {
+// The addon search for the picker's types (projectSearch.pick slot)
+export const useProjectSearchPick = (pickTypes: PickerEntityType[]) => {
   const { contributions } = useContributions('projectSearch.pick')
   const { powerLicense, isLoading } = usePowerpack()
-  const searchable = SEARCH_TYPES.includes(entityType)
-  const contribution = searchable
+  const entityTypes = pickTypes.filter((type) =>
+    SEARCH_TYPES.includes(type),
+  ) as ProjectSearchPickEntityType[]
+  const contribution = entityTypes.length
     ? contributions.find((item) => !item.powerFeature || (powerLicense && !isLoading))
     : undefined
 
-  return { contribution, entityTypes: [entityType as ProjectSearchPickEntityType] }
+  return { contribution, entityTypes }
 }

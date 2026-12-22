@@ -53,6 +53,11 @@ export class OverviewPage {
     return panel
   }
 
+  // FLAG: the entity icon of the name column has no role or name, found inside `.entity-drag-source`
+  entityIcon(label: string) {
+    return this.nameCell(label).locator('.entity-drag-source .icon').first()
+  }
+
   async expand(label: string) {
     const expander = this.nameCell(label).locator('.expander')
     if ((await expander.textContent())?.includes('chevron_right')) await expander.click()
@@ -400,14 +405,22 @@ export class OverviewPage {
   }
 
   async searchMoveDialog(text: string) {
-    const picker = this.moveDialog()
+    const picker = await this.browseMoveDialog()
     await picker.getByRole('button', { name: 'search', exact: true }).click()
     await picker.getByPlaceholder('Search', { exact: true }).fill(text)
   }
 
-  async moveTo(folderLabel: string) {
+  /** The move dialog on its folder columns: with the project search (Power Pack) it opens on the search */
+  async browseMoveDialog() {
     const picker = this.moveDialog()
     await expect(picker).toBeVisible()
+    const browse = picker.getByRole('button', { name: 'Browse project' }).first()
+    if (await browse.isVisible()) await browse.click()
+    return picker
+  }
+
+  async moveTo(folderLabel: string) {
+    const picker = await this.browseMoveDialog()
     await picker.getByText(folderLabel, { exact: true }).click()
     await picker.getByRole('button', { name: 'Select folder', exact: true }).click()
     await expect(picker).toBeHidden()
