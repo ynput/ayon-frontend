@@ -8,6 +8,7 @@ import { dependencies } from './package.json'
 import { lodashEs } from './vite-plugins/lodashEs'
 import { pureModules } from './vite-plugins/pureModules'
 import { redirectImports } from './vite-plugins/redirectImports'
+import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -102,6 +103,7 @@ export default ({ mode }) => {
     plugins: [
       lodashEs(['src', 'shared/src']),
       pureModules(['src', 'shared/src', 'addon/src']),
+      splitPrimeReactCss(),
       redirectImports([
         // the date picker (and the date-fns it brings) loads with the first date field
         {
