@@ -223,6 +223,44 @@ test.describe('attribute library', () => {
     expect(savedAttributes.map((a) => a.position)).toEqual(expected.map((_, i) => i))
   })
 
+  test('move a row with the keyboard', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const [first, second, third, fourth]: string[] = attributes.map((a: any) => a.name)
+    const library = new AttributesPage(page)
+    await library.goto()
+    // the first row is the header
+    await expect(library.rows.nth(1)).toContainText(first)
+
+    await library.moveDownWithKeys(first, [second, third])
+
+    for (const [i, name] of [second, third, first, fourth].entries()) {
+      await expect(
+        library.rows.nth(i + 1).getByRole('gridcell', { name, exact: true }),
+      ).toBeVisible()
+    }
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+  })
+
+  test('rows of a sorted list can not be moved', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    const handle = library.handle('resolutionWidth')
+    await expect(handle).toBeEnabled()
+
+    const header = await library.sort('Name')
+    await expect(header).toHaveAttribute('aria-sort', 'ascending')
+    await expect(handle).toBeDisabled()
+    await library.drag('resolutionWidth', 'resolutionHeight')
+    await expect(page.getByText('Unsaved changes')).toBeHidden()
+
+    // the third click clears the sort
+    await library.sort('Name')
+    await library.sort('Name')
+    await expect(header).toHaveAttribute('aria-sort', 'none')
+    await expect(handle).toBeEnabled()
+  })
+
   test('a new attribute saves only the settings of its final type', async ({ page }) => {
     const saved = new Promise<any[]>((resolve) =>
       page.route('**/api/attributes', async (route) => {
