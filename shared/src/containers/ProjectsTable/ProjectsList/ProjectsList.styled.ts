@@ -8,7 +8,7 @@ export const ProjectsListSplitter = styled(Splitter)`
   position: relative;
   display: flex;
 
-  .p-splitter-gutter {
+  .splitter-gutter {
     z-index: 50;
   }
 `

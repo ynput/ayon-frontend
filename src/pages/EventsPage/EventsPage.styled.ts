@@ -22,11 +22,11 @@ export const Page = styled.main`
 
   /* narrow screens have no room for columns: the side panels become overlays, nothing to resize */
   &.narrow {
-    .p-splitter > .p-splitter-gutter {
+    .splitter > .splitter-gutter {
       display: none;
     }
 
-    .p-splitter-panel.filters:not(:empty) {
+    .splitter-panel.filters:not(:empty) {
       position: absolute;
       left: 0;
       top: 0;
@@ -36,7 +36,7 @@ export const Page = styled.main`
       box-shadow: 4px 0 16px rgba(0, 0, 0, 0.4);
     }
 
-    .p-splitter-panel.details:not(:empty) {
+    .splitter-panel.details:not(:empty) {
       position: absolute;
       right: 0;
       top: 0;
@@ -54,9 +54,9 @@ export const FiltersSplitter = styled(Splitter)`
   width: 100%;
   height: 100%;
 
-  &:has(> .p-splitter-panel.filters:empty) {
-    > .p-splitter-panel.filters,
-    > .p-splitter-gutter {
+  &:has(> .splitter-panel.filters:empty) {
+    > .splitter-panel.filters,
+    > .splitter-gutter {
       display: none;
     }
   }

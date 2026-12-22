@@ -106,7 +106,7 @@ const ProviderFill = styled.div`
   width: 100%;
 
   /* not the table splitter, the only child too while no list is selected (no toolbar) */
-  & > *:only-child:not(.p-splitter) {
+  & > *:only-child:not(.splitter) {
     display: flex;
     flex-direction: column;
     flex: 1;

@@ -1,6 +1,6 @@
-// Resizable panels, a replacement for primereact's Splitter with the same props, DOM and class
-// names (.p-splitter, .p-splitter-panel, .p-splitter-gutter), so existing styles keep working.
-// Panel sizes are percentages; a gutter drag moves the border between the two panels around it.
+// Resizable panels. The props are those of primereact's Splitter, which it replaced. Panel sizes are
+// percentages; a gutter drag moves the border between the two panels around it. Style the parts
+// from outside with .splitter, .splitter-panel and .splitter-gutter.
 import {
   Children,
   forwardRef,
@@ -17,6 +17,7 @@ import {
   type ReactNode,
 } from 'react'
 import clsx from 'clsx'
+import * as Styled from './Splitter.styled'
 
 export interface SplitterResizeEndEvent {
   originalEvent: MouseEvent | TouchEvent
@@ -133,8 +134,8 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
     // a panel holding another splitter lays it out as a flex item
     useEffect(() => {
       for (const child of Array.from(elementRef.current?.children ?? [])) {
-        if (child.classList.contains('p-splitter-panel') && child.querySelector('.p-splitter'))
-          child.classList.add('p-splitter-panel-nested')
+        if (child.classList.contains('splitter-panel') && child.querySelector('.splitter'))
+          child.classList.add('nested')
       }
     }, [])
 
@@ -180,8 +181,8 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
       setPanelSizes(sizes)
       onResizeEnd?.({ originalEvent: event, sizes })
       if (stateKey) storage().setItem(stateKey, JSON.stringify(sizes))
-      d.gutter.classList.remove('p-splitter-gutter-resizing')
-      elementRef.current?.classList.remove('p-splitter-resizing')
+      d.gutter.classList.remove('resizing')
+      elementRef.current?.classList.remove('resizing')
     }
 
     const onStart = (event: React.MouseEvent | React.TouchEvent, index: number) => {
@@ -206,8 +207,8 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
         prevSizeNew: prevSize,
         nextSizeNew: nextSize,
       }
-      gutter.classList.add('p-splitter-gutter-resizing')
-      element.classList.add('p-splitter-resizing')
+      gutter.classList.add('resizing')
+      element.classList.add('resizing')
 
       const touch = event.type === 'touchstart'
       const moveType = touch ? 'touchmove' : 'mousemove'
@@ -222,41 +223,41 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
     }
 
     return (
-      <div
+      <Styled.Splitter
         id={id}
         ref={elementRef}
         style={style}
-        className={clsx('p-splitter p-component', `p-splitter-${layout}`, className)}
+        className={clsx('splitter', layout, className)}
       >
         {Children.map(children as ReactNode, (child, index) => {
           const panel = child as Panel
           const props = panelProps(panel)
           return (
             <Fragment key={index}>
-              <div
-                className={clsx('p-splitter-panel', props.className)}
+              <Styled.Panel
+                className={clsx('splitter-panel', props.className)}
                 style={{ ...props.style, flexBasis: flexBasis(panelSize(panelSizes, index)) }}
                 role="presentation"
               >
                 {props.children}
-              </div>
+              </Styled.Panel>
               {index !== panels.length - 1 && (
-                <div
-                  ref={(el) => {
+                <Styled.Gutter
+                  ref={(el: HTMLDivElement | null) => {
                     gutterRefs.current[index] = el
                   }}
-                  className="p-splitter-gutter"
+                  className={clsx('splitter-gutter', { collapsed: !gutterSize })}
                   style={horizontal ? { width: gutterSize } : { height: gutterSize }}
                   onMouseDown={(event) => onStart(event, index)}
                   onTouchStart={(event) => onStart(event, index)}
                 >
-                  <div className="p-splitter-gutter-handle" />
-                </div>
+                  <div className="splitter-gutter-handle" />
+                </Styled.Gutter>
               )}
             </Fragment>
           )
         })}
-      </div>
+      </Styled.Splitter>
     )
   },
 )
