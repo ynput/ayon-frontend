@@ -137,7 +137,6 @@ export const ContextMenuPopup = memo(
       const [point, setPoint] = useState<Point | null>(null)
       // a new key for each show: sub-menus open from a previous show close
       const [showId, setShowId] = useState(0)
-      const [entering, setEntering] = useState(false)
       const menuRef = useRef<HTMLDivElement>(null)
       const pointRef = useRef<Point | null>(null)
       const callbacks = useRef({ onShow, onHide })
@@ -150,7 +149,6 @@ export const ContextMenuPopup = memo(
         pointRef.current = { pageX: event.pageX, pageY: event.pageY }
         setPoint(pointRef.current)
         setShowId((id) => id + 1)
-        setEntering(true)
         callbacks.current.onShow?.(event)
       }, [])
 
@@ -180,15 +178,8 @@ export const ContextMenuPopup = memo(
         menu.style.top = `${Math.max(top, scrollTop)}px`
       }, [point])
 
-      // fades in
-      useEffect(() => {
-        if (!entering) return
-        const frame = requestAnimationFrame(() => setEntering(false))
-        return () => cancelAnimationFrame(frame)
-      }, [entering, showId])
-
-      // a click outside (not a right-click) or a window resize closes it. Like primereact, only once
-      // it has faded in: the click that ends a macOS ctrl+click must not close it again
+      // a click outside (not a right-click) or a window resize closes it, but not straight
+      // away: the click that ends a macOS ctrl+click must not close it again
       useEffect(() => {
         if (!visible) return
         const onClick = (event: MouseEvent) => {
@@ -223,7 +214,7 @@ export const ContextMenuPopup = memo(
       return createPortal(
         <div
           ref={menuRef}
-          className={clsx('context-menu', { entering })}
+          className="context-menu"
           role="menu"
         >
           <Submenu key={showId} model={model || []} root onLeafClick={onLeafClick} />

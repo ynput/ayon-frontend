@@ -1,5 +1,12 @@
 // The right-click menu. Sizes come from the shared menu tokens (Menu/MenuStyles.ts), so this looks
-// like the dropdown menus.
+// like the dropdown menus, and it opens like them.
+@keyframes context-menu-open {
+  from {
+    scale: 0.95;
+    opacity: 0.6;
+  }
+}
+
 .context-menu,
 .context-menu .submenu {
   position: absolute;
@@ -13,13 +20,7 @@
 
 .context-menu {
   z-index: 4000;
-  opacity: 1;
-  transition: opacity 250ms;
-
-  &.entering {
-    opacity: 0;
-    transition: none;
-  }
+  animation: context-menu-open 0.03s ease-in;
 
   // the lists are inset so the hovered item shows as a pill inside the menu
   .context-menu-list {
@@ -82,12 +83,6 @@
       outline-offset: -1px;
     }
 
-    &.disabled {
-      opacity: 0.4;
-      cursor: default;
-      pointer-events: none;
-    }
-
     // red text, tinted only while hovered or focused, so it doesn't look hovered all the time
     &.danger {
       &,
@@ -130,6 +125,16 @@
     }
   }
 
+  .context-menu-link.disabled {
+    pointer-events: none;
+    background-color: unset;
+    &,
+    .icon,
+    span {
+      color: var(--md-sys-color-outline);
+    }
+  }
+
   // the hovered item, and the parent of an open sub-menu
   .context-menu-item.active > .context-menu-link {
     &:not(.disabled, .danger, .developer, .save) {
@@ -145,7 +150,7 @@
       }
     }
 
-    &.save {
+    &.save:not(.disabled) {
       background-color: var(--md-sys-color-primary-hover);
     }
   }
