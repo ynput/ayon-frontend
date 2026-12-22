@@ -54,6 +54,18 @@ export class WorkfilesPage {
     return this.page.getByRole('row').filter({ hasText: text })
   }
 
+  // FLAG: the arrow that opens a row is an icon without a role or name
+  expander(row: Locator): Locator {
+    return row.getByText(/^(chevron_right|expand_more)$/)
+  }
+
+  /** The empty space below the rows of the task list */
+  async clickBelowTasks() {
+    const list = this.page.getByRole('main').getByText('Tasks', { exact: true }).locator('xpath=..')
+    const box = (await list.boundingBox())!
+    await list.click({ position: { x: box.width / 2, y: box.height - 20 } })
+  }
+
   async openTask(folderLabel: string, taskLabel: string) {
     await this.row(folderLabel).click()
     await expect(this.row(taskLabel)).toBeVisible()

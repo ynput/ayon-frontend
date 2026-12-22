@@ -205,4 +205,118 @@ test.describe('workfiles', () => {
     const detail = await workfiles.openDetail(workfiles.row('scene_comp.ma'), 'workfile')
     await expect(detail).toContainText(workfileIds.comp)
   })
+
+  test('walk through the folder tree with the mouse, the arrow keys and the filter', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'assets' })
+    const shots = await api.createFolder(projectName, { name: 'shots' })
+    const sequence = await api.createFolder(projectName, {
+      name: 'sq01',
+      folderType: 'Sequence',
+      parentId: shots.id,
+    })
+    for (const [name, task] of [
+      ['sh010', 'layout'],
+      ['sh020', 'comp'],
+    ]) {
+      const shot = await api.createFolder(projectName, {
+        name,
+        folderType: 'Shot',
+        parentId: sequence.id,
+      })
+      await api.createTask(projectName, { folderId: shot.id, name: task })
+    }
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await expect(workfiles.row('shots')).toBeVisible()
+    await expect(workfiles.row('sq01')).toBeHidden()
+
+    // alt click opens everything below
+    await workfiles.expander(workfiles.row('shots')).click({ modifiers: ['Alt'] })
+    await expect(workfiles.row('sh010')).toBeVisible()
+    await expect(workfiles.row('sh020')).toBeVisible()
+
+    // the task list shows which folder is selected
+    await workfiles.row('sh010').click()
+    await expect(workfiles.row('layout')).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(workfiles.row('comp')).toBeVisible()
+    await expect(workfiles.row('layout')).toBeHidden()
+
+    // a folder with the selected folder inside stays closed
+    await workfiles.expander(workfiles.row('shots')).click()
+    await expect(workfiles.row('sq01')).toBeHidden()
+    await workfiles.row('comp').click()
+    await expect(page.getByText('Select a task to see its workfiles')).toBeHidden()
+    await expect(workfiles.row('sq01')).toBeHidden()
+
+    // the folders above a match stay
+    await page.getByPlaceholder('Filter folders').fill('sh010')
+    await expect(workfiles.row('sh010')).toBeVisible()
+    await expect(workfiles.row('sq01')).toBeVisible()
+    await expect(workfiles.row('shots')).toBeVisible()
+    await expect(workfiles.row('sh020')).toBeHidden()
+    await expect(workfiles.row('assets')).toBeHidden()
+  })
+
+  test('close a group of tasks and clear the task selection', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (const name of ['sh010', 'sh020']) {
+      const folder = await api.createFolder(projectName, { name, folderType: 'Shot' })
+      const task = await api.createTask(projectName, { folderId: folder.id, name: 'comp' })
+      await api.createWorkfile(projectName, {
+        taskId: task.id,
+        path: `{root[work]}/${name}/scene_${name}.ma`,
+      })
+    }
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.row('sh010').click()
+    await workfiles.row('sh020').click({ modifiers: ['ControlOrMeta'] })
+    const tasks = workfiles.row('comp')
+    const group = tasks.filter({ hasNotText: 'sh0' })
+    await expect(tasks).toHaveCount(3)
+
+    await group.click()
+    await expect(tasks).toHaveCount(1)
+    await expect(group).toBeVisible()
+    await group.click()
+    await expect(tasks).toHaveCount(3)
+
+    await tasks.filter({ hasText: 'sh020' }).click()
+    await expect(workfiles.row('scene_sh020.ma')).toBeVisible()
+    await workfiles.clickBelowTasks()
+    await expect(workfiles.row('scene_sh020.ma')).toBeHidden()
+    await expect(page.getByText('Select a task to see its workfiles')).toBeVisible()
+    await expect(tasks).toHaveCount(3)
+  })
+
+  test('the menus of a folder and a task that are not selected open their detail', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const folder = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+    await api.createTask(projectName, { folderId: folder.id, name: 'layout' })
+    const task = await api.createTask(projectName, { folderId: folder.id, name: 'comp' })
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.row('sh010').click()
+
+    const folderDetail = await workfiles.openDetail(workfiles.row('sh020'), 'folder')
+    await expect(folderDetail).toContainText(folder.id)
+    await folderDetail.getByRole('button', { name: 'close', exact: true }).click()
+    await expect(folderDetail).toBeHidden()
+
+    await workfiles.row('layout').click()
+    const taskDetail = await workfiles.openDetail(workfiles.row('comp'), 'task')
+    await expect(taskDetail).toContainText(task.id)
+  })
 })
