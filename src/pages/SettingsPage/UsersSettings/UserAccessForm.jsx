@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux'
 import { InputSwitch, FormLayout, FormRow, Icon, Button } from '@ynput/ayon-react-components'
-import { SelectButton } from 'primereact/selectbutton'
+import { SelectButton } from '@components/SelectButton/SelectButton'
 import AccessGroupsDropdown from '@containers/AccessGroupsDropdown'
 import styled from 'styled-components'
 
@@ -126,7 +126,6 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
 
         <FormRowStyled label="Access level">
           <SelectButton
-            unselectable={false}
             value={formData?.userLevel}
             onChange={(e) => updateFormData('userLevel', e.value)}
             options={userLevels}

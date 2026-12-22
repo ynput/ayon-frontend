@@ -1,6 +1,5 @@
 import { FC, useState, useCallback, useEffect } from 'react'
 import styled from 'styled-components'
-import { useDebounce } from 'primereact/hooks'
 
 const Container = styled.div`
   padding: var(--padding-m);
@@ -73,6 +72,7 @@ export interface HeightSliderProps {
   min?: number
   max?: number
   step?: number
+  // no longer used: the value is passed on as it changes
   debounceMs?: number
 }
 
@@ -85,7 +85,6 @@ export const SizeSlider: FC<HeightSliderProps> = ({
   min = 24,
   max = 200,
   step = 2,
-  debounceMs = 25,
 }) => {
   const [isDragging, setIsDragging] = useState(false)
   const [localValue, setLocalValue] = useState(externalValue)
@@ -107,15 +106,12 @@ export const SizeSlider: FC<HeightSliderProps> = ({
     setLocalValue(newValue)
   }, [])
 
-  // Debounce the local value to avoid too many updates
-  const debouncedValue = useDebounce(localValue, debounceMs)
-
-  // Update via onChange when debounced value changes, but only if user is adjusting
+  // Update via onChange when the value changes, but only if user is adjusting
   useEffect(() => {
     if (isUserAdjusting) {
       onChange(localValue)
     }
-  }, [debouncedValue, onChange, isUserAdjusting, localValue])
+  }, [onChange, isUserAdjusting, localValue])
 
   const handleSliderStart = useCallback(() => {
     setIsDragging(true)
