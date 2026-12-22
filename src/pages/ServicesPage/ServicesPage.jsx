@@ -76,7 +76,7 @@ const COLUMNS = [
     size: 170,
     meta: { listTableGrow: true },
   },
-  { id: 'addonName', header: 'Addon name', accessorKey: 'addonName', size: 110 },
+  { id: 'addonName', header: 'Addon name', accessorKey: 'addonName', size: 110, minSize: 100 },
   {
     id: 'addonVersion',
     header: 'Addon version',
