@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { confirmDeleteCounts, OverviewPage } from '../pages/OverviewPage'
 import { dialog, toast } from '@ynput/ayon-e2e'
+import { graphqlOperation } from '../support/graphql'
 
 test.describe('project overview', () => {
   test('create a root folder', async ({ page, api, projectName }) => {
@@ -209,7 +210,7 @@ test.describe('project overview', () => {
     const released = new Promise<void>((resolve) => (release = resolve))
     let held = false
     await page.route('**/graphql', async (route) => {
-      if (!held && route.request().postDataJSON()?.operationName === 'GetTasksByParent') {
+      if (!held && graphqlOperation(route.request()) === 'GetTasksByParent') {
         held = true
         await released
       }
@@ -217,9 +218,7 @@ test.describe('project overview', () => {
     })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
-    const firstTasks = page.waitForRequest(
-      (r) => r.url().includes('/graphql') && r.postDataJSON()?.operationName === 'GetTasksByParent',
-    )
+    const firstTasks = page.waitForRequest((r) => graphqlOperation(r) === 'GetTasksByParent')
     await overview.expand('sh010')
     await firstTasks
 
