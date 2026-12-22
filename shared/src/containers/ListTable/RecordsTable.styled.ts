@@ -15,7 +15,7 @@ export const Wrapper = styled.div`
 
   /* a gap between the shimmering rows, or they read as one block */
   .table-list-row.loading {
-    height: 28px;
+    height: calc(var(--data-row-height) - 4px);
     margin-top: 2px;
   }
 

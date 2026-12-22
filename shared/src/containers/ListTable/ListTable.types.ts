@@ -114,6 +114,8 @@ export interface ListTableProps<TData> {
   // 'data': compact, flush rows for read only records such as logs. Columns keep their width and
   // the table scrolls sideways when they don't fit.
   variant?: 'default' | 'data'
+  // Height of the data variant's rows in px, for cells with inputs
+  rowHeight?: number
   // For a table whose one column needs no title
   hideHeader?: boolean
   // Scroll to the selected row when the selection changes from outside the table

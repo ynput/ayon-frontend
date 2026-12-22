@@ -1,8 +1,7 @@
 import { Panel, Section } from '@ynput/ayon-react-components'
-import React, { useRef, useState } from 'react'
+import React, { useState } from 'react'
+import type { SortingState } from '@tanstack/react-table'
 import BundlesAddonList from './BundlesAddonList'
-import useScrollSync from '@hooks/useScrollSync'
-import { DataTableSortEvent } from 'primereact/datatable'
 import { Addon } from '@pages/SettingsPage/Bundles/types.ts'
 
 type Bundle = {
@@ -20,8 +19,8 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
   // for each bundle, in addons check if the same addon has a different version in another bundle
   // if so, set a flag on the addon to show it's different
   const diffAddonVersions: string[] = []
-  const [sortField, setSortField] = useState<string | null>(null)
-  const [sortOrder, setSortOrder] = useState<0 | 1 | -1 | null | undefined>(null)
+  // one sort for all the lists, so an addon is on the same row in each
+  const [sorting, setSorting] = useState<SortingState>([])
   const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons)
 
   addons.forEach(({ name }) => {
@@ -36,21 +35,23 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
   })
 
   const [selectedAddons, setSelectedAddons] = useState<any[]>([])
-  const addonListRefs = useRef<any[]>([])
 
-  const handleRef = (index: number) => (ref: any) => {
-    addonListRefs.current[index] = ref
+  // when one list scrolls, the others follow
+  const handleScroll = (e: React.UIEvent<HTMLElement>) => {
+    const list = e.target as HTMLElement
+    if (list.getAttribute('role') !== 'grid') return
+    e.currentTarget.querySelectorAll('[role="grid"]').forEach((other) => {
+      if (other !== list) other.scrollTop = list.scrollTop
+    })
   }
 
-  useScrollSync(addonListRefs as any, [bundles])
-  const handleSort = (e: DataTableSortEvent) => {
-    setSortOrder(e.sortOrder)
-    setSortField(e.sortField)
-
-  }
   return (
-    <Section direction="row" style={{ alignItems: 'flex-start', overflow: 'auto' }}>
-      {bundles.map((bundle, index) => (
+    <Section
+      direction="row"
+      style={{ alignItems: 'flex-start', overflow: 'auto' }}
+      onScrollCapture={handleScroll}
+    >
+      {bundles.map((bundle) => (
         <Panel key={bundle.name} style={{ overflow: 'hidden', height: '100%' }}>
           <h2>{bundle.name}</h2>
           <span>Installer: {bundle.installerVersion}</span>
@@ -60,11 +61,9 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
             setFormData={() => {}}
             setSelected={setSelectedAddons}
             selected={selectedAddons}
-            ref={handleRef(index)}
             diffAddonVersions={diffAddonVersions}
-            handleSort={handleSort}
-            sortOrder={sortOrder}
-            sortField={sortField}
+            sorting={sorting}
+            onSortingChange={setSorting}
           />
         </Panel>
       ))}

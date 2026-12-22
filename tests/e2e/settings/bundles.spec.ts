@@ -12,9 +12,9 @@ const listAddons = async (api: AyonApi): Promise<Addon[]> => (await api.get('/ap
 
 const addonRow = (page: Page, title: string) =>
   page
-    .locator('.addons-table')
+    .getByRole('grid', { name: 'Addons' })
     .getByRole('row')
-    .filter({ has: page.getByRole('cell', { name: title, exact: true }) })
+    .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
 
 // FLAG: the bundle form's labels are not associated with their fields
 const fieldRow = (page: Page, label: string) =>
@@ -43,9 +43,9 @@ test.describe('bundles', () => {
     await page.goto('/settings/bundles')
     const bundleRow = (name: string) =>
       page
-        .locator('.bundles-table')
+        .getByRole('grid', { name: 'Bundles' })
         .getByRole('row')
-        .filter({ has: page.getByRole('cell', { name, exact: true }) })
+        .filter({ has: page.getByRole('gridcell', { name, exact: true }) })
     const selected = bundleRow(selectedName)
     const other = bundleRow(otherName)
     await selected.click()
@@ -114,12 +114,12 @@ test.describe('bundles', () => {
     const serverA = addonRow(page, 'E2E server A')
     const serverB = addonRow(page, 'E2E server B')
     const pipeline = addonRow(page, 'E2E pipeline')
-    await serverA.getByRole('cell', { name: 'E2E server A' }).click()
+    await serverA.getByRole('gridcell', { name: 'E2E server A' }).click()
     await serverB
-      .getByRole('cell', { name: 'E2E server B' })
+      .getByRole('gridcell', { name: 'E2E server B' })
       .click({ modifiers: ['ControlOrMeta'] })
     await pipeline
-      .getByRole('cell', { name: 'E2E pipeline' })
+      .getByRole('gridcell', { name: 'E2E pipeline' })
       .click({ modifiers: ['ControlOrMeta'] })
     await expectRowSelection([serverA, serverB, pipeline])
 
@@ -207,7 +207,7 @@ test.describe('bundles', () => {
     // the saved bundle opens
     await expect(page.getByText('Bundle addons', { exact: true })).toBeVisible()
     await expect(
-      page.locator('.bundles-table').getByRole('cell', { name, exact: true }),
+      page.getByRole('grid', { name: 'Bundles' }).getByRole('gridcell', { name, exact: true }),
     ).toBeVisible()
     const saved = await api.getBundle(name)
     expect(saved?.addons).toEqual(addons)

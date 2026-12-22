@@ -1,16 +1,48 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
-
 import { Badge, BadgeWrapper } from '@shared/components'
 import { TablePanel } from '@ynput/ayon-react-components'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable } from '@shared/containers'
 import { useDeleteBundleMutation, useUpdateBundleMutation } from '@shared/api'
 import { useMemo } from 'react'
 import { confirmDelete } from '@shared/util'
 import { toast } from 'react-toastify'
-import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
+import styled from 'styled-components'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
+
+const StyledTable = styled(RecordsTable)`
+  .table-list-row.archived {
+    opacity: 0.5;
+  }
+`
+
+const formatStatus = (bundle) => (
+  <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
+    {bundle.isProduction && <Badge data-testid={`${bundle.name}-production`} label="Production" />}
+    {bundle.isStaging && <Badge data-testid={`${bundle.name}-staging`} label="Staging" />}
+    {bundle.isDev && (
+      <Badge
+        color="developer"
+        data-testid={`${bundle.name}-dev`}
+        label={`Dev${bundle.activeUser ? ` (${bundle.activeUser})` : ''}`}
+      />
+    )}
+    {bundle.isProject && <Badge data-testid={`${bundle.name}-prj`} label="Project" />}
+  </BadgeWrapper>
+)
+
+const COLUMNS = [
+  {
+    id: 'name',
+    header: 'Name',
+    size: 200,
+    meta: { listTableGrow: true },
+    accessorFn: (b) => (b.isArchived ? `${b.name} (archived)` : b.name),
+  },
+  { id: 'status', header: 'Status', size: 170, cell: ({ row }) => formatStatus(row.original) },
+]
+
+const getBundleId = (bundle) => bundle.name
+
+const getBundleClassName = (bundle) => (bundle.isArchived ? 'archived' : undefined)
 
 const BundleList = ({
   selectedBundles = [],
@@ -84,30 +116,15 @@ const BundleList = ({
     return { label, icon, command, disabled }
   }
 
-  const [ctxMenuShow] = useCreateContextMenu([])
-
-  const onContextMenu = (e) => {
-    // a right-clicked bundle outside the selection is acted on alone, without selecting it
-    const newSelection =
-      e?.data?.name && !selectedBundles?.includes(e.data.name) ? [e.data.name] : selectedBundles
+  // a right-clicked bundle outside the selection is acted on alone, without selecting it
+  const getMenuItems = (e, { row, selectedRows: newSelection }) => {
     const multipleSelected = newSelection.length > 1
 
     const ctxMenuItems = []
     // active bundle is the bundle that is right clicked on
     // you can only set production, staging, dev status on one bundle at a time
-    const activeBundle = e?.data
-    if (!activeBundle) return
-    const {
-      name: activeBundleName,
-      isArchived,
-      isProduction,
-      isStaging,
-      isDev,
-      isProject,
-    } = e?.data || {}
-    if (!activeBundleName) {
-      return
-    }
+    const activeBundle = row.original
+    const { name: activeBundleName, isArchived, isProduction, isStaging, isDev } = activeBundle
     if (!isArchived) {
       // production
       ctxMenuItems.push(getBundleStatusItem('production', activeBundle, isDev, multipleSelected))
@@ -168,7 +185,7 @@ const BundleList = ({
       disabled: isStaging || isProduction,
     })
 
-    const metaKey = e.originalEvent.metaKey || e.originalEvent.ctrlKey
+    const metaKey = e.metaKey || e.ctrlKey
 
     // check all are archived
     const allArchived = newSelectedBundles.every((b) => b.isArchived)
@@ -184,59 +201,25 @@ const BundleList = ({
       })
     }
 
-    ctxMenuShow(e.originalEvent, ctxMenuItems)
+    return ctxMenuItems
   }
-
-  const formatStatus = (rowData) => {
-    return (
-      <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
-        {rowData.isProduction && (
-          <Badge data-testid={`${rowData.name}-production`} label="Production" />
-        )}
-        {rowData.isStaging && <Badge data-testid={`${rowData.name}-staging`} label="Staging" />}
-        {rowData.isDev && (
-          <Badge
-            color="developer"
-            data-testid={`${rowData.name}-dev`}
-            label={`Dev${rowData.activeUser ? ` (${rowData.activeUser})` : ''}`}
-          />
-        )}
-        {rowData.isProject && <Badge data-testid={`${rowData.name}-prj`} label="Project" />}
-      </BadgeWrapper>
-    )
-  }
-
-  const handleSelect = (e) => {
-    const selected = e.value.map((b) => b.name)
-    onBundleSelect(selected)
-  }
-
-  const tableData = useTableLoadingData(sortedBundleList, isLoading, 10, 'name')
 
   return (
     <TablePanel>
-      <DataTable
-        value={tableData}
-        scrollable
-        scrollHeight="flex"
-        selectionMode="multiple"
-        responsive="true"
-        dataKey="name"
-        onContextMenu={onContextMenu}
-        selection={selectedBundles.map((name) => ({ name }))}
-        onSelectionChange={handleSelect}
-        className={clsx('bundles-table', 'standard-rows', { loading: isLoading })}
-        rowClassName={(rowData) => ({ archived: rowData?.isArchived, loading: isLoading })}
-        resizableColumns
+      <StyledTable
+        ariaLabel="Bundles"
+        data={sortedBundleList}
+        columns={COLUMNS}
+        getRowId={getBundleId}
+        getRowClassName={getBundleClassName}
+        isLoading={isLoading}
         emptyMessage={errorMessage ? 'Error: ' + errorMessage : 'No bundles found'}
-      >
-        <Column
-          field="name"
-          header="Name"
-          body={(b) => `${b.name} ${b?.isArchived ? '(archived)' : ''}`}
-        />
-        <Column header="Status" body={formatStatus} style={{ maxWidth: 130 }} />
-      </DataTable>
+        multiSelection
+        selectedRows={selectedBundles}
+        onSelectedRowsChange={onBundleSelect}
+        selectOnContextMenu={false}
+        rowContextMenuBuilders={[getMenuItems]}
+      />
     </TablePanel>
   )
 }

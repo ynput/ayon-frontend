@@ -575,30 +575,6 @@ a {
   }
 }
 
-// addons table
-.p-datatable.addons-table .p-datatable-tbody {
-  .diff-version {
-    color: var(--md-custom-color-warning) !important;
-  }
-
-  & > tr {
-    border-left-width: 0;
-    td {
-      padding: 4px !important;
-      height: unset;
-    }
-  }
-}
-
-// bundles table
-.p-datatable.bundles-table .p-datatable-tbody > tr {
-  border-left-width: 0;
-  padding-left: 4px;
-  &.archived {
-    opacity: 0.5;
-  }
-}
-
 // project side bar menu
 .p-sidebar-left {
   align-items: flex-start;

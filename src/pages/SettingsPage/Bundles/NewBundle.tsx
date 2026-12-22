@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import {
   BorderedSection,
@@ -174,13 +174,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
   }, [initBundle]) //, currentProductionAddons])
 
   // Select addon if query search has addon=addonName
-  const addonListRef = useRef<any>()
-  const { selectAndScrollToAddon } = useAddonSelection(
-    filteredAddons,
-    setSelectedAddons,
-    addonListRef,
-    [formData],
-  )
+  useAddonSelection(filteredAddons, setSelectedAddons, [formData])
 
   // if there's a version param of {[addonName]: version}, select that addon
   const [searchParams, setSearchParams] = useSearchParams()
@@ -331,8 +325,8 @@ const NewBundle: React.FC<NewBundleProps> = ({
     const addon = addons.find((a) => a.name === addonName)
     if (!addon) return
 
-    // select and scroll into view
-    selectAndScrollToAddon(addon)
+    // the list scrolls to it
+    setSelectedAddons([addon])
   }
 
   const allAddonsSelected =
@@ -394,7 +388,6 @@ const NewBundle: React.FC<NewBundleProps> = ({
         formData={formData}
         onAddonDevChange={handleAddonDevChange}
         developerMode={isDeveloper}
-        addonListRef={addonListRef}
         createdAt={isDev ? initBundle?.createdAt : undefined}
         updatedAt={isDev ? initBundle?.updatedAt : undefined}
         addonTools={

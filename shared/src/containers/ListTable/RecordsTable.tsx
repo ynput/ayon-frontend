@@ -29,6 +29,9 @@ type PassedProps<TData> = Pick<
   | 'scrollToSelection'
   | 'toggleOnClick'
   | 'hideHeader'
+  | 'rowHeight'
+  | 'sorting'
+  | 'onSortingChange'
 >
 
 export interface RecordsTableProps<TData extends RowData> extends PassedProps<TData> {
@@ -124,10 +127,11 @@ export const RecordsTable = <TData extends RowData>({
   getIsRowInactive,
   toggleOnClick = false,
   enableSorting = false,
+  sorting = [],
+  onSortingChange,
   ...props
 }: RecordsTableProps<TData>) => {
   const [state, setState] = useRecordsTableState(stateKey)
-  const sorting = state.sorting ?? defaultSorting
 
   const tableColumns = useStableCells(columns)
 
@@ -184,8 +188,8 @@ export const RecordsTable = <TData extends RowData>({
         columnOrder={state.order}
         onColumnOrderChange={(order) => setState({ order })}
         enableSorting={enableSorting && !isLoading}
-        sorting={sorting}
-        onSortingChange={(next) => setState({ sorting: next })}
+        sorting={onSortingChange ? sorting : state.sorting ?? defaultSorting}
+        onSortingChange={onSortingChange ?? ((next) => setState({ sorting: next }))}
         toggleOnClick={toggleOnClick}
         selectedRows={selectedRows}
         onSelectedRowsChange={isLoading ? undefined : onSelectedRowsChange}

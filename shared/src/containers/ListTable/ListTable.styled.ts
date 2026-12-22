@@ -261,7 +261,7 @@ export const TableContainer = styled.div`
     }
 
     .table-list-row {
-      height: ${DATA_ROW_HEIGHT}px;
+      height: var(--data-row-height);
       border-radius: 0;
 
       td .inner-td {

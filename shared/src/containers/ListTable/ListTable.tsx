@@ -96,6 +96,7 @@ export function ListTable<TData extends RowData>({
   getIsRowInactive,
   getRowClassName,
   variant = 'default',
+  rowHeight = Styled.DATA_ROW_HEIGHT,
   hideHeader = false,
   scrollToSelection = false,
   ariaLabel,
@@ -223,7 +224,7 @@ export function ListTable<TData extends RowData>({
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
-    estimateSize: () => (isDataVariant ? Styled.DATA_ROW_HEIGHT : 44),
+    estimateSize: () => (isDataVariant ? rowHeight : 44),
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
     scrollPaddingEnd: isDataVariant && !hideHeader ? Styled.DATA_HEADER_HEIGHT : 0,
     overscan: isDataVariant ? 12 : 10,
@@ -370,7 +371,12 @@ export function ListTable<TData extends RowData>({
       }
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      style={isResizingColumn ? { cursor: 'col-resize' } : undefined}
+      style={
+        {
+          '--data-row-height': `${rowHeight}px`,
+          cursor: isResizingColumn ? 'col-resize' : undefined,
+        } as React.CSSProperties
+      }
     >
       <Styled.Table role="presentation" style={columnSizeVars as React.CSSProperties}>
         {/* Column DndContext — isolated so row useSortable hooks are unaffected during column drag */}
