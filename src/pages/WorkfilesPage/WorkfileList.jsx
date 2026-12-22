@@ -1,25 +1,27 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
-import { Section } from '@ynput/ayon-react-components'
-import { CellWithIcon } from '@components/icons'
+import { useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
+import { toast } from 'react-toastify'
+import { Section } from '@ynput/ayon-react-components'
 import { useGetWorkfileListQuery } from '@queries/getWorkfiles'
 import { useGetTasksQuery } from '@queries/getTasks'
-import NoEntityFound from '@components/NoEntityFound'
-import { setFocusedWorkfiles } from '@state/context'
-import { useCallback, useRef, useState } from 'react'
-import { useTableKeyboardNavigation } from '@shared/containers/Feed'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { confirmDelete } from '@shared/util'
-import { toast } from 'react-toastify'
 import { useDeleteWorkfileMutation } from '@queries/workfiles/deleteWorkfile'
-import { DetailsDialog } from '@shared/components'
 import { useGetAllProjectUsersAsAssigneeQuery } from '@shared/api'
+import { DetailsDialog } from '@shared/components'
+import SimpleTable, {
+  Container,
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+} from '@shared/containers/SimpleTable'
+import { confirmDelete, getRequestErrorString } from '@shared/util'
+import NoEntityFound from '@components/NoEntityFound'
+import { PanelTitle } from '@containers/PanelTitle.styled'
+import { setFocusedWorkfiles } from '@state/context'
+import { getPairingColor } from '@/helpers/getPairingColor'
 import { WorkfileUsers } from './WorkfileUsers'
-import { FlatHeaderTablePanel } from '@containers/FlatHeaderTablePanel.styled'
+
+const NOT_EXPANDED = {}
 
 const WorkfileList = ({ style }) => {
-  const tableRef = useRef(null)
   const dispatch = useDispatch()
   const folderIds = useSelector((state) => state.context.focused.folders)
   const taskIds = useSelector((state) => state.context.focused.tasks)
@@ -51,46 +53,31 @@ const WorkfileList = ({ style }) => {
 
   const [deleteWorkfile] = useDeleteWorkfileMutation()
 
-  const formatName = (rowData) => {
-    let className = ''
-    let i = 0
+  const rows = useMemo(
+    () =>
+      data.map((workfile) => ({
+        id: workfile.id,
+        name: workfile.name,
+        label: workfile.name,
+        icon: 'engineering',
+        iconColor: getPairingColor(pairing, workfile.taskId),
+        endContent: (
+          <WorkfileUsers
+            users={users}
+            createdBy={workfile.createdBy}
+            createdAt={workfile.createdAt}
+            updatedBy={workfile.updatedBy}
+            updatedAt={workfile.updatedAt}
+            style={{ width: 120, flexShrink: 0 }}
+          />
+        ),
+        subRows: [],
+        data: { id: workfile.id, path: workfile.path },
+      })),
+    [data, pairing, users],
+  )
 
-    for (const pair of pairing) {
-      i++
-      if (pair.taskId === rowData.taskId) {
-        className = `row-hl-${i}`
-        break
-      }
-    }
-
-    return (
-      <CellWithIcon
-        icon="engineering"
-        iconClassName={className}
-        text={rowData.name}
-        name={rowData.path}
-        style={{ display: 'flex' }}
-      />
-    )
-  }
-
-  const handleSelectionChange = (e) => {
-    const value = e.value
-
-    dispatch(setFocusedWorkfiles([value.id]))
-  }
-
-  // get selection using the first workfile id
-  const selectedWorkfile = focusedWorkfiles && focusedWorkfiles[0]
-  const selection = data.find((workfile) => workfile.id === selectedWorkfile)
-
-  const handleTableKeyDown = useTableKeyboardNavigation({
-    tableRef,
-    treeData: data,
-    selection: { [selectedWorkfile]: true },
-    onSelectionChange: ({ array }) => handleSelectionChange({ value: { id: array[0] } }),
-    config: { multiSelect: false },
-  })
+  const selectWorkfiles = (ids) => dispatch(setFocusedWorkfiles(ids))
 
   const handleDeleteWorkfile = (workfile) => {
     confirmDelete({
@@ -101,103 +88,70 @@ const WorkfileList = ({ style }) => {
             projectName,
             workfileId: workfile.id,
           }).unwrap()
-          dispatch(setFocusedWorkfiles([]))
-        } catch (error) {
+          selectWorkfiles([])
+        } catch {
           toast.error('Error deleting workfile')
         }
       },
     })
   }
 
-  // Create context menu items dynamically for a specific workfile
-  const createContextMenuItems = useCallback(
-    (workfile) => {
-      if (!workfile) return []
+  const getMenuItems = (_e, { rowId, row }) => {
+    // the menu acts on the selected workfile
+    if (!focusedWorkfiles?.includes(rowId)) selectWorkfiles([rowId])
 
-      return [
-        {
-          label: 'Workfile detail',
-          command: () => setShowDetail(true),
-          icon: 'database',
-        },
-        {
-          label: 'Delete file',
-          icon: 'delete',
-          command: () => handleDeleteWorkfile(workfile),
-          danger: true,
-        },
-      ]
-    },
-    [projectName, deleteWorkfile, dispatch],
-  )
-
-  const [globalContextMenuShow] = useCreateContextMenu([])
-
-  const onContextMenu = useCallback(
-    (e) => {
-      const rowData = e.data
-      if (!rowData) return
-
-      // Update selection for visual feedback
-      if (rowData.id !== selectedWorkfile) {
-        dispatch(setFocusedWorkfiles([rowData.id]))
-      }
-
-      // Create menu items with the right-clicked workfile data
-      const menuItems = createContextMenuItems(rowData)
-      globalContextMenuShow(e.originalEvent, menuItems)
-    },
-    [selectedWorkfile, dispatch, globalContextMenuShow, createContextMenuItems],
-  )
-
-  if (isError) {
-    return 'Error...'
+    return [
+      {
+        label: 'Workfile detail',
+        command: () => setShowDetail(true),
+        icon: 'database',
+      },
+      {
+        label: 'Delete file',
+        icon: 'delete',
+        command: () => handleDeleteWorkfile(row.original),
+        danger: true,
+      },
+    ]
   }
+
+  const isEmpty = !taskIds.length || (!isLoading && !isError && !data.length)
 
   return (
     <Section style={style}>
-      <FlatHeaderTablePanel loading={isLoading}>
-        {!taskIds.length || !data.length ? (
+      <Container>
+        <PanelTitle>Workfiles</PanelTitle>
+        {isEmpty ? (
           <NoEntityFound
             type="workfile"
             label={!taskIds.length ? 'Select a task to see its workfiles' : undefined}
             muted={noTasksToPick}
           />
         ) : (
-          <DataTable
-            ref={tableRef}
-            scrollable="true"
-            scrollHeight="flex"
-            selectionMode="single"
-            responsive="true"
-            dataKey="id"
-            value={taskIds.length ? data : []}
-            selection={selection}
-            onSelectionChange={handleSelectionChange}
-            onKeyDown={handleTableKeyDown}
-            onContextMenu={onContextMenu}
-            rowClassName={(rowData) => ({ ['id-' + rowData.id]: true })}
-            // fixed layout keeps the table inside the pane; the name and author cut with an ellipsis
-            tableStyle={{ tableLayout: 'fixed', width: '100%' }}
+          <SimpleTableProvider
+            // the details show the first one
+            rowSelection={focusedWorkfiles?.[0] ? { [focusedWorkfiles[0]]: true } : {}}
+            onRowSelectionChange={(selection) => selectWorkfiles(Object.keys(selection))}
+            expanded={NOT_EXPANDED}
           >
-            <Column field="name" header="Name" body={formatName} />
-            <Column
-              field="author"
-              header="Author"
-              style={{ width: 120 }}
-              body={(rowData) => (
-                <WorkfileUsers
-                  users={users}
-                  createdBy={rowData.createdBy}
-                  createdAt={rowData.createdAt}
-                  updatedBy={rowData.updatedBy}
-                  updatedAt={rowData.updatedAt}
+            <SimpleTable
+              data={rows}
+              isLoading={isLoading}
+              error={isError ? getRequestErrorString(error) : undefined}
+              isMultiSelect={false}
+              enableClickToDeselect={false}
+              rowContextMenuBuilders={[getMenuItems]}
+            >
+              {(props, row) => (
+                <SimpleTableCellTemplate
+                  {...props}
+                  pt={{ text: { title: row.original.data.path } }}
                 />
               )}
-            />
-          </DataTable>
+            </SimpleTable>
+          </SimpleTableProvider>
         )}
-      </FlatHeaderTablePanel>
+      </Container>
       <DetailsDialog
         projectName={projectName}
         entityType={'workfile'}
