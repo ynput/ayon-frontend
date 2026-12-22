@@ -11,14 +11,21 @@ const CodeHighlightPlugin = () => {
   useEffect(() => {
     let active = true
     let unregister: (() => void) | undefined
-    Promise.all([import('@lexical/code-prism'), loadPrism()]).then(
-      ([{ PrismTokenizer, registerCodeHighlighting }]) => {
-        if (!active) return
-        // no default language: a plain ``` block stays plain instead of getting a language written into it
-        unregister = registerCodeHighlighting(editor, { ...PrismTokenizer, defaultLanguage: null })
-      },
-      () => {},
-    )
+    // prism first: the dev server's pre-bundled @lexical/code-prism runs prism language files
+    // before the prism core, which throws "Prism is not defined" unless the core ran already
+    loadPrism()
+      .then(() => import('@lexical/code-prism'))
+      .then(
+        ({ PrismTokenizer, registerCodeHighlighting }) => {
+          if (!active) return
+          // no default language: a plain ``` block stays plain instead of getting a language written into it
+          unregister = registerCodeHighlighting(editor, {
+            ...PrismTokenizer,
+            defaultLanguage: null,
+          })
+        },
+        () => {},
+      )
     return () => {
       active = false
       unregister?.()
