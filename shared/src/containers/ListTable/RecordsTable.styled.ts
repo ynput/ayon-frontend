@@ -44,6 +44,10 @@ export const Wrapper = styled.div`
     }
   }
 
+  .inner-td {
+    white-space: nowrap;
+  }
+
   &:not(.selectable) .inner-td {
     cursor: default;
   }
