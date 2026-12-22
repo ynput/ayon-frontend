@@ -1,3 +1,4 @@
+import { menuItem } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
@@ -220,5 +221,33 @@ test.describe('overview context menu', () => {
     await overview.rowMenu('sh020', 'Show details')
 
     await new DetailsPanel(page).expectOpenFor('sh020')
+  })
+
+  test('a right-click before the menu has loaded opens it at the pointer', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    let load = () => {}
+    const loaded = new Promise<void>((resolve) => (load = resolve))
+    await page.route(/GlobalContextMenuPopup/, async (route) => {
+      await loaded
+      await route.continue()
+    })
+    const requested = page.waitForRequest(/GlobalContextMenuPopup/)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const cell = (await overview.nameCell('sh010').boundingBox())!
+
+    await overview.nameCell('sh010').click({ button: 'right', position: { x: 60, y: 10 } })
+    await requested
+    await expect(menuItem(page, 'Show details')).toBeHidden()
+    load()
+
+    await expect(menuItem(page, 'Show details')).toBeVisible()
+    const firstItem = (await page.getByRole('menuitem').first().boundingBox())!
+    expect(Math.abs(firstItem.x - (cell.x + 60))).toBeLessThan(20)
+    expect(Math.abs(firstItem.y - (cell.y + 10))).toBeLessThan(20)
   })
 })
