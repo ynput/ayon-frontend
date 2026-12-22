@@ -249,7 +249,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
           const sibling = getSibling(focused, direction)
           focusElement(sibling || focused.parentElement[edgeElement])
         } else {
-          const edgeItem = menuRef.current?.getElement()?.querySelector(`.project-item`)
+          const edgeItem = menuRef.current?.querySelector(`.project-item`)
           focusElement(edgeItem)
         }
       }
