@@ -1,8 +1,8 @@
-// The context menu popup, in place of primereact's ContextMenu (9.2): the same DOM and class names
-// (.p-contextmenu, .p-submenu-list, .p-menuitem, .p-menuitem-active, .p-menu-separator), so
-// ContextMenu.scss and the primereact core css keep styling it, and the same model and ref API
-// (show(event), hide()). Items are usually templates (ContextMenuItem, which hides the menu when
-// clicked); plain items ({ label, icon, command, items, disabled }) render like primereact's.
+// The context menu popup. The model and the ref API (show(event), hide()) are those of primereact's
+// ContextMenu, which it replaced; the styles are in ContextMenu.scss. Items are usually templates
+// (ContextMenuItem, which hides the menu when clicked); plain items ({ label, icon, command, items,
+// disabled }) render as one too.
+import './ContextMenu.scss'
 import {
   forwardRef,
   memo,
@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
+import { Icon, type IconType } from '@ynput/ayon-react-components'
 
 export interface ContextMenuModelItem {
   label?: string
@@ -90,25 +91,25 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
   }
 
   return (
-    <ul ref={listRef} className={clsx({ 'p-submenu-list': !root })}>
+    <ul ref={listRef} className={clsx('context-menu-list', { submenu: !root })} role={root ? 'none' : 'menu'}>
       {model.map((item, index) => {
         if (item.separator)
-          return <li key={`separator_${index}`} className="p-menu-separator" role="separator" />
+          return <li key={`separator_${index}`} className="context-menu-separator" role="separator" />
         if (item.visible === false) return null
         const active = activeItem === item
         const content = item.template ?? (
           <a
             href={item.url || '#'}
-            className={clsx('p-menuitem-link', { 'p-disabled': item.disabled })}
+            className={clsx('context-menu-link', { disabled: item.disabled })}
             target={item.target}
             onClick={(event) => onItemClick(event, item)}
             role="menuitem"
             aria-haspopup={!!item.items}
             aria-disabled={item.disabled}
           >
-            {item.icon && <span className={clsx('p-menuitem-icon', item.icon)} />}
-            {item.label && <span className="p-menuitem-text">{item.label}</span>}
-            {item.items && <span className="p-submenu-icon pi pi-angle-right" />}
+            {item.icon && <Icon icon={item.icon as IconType} />}
+            {item.label && <span className="context-menu-label">{item.label}</span>}
+            {item.items && <Icon icon="chevron_right" className="context-menu-arrow" />}
           </a>
         )
         return (
@@ -116,7 +117,7 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
             key={`${item.label}_${index}`}
             role="none"
             id={item.id}
-            className={clsx('p-menuitem', { 'p-menuitem-active': active }, item.className)}
+            className={clsx('context-menu-item', { active }, item.className)}
             style={item.style}
             onMouseEnter={() => !item.disabled && setActiveItem(item)}
           >
@@ -179,7 +180,7 @@ export const ContextMenuPopup = memo(
         menu.style.top = `${Math.max(top, scrollTop)}px`
       }, [point])
 
-      // fades in (the core css's .p-contextmenu-enter transition)
+      // fades in
       useEffect(() => {
         if (!entering) return
         const frame = requestAnimationFrame(() => setEntering(false))
@@ -222,10 +223,8 @@ export const ContextMenuPopup = memo(
       return createPortal(
         <div
           ref={menuRef}
-          className={clsx('p-contextmenu p-component', {
-            'p-contextmenu-enter': entering,
-            'p-contextmenu-enter-active': !entering,
-          })}
+          className={clsx('context-menu', { entering })}
+          role="menu"
         >
           <Submenu key={showId} model={model || []} root onLeafClick={onLeafClick} />
         </div>,

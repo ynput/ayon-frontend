@@ -74,7 +74,6 @@ const CORE_GROUPS = [
   'selectbutton',
   'buttonset',
   'button',
-  'contextmenu',
   'menu',
   'menuitem',
   'submenu',
