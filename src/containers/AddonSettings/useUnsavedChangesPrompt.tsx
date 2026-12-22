@@ -1,7 +1,7 @@
-// Asks before leaving the settings editor with unsaved changes: closing or reloading the browser tab
-// (the browser's own prompt) and following a link to another page of AYON. The host's router is
-// declarative, without useBlocker, so links are caught on their click; a page change made in code
-// (navigate) is not caught.
+// Asks before leaving a page with unsaved changes (the settings editor, the attribute library):
+// closing or reloading the browser tab (the browser's own prompt) and following a link to another
+// page of AYON. The host's router is declarative, without useBlocker, so links are caught on their
+// click; a page change made in code (navigate) is not caught.
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { confirmDialog } from 'primereact/confirmdialog'
@@ -20,10 +20,14 @@ const leavingTo = (event: MouseEvent) => {
 }
 
 /** `onStay` runs when the user chooses to stay, e.g. to show the changes */
-export const useUnsavedChangesPrompt = (hasChanges: boolean, onStay: () => void) => {
+export const useUnsavedChangesPrompt = (
+  hasChanges: boolean,
+  onStay?: () => void,
+  message = 'The settings have unsaved changes. Leave the page and lose them?',
+) => {
   const navigate = useNavigate()
-  const latest = useRef({ hasChanges, onStay, navigate })
-  latest.current = { hasChanges, onStay, navigate }
+  const latest = useRef({ hasChanges, onStay, message, navigate })
+  latest.current = { hasChanges, onStay, message, navigate }
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -41,11 +45,11 @@ export const useUnsavedChangesPrompt = (hasChanges: boolean, onStay: () => void)
       event.stopPropagation()
       confirmDialog({
         header: 'Unsaved changes',
-        message: <p>The settings have unsaved changes. Leave the page and lose them?</p>,
+        message: <p>{latest.current.message}</p>,
         acceptLabel: 'Leave',
         rejectLabel: 'Stay',
         accept: () => latest.current.navigate(to),
-        reject: () => latest.current.onStay(),
+        reject: () => latest.current.onStay?.(),
       })
     }
     window.addEventListener('beforeunload', onBeforeUnload)
