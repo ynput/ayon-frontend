@@ -1,28 +1,11 @@
 import { expect, Locator, Page } from '@playwright/test'
-import { confirmDialog, menuItem, toast } from '@ynput/ayon-e2e'
-import { ProjectsManagerPage } from './ProjectsManagerPage'
+import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 
 export class WorkfilesPage {
   constructor(readonly page: Page) {}
 
   async goto(project: string) {
     await this.page.goto(`/projects/${project}/workfiles`)
-    await expect(this.page.getByPlaceholder('Filter folders')).toBeVisible({ timeout: 30_000 })
-  }
-
-  /**
-   * Opens the page from Manage projects.
-   * FLAG: opened directly, the folder type filter can have no types: only the query behind Manage
-   * projects > Roots fills `state.project.foldersOrder`, for the projects opened after it has loaded
-   */
-  async gotoFromProjectsManager(project: string) {
-    const manager = new ProjectsManagerPage(this.page)
-    await manager.goto('roots')
-    await expect(
-      this.page.getByText('No sites found').or(this.page.locator('form')).first(),
-    ).toBeVisible({ timeout: 30_000 })
-    await manager.openProject(project)
-    await this.page.getByRole('link', { name: 'Workfiles', exact: true }).click()
     await expect(this.page.getByPlaceholder('Filter folders')).toBeVisible({ timeout: 30_000 })
   }
 
@@ -54,10 +37,31 @@ export class WorkfilesPage {
     return this.page.getByRole('row').filter({ hasText: text })
   }
 
+  // FLAG: the arrow that opens a row is an icon without a role or name
+  expander(row: Locator): Locator {
+    return row.getByText(/^(chevron_right|expand_more)$/)
+  }
+
+  /** The empty space below the rows of the task list */
+  async clickBelowTasks() {
+    const list = this.page.getByRole('main').getByText('Tasks', { exact: true }).locator('xpath=..')
+    const box = (await list.boundingBox())!
+    await list.click({ position: { x: box.width / 2, y: box.height - 20 } })
+  }
+
   async openTask(folderLabel: string, taskLabel: string) {
     await this.row(folderLabel).click()
     await expect(this.row(taskLabel)).toBeVisible()
     await this.row(taskLabel).click()
+  }
+
+  /** Opens "Detail" ("Workfile detail" for a workfile) from the row's menu and returns the dialog */
+  async openDetail(row: Locator, entityType: 'folder' | 'task' | 'workfile') {
+    await row.click({ button: 'right' })
+    await menuItem(this.page, entityType === 'workfile' ? 'Workfile detail' : 'Detail').click()
+    const detail = dialog(this.page, `${entityType} detail`)
+    await expect(detail).toBeVisible()
+    return detail
   }
 
   /** The workfile details' "Path" value, after picking `siteId` in "Path for site" */
