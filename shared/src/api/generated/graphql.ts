@@ -2320,31 +2320,6 @@ export type GetInstallEventsQueryVariables = Exact<{
 
 export type GetInstallEventsQuery = { events: { edges: Array<{ node: { id: string, status: string, description: string } }> } };
 
-export type GetProgressTaskQueryVariables = Exact<{
-  projectName: string;
-  taskId: string;
-}>;
-
-
-export type GetProgressTaskQuery = { project: { name: string, task: { projectName: string, id: string, name: string, label: string | null, taskType: string, status: string, assignees: Array<string>, updatedAt: unknown, thumbnailHash: string, active: boolean, hasReviewables: boolean, tags: Array<string>, attrib: unknown, folder: { id: string, name: string, label: string | null, folderType: string, parents: Array<string>, status: string, updatedAt: unknown, thumbnailHash: string, parent: { id: string, name: string, label: string | null, parents: Array<string> } | null } } | null } };
-
-export type GetTasksProgressQueryVariables = Exact<{
-  projectName: string;
-  folderIds?: Array<string> | string | null | undefined;
-  assignees?: Array<string> | string | null | undefined;
-  assigneesAny?: Array<string> | string | null | undefined;
-  tags?: Array<string> | string | null | undefined;
-  tagsAny?: Array<string> | string | null | undefined;
-  statuses?: Array<string> | string | null | undefined;
-  taskTypes?: Array<string> | string | null | undefined;
-  attributes?: Array<AttributeFilterInput> | AttributeFilterInput | null | undefined;
-}>;
-
-
-export type GetTasksProgressQuery = { project: { name: string, tasks: { edges: Array<{ node: { projectName: string, id: string, name: string, label: string | null, taskType: string, status: string, assignees: Array<string>, updatedAt: unknown, thumbnailHash: string, active: boolean, hasReviewables: boolean, tags: Array<string>, attrib: unknown, folder: { id: string, name: string, label: string | null, folderType: string, parents: Array<string>, status: string, updatedAt: unknown, thumbnailHash: string, parent: { id: string, name: string, label: string | null, parents: Array<string> } | null } } }> } } };
-
-export type ProgressTaskFragmentFragment = { projectName: string, id: string, name: string, label: string | null, taskType: string, status: string, assignees: Array<string>, updatedAt: unknown, thumbnailHash: string, active: boolean, hasReviewables: boolean, tags: Array<string>, attrib: unknown, folder: { id: string, name: string, label: string | null, folderType: string, parents: Array<string>, status: string, updatedAt: unknown, thumbnailHash: string, parent: { id: string, name: string, label: string | null, parents: Array<string> } | null } };
-
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -2848,41 +2823,6 @@ export const MessageFragmentFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"MessageFragment"});
-export const ProgressTaskFragmentFragmentDoc = new TypedDocumentString(`
-    fragment ProgressTaskFragment on TaskNode {
-  projectName
-  id
-  name
-  label
-  taskType
-  status
-  assignees
-  updatedAt
-  thumbnailHash
-  active
-  hasReviewables
-  tags
-  attrib(
-    names: ["priority", "endDate", "resolutionHeight", "resolutionWidth", "fps"]
-  )
-  folder {
-    id
-    name
-    label
-    folderType
-    parents
-    status
-    updatedAt
-    thumbnailHash
-    parent {
-      id
-      name
-      label
-      parents
-    }
-  }
-}
-    `, {"fragmentName":"ProgressTaskFragment"});
 export const GetActivitiesByIdDocument = new TypedDocumentString(`
     query GetActivitiesById($projectName: String!, $entityIds: [String!]!, $activityIds: [String!]) {
   project(name: $projectName) {
@@ -4677,105 +4617,6 @@ export const GetInstallEventsDocument = new TypedDocumentString(`
   }
 }
     `);
-export const GetProgressTaskDocument = new TypedDocumentString(`
-    query GetProgressTask($projectName: String!, $taskId: String!) {
-  project(name: $projectName) {
-    name
-    task(id: $taskId) {
-      ...ProgressTaskFragment
-    }
-  }
-}
-    fragment ProgressTaskFragment on TaskNode {
-  projectName
-  id
-  name
-  label
-  taskType
-  status
-  assignees
-  updatedAt
-  thumbnailHash
-  active
-  hasReviewables
-  tags
-  attrib(
-    names: ["priority", "endDate", "resolutionHeight", "resolutionWidth", "fps"]
-  )
-  folder {
-    id
-    name
-    label
-    folderType
-    parents
-    status
-    updatedAt
-    thumbnailHash
-    parent {
-      id
-      name
-      label
-      parents
-    }
-  }
-}`);
-export const GetTasksProgressDocument = new TypedDocumentString(`
-    query GetTasksProgress($projectName: String!, $folderIds: [String!], $assignees: [String!], $assigneesAny: [String!], $tags: [String!], $tagsAny: [String!], $statuses: [String!], $taskTypes: [String!], $attributes: [AttributeFilterInput!]) {
-  project(name: $projectName) {
-    name
-    tasks(
-      folderIds: $folderIds
-      last: 1000
-      includeFolderChildren: true
-      assignees: $assignees
-      assigneesAny: $assigneesAny
-      tags: $tags
-      tagsAny: $tagsAny
-      statuses: $statuses
-      taskTypes: $taskTypes
-      attributes: $attributes
-    ) {
-      edges {
-        node {
-          ...ProgressTaskFragment
-        }
-      }
-    }
-  }
-}
-    fragment ProgressTaskFragment on TaskNode {
-  projectName
-  id
-  name
-  label
-  taskType
-  status
-  assignees
-  updatedAt
-  thumbnailHash
-  active
-  hasReviewables
-  tags
-  attrib(
-    names: ["priority", "endDate", "resolutionHeight", "resolutionWidth", "fps"]
-  )
-  folder {
-    id
-    name
-    label
-    folderType
-    parents
-    status
-    updatedAt
-    thumbnailHash
-    parent {
-      id
-      name
-      label
-      parents
-    }
-  }
-}`);
 
 const injectedRtkApi = api.injectEndpoints({
   endpoints: (build) => ({
@@ -4913,12 +4754,6 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     GetInstallEvents: build.query<GetInstallEventsQuery, GetInstallEventsQueryVariables>({
       query: (variables) => ({ document: GetInstallEventsDocument as unknown as string, variables })
-    }),
-    GetProgressTask: build.query<GetProgressTaskQuery, GetProgressTaskQueryVariables>({
-      query: (variables) => ({ document: GetProgressTaskDocument as unknown as string, variables })
-    }),
-    GetTasksProgress: build.query<GetTasksProgressQuery, GetTasksProgressQueryVariables>({
-      query: (variables) => ({ document: GetTasksProgressDocument as unknown as string, variables })
     }),
   }),
 });

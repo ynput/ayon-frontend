@@ -6,7 +6,7 @@ import { patchDetailsPanel } from './patchDetailsPanel'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { getRequestErrorString } from '@shared/util'
 import { gqlApi } from '@shared/api/generated'
-import type { GetTasksProgressQuery, KanbanNode, OperationModel } from '@shared/api/generated'
+import type { KanbanNode, OperationModel } from '@shared/api/generated'
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import type { RootState } from '@reduxjs/toolkit/query'
 
@@ -46,12 +46,6 @@ type KanbanPatch = {
   taskId: string
   data?: EntityData
   taskData?: KanbanNode
-}
-type ProgressTask = GetTasksProgressQuery['project']['tasks']['edges'][number]['node']
-type ProgressFolder = ProgressTask['folder'] & {
-  projectName: string
-  tasks: ProgressTask[]
-  path?: string
 }
 
 const patchKanban = (
@@ -108,81 +102,6 @@ const patchKanban = (
   )
 
   return [patchResult as unknown as UndoPatch, kanbanPatched]
-}
-
-// try to patch the progress view if there are queries that need to be updated
-const patchProgressView = ({
-  operations,
-  state,
-  dispatch,
-  entityType,
-}: UpdateEntitiesArgs & CacheContext): UndoPatch[] => {
-  // create invalidation tags for progress view
-  const invalidationTags = operations.map((o) => ({ type: 'progress', id: o.id }))
-  // find the entries that need to be updated
-  const entries = gqlApi.util
-    .selectInvalidatedBy(state, invalidationTags)
-    .filter((entry) => entry.endpointName === 'GetTasksProgress')
-  // if there are no entries, return
-  if (!entries.length) return []
-
-  try {
-    // patch each entry with updated task data
-    const patches = entries.map((entry) =>
-      dispatch(
-        gqlApi.util.updateQueryData('GetTasksProgress', entry.originalArgs, (cachedData) => {
-          const draft = cachedData as unknown as ProgressFolder[]
-          for (const operation of operations) {
-            const entityId = operation.id
-            const patch = operation.data
-
-            // patch the updated task data
-            if (entityType === 'task') {
-              const folderId = operation.meta?.folderId
-              const folder = draft.find((folder) => folder.id === folderId)
-              if (!folder) throw new Error('Patching progress view: folder not found')
-              const task = folder.tasks?.find((task) => task.id === entityId)
-              if (!task) throw new Error('Patching progress view: task not found')
-              // update task
-              const newTask = Object.assign({}, task, patch)
-              // update folder
-              const newFolder = {
-                ...folder,
-                tasks: folder.tasks.map((t) => (t.id === entityId ? newTask : t)),
-              }
-              // update query
-              const folderIndex = draft.findIndex((f) => f.id === folderId)
-              draft[folderIndex] = newFolder
-            } else if (entityType === 'folder') {
-              const folder = draft.find((folder) => folder.id === entityId)
-              if (!folder) throw new Error('Patching progress view: folder not found')
-
-              // If name is being updated, also update the path
-              const updatedPatch = { ...patch }
-              if (patch.name && folder.path) {
-                // Construct new path by replacing the last segment with the new name
-                const pathParts = folder.path.split('/')
-                pathParts[pathParts.length - 1] = patch.name
-                updatedPatch.path = pathParts.join('/')
-              }
-
-              // update folder
-              const newFolder = { ...folder, ...updatedPatch }
-              // update query
-              const folderIndex = draft.findIndex((f) => f.id === entityId)
-              draft[folderIndex] = newFolder
-            }
-          }
-        }),
-      ),
-    )
-    return patches as unknown as UndoPatch[]
-  } catch (error) {
-    console.error(error)
-    // invalidate the progress view queries instead
-    dispatch(gqlApi.util.invalidateTags(invalidationTags))
-    return []
-  }
 }
 
 const updateEntity = api.injectEndpoints({
@@ -385,12 +304,6 @@ const updateEntity = api.injectEndpoints({
             promises.push(promise)
           }
 
-          let progressPatches: UndoPatch[] = []
-          if (entityType === 'task' || entityType === 'folder') {
-            // patch the progress page
-            progressPatches = patchProgressView({ operations, state, dispatch, entityType })
-          }
-
           const overviewPatches: UndoPatch[] = []
           // convert id in operations to entityId
           const operationsWithEntityId = operations.map((o) => ({ ...o, entityId: o.id }))
@@ -440,9 +353,6 @@ const updateEntity = api.injectEndpoints({
             dispatch(
               api.util.invalidateTags(operations.map((o) => ({ type: 'kanBanTask', id: o.id }))),
             )
-
-            // revert the progress view patches
-            progressPatches.forEach((patch) => patch?.undo())
 
             // revert the overview patches
             overviewPatches.forEach((patch) => patch?.undo())

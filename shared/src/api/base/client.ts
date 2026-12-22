@@ -95,7 +95,6 @@ const tagTypes = [
   'tasksFolder',
   'product',
   'productColumnStats',
-  'progress',
   'project',
   'projectAddons',
   'projects',
