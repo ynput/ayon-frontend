@@ -76,6 +76,7 @@ export interface ListTableProps<TData> {
   onUpdateRow: (columnId: string, value: unknown, rowId: string) => void
   onOpenViewer?: (row: TData) => void
   editable?: boolean
+  // Rows can be dragged by a RowDragHandle in one of their cells
   onReorderRows?: (startIndex: number, endIndex: number) => void
   rowContextMenuBuilders?: ListTableRowContextMenuBuilder<TData>[]
   onRowDoubleClick?: ListTableRowDoubleClickHandler<TData>

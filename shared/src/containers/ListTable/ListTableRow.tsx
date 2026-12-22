@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ColumnDef, Row, RowData } from '@tanstack/react-table'
@@ -17,6 +17,7 @@ import {
 } from './ListTableWidgets'
 import { GroupRow } from './ListTableGroupRow'
 import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
+import { RowDragContext } from './RowDragContextInstance'
 
 const isPlaceholderRowValue = (value: unknown): value is { __listTablePlaceholder: true } =>
   !!value && typeof value === 'object' && '__listTablePlaceholder' in (value as object)
@@ -50,6 +51,8 @@ interface DraggableRowProps<TData extends RowData> {
   editable?: boolean
   isInactive?: boolean
   rowClassName?: string
+  // the rows can be dragged by a RowDragHandle in one of their cells
+  reorderable?: boolean
 }
 
 function DraggableRowInner<TData extends RowData>({
@@ -69,13 +72,26 @@ function DraggableRowInner<TData extends RowData>({
   editable,
   isInactive,
   rowClassName,
+  reorderable = false,
 }: DraggableRowProps<TData>) {
   const isGroupRow = isCustomGroupRowValue(row.original)
   const isPlaceholderRow = isPlaceholderRowValue(row.original)
-  const { transform, transition, setNodeRef, isDragging } = useSortable({
+  const {
+    attributes,
+    listeners,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    setNodeRef,
+    isDragging,
+  } = useSortable({
     id: row.id,
-    disabled: isGroupRow || isPlaceholderRow,
+    disabled: !reorderable || isGroupRow || isPlaceholderRow,
   })
+  const rowDrag = useMemo(
+    () => (reorderable ? { attributes, listeners, setActivatorNodeRef } : null),
+    [reorderable, attributes, listeners, setActivatorNodeRef],
+  )
 
   // Group rows get a different, simpler rendering
   if (isGroupRow) {
@@ -105,9 +121,6 @@ function DraggableRowInner<TData extends RowData>({
     )
   }
 
-  const virtualTransform = `translateY(${virtualRow.start}px)`
-  const dndTransform = transform ? CSS.Transform.toString(transform) : ''
-
   return (
     <Styled.TR
       ref={setNodeRef}
@@ -116,7 +129,9 @@ function DraggableRowInner<TData extends RowData>({
       aria-rowindex={rowIndex + 2}
       aria-selected={isPlaceholderRow ? undefined : isSelected}
       style={{
-        transform: `${virtualTransform} ${dndTransform}`,
+        // not a transform: dnd-kit leaves those out when it measures where the rows are
+        top: virtualRow.start,
+        transform: CSS.Transform.toString(transform),
         transition,
       }}
       tabIndex={-1}
@@ -130,15 +145,17 @@ function DraggableRowInner<TData extends RowData>({
         'placeholder-row': isPlaceholderRow,
       })}
     >
-      <RowCells
-        row={row}
-        cellWrapper={cellWrapper}
-        columnAttributeData={columnAttributeData}
-        dataTypeWidgets={dataTypeWidgets}
-        editingState={editingState}
-        callbacks={callbacks}
-        editable={editable}
-      />
+      <RowDragContext.Provider value={rowDrag}>
+        <RowCells
+          row={row}
+          cellWrapper={cellWrapper}
+          columnAttributeData={columnAttributeData}
+          dataTypeWidgets={dataTypeWidgets}
+          editingState={editingState}
+          callbacks={callbacks}
+          editable={editable}
+        />
+      </RowDragContext.Provider>
     </Styled.TR>
   )
 }

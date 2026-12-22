@@ -57,6 +57,9 @@ const toMenuItems = (
   return Array.isArray(items) ? items.filter(Boolean) : [items]
 }
 
+// the text for screen readers goes to the body: divs are not allowed inside a table
+const dndAccessibility = { container: document.body }
+
 export function ListTable<TData extends RowData>({
   data,
   columns,
@@ -387,6 +390,7 @@ export function ListTable<TData extends RowData>({
           onDragEnd={handleColumnDragEnd}
           onDragCancel={handleColumnDragCancel}
           modifiers={[restrictToHorizontalAxis]}
+          accessibility={dndAccessibility}
         >
           <Styled.THead role="rowgroup" className={clsx({ hidden: hideHeader })}>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -443,6 +447,7 @@ export function ListTable<TData extends RowData>({
           onDragEnd={handleRowDragEnd}
           onDragCancel={handleRowDragCancel}
           modifiers={[restrictToVerticalAxis]}
+          accessibility={dndAccessibility}
         >
           <Styled.TBody role="rowgroup" style={{ height: `${rowVirtualizer.getTotalSize()}px` }}>
             <SortableContext
@@ -488,12 +493,14 @@ export function ListTable<TData extends RowData>({
                     editable={editable}
                     isInactive={getIsRowInactive?.(row.original)}
                     rowClassName={getRowClassName?.(row.original)}
+                    reorderable={!!onReorderRows}
                   />
                 )
               })}
             </SortableContext>
           </Styled.TBody>
           <DragOverlay
+            wrapperElement="tbody"
             dropAnimation={{
               sideEffects: defaultDropAnimationSideEffects({
                 styles: { active: { opacity: '0.4' } },
@@ -501,23 +508,21 @@ export function ListTable<TData extends RowData>({
             }}
           >
             {activeRow ? (
-              <table style={{ width: '100%' }}>
-                <Styled.TBody>
-                  <Styled.OverlayTR
-                    className={clsx({ inactive: getIsRowInactive?.(activeRow.original) })}
-                  >
-                    <RowCells
-                      row={activeRow}
-                      cellWrapper={cellWrapper}
-                      columnAttributeData={columnAttributeData}
-                      dataTypeWidgets={dataTypeWidgets}
-                      editingState={editingState}
-                      callbacks={callbacks}
-                      editable={editable}
-                    />
-                  </Styled.OverlayTR>
-                </Styled.TBody>
-              </table>
+              <Styled.OverlayTR
+                className={clsx('table-list-row', {
+                  inactive: getIsRowInactive?.(activeRow.original),
+                })}
+              >
+                <RowCells
+                  row={activeRow}
+                  cellWrapper={cellWrapper}
+                  columnAttributeData={columnAttributeData}
+                  dataTypeWidgets={dataTypeWidgets}
+                  editingState={editingState}
+                  callbacks={callbacks}
+                  editable={editable}
+                />
+              </Styled.OverlayTR>
             ) : null}
           </DragOverlay>
         </DndContext>

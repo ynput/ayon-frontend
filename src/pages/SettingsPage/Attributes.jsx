@@ -1,7 +1,6 @@
 import { toast } from 'react-toastify'
 import { useState, useMemo, useEffect } from 'react'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
+import { arrayMove } from '@dnd-kit/sortable'
 import {
   TablePanel,
   Button,
@@ -14,22 +13,53 @@ import SearchInput from '@components/SearchInput'
 import { AttributeEditor, BooleanValue, getUiTypeLabel } from '@shared/components'
 import { formatDateTime } from '@shared/util'
 import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable } from '@shared/containers'
 import useSearchFilter from '@hooks/useSearchFilter'
 import { isEqual } from 'lodash'
-import clsx from 'clsx'
-import styled from 'styled-components'
-import useTableLoadingData from '@hooks/useTableLoadingData'
 
-// the drag handles stay in the background until their row is hovered
-const StyledDataTable = styled(DataTable)`
-  .p-datatable-reorderablerow-handle {
-    color: var(--md-sys-color-outline);
-  }
-  tr:hover .p-datatable-reorderablerow-handle {
-    color: var(--md-sys-color-on-surface);
-  }
-`
+const getTypeLabel = ({ data }) => getUiTypeLabel(data?.type, data?.enum, data?.enumResolver)
+
+const COLUMNS = [
+  { id: 'name', header: 'Name', accessorKey: 'name', size: 140 },
+  { id: 'title', header: 'Title', accessorFn: (a) => a.data?.title, size: 140 },
+  {
+    id: 'origin',
+    header: 'Origin',
+    // built-in first
+    accessorFn: (a) => !a.builtin,
+    size: 90,
+    cell: ({ row }) => (row.original.builtin ? 'Built-in' : 'Custom'),
+  },
+  {
+    id: 'scopes',
+    header: 'Scopes',
+    accessorKey: 'scope',
+    size: 330,
+    sortingFn: (a, b) => (a.original.scope?.length ?? 0) - (b.original.scope?.length ?? 0),
+  },
+  { id: 'type', header: 'Type', accessorFn: getTypeLabel, size: 150 },
+  {
+    id: 'example',
+    header: 'Example',
+    accessorFn: ({ data }) =>
+      data?.type === 'datetime' ? formatDateTime(data.example) || data.example : data?.example,
+    size: 200,
+  },
+  {
+    id: 'description',
+    header: 'Description',
+    accessorFn: (a) => a.data?.description,
+    size: 200,
+    meta: { listTableGrow: true },
+  },
+  {
+    id: 'inherit',
+    header: 'Inherit',
+    accessorFn: (a) => !!a.data?.inherit,
+    size: 96,
+    cell: ({ getValue }) => <BooleanValue value={getValue()} />,
+  },
+]
 
 // Validation errors point at an index (loc: ['body', 'attributes', 44, 'name']), not a name
 const getSaveErrorReason = (err, attributes) => {
@@ -101,14 +131,12 @@ const Attributes = () => {
     setShowEditor(false)
   }
 
-  const onRowReorder = (e) => {
-    const rows = e.value
-    let i = 0
-    for (const row of rows) {
-      row.position = i
-      i++
-    }
-    setAttributes(rows)
+  // the table can be filtered, so the rows are looked up in the full list
+  const onReorderRows = (from, to) => {
+    const indexOf = (row) => attributes.findIndex((a) => a.name === filteredData[row].name)
+    setAttributes(
+      arrayMove(attributes, indexOf(from), indexOf(to)).map((a, position) => ({ ...a, position })),
+    )
   }
 
   const onNewAttribute = () => {
@@ -117,49 +145,39 @@ const Attributes = () => {
   }
 
   const onDelete = (selected) => {
-    if (!selected?.name || Array.isArray(selected)) return
-    setAttributes((attrs) => {
-      return attrs.filter((attr) => attr.name !== selected.name)
-    })
+    if (!selected) return
+    setAttributes((attrs) => attrs.filter((attr) => attr.name !== selected.name))
+    if (selected.name === selectedAttribute?.name) setSelectedAttribute(null)
   }
 
-  // for sortable fields
-  let sortableAttributes = attributes.map((a) => ({ ...a, scopeLength: a?.scope.length }))
+  const openEditor = (attribute) => {
+    setSelectedAttribute(attribute)
+    setShowEditor(true)
+  }
 
   const searchableFields = ['name', 'data.title', 'scope', 'data.type']
 
   const [search, setSearch, filteredData] = useSearchFilter(
     searchableFields,
-    sortableAttributes,
+    attributes,
     'attributes',
   )
 
-  const getContextMenu = (selected) => [
-    {
-      label: 'Edit',
-      icon: 'edit',
-      // the editor opens the selected attribute
-      command: () => {
-        setSelectedAttribute(selected)
-        setShowEditor(true)
+  const getAttribute = (name) => attributes.find((a) => a.name === name)
+
+  const getMenuItems = (_e, { rowId }) => {
+    const attribute = getAttribute(rowId)
+    return [
+      { label: 'Edit', icon: 'edit', command: () => openEditor(attribute) },
+      {
+        label: 'Delete',
+        icon: 'delete',
+        command: () => onDelete(attribute),
+        danger: true,
+        disabled: attribute?.builtin,
       },
-    },
-    {
-      label: 'Delete',
-      icon: 'delete',
-      command: () => onDelete(selected),
-      danger: true,
-      disabled: selected?.builtin,
-    },
-  ]
-
-  const [ctxMenuTableShow] = useCreateContextMenu([])
-
-  const handleContextSelectionChange = (e) => {
-    ctxMenuTableShow(e.originalEvent, getContextMenu(e.value))
+    ]
   }
-
-  const tableData = useTableLoadingData(filteredData, isLoading, 30, 'name')
 
   return (
     <>
@@ -202,83 +220,23 @@ const Attributes = () => {
               saving={updateLoading}
             />
           </Toolbar>
-          <TablePanel loading={isLoading || updateLoading || isFetching}>
-            <StyledDataTable
-              scrollable="true"
-              scrollHeight="flex"
-              dataKey="name"
-              value={tableData}
-              reorderableRows
-              onRowReorder={onRowReorder}
-              selectionMode="single"
-              selection={selectedAttribute}
-              onSelectionChange={(e) => setSelectedAttribute(e.value)}
-              onContextMenuSelectionChange={handleContextSelectionChange}
-              onRowDoubleClick={() => !Array.isArray(selectedAttribute) && setShowEditor(true)}
-              resizableColumns
-              className={clsx('standard-rows', { loading: isLoading })}
-              rowClassName={() => ({ loading: isLoading })}
-            >
-              <Column rowReorder style={{ maxWidth: 30 }} />
-              <Column field="name" header="Name" style={{ maxWidth: 130 }} sortable />
-              <Column field="data.title" header="Title" style={{ maxWidth: 130 }} sortable />
-              <Column
-                field="builtin"
-                header="Origin"
-                style={{ maxWidth: 90 }}
-                body={(rowData) => (rowData?.builtin ? 'Built-in' : 'Custom')}
-                sortable
-              />
-              <Column
-                header="Scopes"
-                field="scopeLength"
-                body={(rowData) => rowData?.scope?.join(', ')}
-                style={{ maxWidth: 330 }}
-                sortable
-              />
-              <Column
-                header="Type"
-                style={{ maxWidth: 150 }}
-                sortable
-                sortField="data.type"
-                body={(rowData) =>
-                  getUiTypeLabel(rowData.data?.type, rowData.data?.enum, rowData.data?.enumResolver)
-                }
-                sortFunction={(e) => {
-                  const dir = e.order ?? 1
-                  return [...e.data].sort((a, b) => {
-                    const la = getUiTypeLabel(a.data?.type, a.data?.enum, a.data?.enumResolver)
-                    const lb = getUiTypeLabel(b.data?.type, b.data?.enum, b.data?.enumResolver)
-                    return la.localeCompare(lb) * dir
-                  })
-                }}
-              />
-              <Column
-                field="data.example"
-                header="Example"
-                style={{ maxWidth: 240 }}
-                body={(rowData) =>
-                  rowData.data?.type === 'datetime'
-                    ? formatDateTime(rowData.data.example) || rowData.data.example
-                    : rowData.data?.example
-                }
-                sortable
-              />
-              {/* takes the room that is left and cuts its text there, so the table never gets wider than the page */}
-              <Column
-                field="data.description"
-                header="Description"
-                style={{ width: '100%', maxWidth: 0 }}
-                sortable
-              />
-              <Column
-                field="data.inherit"
-                header="Inherit"
-                sortable
-                style={{ minWidth: 96 }}
-                body={(rowData) => !isLoading && <BooleanValue value={!!rowData.data?.inherit} />}
-              />
-            </StyledDataTable>
+          <TablePanel>
+            <RecordsTable
+              ariaLabel="Attributes"
+              data={filteredData}
+              columns={COLUMNS}
+              getRowId={(a) => a.name}
+              isLoading={isLoading}
+              loadingRows={30}
+              emptyMessage="No attributes found"
+              enableSorting
+              onReorderRows={onReorderRows}
+              selectedRows={selectedAttribute ? [selectedAttribute.name] : []}
+              onSelectedRowsChange={([name]) => setSelectedAttribute(getAttribute(name))}
+              onRowDoubleClick={(_e, { rowId }) => openEditor(getAttribute(rowId))}
+              selectOnContextMenu={false}
+              rowContextMenuBuilders={[getMenuItems]}
+            />
           </TablePanel>
         </Section>
       </main>

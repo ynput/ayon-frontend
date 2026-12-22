@@ -197,6 +197,32 @@ test.describe('attribute library', () => {
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
   })
 
+  test('dragging a row in a filtered list keeps the hidden attributes', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const names: string[] = attributes.map((a: any) => a.name)
+    const shown = names.filter((name) => /^resolution(Width|Height)$/.test(name))
+    const saved = new Promise<any[]>((resolve) =>
+      page.route('**/api/attributes', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        resolve(route.request().postDataJSON().attributes)
+        await route.fulfill({ status: 204 })
+      }),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await expect(library.row('fps')).toBeHidden()
+
+    await library.drag(shown[0], shown[1])
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    const savedAttributes = await saved
+    const expected = names.filter((name) => name !== shown[0])
+    expected.splice(expected.indexOf(shown[1]) + 1, 0, shown[0])
+    expect(savedAttributes.map((a) => a.name)).toEqual(expected)
+    expect(savedAttributes.map((a) => a.position)).toEqual(expected.map((_, i) => i))
+  })
+
   test('a new attribute saves only the settings of its final type', async ({ page }) => {
     const saved = new Promise<any[]>((resolve) =>
       page.route('**/api/attributes', async (route) => {

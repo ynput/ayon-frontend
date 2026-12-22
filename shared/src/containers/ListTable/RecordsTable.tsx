@@ -10,6 +10,7 @@ import clsx from 'clsx'
 import { ListTable } from './ListTable'
 import type { ListTableProps, ListTableRowContextMenuBuilder } from './ListTable.types'
 import * as Styled from './RecordsTable.styled'
+import { RowDragHandle } from './RowDragHandle'
 import { useRecordsTableState } from './hooks/useRecordsTableState'
 
 type PassedProps<TData> = Pick<
@@ -32,6 +33,7 @@ type PassedProps<TData> = Pick<
   | 'rowHeight'
   | 'sorting'
   | 'onSortingChange'
+  | 'onReorderRows'
 >
 
 export interface RecordsTableProps<TData extends RowData> extends PassedProps<TData> {
@@ -76,6 +78,21 @@ const TextCell = ({ value }: { value: unknown }) => {
 }
 
 const noUpdate = () => {}
+
+// a sorted table shows another order than the one that dragging changes
+const getDragColumn = <TData extends RowData>(isSorted: boolean): ColumnDef<TData, any> => ({
+  id: 'drag',
+  header: '',
+  size: 32,
+  enableSorting: false,
+  enableResizing: false,
+  cell: () => (
+    <RowDragHandle
+      disabled={isSorted}
+      tooltip={isSorted ? 'Clear the sort to reorder' : 'Drag to reorder'}
+    />
+  ),
+})
 
 // The table mounts a column's `cell` as a component. A new function per render would mount every
 // cell again (closing an open dropdown), so each column keeps one that calls the latest.
@@ -129,16 +146,24 @@ export const RecordsTable = <TData extends RowData>({
   enableSorting = false,
   sorting = [],
   onSortingChange,
+  onReorderRows,
   ...props
 }: RecordsTableProps<TData>) => {
   const [state, setState] = useRecordsTableState(stateKey)
+  const activeSorting = onSortingChange ? sorting : state.sorting ?? defaultSorting
 
-  const tableColumns = useStableCells(columns)
+  const canReorderRows = !!onReorderRows
+  const isSorted = activeSorting.length > 0
+  const allColumns = useMemo(
+    () => (canReorderRows ? [getDragColumn<TData>(isSorted), ...columns] : columns),
+    [columns, canReorderRows, isSorted],
+  )
+  const tableColumns = useStableCells(allColumns)
 
   // ListTable hides columns that have no default
   const columnVisibility = useMemo(
-    () => Object.fromEntries(columns.map((column) => [column.id as string, true])),
-    [columns],
+    () => Object.fromEntries(allColumns.map((column) => [column.id as string, true])),
+    [allColumns],
   )
 
   const tableData = useMemo(
@@ -146,7 +171,7 @@ export const RecordsTable = <TData extends RowData>({
       isLoading
         ? Array.from(
             { length: loadingRows },
-            (_, i) => ({ __recordsTableLoading: `loading-${i}` }) as TData,
+            (_, i) => ({ __recordsTableLoading: `loading-${i}` } as TData),
           )
         : data,
     [data, isLoading, loadingRows],
@@ -176,7 +201,9 @@ export const RecordsTable = <TData extends RowData>({
         columns={tableColumns}
         defaultColumnVisibility={columnVisibility}
         getRowId={(row) => (isLoadingRow(row) ? row.__recordsTableLoading : getRowId(row))}
-        getRowClassName={(row) => (isLoadingRow(row) ? 'loading shimmer-light' : getRowClassName?.(row))}
+        getRowClassName={(row) =>
+          isLoadingRow(row) ? 'loading shimmer-light' : getRowClassName?.(row)
+        }
         getIsRowInactive={(row) => !isLoadingRow(row) && !!getIsRowInactive?.(row)}
         editable={false}
         onUpdateRow={noUpdate}
@@ -187,8 +214,9 @@ export const RecordsTable = <TData extends RowData>({
         onColumnSizingChange={(sizing) => setState({ sizing })}
         columnOrder={state.order}
         onColumnOrderChange={(order) => setState({ order })}
+        onReorderRows={onReorderRows}
         enableSorting={enableSorting && !isLoading}
-        sorting={onSortingChange ? sorting : state.sorting ?? defaultSorting}
+        sorting={activeSorting}
         onSortingChange={onSortingChange ?? ((next) => setState({ sorting: next }))}
         toggleOnClick={toggleOnClick}
         selectedRows={selectedRows}

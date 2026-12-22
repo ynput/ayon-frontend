@@ -352,6 +352,11 @@ export const OverlayTR = styled.tr`
   cursor: grabbing;
   z-index: 50;
 
+  .row-drag-handle {
+    color: var(--md-sys-color-on-surface);
+    cursor: grabbing;
+  }
+
   &.inactive {
     color: var(--md-sys-color-on-surface-variant);
   }
@@ -458,6 +463,40 @@ export const GroupColorDot = styled.span`
   height: 10px;
   border-radius: 2px;
   flex-shrink: 0;
+`
+
+// stays in the background until its row is hovered
+export const DragHandle = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-m);
+  background: none;
+  color: var(--md-sys-color-outline);
+  cursor: grab;
+  touch-action: none;
+
+  .icon {
+    color: inherit;
+  }
+
+  tr:hover & {
+    color: var(--md-sys-color-on-surface);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--md-sys-color-primary);
+    outline-offset: -1px;
+  }
+
+  &[aria-disabled] {
+    color: var(--md-sys-color-outline-variant);
+    cursor: default;
+  }
 `
 
 export const DraggedColumnHeader = styled.th`
