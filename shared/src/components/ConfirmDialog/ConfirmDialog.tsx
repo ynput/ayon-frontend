@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { KeyboardEvent, useEffect, useRef, useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 import { Button, Dialog, Icon } from '@ynput/ayon-react-components'
 import { getConfirmDialog, hideConfirmDialog, subscribeConfirmDialog } from './confirmDialogStore'
@@ -40,6 +40,18 @@ export const ConfirmDialog = () => {
     reject?.()
     hideConfirmDialog('reject')
   }
+  // like primereact's: Tab goes round inside the dialog, never to the page behind it
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Escape') return hideConfirmDialog('cancel')
+    if (e.key !== 'Tab') return
+    const dialog = e.currentTarget
+    const fields = dialog.querySelectorAll<HTMLElement>('button, input, a[href]')
+    const [first, last] = [fields[0], fields[fields.length - 1]]
+    // the dialog itself takes focus too, before its close button
+    if (document.activeElement !== (e.shiftKey ? dialog : last)) return
+    e.preventDefault()
+    ;(e.shiftKey ? last : first)?.focus()
+  }
   const isDanger = /danger/.test(acceptClassName ?? '')
   // primereact's icon classes don't exist here: show its warning as ours
   const iconName = icon?.startsWith('pi ') ? 'warning' : icon
@@ -55,6 +67,11 @@ export const ConfirmDialog = () => {
       onClose={() => hideConfirmDialog('cancel')}
       // like primereact's: a click beside the dialog does not answer it
       enableBackdropClose={false}
+      // and leaves the focus in it, so Escape and Enter still work
+      pt={{
+        backdrop: { onMouseDown: (e) => e.target === e.currentTarget && e.preventDefault() },
+      }}
+      onKeyDown={onKeyDown}
       footer={
         footer ?? (
           <Styled.Footer>

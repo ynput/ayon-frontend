@@ -211,6 +211,53 @@ test.describe('lists', () => {
     await expect(lists.listRow('Other').locator('.selected')).toBeVisible()
     await expect(lists.listRow('Picked').locator('.selected')).toBeHidden()
   })
+
+  test('a list is kept when its delete is not confirmed', async ({ page, api, projectName }) => {
+    await api.createEntityList(projectName, { label: 'Dailies' })
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    const confirm = confirmDialog(page)
+
+    await lists.rowMenu('Dailies', 'Delete')
+    await expect(confirm).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeHidden()
+
+    await lists.rowMenu('Dailies', 'Delete')
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirm).toBeHidden()
+
+    await page.reload()
+    await expect(lists.listRow('Dailies')).toBeVisible()
+    expect((await api.listEntityLists(projectName)).map((l) => l.label)).toEqual(['Dailies'])
+  })
+
+  test('the delete confirmation keeps the focus until it is answered', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createEntityList(projectName, { label: 'Dailies' })
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    const confirm = confirmDialog(page)
+    const button = (name: string) => confirm.getByRole('button', { name, exact: true })
+    await lists.rowMenu('Dailies', 'Delete')
+    await expect(button('Delete')).toBeFocused()
+
+    // Tab goes round in the dialog, never to the page behind it
+    await page.keyboard.press('Tab')
+    await expect(button('close')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button('Cancel')).toBeFocused()
+
+    // a click beside it does not answer it, and Escape still closes it
+    await page.mouse.click(20, 300)
+    await expect(confirm).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeHidden()
+    await expect(lists.listRow('Dailies')).toBeVisible()
+  })
 })
 
 test.describe('list contents', () => {
