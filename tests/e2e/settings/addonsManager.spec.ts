@@ -24,4 +24,47 @@ test.describe('addons manager', () => {
     await menuItem(page, 'View in market').click()
     await expect(page).toHaveURL(new RegExp(`/market\\?selected=${otherName}$`))
   })
+
+  test('the versions of all selected addons show', async ({ page }) => {
+    // addons are studio wide, so only the page sees these; their names sort before the server's
+    const names = ['00_e2e_a', '00_e2e_b', '00_e2e_c', '00_e2e_d']
+    await page.route(
+      (url) => url.pathname === '/api/addons',
+      async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        data.addons.push(
+          ...names.map((name) => ({
+            name,
+            title: name,
+            addonType: 'server',
+            versions: { '1.0.0': {}, '1.1.0': {} },
+          })),
+        )
+        await route.fulfill({ response, json: data })
+      },
+    )
+    await page.goto('/settings/addons')
+    const [a, b, c] = names.map((name) =>
+      page
+        .getByRole('grid', { name: 'Addons' })
+        .getByRole('row')
+        .filter({ has: page.getByRole('gridcell', { name, exact: true }) }),
+    )
+    const versions = page
+      .getByRole('grid', { name: 'Versions' })
+      .getByRole('gridcell', { name: /^00_e2e_/ })
+
+    await a.click()
+    await expect(versions).toHaveText(['00_e2e_a 1.1.0', '00_e2e_a 1.0.0'])
+
+    await c.click({ modifiers: ['Shift'] })
+    await expectRowSelection([a, b, c])
+    await expect(versions).toHaveCount(6)
+
+    await b.click({ modifiers: ['ControlOrMeta'] })
+    await expectRowSelection([a, c], [b])
+    await expect(versions).toHaveCount(4)
+    await expect(versions.filter({ hasText: '00_e2e_b' })).toHaveCount(0)
+  })
 })
