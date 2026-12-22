@@ -214,11 +214,12 @@ test.describe('users settings', () => {
       await expect(users.row(bulkName(290))).toBeVisible()
       await expect(page.getByRole('row').filter({ hasText: 'bulk_' })).toHaveCount(10)
 
-      // after clearing, the list scrolls to the end again
-      await users.filter('')
+      // with a wider filter, the list scrolls to its end again (the server's own users can sort
+      // after the mocked ones)
+      await users.filter('bulk_')
       await users.row(bulkName(1)).click()
       await expect(async () => {
-        await page.getByRole('row').filter({ hasText: 'bulk_' }).first().hover()
+        await users.table.hover()
         await page.mouse.wheel(0, 50_000)
         await expect(users.row(last)).toBeVisible({ timeout: 500 })
       }).toPass({ intervals: [0] })
@@ -233,10 +234,8 @@ test.describe('users settings', () => {
       // after a sort, a shift click range still starts at the clicked user
       await users.filter('bulk_000')
       await users.row(bulkName(2)).click()
-      const usernameHeader = page.getByRole('columnheader', { name: 'Username' })
-      await usernameHeader.click()
-      await usernameHeader.click()
-      await expect(usernameHeader).toHaveAttribute('aria-sort', 'descending')
+      await users.sort('Username', 'ascending')
+      await users.sort('Username', 'descending')
       await users.row(bulkName(4)).click({ modifiers: ['Shift'] })
       await expect(page.getByText('3 Users Selected')).toBeVisible()
     })

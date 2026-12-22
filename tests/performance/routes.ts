@@ -27,6 +27,6 @@ export const ROUTES: PerfRoute[] = [
   { name: 'reviews', path: `/projects/${listsProject}/reviews`, ready: ['#lists-table-menu', 'tbody tr'] },
   { name: 'workfiles', path: `/projects/${project}/workfiles`, ready: ['.p-treetable tbody tr'] },
   { name: 'settings-anatomy', path: '/settings/anatomyPresets', ready: ['[data-schema-id="root_entity_naming"]'] },
-  { name: 'settings-users', path: '/settings/users', ready: ['.p-datatable tbody tr.p-selectable-row'] },
+  { name: 'settings-users', path: '/settings/users', ready: ['.records-table .table-list-row:not(.loading)'] },
   { name: 'events', path: '/events', ready: ['.p-datatable tbody tr.p-selectable-row'] },
 ]

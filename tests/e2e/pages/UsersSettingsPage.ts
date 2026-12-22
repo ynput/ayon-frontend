@@ -17,25 +17,34 @@ export class UsersSettingsPage {
   }
 
   get table() {
-    return this.page
-      .getByRole('table')
-      .filter({ has: this.page.getByRole('columnheader', { name: 'Username' }) })
+    return this.page.getByRole('grid', { name: 'Users' })
+  }
+
+  private header(name: string) {
+    return this.table
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(name, { exact: true }) })
   }
 
   async sort(header: string, direction: string) {
-    const column = this.table.getByRole('columnheader', { name: header, exact: true })
-    await column.getByText(header, { exact: true }).click()
+    const column = this.header(header)
+    // the sort button shows on hover
+    await column.hover()
+    await column.getByRole('button', { name: 'sort' }).click()
     await expect(column).toHaveAttribute('aria-sort', direction)
   }
 
   async columnNames() {
-    return this.table.getByRole('columnheader').allTextContents()
+    return this.table.getByRole('columnheader').locator('.th-content').allTextContents()
   }
 
   async reorderColumn(source: string, target: string) {
-    await this.table
-      .getByRole('columnheader', { name: source, exact: true })
-      .dragTo(this.table.getByRole('columnheader', { name: target, exact: true }))
+    // dnd-kit starts a drag after some movement, so not dragTo()
+    const to = await this.header(target).boundingBox()
+    await this.header(source).hover()
+    await this.page.mouse.down()
+    await this.page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, { steps: 15 })
+    await this.page.mouse.up()
   }
 
   async visibleNames() {
@@ -64,7 +73,7 @@ export class UsersSettingsPage {
   async cell(name: string, header: string) {
     const index = (await this.columnNames()).indexOf(header)
     expect(index, `the users table has no "${header}" column`).toBeGreaterThanOrEqual(0)
-    return this.row(name).getByRole('cell').nth(index)
+    return this.row(name).getByRole('gridcell').nth(index)
   }
 
   async filter(text: string) {
@@ -75,10 +84,8 @@ export class UsersSettingsPage {
     return this.page.getByRole('row').filter({ hasText: name })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async expectSelected(name: string, selected = true) {
-    if (selected) await expect(this.row(name)).toHaveClass(/\bp-highlight\b/)
-    else await expect(this.row(name)).not.toHaveClass(/\bp-highlight\b/)
+    await expect(this.row(name)).toHaveAttribute('aria-selected', String(selected))
   }
 
   async select(name: string) {

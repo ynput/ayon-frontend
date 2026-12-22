@@ -44,8 +44,8 @@ user's folder and attribute permissions. The host only says what the open table 
   registers a source itself, with `users.names` in the table's order and an empty `projectName`. The Power Pack sends it
   to `POST /api/addons/powerpack/{version}/export-users` (managers only), which adds license, access level and project
   access columns.
-- The table is a PrimeReact DataTable: its sort and column order are read from its saved state (`USERS_TABLE_STATE_KEY`)
-  when exporting, and sorted with the table's own sort functions (`tableSorting.ts`).
+- The table is a `RecordsTable`: its sort and column order are read from its saved state (`USERS_TABLE_STATE_KEY`)
+  when exporting, and sorted with the table's own comparators (`tableSorting.ts`).
 - Import CSV reads users back from name, active, attributes and the admin and developer flags (the import columns,
   `importColumnsLabel`). `minPowerpackVersion` keeps an older Power Pack, without the endpoint, from opening the dialog.
 
