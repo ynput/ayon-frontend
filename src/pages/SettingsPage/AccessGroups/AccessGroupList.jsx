@@ -1,13 +1,11 @@
 import { useState, useMemo } from 'react'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
 import { Button, TablePanel, Section, Toolbar, Spacer } from '@ynput/ayon-react-components'
 import { useDeleteAccessGroupMutation, useGetAccessGroupsQuery } from '@shared/api'
 import NewAccessGroup from './NewAccessGroup'
+import { RecordsTable } from '@shared/containers'
 import { confirmDelete } from '@shared/util'
-import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
+
+const COLUMNS = [{ id: 'name', header: 'Access group', accessorKey: 'name' }]
 
 const AccessGroupList = ({
   projectName,
@@ -31,12 +29,9 @@ const AccessGroupList = ({
     }
   }, [selectedAccessGroup, accessGroupList])
 
-  const onSelectionChange = (eValue) => {
-    if (!onSelectAccessGroup) return
-    onSelectAccessGroup({
-      name: eValue.name,
-      isProjectLevel: eValue.isProjectLevel,
-    })
+  const onSelectionChange = ([selectedName]) => {
+    const { name, isProjectLevel } = accessGroupList.find((group) => group.name === selectedName)
+    onSelectAccessGroup?.({ name, isProjectLevel })
   }
 
   const onNewAccessGroup = (name) => {
@@ -44,10 +39,6 @@ const AccessGroupList = ({
     setShowNewAccessGroup(false)
     // select new access group
     onSelectAccessGroup({ name, isProjectLevel: true })
-  }
-
-  const getRowClass = (rowData) => {
-    return { 'changed-project': rowData.isProjectLevel, loading: isLoading }
   }
 
   // Render
@@ -61,24 +52,20 @@ const AccessGroupList = ({
 
   const onDeleteGlobal = async () => confirmDelete(globalGroupPayload)
 
-  const onContextMenu = (event) => {
-    const eventData = event?.data
-    ctxMenuShow(event.originalEvent, ctxMenuItems(eventData))
-  }
-
-  const ctxMenuItems = (eventData) => {
-    const menuItems = [
+  const getMenuItems = (_e, { row }) => {
+    const group = row.original
+    return [
       {
         label: 'Clear overrides',
         icon: 'clear',
-        disabled: !eventData.isProjectLevel,
+        disabled: !group.isProjectLevel,
         command: async () =>
           confirmDelete({
             header: 'Clear project overrides',
             deleteLabel: 'Clear',
             label: 'Project overrides',
             accept: async () =>
-              await deleteAccessGroup({ accessGroupName: eventData.name, projectName }).unwrap(),
+              await deleteAccessGroup({ accessGroupName: group.name, projectName }).unwrap(),
             message:
               'Are you sure you want to delete all project override settings for this access group?',
           }),
@@ -91,7 +78,7 @@ const AccessGroupList = ({
             label: 'Access group',
             accept: async () =>
               await deleteAccessGroup({
-                accessGroupName: eventData.name,
+                accessGroupName: group.name,
                 projectName: '_',
               }).unwrap(),
             message: 'Are you sure you want to delete this access group ?',
@@ -99,12 +86,7 @@ const AccessGroupList = ({
         danger: true,
       },
     ]
-    return menuItems
   }
-
-  const [ctxMenuShow] = useCreateContextMenu([])
-
-  const tableData = useTableLoadingData(accessGroupList, isLoading, 5, 'name')
 
   return (
     <Section style={{ maxWidth: 400, flex: 2 }}>
@@ -130,20 +112,19 @@ const AccessGroupList = ({
       )}
 
       <TablePanel>
-        <DataTable
-          value={tableData}
-          scrollable="true"
-          scrollHeight="flex"
-          dataKey="name"
-          selectionMode="single"
-          selection={selection}
-          onSelectionChange={(e) => onSelectionChange(e.value)}
-          rowClassName={getRowClass}
-          className={clsx('standard-rows', { loading: isLoading })}
-          onContextMenu={(e) => onContextMenu(e)}
-        >
-          <Column field="name" header="Access group" />
-        </DataTable>
+        <RecordsTable
+          ariaLabel="Access groups"
+          data={accessGroupList}
+          columns={COLUMNS}
+          getRowId={(group) => group.name}
+          isLoading={isLoading}
+          loadingRows={5}
+          selectedRows={selection ? [selection.name] : []}
+          onSelectedRowsChange={onSelectionChange}
+          getRowClassName={(group) => (group.isProjectLevel ? 'changed-project' : undefined)}
+          selectOnContextMenu={false}
+          rowContextMenuBuilders={[getMenuItems]}
+        />
       </TablePanel>
     </Section>
   )

@@ -83,7 +83,7 @@ test.describe('anatomy presets', () => {
       const presets = new AnatomyPresetsPage(page)
       await presets.goto()
       const builtIn = presets.row('AYON default (read only)')
-      await expect(builtIn).toHaveClass(/\bp-highlight\b/)
+      await expect(builtIn).toHaveAttribute('aria-selected', 'true')
       await expect(builtIn).toContainText('check')
 
       await expect(presets.setAsPrimaryButton).toBeDisabled()

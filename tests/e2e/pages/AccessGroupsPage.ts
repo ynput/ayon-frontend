@@ -15,13 +15,13 @@ export class AccessGroupsPage {
   }
 
   row(name: string) {
-    return this.page.getByRole('row', { name, exact: true })
+    return this.page
+      .getByRole('grid', { name: 'Access groups' })
+      .getByRole('row', { name, exact: true })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async expectSelected(name: string, selected = true) {
-    if (selected) await expect(this.row(name)).toHaveClass(/\bp-highlight\b/)
-    else await expect(this.row(name)).not.toHaveClass(/\bp-highlight\b/)
+    await expect(this.row(name)).toHaveAttribute('aria-selected', String(selected))
   }
 
   async select(name: string) {

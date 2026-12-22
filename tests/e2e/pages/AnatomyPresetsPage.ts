@@ -18,13 +18,14 @@ export class AnatomyPresetsPage {
   // the primary preset's row name ends with an extra "check" (its icon)
   row(name: string) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return this.page.getByRole('row', { name: new RegExp(`^${escaped}( check)?$`) })
+    return this.page
+      .getByRole('grid', { name: 'Anatomy presets' })
+      .getByRole('row', { name: new RegExp(`^${escaped}( check)?$`) })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async select(name: string) {
     await this.row(name).click()
-    await expect(this.row(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.row(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   get setAsPrimaryButton() {
