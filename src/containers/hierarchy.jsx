@@ -14,9 +14,15 @@ import { setFocusedFolders, setExpandedFolders, setSelectedVersions } from '@sta
 import HierarchyExpandFolders from './HierarchyExpandFolders'
 import { FlatHeaderTablePanel } from './FlatHeaderTablePanel.styled'
 import { openViewer } from '@/features/viewer'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
 import clsx from 'clsx'
 import styled from 'styled-components'
 import useTableLoadingData from '@hooks/useTableLoadingData'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 // the placeholder reads like the filter input next to it, on the same baseline
 const FolderTypeSelect = styled(MultiSelect)`
@@ -305,6 +311,14 @@ const Hierarchy = (props) => {
     }
   }
 
+  const canCompare = useCanCompareInViewer()
+  const compareInViewer = useCompareInViewer()
+  const compareFolders = (folderIds) =>
+    compareInViewer(
+      projectName,
+      folderIds.map((folderId) => ({ folderId })),
+    )
+
   const tableRef = useRef(null)
 
   const handleTableKeyDown = useTableKeyboardNavigation({
@@ -325,6 +339,12 @@ const Hierarchy = (props) => {
       return
     }
 
+    if (canCompare && isCompareKey(event) && Object.keys(selectedFolders).length === 2) {
+      event.preventDefault()
+      compareFolders(Object.keys(selectedFolders))
+      return
+    }
+
     // if using arrow keys change selection
     handleTableKeyDown(event)
   }
@@ -339,6 +359,11 @@ const Hierarchy = (props) => {
         icon: 'play_circle',
         shortcut: 'Spacebar',
         command: () => openInViewer(selected[0], false),
+      },
+      {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareFolders(selected),
+        hidden: !canCompare || selected.length !== 2,
       },
       {
         label: 'Upload version',

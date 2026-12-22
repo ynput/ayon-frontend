@@ -27,8 +27,7 @@ test.describe('viewer with several products', () => {
 
     const viewer = new ViewerPage(page)
     await viewer.expectOpen()
-    // FLAG: the button text includes the product type's icon ligature
-    await expect(viewer.root.getByRole('button', { name: /^Product: / })).toContainText('renderB')
+    await expect(viewer.productDropdown).toContainText('renderB')
     await viewer.expectVersion('v001')
     await expect(viewer.reviewableCard(newest.fileId)).toBeVisible()
   })

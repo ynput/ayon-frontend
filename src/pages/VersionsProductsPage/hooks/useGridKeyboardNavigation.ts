@@ -1,6 +1,12 @@
 import { useCallback, useEffect, RefObject, useRef } from 'react'
 import { getCellId, parseCellId } from '@shared/containers/ProjectTreeTable/utils/cellUtils'
-import { getEntityViewierIds, useProjectTableContext } from '@shared/containers'
+import {
+  getCompareViewerIds,
+  getEntitiesViewerIds,
+  getEntityViewierIds,
+  useProjectTableContext,
+} from '@shared/containers'
+import { useCanCompareInViewer } from '@shared/hooks'
 
 interface UseGridKeyboardNavigationProps {
   gridData: Array<{ id: string; entityType: string }>
@@ -26,6 +32,7 @@ export const useGridKeyboardNavigation = ({
   onTabPress,
 }: UseGridKeyboardNavigationProps) => {
   const { getEntityById, onOpenPlayer, playerOpen } = useProjectTableContext()
+  const canCompare = useCanCompareInViewer()
   // Track the anchor point for shift selections
   const shiftAnchorIndexRef = useRef<number | null>(null)
   // Track the current position (where the user navigated to last)
@@ -279,8 +286,35 @@ export const useGridKeyboardNavigation = ({
           if (playerOpen) break
 
           const entityId = gridData[currentIndex].id
+          // several selected items, this one among them: the viewer plays their versions in
+          // grid order on a timeline
+          const selectedIds = new Set(Array.from(selectedCells, (id) => parseCellId(id)?.rowId))
+          const selectedItems = gridData.filter((item) => selectedIds.has(item.id))
+          if (onOpenPlayer && selectedItems.length > 1 && selectedIds.has(entityId)) {
+            const entities = selectedItems.flatMap((item) => getEntityById(item.id) ?? [])
+            const targetIds = getEntitiesViewerIds(entities)
+            if (targetIds) onOpenPlayer(targetIds, { quickView: true })
+            break
+          }
           openPlayerWithId(entityId)
 
+          break
+        }
+
+        case 'c': {
+          if (!canCompare) break
+          // the two selected items' versions, compared in the viewer; Ctrl/Cmd+C copies
+          if (playerOpen || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) break
+          if ((e.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) break
+          const selectedIds = new Set(Array.from(selectedCells, (id) => parseCellId(id)?.rowId))
+          const compareIds = getCompareViewerIds(
+            gridData
+              .filter((item) => selectedIds.has(item.id))
+              .flatMap((item) => getEntityById(item.id) ?? []),
+          )
+          if (!compareIds) break
+          e.preventDefault()
+          onOpenPlayer(compareIds)
           break
         }
 
@@ -303,10 +337,13 @@ export const useGridKeyboardNavigation = ({
       gridContainerRef,
       onEnterPress,
       onTabPress,
+      canCompare,
       selectedCells,
       gridColumnId,
       rowSelectionColumnId,
       playerOpen,
+      onOpenPlayer,
+      getEntityById,
     ],
   )
 

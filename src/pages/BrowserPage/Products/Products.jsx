@@ -8,7 +8,7 @@ import { TimestampField } from '@containers/fieldFormat'
 import usePubSub from '@hooks/usePubSub'
 // shared
 import { DetailsDialog, EmptyPlaceholder, ValuePill } from '@shared/components'
-import { useLocalStorage, useScopedStatuses } from '@shared/hooks'
+import { useCanCompareInViewer, useLocalStorage, useScopedStatuses } from '@shared/hooks'
 import api, { useUpdateEntitiesMutation } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { groupResult, confirmDelete, getEntityTypeIcon } from '@shared/util'
@@ -37,6 +37,11 @@ import ProductsGrid from './ProductsGrid'
 import { toast } from 'react-toastify'
 import * as Styled from './Products.styled'
 import { openViewer } from '@state/viewer'
+import {
+  COMPARE_MENU_ITEM,
+  isCompareKey,
+  useCompareInViewer,
+} from '@containers/Viewer/useCompareInViewer'
 import { useVersionUploadContext } from '@shared/components'
 import { useDeleteVersionMutation } from '@shared/api'
 import { useDeleteProductMutation } from '@queries/product/updateProduct'
@@ -566,6 +571,14 @@ const Products = () => {
   // viewer open
   const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
 
+  const canCompare = useCanCompareInViewer()
+  const compareInViewer = useCompareInViewer()
+  const compareVersions = (versionIds) =>
+    compareInViewer(
+      projectName,
+      versionIds.map((versionId) => ({ versionId })),
+    )
+
   const handleOpenViewer = (productId, quickView) => {
     // find the version id of the product
     const product = listData.find((s) => s.id === productId) || {}
@@ -632,6 +645,11 @@ const Products = () => {
         shortcut: 'Spacebar',
       },
       {
+        ...COMPARE_MENU_ITEM,
+        command: () => compareVersions(selectedVersions),
+        hidden: !canCompare || selectedVersions.length !== 2,
+      },
+      {
         label: 'Upload version',
         command: () => onOpenVersionUpload({ productId: selectedProducts[0] }),
         icon: 'upload',
@@ -684,6 +702,11 @@ const Products = () => {
   }
 
   const handleKeyDown = (e) => {
+    if (canCompare && isCompareKey(e) && focusedVersions.length === 2) {
+      e.preventDefault()
+      compareVersions(focusedVersions)
+      return
+    }
     if (e.key === ' ') {
       e.preventDefault()
       const firstSelected = Object.keys(selection)[0]

@@ -1,16 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test'
 import { DetailsPanel } from './DetailsPanel'
 
-export type VideoState = {
-  src: string
-  readyState: number
-  width: number
-  height: number
-  paused: boolean
-  currentTime: number
-  error: number | null
-}
-
 // FLAG: the viewer `Dialog` (@ynput/ayon-react-components) has no role="dialog" or name; found by id
 export class ViewerPage {
   readonly root: Locator
@@ -39,21 +29,17 @@ export class ViewerPage {
     await expect(this.root).toBeHidden()
   }
 
+  // FLAG: the header dropdowns have no accessible name, only a tooltip
   get versionDropdown() {
-    return this.root.getByRole('button', { name: /^Viewing: / })
+    return this.root.locator('[data-tooltip="Version"]')
   }
 
-  // FLAG: the accessible name is shortcut, version and icon ligature ("D v002 chevron_right")
-  get nextVersionButton() {
-    return this.root.getByRole('button', { name: /v\d{3} chevron_right$/ })
-  }
-
-  get approvedVersionButton() {
-    return this.root.getByRole('button', { name: /^Approved - / })
+  get productDropdown() {
+    return this.root.locator('[data-tooltip="Product"]')
   }
 
   async expectVersion(name: string) {
-    await expect(this.versionDropdown).toHaveText(new RegExp(`Viewing: ${name}`))
+    await expect(this.versionDropdown).toContainText(name)
     await expect(this.details.root.getByRole('heading', { level: 3 })).toHaveText(name)
   }
 
@@ -78,70 +64,58 @@ export class ViewerPage {
     return this.root.locator('#upload input[type="file"]').first()
   }
 
-  get video() {
-    return this.root.locator('video')
+  /** The canvas the player draws the current video frame or image on */
+  get canvas() {
+    return this.root.getByTestId('clip-canvas')
   }
 
-  image(name: string) {
-    return this.root.getByRole('img', { name, exact: true })
-  }
-
-  async videoState(): Promise<VideoState> {
-    return this.video.evaluate((video: HTMLVideoElement) => ({
-      src: video.currentSrc,
-      readyState: video.readyState,
-      width: video.videoWidth,
-      height: video.videoHeight,
-      paused: video.paused,
-      currentTime: video.currentTime,
-      error: video.error?.code ?? null,
-    }))
-  }
-
-  async expectVideo(fileId: string, size: { width: number; height: number }) {
-    await expect
-      .poll(async () => {
-        const { src, readyState, width, height, error } = await this.videoState()
-        return { file: src.split('/').pop(), loaded: readyState >= 2, width, height, error }
-      })
-      .toEqual({ file: fileId, loaded: true, width: size.width, height: size.height, error: null })
-  }
-
-  async expectImage(name: string, size: { width: number; height: number }) {
-    const image = this.image(name)
-    await expect(image).toBeVisible()
+  /**
+   * The player shows this file: the header has its thumbnail, and the canvas has its size and a
+   * drawn frame.
+   */
+  async expectShown(fileId: string, size: { width: number; height: number }) {
+    await expect(this.root.locator(`img[src$="/files/${fileId}/thumbnail"]`).first()).toBeVisible()
     await expect
       .poll(() =>
-        image.evaluate((img: HTMLImageElement) => ({
-          complete: img.complete,
-          width: img.naturalWidth,
-          height: img.naturalHeight,
-        })),
+        this.canvas.evaluate((canvas: HTMLCanvasElement) => {
+          const { width, height } = canvas
+          const pixel = canvas.getContext('2d')?.getImageData(width / 2, height / 2, 1, 1).data
+          return { width, height, drawn: !!pixel?.[3] }
+        }),
       )
-      .toEqual({ complete: true, width: size.width, height: size.height })
+      .toEqual({ width: size.width, height: size.height, drawn: true })
   }
 
-  // FLAG: the player buttons are icon-only, their accessible names are the icon ligatures
-  control(icon: 'play_arrow' | 'pause' | 'skip_previous') {
-    return this.root.locator('.controls-row').getByRole('button', { name: icon, exact: true })
+  get playButton() {
+    return this.root.getByTestId('playback-play')
   }
 
-  // FLAG: the frame fields have no label, only a tooltip
+  async expectPlaying(playing: boolean) {
+    await expect(this.playButton).toHaveAttribute('data-tooltip', playing ? 'Pause' : 'Play')
+  }
+
   get frameInput() {
-    return this.root.locator('.controls-row input[data-tooltip="Current frame"]')
+    return this.root.getByTestId('frame-control-input')
   }
 
   get totalFrames() {
-    return this.root.locator('.controls-row input[data-tooltip="Total frames"]')
+    return this.root.getByTestId('frame-control-full')
   }
 
-  // FLAG (app bug): a pause within ~100 ms of loading leaves the button on "pause"; play a few frames first
+  /** Waits for the autoplay to start, then pauses */
   async pause() {
-    await expect(this.control('pause')).toBeVisible()
-    await expect.poll(async () => (await this.videoState()).currentTime).toBeGreaterThan(0.2)
-    await this.control('pause').click()
-    await expect(this.control('play_arrow')).toBeVisible()
-    await expect.poll(async () => (await this.videoState()).paused).toBe(true)
+    await this.expectPlaying(true)
+    await expect.poll(() => this.currentFrame()).toBeGreaterThan(1)
+    await this.playButton.click()
+    await this.expectPlaying(false)
+  }
+
+  async currentFrame() {
+    return Number(await this.frameInput.inputValue())
+  }
+
+  get theaterButton() {
+    return this.root.getByRole('button', { name: 'Theater' })
   }
 
   get frameLinkButton() {
@@ -168,28 +142,14 @@ export class ViewerPage {
   async goToFrame(frame: number) {
     await this.frameInput.fill(String(frame))
     await this.frameInput.press('Enter')
-    await expect(this.frameInput).not.toBeFocused()
     await this.expectFrame(frame)
+    // the player's shortcuts don't run from an input
+    await this.frameInput.blur()
   }
 
-  async goToFrameAndPress(frame: number, key: string, shiftKey = false) {
-    await this.frameInput.fill(String(frame))
-    // Send both commands in one browser task, before the first seek can present its frame.
-    await this.frameInput.evaluate(
-      (input, shortcut) => {
-        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-        document.body.dispatchEvent(
-          new KeyboardEvent('keydown', { ...shortcut, bubbles: true, cancelable: true }),
-        )
-      },
-      { key, shiftKey },
-    )
-  }
-
-  async expectFrame(frame: number, fps = 24) {
+  /** The player is on this frame: the field is disabled until it has decoded it */
+  async expectFrame(frame: number) {
     await expect(this.frameInput).toHaveValue(String(frame))
-    await expect
-      .poll(async () => Math.round((await this.videoState()).currentTime * fps) + 1)
-      .toBe(frame)
+    await expect(this.frameInput).toBeEnabled()
   }
 }

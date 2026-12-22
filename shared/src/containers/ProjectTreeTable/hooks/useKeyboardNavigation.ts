@@ -6,8 +6,10 @@ import { parseCellId, getCellId } from '../utils/cellUtils'
 import { useProjectTableContext } from '../context/project-table'
 import { useProjectDataContext } from '../context/project-data'
 import { useDetailsPanelEntityContext } from '../context/details-panel-entity'
-import { getEntityViewierIds } from '../utils'
+import { getCompareViewerIds, getEntitiesViewerIds, getEntityViewierIds } from '../utils'
+import type { EntityMap } from '../types/table'
 import { isEntityRestricted, READ_ONLY } from '../utils/restrictedEntity'
+import { useCanCompareInViewer } from '@shared/hooks'
 import { useTaskColumnsContext } from '../taskColumns/TaskColumnsContextInstance'
 import { isTaskColumnId } from '../taskColumns/taskColumnsHelpers'
 
@@ -17,8 +19,15 @@ export default function useKeyboardNavigation() {
   const { canWriteLabelPermission, canWriteNamePermission } = useProjectDataContext()
   const canOpenRenameDialog = canWriteLabelPermission || canWriteNamePermission
 
-  const { focusedCellId, gridMap, selectCell, focusCell, clearSelection, setFocusedCellId } =
-    useSelectionCellsContext()
+  const {
+    focusedCellId,
+    selectedCells,
+    gridMap,
+    selectCell,
+    focusCell,
+    clearSelection,
+    setFocusedCellId,
+  } = useSelectionCellsContext()
 
   const { setEditingCellId, editingCellId } = useCellEditing()
   const { setSelectedEntity } = useDetailsPanelEntityContext()
@@ -32,6 +41,8 @@ export default function useKeyboardNavigation() {
     },
     [focusCell],
   )
+
+  const canCompare = useCanCompareInViewer()
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
@@ -97,6 +108,28 @@ export default function useKeyboardNavigation() {
             onOpenPlayer(targetIds, { quickView: true })
           }
         }
+      }
+
+      // The selected rows' entities in table order. From a task column, the tasks of the selected
+      // task cells instead of their folder rows, like openPlayer.
+      const getSelectedEntities = () => {
+        const entities = new Map<string, EntityMap>()
+        const cells = [...selectedCells]
+          .flatMap((cellId) => parseCellId(cellId) ?? [])
+          .filter((cell) => gridMap.rowIdToIndex.has(cell.rowId))
+          .sort(
+            (a, b) =>
+              gridMap.rowIdToIndex.get(a.rowId)! - gridMap.rowIdToIndex.get(b.rowId)! ||
+              (gridMap.colIdToIndex.get(a.colId) ?? 0) - (gridMap.colIdToIndex.get(b.colId) ?? 0),
+          )
+        for (const cell of cells) {
+          let entity = getEntityById(cell.rowId)
+          if (entity?.entityType === 'folder' && isTaskColumnId(colId)) {
+            entity = taskColumns?.getCellTask(cell.rowId, cell.colId)
+          }
+          if (entity) entities.set(entity.id, entity)
+        }
+        return [...entities.values()]
       }
 
       // Handle different keys
@@ -233,8 +266,28 @@ export default function useKeyboardNavigation() {
         }
         case ' ': {
           e.preventDefault()
+          // several selected rows, this one among them: the viewer plays their versions in
+          // table order on a timeline
+          const isSelected = [...selectedCells].some((id) => parseCellId(id)?.rowId === rowId)
+          const entities = isSelected ? getSelectedEntities() : []
+          if (onOpenPlayer && entities.length > 1) {
+            const targetIds = getEntitiesViewerIds(entities)
+            if (targetIds) onOpenPlayer(targetIds, { quickView: true })
+            break
+          }
           // attempt to open the player
           openPlayer(rowId)
+          break
+        }
+        case 'c': {
+          if (!canCompare) return
+          // the two selected rows' versions, compared in the viewer; Ctrl/Cmd+C copies
+          if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !onOpenPlayer) return
+
+          const compareIds = getCompareViewerIds(getSelectedEntities())
+          if (!compareIds) return
+          e.preventDefault()
+          onOpenPlayer(compareIds)
           break
         }
         case 'r': {
@@ -257,6 +310,7 @@ export default function useKeyboardNavigation() {
     },
     [
       focusedCellId,
+      selectedCells,
       gridMap,
       selectCell,
       focusCell,
@@ -265,10 +319,12 @@ export default function useKeyboardNavigation() {
       setEditingCellId,
       editingCellId,
       getEntityById,
+      onOpenPlayer,
       playerOpen,
       setSelectedEntity,
       canOpenRenameDialog,
       tableId,
+      canCompare,
       taskColumns,
     ],
   )

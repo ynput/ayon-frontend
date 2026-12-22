@@ -1,6 +1,6 @@
 import { EnumItem, ProjectModel } from '@shared/api'
 import { useAppSelector } from '@state/store'
-import { FC, useEffect } from 'react'
+import { FC, useEffect, useState } from 'react'
 import { useDetailsPanelContext } from '@shared/context'
 import { ViewerState } from '@state/viewer'
 import { useUserDashboardContext } from '@pages/UserDashboardPage/context/user-dashboard'
@@ -52,18 +52,19 @@ export const RelatedTasksModule: FC<RelatedTasksModuleProps> = ({
   ) => {
     const selectedTasks = tasks.map((t) => t.id)
 
+    // in the viewer only switch its task: the page panel would fight the viewer's panel over the URL params
+    if (viewerOpen) {
+      const lastSelectedTask = selectedTasks[selectedTasks.length - 1]
+      if (lastSelectedTask) handleOpenViewer(lastSelectedTask, projectName)
+      return
+    }
+
     setEntities({
       entityType: 'task',
       entitySubTypes: [...new Set(tasks.map((task) => task.taskType))],
       entities: [...selectedTasks.map((id) => ({ id: id, projectName }))],
     })
     setPanelOpen('dashboard', true)
-
-    // if the viewer is open, then update the taskId to the last selected task
-    if (viewerOpen && selectedTasks.length > 0) {
-      const lastSelectedTask = selectedTasks[selectedTasks.length - 1]
-      handleOpenViewer(lastSelectedTask, projectName)
-    }
   }
 
   // when the taskData changes, clear the entities in the details panel
@@ -72,6 +73,17 @@ export const RelatedTasksModule: FC<RelatedTasksModuleProps> = ({
       setEntities(null)
     }
   }, [taskData, isPanelOpen])
+
+  // powerpack RelatedTasks queries `#viewer-dialog .grid` during render, so re-render when that node mounts or is replaced
+  const [, setViewerPortalEl] = useState<Element | null>(null)
+  useEffect(() => {
+    if (!viewerOpen) return
+    const sync = () => setViewerPortalEl(document.querySelector('#viewer-dialog .grid'))
+    sync()
+    const observer = new MutationObserver(sync)
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [viewerOpen])
 
   // check if we can show in the viewer dialog
   const viewerNotATask = viewerOpen && !viewerTaskId

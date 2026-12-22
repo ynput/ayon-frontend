@@ -133,6 +133,11 @@ export default ({ mode }) => {
       // as ESM during the scan, which forces an extra full reload once the real optimization finishes.
       // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
       needsInterop: ['react', 'react-dom'],
+      // @ynput/ayon-player imports @ynput/ayon-frontend-shared, aliased to ./shared/src below.
+      // Pre-bundled, it would carry its own copy of that source with its own React contexts
+      // (e.g. its reviewable cards would not find the app's ContextMenuProvider).
+      exclude: ['@ynput/ayon-player'],
+      include: ['@ynput/ayon-player > lodash', '@ynput/ayon-player > mediabunny'],
     },
     build: {
       target: 'chrome89',

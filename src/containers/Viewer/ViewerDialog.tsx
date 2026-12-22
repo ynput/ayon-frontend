@@ -22,6 +22,11 @@ const StyledDialog = styled(Dialog)`
   &:focus-visible {
     outline: none;
   }
+  /* The open animation would keep its last frame (scale: 1) afterwards, which makes the dialog
+     the containing block of fixed elements inside it, e.g. the annotation brush cursor. */
+  && {
+    animation-fill-mode: backwards;
+  }
   /* hide header and footer */
   .header,
   .footer {
@@ -37,10 +42,13 @@ const ViewerDialog = () => {
   const productId = useAppSelector((state) => state.viewer.productId)
   const taskId = useAppSelector((state) => state.viewer.taskId)
   const folderId = useAppSelector((state) => state.viewer.folderId)
+  // a comparison has only its two versions
+  const compare = useAppSelector((state) => state.viewer.compare)
+  const tooMany = useAppSelector((state) => !!state.viewer.tooManyTargets)
   const projectName = useAppSelector((state) => state.viewer.projectName)
   const fullscreen = useAppSelector((state) => state.viewer.fullscreen)
   const dialogRef = useRef<HTMLDivElement>(null)
-  const isOpen = Boolean((productId || taskId || folderId) && projectName)
+  const isOpen = Boolean((productId || taskId || folderId || compare || tooMany) && projectName)
 
   const openerRef = useRef<HTMLElement | null>(null)
 
@@ -67,7 +75,7 @@ const ViewerDialog = () => {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       // check viewer is actually open, if not, do nothing
-      if (!productId && !taskId && !folderId) return
+      if (!productId && !taskId && !folderId && !compare && !tooMany) return
 
       // Check if e.target is an HTMLElement before accessing tagName or isContentEditable
       if (isHTMLElement(e.target)) {
@@ -91,7 +99,7 @@ const ViewerDialog = () => {
 
     document.addEventListener('keydown', handleEscape)
     return () => document.removeEventListener('keydown', handleEscape)
-  }, [productId, taskId, folderId, fullscreen, slideOut?.entityId])
+  }, [productId, taskId, folderId, compare, tooMany, fullscreen, slideOut?.entityId])
 
   if (!isOpen) {
     return null

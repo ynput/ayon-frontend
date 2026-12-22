@@ -21,6 +21,7 @@ export const TableGridSwitch = forwardRef<HTMLDivElement, TableGridSwitchProps>(
         ) {
           return
         }
+        if (!event.shiftKey) return
         // leave copy/paste and other shortcuts alone
         if (event.ctrlKey || event.metaKey || event.altKey) return
         if (event.key.toLowerCase() === 't') {
@@ -42,7 +43,7 @@ export const TableGridSwitch = forwardRef<HTMLDivElement, TableGridSwitchProps>(
           onClick={() => onChange(false)}
           variant="text"
           data-tooltip="Table"
-          data-shortcut="T"
+          data-shortcut="Shift + T"
         />
         <Styled.InnerButton
           icon="grid_view"
@@ -50,7 +51,7 @@ export const TableGridSwitch = forwardRef<HTMLDivElement, TableGridSwitchProps>(
           onClick={() => onChange(true)}
           variant="text"
           data-tooltip="Cards"
-          data-shortcut="C"
+          data-shortcut="Shift + C"
         />
       </Styled.ButtonsContainer>
     )

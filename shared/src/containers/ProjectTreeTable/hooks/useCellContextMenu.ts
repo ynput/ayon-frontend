@@ -15,11 +15,17 @@ import { ProjectTableAttribute, TableRow } from '../types'
 import { UseHistoryReturn } from './useHistory'
 import { GROUP_BY_ID } from './useBuildGroupByTableData'
 import { ColumnDef } from '@tanstack/react-table'
-import { EntityMap, getEntityViewierIds, isProductWithoutVersion } from '../utils'
+import {
+  EntityMap,
+  getCompareViewerIds,
+  getEntityViewierIds,
+  isProductWithoutVersion,
+} from '../utils'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { CSV_DELIMITERS } from '../../TableExport/csvFile'
 import { useMemo } from 'react'
 import { useProjectContext, useTableExportContext } from '@shared/context'
+import { useCanCompareInViewer } from '@shared/hooks'
 import { useHierarchySelection } from '@shared/containers/Slicer/hooks/useHierarchySelection'
 import {
   newEntityDefinitions,
@@ -104,6 +110,7 @@ const useCellContextMenu = ({
     onOpenPlayer,
     isRowReadOnly,
   } = useProjectTableContext()
+  const canCompare = useCanCompareInViewer()
 
   // Merge context menu items from props and context
   const contextMenuItems = useMemo(
@@ -221,25 +228,41 @@ const useCellContextMenu = ({
     disabled: isProductWithoutVersion(cell.data),
   })
 
-  const openViewerItem: ContextMenuItemConstructor = (e, cell) => ({
-    label: 'Open in viewer',
-    icon: 'play_circle',
-    shortcut: 'Spacebar',
-    command: () => {
-      if (onOpenPlayer) {
-        const entity = getEntityById(cell.entityId)
-        if (entity) {
-          const targetIds = getEntityViewierIds(entity)
-          onOpenPlayer(targetIds, { quickView: true })
-        }
-      }
-    },
-    hidden:
+  const openViewerItem: ContextMenuItemConstructor = (_e, cell, _selected, meta) => {
+    const hidden =
       (cell.columnId !== 'thumbnail' && cell.columnId !== 'name') ||
       cell.isGroup ||
       cell.entityType === 'unknown' ||
-      isProductWithoutVersion(cell.data),
-  })
+      isProductWithoutVersion(cell.data)
+
+    const compareIds = getCompareViewerIds(
+      meta.selectedRows.flatMap((id) => getEntityById(id) ?? []),
+    )
+    return [
+      {
+        label: 'Open in viewer',
+        icon: 'play_circle',
+        shortcut: 'Spacebar',
+        command: () => {
+          if (onOpenPlayer) {
+            const entity = getEntityById(cell.entityId)
+            if (entity) {
+              const targetIds = getEntityViewierIds(entity)
+              onOpenPlayer(targetIds, { quickView: true })
+            }
+          }
+        },
+        hidden,
+      },
+      {
+        label: 'Compare in viewer',
+        icon: 'compare',
+        shortcut: 'C',
+        command: () => compareIds && onOpenPlayer?.(compareIds),
+        hidden: hidden || !canCompare || !compareIds || !onOpenPlayer,
+      },
+    ]
+  }
 
   const expandCollapseChildrenItems: ContextMenuItemConstructor = (e, cell, selected, meta) => [
     {

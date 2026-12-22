@@ -22,6 +22,8 @@ export const TableGridPlaylistSwitch = forwardRef<HTMLDivElement, TableGridPlayl
         ) {
           return
         }
+        // Shift, like TableGridSwitch: C alone compares two items in the viewer
+        if (!event.shiftKey) return
         // leave copy/paste and other shortcuts alone
         if (event.ctrlKey || event.metaKey || event.altKey) return
         if (event.key.toLowerCase() === 't') {
@@ -45,7 +47,7 @@ export const TableGridPlaylistSwitch = forwardRef<HTMLDivElement, TableGridPlayl
           onClick={() => onChange("table")}
           variant="text"
           data-tooltip="Table"
-          data-shortcut="T"
+          data-shortcut="Shift + T"
         />
         <Styled.InnerButton
           icon="format_list_bulleted"
@@ -53,7 +55,7 @@ export const TableGridPlaylistSwitch = forwardRef<HTMLDivElement, TableGridPlayl
           onClick={() => onChange("playlist")}
           variant="text"
           data-tooltip="Playlist"
-          data-shortcut="P"
+          data-shortcut="Shift + P"
         />
         <Styled.InnerButton
           icon="grid_view"
@@ -61,7 +63,7 @@ export const TableGridPlaylistSwitch = forwardRef<HTMLDivElement, TableGridPlayl
           onClick={() => onChange("cards")}
           variant="text"
           data-tooltip="Cards"
-          data-shortcut="C"
+          data-shortcut="Shift + C"
         />
       </Styled.ButtonsContainer>
     )

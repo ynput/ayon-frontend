@@ -9,6 +9,18 @@ export const initialStateQueryParams: Record<string, { key: string; initial: any
   folderId: { key: 'viewer_folder', initial: null },
   versionIds: { key: 'viewer_version', initial: [] },
   reviewableIds: { key: 'reviewable_id', initial: [] },
+  compare: { key: 'viewer_compare', initial: false },
+}
+
+/** The most versions the viewer plays one after another. */
+export const MAX_VIEWER_VERSIONS = 20
+
+/** Something to show in the viewer: a version, or an entity it picks a version of. */
+export type ViewerTarget = {
+  versionId?: string | null
+  taskId?: string
+  folderId?: string
+  productId?: string
 }
 
 const initialStateFromQueryParams: ViewerState = Object.entries(initialStateQueryParams).reduce(
@@ -34,6 +46,10 @@ export interface ViewerState {
   goToFrame: number | null
   // relative position (0-1) to seek to once the video is loaded, e.g. a hovered filmstrip frame
   goToPosition: number | null
+  // open with the first clip compared to the second (versionIds holds both)
+  compare: boolean
+  // a selection over MAX_VIEWER_VERSIONS: the viewer opens with a message instead of loading it
+  tooManyTargets: ViewerTarget[] | null
 }
 
 const initialState: ViewerState = {
@@ -44,6 +60,9 @@ const initialState: ViewerState = {
   quickView: false, // used to open quick view mode (reduced UI for quick view)
   goToFrame: null,
   goToPosition: null,
+  // a string when it comes from the URL
+  compare: String(initialStateFromQueryParams.compare) === 'true',
+  tooManyTargets: null,
 }
 
 const viewerSlice = createSlice({
@@ -62,8 +81,17 @@ const viewerSlice = createSlice({
         state.versionIds = payload.versionIds ?? []
         state.reviewableIds = payload.reviewableIds ?? []
         state.goToPosition = payload.goToPosition ?? null
+        state.compare = !!payload.compare
+        state.tooManyTargets = payload.tooManyTargets ?? null
 
-        if (state.productId || state.taskId || state.folderId) state.isOpen = true
+        if (
+          state.productId ||
+          state.taskId ||
+          state.folderId ||
+          state.compare ||
+          state.tooManyTargets
+        )
+          state.isOpen = true
       },
       // a new target replaces the previous one — default every id so a stale
       // product/task/folder can't leak through (e.g. opening from the slide-out)
@@ -75,7 +103,13 @@ const viewerSlice = createSlice({
           folderId: null,
           versionIds: [],
           reviewableIds: [],
-          ...payload,
+          compare: false,
+          ...(payload.versionIds && payload.versionIds.length > MAX_VIEWER_VERSIONS
+            ? {
+                projectName: payload.projectName,
+                tooManyTargets: payload.versionIds.map((versionId) => ({ versionId })),
+              }
+            : payload),
         },
       }),
     },
@@ -115,6 +149,8 @@ const viewerSlice = createSlice({
       state.selectedProductId = null
       state.goToFrame = null
       state.goToPosition = null
+      state.compare = false
+      state.tooManyTargets = null
     },
     toggleUpload: (state: ViewerState, { payload }: PayloadAction<boolean>) => {
       state.upload = payload
@@ -156,6 +192,7 @@ const viewerReducerSearchParams = {
     'versionIds',
     'projectName',
     'reviewableIds',
+    'compare',
   ],
   updateProduct: ['selectedProductId'],
   updateSelection: ['versionIds', 'reviewableIds'],
@@ -167,6 +204,7 @@ const viewerReducerSearchParams = {
     { state: 'folderId', value: null },
     { state: 'reviewableIds', value: [] },
     { state: 'selectedProductId', value: null },
+    { state: 'compare', value: null },
   ],
 }
 

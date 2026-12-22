@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import { menuItem } from '@ynput/ayon-e2e'
 import { MEDIA } from '../media'
 import { DetailsPanel } from '../pages/DetailsPanel'
+import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from './seed'
@@ -38,7 +39,7 @@ test.describe('viewer', () => {
     await products.goto(projectName)
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
-    await viewer.expectVideo(fileId, MEDIA.navyVideo)
+    await viewer.expectShown(fileId, MEDIA.navyVideo)
     await viewer.pause()
     await viewer.goToFrame(87)
 
@@ -54,7 +55,7 @@ test.describe('viewer', () => {
       ['Task', { version: false, folder: false, task: true }],
       ['Version, Folder and Task', { version: true, folder: true, task: true }],
     ] as const) {
-      await viewer.root.locator('.video-wrapper').click({ button: 'right' })
+      await viewer.canvas.click({ button: 'right' })
       await expect(menuItem(page, 'Set thumbnail')).not.toHaveClass(/p-disabled/)
       await menuItem(page, 'Set thumbnail').hover()
       await menuItem(page, label).click()
@@ -74,8 +75,8 @@ test.describe('viewer', () => {
     }
 
     await viewer.selectVersion('v002')
-    await viewer.expectVideo(secondFile.fileId, MEDIA.navyVideo)
-    await viewer.root.locator('.video-wrapper').click({ button: 'right' })
+    await viewer.expectShown(secondFile.fileId, MEDIA.navyVideo)
+    await viewer.canvas.click({ button: 'right' })
     await menuItem(page, 'Set thumbnail').hover()
     await expect(menuItem(page, 'Task')).toHaveClass(/p-disabled/)
     await expect(menuItem(page, 'Version, Folder and Task')).toHaveClass(/p-disabled/)
@@ -97,18 +98,17 @@ test.describe('viewer', () => {
     const viewer = new ViewerPage(page)
     await viewer.expectOpen()
     await viewer.expectVersion('v001')
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
-    await expect(viewer.totalFrames).toHaveValue(String(MEDIA.navyVideo.frames))
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await expect(viewer.totalFrames).toHaveText(String(MEDIA.navyVideo.frames))
 
-    await expect(viewer.control('pause')).toBeVisible()
     await viewer.pause()
 
-    await viewer.control('skip_previous').click()
+    await page.keyboard.press('Home')
     await viewer.expectFrame(1)
 
-    await viewer.control('play_arrow').click()
-    await expect(viewer.control('pause')).toBeVisible()
-    await expect.poll(async () => (await viewer.videoState()).currentTime).toBeGreaterThan(0.5)
+    await viewer.playButton.click()
+    await viewer.expectPlaying(true)
+    await expect.poll(() => viewer.currentFrame()).toBeGreaterThan(12)
     await viewer.pause()
 
     await page.keyboard.press('Escape')
@@ -134,8 +134,7 @@ test.describe('viewer', () => {
     const viewer = new ViewerPage(page)
     await viewer.expectOpen()
     await viewer.expectVersion('v001')
-    await viewer.expectImage(MEDIA.stillImage.fileName, MEDIA.stillImage)
-    await expect(viewer.video).toHaveCount(0)
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.stillImage)
   })
 
   test('switch between the versions of a product', async ({ page, api, projectName }) => {
@@ -150,22 +149,18 @@ test.describe('viewer', () => {
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
     await viewer.expectVersion('v001')
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
 
-    await viewer.nextVersionButton.click()
-
-    await viewer.expectVersion('v002')
-    await viewer.expectVideo(v2.reviewables[0].fileId, MEDIA.greenVideo)
-    await expect(viewer.nextVersionButton).toBeDisabled()
-
-    await page.keyboard.press('a')
-
-    await viewer.expectVersion('v001')
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    // playback starting closes open dropdowns
+    await viewer.pause()
 
     await viewer.selectVersion('v002')
 
-    await viewer.expectVideo(v2.reviewables[0].fileId, MEDIA.greenVideo)
+    await viewer.expectShown(v2.reviewables[0].fileId, MEDIA.greenVideo)
+
+    await viewer.selectVersion('v001')
+
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
   })
 
   test('switch between the reviewables of a version', async ({ page, api, projectName }) => {
@@ -188,19 +183,17 @@ test.describe('viewer', () => {
     await viewer.reviewableCard(still.fileId).click()
 
     await expect(viewer.reviewableCard(still.fileId)).toHaveClass(/selected/)
-    await viewer.expectImage('still', MEDIA.stillImage)
-    await expect(viewer.video).toHaveCount(0)
+    await viewer.expectShown(still.fileId, MEDIA.stillImage)
 
     await viewer.reviewableCard(video.fileId).click()
 
     await expect(viewer.reviewableCard(video.fileId)).toHaveClass(/selected/)
-    await viewer.expectVideo(video.fileId, MEDIA.navyVideo)
-    await expect(viewer.image('still')).toHaveCount(0)
+    await viewer.expectShown(video.fileId, MEDIA.navyVideo)
 
     await page.keyboard.press('s')
 
     await expect(viewer.reviewableCard(still.fileId)).toHaveClass(/selected/)
-    await viewer.expectImage('still', MEDIA.stillImage)
+    await viewer.expectShown(still.fileId, MEDIA.stillImage)
   })
 
   test('play, pause and step frames with the keyboard', async ({ page, api, projectName }) => {
@@ -211,14 +204,12 @@ test.describe('viewer', () => {
     await products.goto(projectName)
     await products.openInViewer('renderMain - v001')
     const viewer = new ViewerPage(page)
-    await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
-    await expect(viewer.control('pause')).toBeVisible()
-    // see ViewerPage.pause: let it play a few frames before pausing
-    await expect.poll(async () => (await viewer.videoState()).currentTime).toBeGreaterThan(0.2)
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await viewer.expectPlaying(true)
+    await expect.poll(() => viewer.currentFrame()).toBeGreaterThan(1)
 
     await page.keyboard.press('k')
-    await expect(viewer.control('play_arrow')).toBeVisible()
-    await expect.poll(async () => (await viewer.videoState()).paused).toBe(true)
+    await viewer.expectPlaying(false)
     await viewer.goToFrame(100)
 
     await page.keyboard.press('ArrowRight')
@@ -227,21 +218,9 @@ test.describe('viewer', () => {
     await viewer.expectFrame(100)
     await page.keyboard.press('ArrowLeft')
     await viewer.expectFrame(99)
-    await page.keyboard.press('l')
-    await viewer.expectFrame(104)
-
-    await viewer.goToFrameAndPress(120, 'ArrowRight')
-    await viewer.expectFrame(121)
-    await viewer.goToFrameAndPress(100, 'l')
-    await viewer.expectFrame(105)
-    await viewer.goToFrameAndPress(120, 'D', true)
-    await viewer.expectFrame(MEDIA.navyVideo.frames!)
-    await viewer.goToFrameAndPress(120, 'A', true)
-    await viewer.expectFrame(1)
 
     await page.keyboard.press('k')
-    await expect(viewer.control('pause')).toBeVisible()
-    await expect.poll(async () => (await viewer.videoState()).paused).toBe(false)
+    await viewer.expectPlaying(true)
   })
 
   test('space opens a grid card in the viewer and pauses it after stepping to the next card', async ({
@@ -269,55 +248,133 @@ test.describe('viewer', () => {
     await page.keyboard.press(' ')
 
     const viewer = new ViewerPage(page)
-    await viewer.expectVideo(fileIds[0], MEDIA.navyVideo)
-    await expect(viewer.control('pause')).toBeVisible()
+    await viewer.expectShown(fileIds[0], MEDIA.navyVideo)
+    await viewer.expectPlaying(true)
 
     await page.keyboard.press('ArrowDown')
 
-    await viewer.expectVideo(fileIds[1], MEDIA.navyVideo)
+    await viewer.expectShown(fileIds[1], MEDIA.navyVideo)
+    await viewer.expectPlaying(true)
+    await expect.poll(() => viewer.currentFrame()).toBeGreaterThan(12)
 
     await page.keyboard.press(' ')
 
-    await expect(viewer.control('pause')).toBeVisible()
-    await expect.poll(async () => (await viewer.videoState()).currentTime).toBeGreaterThan(0.5)
-
-    await page.keyboard.press(' ')
-
-    await expect(viewer.control('play_arrow')).toBeVisible()
-    await expect.poll(async () => (await viewer.videoState()).paused).toBe(true)
-    expect((await viewer.videoState()).currentTime).toBeGreaterThan(0.5)
-    await viewer.expectVideo(fileIds[1], MEDIA.navyVideo)
+    await viewer.expectPlaying(false)
+    expect(await viewer.currentFrame()).toBeGreaterThan(12)
+    await viewer.expectShown(fileIds[1], MEDIA.navyVideo)
   })
 
-  // FLAG (app bug): Shift+A / Shift+D (go to start / end) also switch version; useReviewShortcuts ignores Shift
-  // fixed in ynput/ayon-frontend#2406, switch back to test() once it is merged
-  test.fixme(
-    'go to start and end with Shift+A / Shift+D keeps the version',
-    async ({ page, api, projectName }) => {
-      const {
-        versions: [v1],
-      } = await seedReviewVersions(api, projectName, [
-        [{ media: MEDIA.navyVideo }],
-        [{ media: MEDIA.greenVideo }],
-      ])
-      const products = new ProductsPage(page)
-      await products.goto(projectName)
-      await products.openInViewer('renderMain - v001')
-      const viewer = new ViewerPage(page)
-      await viewer.expectVersion('v001')
-      await viewer.expectVideo(v1.reviewables[0].fileId, MEDIA.navyVideo)
-      await viewer.pause()
-      await viewer.goToFrame(120)
+  test('go to start and end with Shift+A / Shift+D keeps the version', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const {
+      versions: [v1],
+    } = await seedReviewVersions(api, projectName, [
+      [{ media: MEDIA.navyVideo }],
+      [{ media: MEDIA.greenVideo }],
+    ])
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.openInViewer('renderMain - v001')
+    const viewer = new ViewerPage(page)
+    await viewer.expectVersion('v001')
+    await viewer.expectShown(v1.reviewables[0].fileId, MEDIA.navyVideo)
+    await viewer.pause()
+    await viewer.goToFrame(120)
 
-      await page.keyboard.press('Shift+D')
+    await page.keyboard.press('Shift+D')
 
-      await viewer.expectFrame(MEDIA.navyVideo.frames!)
-      await viewer.expectVersion('v001')
+    await viewer.expectFrame(MEDIA.navyVideo.frames!)
+    await viewer.expectVersion('v001')
 
-      await page.keyboard.press('Shift+A')
+    await page.keyboard.press('Shift+A')
 
-      await viewer.expectFrame(1)
-      await viewer.expectVersion('v001')
-    },
-  )
+    await viewer.expectFrame(1)
+    await viewer.expectVersion('v001')
+  })
+
+  test('theater mode stays on when the viewer is opened again', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await seedReviewVersions(api, projectName, [[{ media: MEDIA.stillImage }]])
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.openInViewer('renderMain - v001')
+    const viewer = new ViewerPage(page)
+    await viewer.expectVersion('v001')
+
+    await viewer.theaterButton.click()
+    await expect(viewer.details.root).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(viewer.root).toBeHidden()
+
+    await products.openInViewer('renderMain - v001')
+
+    await expect(viewer.canvas).toBeVisible()
+    await expect(viewer.details.root).toBeHidden()
+    await viewer.theaterButton.click()
+    await viewer.expectVersion('v001')
+  })
+
+  test('a comparison opens again after a reload', async ({ page, api, projectName }) => {
+    const {
+      versions: [v1, v2],
+    } = await seedReviewVersions(api, projectName, [
+      [{ media: MEDIA.navyVideo }],
+      [{ media: MEDIA.greenVideo }],
+    ])
+    const query = new URLSearchParams([
+      ['project_name', projectName],
+      ['viewer_version', v1.id],
+      ['viewer_version', v2.id],
+      ['viewer_compare', 'true'],
+    ])
+    await page.goto(`/projects/${projectName}/products?${query}`)
+    const viewer = new ViewerPage(page)
+    await viewer.expectVersion('v001')
+
+    await page.reload()
+
+    await viewer.expectVersion('v001')
+    await page.keyboard.press('Escape')
+    await expect(viewer.root).toBeHidden()
+    expect(new URL(page.url()).searchParams.has('viewer_compare')).toBe(false)
+  })
+  test('a selection over the limit shows a message instead of loading', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (let i = 1; i <= 21; i++) {
+      const name = `sh${String(i).padStart(2, '0')}`
+      await api.createFolder(projectName, { name, folderType: 'Shot' })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    // root folders are not sorted by name, so select from the first row down
+    await page.locator('td.name').first().click()
+    for (let i = 1; i < 21; i++) await page.keyboard.press('Shift+ArrowDown')
+    await expect(page.locator('td.name.selected')).toHaveCount(21)
+
+    await page.keyboard.press(' ')
+
+    const viewer = new ViewerPage(page)
+    await expect(viewer.root.getByText('Too many clips for the viewer (21 / max 20)')).toBeVisible()
+    await expect(viewer.root.getByRole('button', { name: 'Open in review session' })).toBeVisible()
+    await expect(viewer.canvas).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(viewer.root).toBeHidden()
+
+    await page.locator('td.name').first().click()
+    for (let i = 1; i < 20; i++) await page.keyboard.press('Shift+ArrowDown')
+    await expect(page.locator('td.name.selected')).toHaveCount(20)
+    await page.keyboard.press(' ')
+
+    await expect(viewer.root).toBeVisible()
+    await expect(viewer.root.getByText(/too many/)).toBeHidden()
+  })
 })

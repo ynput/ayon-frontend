@@ -55,8 +55,9 @@ other `ProjectTreeTable` pages can adopt it.
   page's panel reads `detailsTaskIds`), handled on the second press. The panel then follows the selected
   cards until it is closed, the selection leaves the cards, or another entity is opened in it. Selected
   rows still come first. **Space** plays the cell's task, not the row's folder (`useKeyboardNavigation`
-  asks `getCellTask`: the card pressed last in the cell, else its first). On a task row the key still
-  plays the row's task.
+  asks `getCellTask`: the card pressed last in the cell, else its first). With several task cells
+  selected it plays all their tasks on a timeline, and **C** compares two. On a task row the keys still
+  use the row's task.
 - **Columns that follow the rows** (the view's `dynamicTaskColumns`, "Hide empty task columns" in the
   Customize panel, the provider's `hideEmptyColumns`): a shown task column is left out of the table until
   a folder row loaded so far has a task of its type. The tasks are the ones the provider loads for the
