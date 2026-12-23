@@ -111,21 +111,13 @@ export const HIDDEN_TAB_MAX_QUEUED = 300
  * messages patch. Messages of other topics are never dropped, nothing could refetch for them.
  */
 const DROPPED_TOPIC_TAGS: Record<string, string[]> = {
-  'entity.folder': [
-    'folder',
-    'hierarchy',
-    'entities',
-    'entityListItem',
-    'progress',
-    'folderColumnStats',
-  ],
+  'entity.folder': ['folder', 'hierarchy', 'entities', 'entityListItem', 'folderColumnStats'],
   'entity.task': [
     'task',
     'overviewTask',
     'kanBanTask',
     'entities',
     'entityListItem',
-    'progress',
     'taskColumnStats',
   ],
   'entity.product': ['product', 'entities', 'entityListItem', 'productColumnStats'],

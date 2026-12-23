@@ -10,7 +10,6 @@ import dashboardReducer, { dashboardLocalItems } from '@state/dashboard'
 import addonsManagerReducer from '@state/addonsManager'
 import viewerReducer, { viewerSearchParams } from '@state/viewer'
 import releaseInstallerReducer, { releaseInstallerLocalItems } from '@state/releaseInstaller'
-import progressReducer from '@state/progress'
 
 // API
 import { api, dynamicMiddleware, rootReducer } from '@shared/api'
@@ -30,7 +29,6 @@ const reducer = rootReducer
   .inject({ reducerPath: 'addonsManager', reducer: addonsManagerReducer }, injectOptions)
   .inject({ reducerPath: 'viewer', reducer: viewerReducer }, injectOptions)
   .inject({ reducerPath: 'releaseInstaller', reducer: releaseInstallerReducer }, injectOptions)
-  .inject({ reducerPath: 'progress', reducer: progressReducer }, injectOptions)
 
 const store = configureStore({
   reducer,
