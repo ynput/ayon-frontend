@@ -20,9 +20,10 @@ export class SearchFilterBar {
     await this.root.getByRole('textbox').click()
   }
 
-  async add(scope: string, field: string, value: string) {
+  /** picks the options one by one: the scope (if the bar has them), the field and its value */
+  async add(...labels: string[]) {
     await this.open()
-    for (const label of [scope, field, value]) {
+    for (const label of labels) {
       await this.option(label).click()
     }
   }
@@ -34,6 +35,18 @@ export class SearchFilterBar {
     // a free text value is typed into the new chip itself
     await this.root.locator('input:focus').fill(text)
     await this.page.keyboard.press('Enter')
+  }
+
+  /** a search for free text, not limited to a field */
+  async search(text: string) {
+    await this.open()
+    await this.root.getByRole('textbox').fill(text)
+    await this.page.keyboard.press('Enter')
+  }
+
+  /** closes the list of filters, which applies them */
+  async close() {
+    await this.page.keyboard.press('Escape')
   }
 
   /** types into a field's value list without picking anything; returns the listed values */
