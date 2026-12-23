@@ -382,9 +382,13 @@ export class ListsPage {
     await expect(menuItem(this.page, label)).toBeHidden()
   }
 
-  async createListAttribute(title: string) {
+  async openListAttributes() {
     await this.page.getByRole('button', { name: 'settings Customize', exact: true }).click()
     await this.page.getByText('List attributes', { exact: true }).click()
+  }
+
+  async createListAttribute(title: string) {
+    await this.openListAttributes()
     await this.page.getByRole('button', { name: 'add Add attribute', exact: true }).click()
     // the editor's header follows the title as it is typed, so find it by its submit button
     const create = this.page.getByRole('button', { name: /Create attribute$/i })
@@ -403,6 +407,18 @@ export class ListsPage {
     await expect(label).toHaveValue(title)
     await label.fill(newTitle)
     await this.page.getByRole('button', { name: /Save attribute$/i }).click()
+  }
+
+  /** Customize > List attributes > the attribute's more menu > Delete, which asks first */
+  async askDeleteListAttribute(title: string) {
+    const item = this.page
+      .locator('.setting-option, li, div')
+      .filter({ has: this.page.getByText(title, { exact: true }) })
+      .filter({ has: this.page.getByRole('button', { name: 'more_horiz', exact: true }) })
+      .last()
+    await item.hover()
+    await item.getByRole('button', { name: 'more_horiz', exact: true }).click()
+    await this.page.getByText(/Delete$/).last().click()
   }
 
   private async importDialog(header: string | RegExp) {

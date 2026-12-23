@@ -14,6 +14,12 @@ export class AccessGroupsPage {
     await expect(this.page.getByRole('button', { name: 'New access group' })).toBeVisible()
   }
 
+  /** Projects manager > Project permissions: the overrides of one project */
+  async gotoProject(projectName: string) {
+    await this.page.goto(`/manageProjects/permissions?project=${projectName}`)
+    await expect(this.page.getByRole('columnheader', { name: 'Access group' })).toBeVisible()
+  }
+
   row(name: string) {
     return this.page.getByRole('row', { name, exact: true })
   }

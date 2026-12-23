@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures'
 import { assigned, hierarchy, onlyFolders } from '../permissions/restrictedUser'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { AccessGroupsPage } from '../pages/AccessGroupsPage'
-import { confirmDialog, dialog, menuItem, uniqueName } from '@ynput/ayon-e2e'
+import { dialog, menuItem, uniqueName } from '@ynput/ayon-e2e'
 
 test.describe('access groups', () => {
   test('create an access group', async ({ page, api }) => {
@@ -37,15 +38,95 @@ test.describe('access groups', () => {
       await groups.expectSelected(accessGroup)
       await groups.expectSelected(name, false)
 
+      const changes = recordChanges(page, /^DELETE /)
       await menuItem(page, 'Delete').click()
-      await confirmDialog(page).getByRole('button', { name: 'Delete' }).click()
+      await expectConfirm(page, {
+        header: 'Delete Access group',
+        message: 'Are you sure you want to delete this access group ?',
+        cancel: 'Cancel',
+        confirm: 'Delete',
+      })
+      await answerConfirm(page, 'Cancel')
+      await expect(groups.row(name)).toBeVisible()
+      await groups.expectSelected(accessGroup)
+      expect(await api.listAccessGroupNames()).toContain(name)
+      expect(changes).toEqual([])
+
+      await groups.row(name).click({ button: 'right' })
+      await menuItem(page, 'Delete').click()
+      await answerConfirm(page, 'Delete')
 
       await expect(groups.row(name)).toBeHidden()
       await groups.expectSelected(accessGroup)
+      expect(changes).toEqual([`DELETE /api/accessGroups/${name}/_`])
       await expect.poll(() => api.listAccessGroupNames()).not.toContain(name)
       expect(await api.listAccessGroupNames()).toContain(accessGroup)
     } finally {
       await api.deleteAccessGroup(name)
+    }
+  })
+
+  test('clearing the project overrides of an access group asks first', async ({
+    page,
+    api,
+    accessGroup,
+    projectName,
+  }) => {
+    const other = uniqueName('ag')
+    await api.createAccessGroup(other)
+    const isOverridden = async (name: string) =>
+      (await api.get(`/api/accessGroups/${projectName}`)).find((g: any) => g.name === name)
+        ?.isProjectLevel
+    try {
+      for (const name of [accessGroup, other])
+        await api.put(`/api/accessGroups/${name}/${projectName}`, { create: { enabled: true } })
+      expect(await isOverridden(accessGroup)).toBe(true)
+      const groups = new AccessGroupsPage(page)
+      await groups.gotoProject(projectName)
+      await groups.row(accessGroup).click()
+      await groups.expectSelected(accessGroup)
+      const changes = recordChanges(page, /^DELETE /)
+      const clear = page.getByRole('button', { name: 'Clear project overrides' })
+      const question = {
+        header: 'Clear project overrides',
+        message:
+          'Are you sure you want to delete all project override settings for this access group?',
+        cancel: 'Cancel',
+        confirm: 'Clear',
+      }
+
+      // the button clears the selected group
+      await clear.click()
+      await expectConfirm(page, question)
+      await answerConfirm(page, 'close')
+      await expect(clear).toBeEnabled()
+      expect(await isOverridden(accessGroup)).toBe(true)
+      expect(changes).toEqual([])
+
+      await clear.click()
+      await answerConfirm(page, 'Clear')
+      await expect(clear).toBeDisabled()
+      expect(await isOverridden(accessGroup)).toBe(false)
+      expect(await isOverridden(other)).toBe(true)
+
+      // the menu clears the right-clicked one
+      await groups.row(other).click({ button: 'right' })
+      await menuItem(page, 'Clear overrides').click()
+      await expectConfirm(page, question)
+      await answerConfirm(page, 'Escape')
+      expect(await isOverridden(other)).toBe(true)
+
+      await groups.row(other).click({ button: 'right' })
+      await menuItem(page, 'Clear overrides').click()
+      await answerConfirm(page, 'Clear')
+      await expect.poll(() => isOverridden(other)).toBe(false)
+      expect(changes).toEqual(
+        [accessGroup, other].map((name) => `DELETE /api/accessGroups/${name}/${projectName}`),
+      )
+      // only the project's settings are gone, not the groups
+      expect(await api.listAccessGroupNames()).toEqual(expect.arrayContaining([accessGroup, other]))
+    } finally {
+      await api.deleteAccessGroup(other)
     }
   })
 

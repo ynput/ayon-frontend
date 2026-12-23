@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
-import { signInAs, uniqueName } from '@ynput/ayon-e2e'
+import { signInAs, toast, uniqueName } from '@ynput/ayon-e2e'
 import { apiAs } from '../support/api'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { randomBytes } from 'crypto'
@@ -54,6 +55,40 @@ test.describe('users settings', () => {
     await expect(users.row(keep.name)).toBeVisible()
     await expect.poll(() => api.userExists(target.name)).toBe(false)
     expect(await api.userExists(keep.name)).toBe(true)
+  })
+
+  test('deleting the API key of a service user asks first', async ({ page, api, createUser }) => {
+    const { name } = await createUser()
+    await api.patch(`/api/users/${name}`, { data: { isService: true } })
+    await api.patch(`/api/users/${name}/password`, { apiKey: randomBytes(16).toString('hex') })
+    const keyPreview = async () => (await api.getUser(name)).data.apiKeyPreview
+    const preview = await keyPreview()
+    expect(preview).toBeTruthy()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(name)
+    const changes = recordChanges(page, /\/password$/)
+
+    await users.askDeleteApiKey()
+    await expectConfirm(page, {
+      header: 'Delete Service Key',
+      message: 'Are you sure? This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Escape')
+    await expect(users.apiKeyField(preview)).toBeVisible()
+    expect(await keyPreview()).toBe(preview)
+    expect(changes).toEqual([])
+
+    await users.askDeleteApiKey()
+    await answerConfirm(page, 'Delete')
+
+    await expect(toast(page, 'Service Key deleted')).toBeVisible()
+    await expect(users.apiKeyField('Generate new key...')).toBeVisible()
+    await users.expectSelected(name)
+    expect(await keyPreview()).toBeFalsy()
+    expect(changes).toEqual([`PATCH /api/users/${name}/password`])
   })
 
   test('delete several users at once', async ({ page, api, createUser }) => {
