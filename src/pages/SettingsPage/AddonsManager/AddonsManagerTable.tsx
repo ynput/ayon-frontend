@@ -1,16 +1,39 @@
-import { useMemo } from 'react'
+import { useMemo, type MouseEvent, type ReactNode } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import BundleStatus from './BundleStatus/BundleStatus'
 import { Button, Section, TablePanel } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import { confirmDelete } from '@shared/util'
 import clsx from 'clsx'
 import { EmptyPlaceholder } from '@shared/components'
+import type { TableDataItem, UseGetTableDataReturn } from './useGetTableData'
+
+interface AddonsManagerTableProps {
+  title?: string
+  header?: ReactNode
+  isArchive?: boolean
+  // what names a row
+  field: 'name' | 'version'
+  selection?: string[]
+  value?: TableDataItem[]
+  onChange: (selected: string[]) => void
+  onDelete?: (selected: string[]) => Promise<void>
+  onDeleteSuccess?: (selected: string[]) => void
+  extraContext?: (selected: string[]) => ContextMenuItemType[]
+  sortFunction?: UseGetTableDataReturn['versionSort']
+  emptyMessage: string
+  emptyIcon: string
+  emptyMuted?: boolean
+  isLoading?: boolean
+  footer?: ReactNode
+}
 
 const AddonsManagerTable = ({
   title = '',
   header,
   isArchive = false,
-  field = '',
+  field,
   selection = [],
   value = [],
   onChange,
@@ -24,12 +47,13 @@ const AddonsManagerTable = ({
   emptyMuted = false,
   isLoading,
   footer,
-}) => {
+}: AddonsManagerTableProps) => {
+  const getName = (row: TableDataItem) => row[field] ?? ''
   const deleteLabel = isArchive ? 'Archive' : 'Uninstall'
   const deleteIcon = isArchive ? 'archive' : 'delete'
-  const tableSelection = value.filter((d) => selection.includes(d[field]))
+  const tableSelection = value.filter((d) => selection.includes(getName(d)))
 
-  const handleDelete = async (e, selected) => {
+  const handleDelete = async (e: MouseEvent | undefined, selected: string[]) => {
     e?.preventDefault()
 
     confirmDelete({
@@ -41,14 +65,14 @@ const AddonsManagerTable = ({
           ))}
         </ul>
       ),
-      accept: async () => await onDelete(selected),
+      accept: async () => await onDelete?.(selected),
       onSuccess: () => onDeleteSuccess && onDeleteSuccess(selected),
       isArchive,
     })
   }
 
-  const createContextItems = (selected, enabled) => {
-    let items = []
+  const createContextItems = (selected: string[], enabled: boolean) => {
+    let items: ContextMenuItemType[] = []
 
     if (onDelete) {
       items.push({
@@ -67,10 +91,13 @@ const AddonsManagerTable = ({
   }
 
   // a right-clicked row outside the selection is acted on alone, without selecting it
-  const getMenuItems = (_e, { selectedRows: contextSelection }) => {
+  const getMenuItems: ListTableRowContextMenuBuilder<TableDataItem> = (
+    _e,
+    { selectedRows: contextSelection },
+  ) => {
     // check new selection is deletable
     const deleteEnabled =
-      contextSelection.length &&
+      contextSelection.length > 0 &&
       contextSelection.every((d) => {
         const v = value.find((v) => v[field] === d)
         if (v) return !v.status.filter((s) => s !== 'error').length
@@ -80,7 +107,7 @@ const AddonsManagerTable = ({
     return createContextItems(contextSelection, deleteEnabled)
   }
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<TableDataItem, any>[]>(
     () => [
       {
         id: 'name',
@@ -131,12 +158,12 @@ const AddonsManagerTable = ({
           ariaLabel={title}
           data={value}
           columns={columns}
-          getRowId={(d) => d[field]}
+          getRowId={getName}
           isLoading={isLoading}
           loadingRows={5}
           enableSorting
           multiSelection
-          selectedRows={tableSelection.map((d) => d[field])}
+          selectedRows={tableSelection.map(getName)}
           onSelectedRowsChange={onChange}
           selectOnContextMenu={false}
           rowContextMenuBuilders={[getMenuItems]}
