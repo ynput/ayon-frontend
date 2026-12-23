@@ -228,19 +228,16 @@ const useCommentMutations = ({
 
     if (!id) return
 
-    try {
-      await deleteActivity({
-        projectName,
-        activityId: id,
-        entityId,
-        filter,
-        patch: { activityId: id },
-        refs,
-        ...argsForCachingMatching,
-      })
-    } catch (error) {
-      // error is handled in the mutation
-    }
+    // confirmDelete shows the error
+    await deleteActivity({
+      projectName,
+      activityId: id,
+      entityId,
+      filter,
+      patch: { activityId: id },
+      refs,
+      ...argsForCachingMatching,
+    })
   }
 
   const submitReview = async (feedback: VersionReviewFeedback): Promise<void> => {

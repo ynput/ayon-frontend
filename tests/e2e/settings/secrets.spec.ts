@@ -62,7 +62,7 @@ test.describe('secrets', () => {
       )
       await secrets.askDeleteSecret(name)
       await answerConfirm(page, 'Delete')
-      await expect(toast(page, 'Error deleting Secret')).toBeVisible()
+      await expect(toast(page, 'Error deleting Secret: Not allowed')).toBeVisible()
       await expect(secrets.secretRow(name)).toBeVisible()
       await page.unroute(`**/api/secrets/${name}`)
 

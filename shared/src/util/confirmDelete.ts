@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { upperFirst } from 'lodash'
 import { confirmDialog, ConfirmDialog, ConfirmDialogOptions } from '../components/ConfirmDialog'
 import { toast } from 'react-toastify'
+import { getRequestErrorString } from './errorHandling'
 
 export interface ConfirmDeleteOptions extends Omit<ConfirmDialogOptions, 'accept'> {
   label?: string
@@ -56,10 +57,13 @@ export const confirmDelete = ({
 
         onSuccess && onSuccess()
       } catch (error: any) {
+        // a string is already the full message
         const errorMessage =
           typeof error === 'string'
             ? error
-            : error.message || `Error ${deleteLabelPresent} ${label}`
+            : [`Error ${deleteLabelPresent} ${label}`.trim(), getRequestErrorString(error)]
+                .filter(Boolean)
+                .join(': ')
 
         showToasts &&
           toastId &&

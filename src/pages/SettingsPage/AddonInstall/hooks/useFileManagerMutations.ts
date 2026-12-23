@@ -6,12 +6,14 @@ const useFileManagerMutations = () => {
   const [deletePackage] = useDeleteDependencyPackageMutation()
 
   const deleteInstallers = async (installers: string[]) => {
-    await Promise.all(installers.map((installer) => deleteInstaller({ filename: installer })))
+    await Promise.all(
+      installers.map((installer) => deleteInstaller({ filename: installer }).unwrap()),
+    )
   }
 
   const deletePackages = async (packages: string[]) => {
     await Promise.all(
-      packages.map((dependencyPackage) => deletePackage({ filename: dependencyPackage })),
+      packages.map((dependencyPackage) => deletePackage({ filename: dependencyPackage }).unwrap()),
     )
   }
 

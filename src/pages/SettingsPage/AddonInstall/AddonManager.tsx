@@ -3,6 +3,7 @@ import styled from 'styled-components'
 import useFileManagerMutations from './hooks/useFileManagerMutations'
 import { toast } from 'react-toastify'
 import { confirmDialog } from '@shared/components/ConfirmDialog'
+import { getRequestErrorString } from '@shared/util'
 import FilesTable from './FilesTable/FilesTable'
 import useFetchManagerData from './hooks/useFetchManagerData'
 import { useState } from 'react'
@@ -43,13 +44,17 @@ const AddonManager: React.FC<Props> = ({ manager, setManageMode }) => {
         </>
       ),
       accept: async () => {
-        if (manager === 'installer') {
-          await deleteInstallers(selectedIds.map((filename) => filename))
-        } else {
-          await deletePackages(selectedIds.map((filename) => filename))
+        try {
+          if (manager === 'installer') {
+            await deleteInstallers(selectedIds.map((filename) => filename))
+          } else {
+            await deletePackages(selectedIds.map((filename) => filename))
+          }
+          setRowSelection({})
+          toast.success('Files deleted')
+        } catch (error) {
+          toast.error(`Error deleting files: ${getRequestErrorString(error)}`)
         }
-        setRowSelection({})
-        toast.success('Files deleted')
       },
       reject: () => {},
     })

@@ -104,10 +104,14 @@ export class FakeServer {
     })
   }
 
-  /** Answers `method` requests to `path` (`*` is one part of it), instead of the server */
+  /** Answers `method` requests to `path` (`*` is one part of it), instead of the server. Returns how to undo it. */
   on(method: string, path: string, answer: Answer = {}) {
     const escaped = path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]+')
-    this.answers.push({ method, path: new RegExp(`^${escaped}$`), answer })
+    const entry = { method, path: new RegExp(`^${escaped}$`), answer }
+    this.answers.push(entry)
+    return () => {
+      this.answers = this.answers.filter((other) => other !== entry)
+    }
   }
 
   /** Changes the server's answer to GET `path`, for the page only */

@@ -50,7 +50,7 @@ const updateAddonsApi = updateAddonsApiEnhanced.injectEndpoints({
                 addonName: addon.name,
                 addonVersion: addon.version,
               }),
-            ),
+            ).unwrap(),
           )
         }
 

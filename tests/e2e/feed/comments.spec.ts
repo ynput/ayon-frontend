@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test'
-import { menuItem } from '@ynput/ayon-e2e'
+import { menuItem, toast } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
@@ -82,11 +82,26 @@ test.describe('activity feed', () => {
     await expect(panel.comment('Remove this one')).toBeVisible()
     expect(await api.listActivities(projectName, 'task', task.id)).toHaveLength(2)
 
+    // a refused delete brings the comment back and says why
+    const activity = `**/api/projects/${projectName}/activities/*`
+    await page.route(activity, (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({ status: 403, json: { detail: 'Not allowed' } })
+        : route.fallback(),
+    )
+    await panel.askDeleteComment('Remove this one')
+    await answerConfirm(page, 'Delete')
+    await expect(toast(page, /^Error deleting.*: Not allowed$/)).toBeVisible()
+    await expect(toast(page, 'deleted')).toHaveCount(0)
+    await expect(panel.comment('Remove this one')).toBeVisible()
+    await page.unroute(activity)
+    expect(changes).toHaveLength(1)
+    changes.length = 0
+
     await panel.deleteComment('Remove this one')
 
     await expect(panel.comment('Keep this one')).toBeVisible()
     await expect.poll(commentBodies(api, projectName, task.id)).toEqual(['Keep this one'])
-    // cancelling sent nothing: the confirmed delete is the only one
     expect(changes).toHaveLength(1)
   })
 

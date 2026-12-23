@@ -60,15 +60,11 @@ const BundleList = ({
     confirmDelete({
       label: `${selected.length} bundles`,
       accept: async () => {
-        try {
-          // delete all selected bundles
-          await Promise.all(selected.map((name) => deleteBundle({ name }).unwrap()))
+        // delete all selected bundles
+        await Promise.all(selected.map((name) => deleteBundle({ name }).unwrap()))
 
-          // drop the deleted bundles from the selection
-          onBundleSelect(selectedBundles.filter((name) => !selected.includes(name)))
-        } catch (error) {
-          toast.error('Error deleting bundles')
-        }
+        // drop the deleted bundles from the selection
+        onBundleSelect(selectedBundles.filter((name) => !selected.includes(name)))
       },
     })
 

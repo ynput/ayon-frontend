@@ -100,7 +100,10 @@ const AddonsManager = (): JSX.Element => {
     const updatePromises = selected.map((bundleName: string) => {
       const bundleData = bundleMap.get(bundleName)
       if (!bundleData || bundleData.isProduction || bundleData.isStaging || bundleData.isDev) return
-      return updateBundle({ bundleName: bundleName, bundlePatchModel: { isArchived: true } })
+      return updateBundle({
+        bundleName: bundleName,
+        bundlePatchModel: { isArchived: true },
+      }).unwrap()
     })
 
     await Promise.all(updatePromises)

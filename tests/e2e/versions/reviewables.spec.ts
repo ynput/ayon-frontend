@@ -100,7 +100,8 @@ test.describe('version reviewables', () => {
     await page.route(activity, (route) => route.fulfill({ status: 500, json: { detail: 'No' } }))
     await askDelete()
     await answerConfirm(page, 'Delete')
-    await expect(toast(page, 'Failed to delete reviewable')).toBeVisible()
+    await expect(toast(page, 'Error deleting Reviewable: No')).toBeVisible()
+    await expect(toast(page, 'deleted')).toHaveCount(0)
     await expect(files.card(still.fileId)).toBeVisible()
     await page.unroute(activity)
 

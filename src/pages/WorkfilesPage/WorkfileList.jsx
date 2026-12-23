@@ -11,7 +11,6 @@ import { useCallback, useRef, useState } from 'react'
 import { useTableKeyboardNavigation } from '@shared/containers/Feed'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { confirmDelete } from '@shared/util'
-import { toast } from 'react-toastify'
 import { useDeleteWorkfileMutation } from '@queries/workfiles/deleteWorkfile'
 import { DetailsDialog } from '@shared/components'
 import { useGetAllProjectUsersAsAssigneeQuery } from '@shared/api'
@@ -96,15 +95,11 @@ const WorkfileList = ({ style }) => {
     confirmDelete({
       label: workfile.name,
       accept: async () => {
-        try {
-          await deleteWorkfile({
-            projectName,
-            workfileId: workfile.id,
-          }).unwrap()
-          dispatch(setFocusedWorkfiles([]))
-        } catch (error) {
-          toast.error('Error deleting workfile')
-        }
+        await deleteWorkfile({
+          projectName,
+          workfileId: workfile.id,
+        }).unwrap()
+        dispatch(setFocusedWorkfiles([]))
       },
     })
   }

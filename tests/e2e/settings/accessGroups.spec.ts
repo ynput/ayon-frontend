@@ -97,7 +97,7 @@ test.describe('access groups', () => {
     server.on('DELETE', '/api/accessGroups/*/_', { status: 403, json: { detail: 'Group in use' } })
     await deleteButton.click()
     await answerConfirm(page, 'Delete')
-    await expect(toast(page, 'Error deleting Access group')).toBeVisible()
+    await expect(toast(page, 'Error deleting Access group: Group in use')).toBeVisible()
     await groups.expectSelected(accessGroup)
 
     server.on('DELETE', '/api/accessGroups/*/_', { apply: () => (deleted = true) })

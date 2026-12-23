@@ -47,7 +47,8 @@ test.describe('workfiles', () => {
     )
     await workfiles.askDeleteWorkfile('scene_v002.ma')
     await answerConfirm(page, 'Delete')
-    await expect(toast(page, 'Error deleting workfile')).toBeVisible()
+    await expect(toast(page, 'Error deleting scene_v002.ma: No')).toBeVisible()
+    await expect(toast(page, 'scene_v002.ma deleted')).toHaveCount(0)
     await expect(workfiles.row('scene_v002.ma')).toBeVisible()
     await page.unroute(workfile)
 

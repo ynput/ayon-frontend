@@ -202,14 +202,9 @@ const ReviewablesList: FC<ReviewablesListProps> = ({
     // @ts-ignore
     confirmDelete({
       header: 'Delete ' + label,
+      label: 'Reviewable',
       message: 'Are you sure you want to delete this reviewable?',
-      accept: async () => {
-        try {
-          await deleteReviewable({ activityId, projectName }).unwrap()
-        } catch (error) {
-          toast.error('Failed to delete reviewable')
-        }
-      },
+      accept: async () => await deleteReviewable({ activityId, projectName }).unwrap(),
     })
   }
 

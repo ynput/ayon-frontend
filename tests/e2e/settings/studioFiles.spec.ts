@@ -93,6 +93,21 @@ const rowMenu = async (page: Page, name: string, item: string) => {
   await menuItem(page, item).click()
 }
 
+/** The server refuses these requests, until the returned function is called */
+const refuse = (server: FakeServer, method: string, path: string) => {
+  const allow = server.on(method, path, { status: 409, json: { detail: 'Still in use' } })
+  return () => {
+    allow()
+    server.changes.length = 0
+  }
+}
+
+/** A refused action says why, and nothing says it worked */
+const expectRefused = async (page: Page, error: string, success: string) => {
+  await expect(toast(page, error)).toBeVisible()
+  await expect(toast(page, success)).toHaveCount(0)
+}
+
 test.describe('studio files: confirm dialogs', () => {
   test.beforeEach(({ page, server }) => fakeStudio(page, server))
 
@@ -116,6 +131,14 @@ test.describe('studio files: confirm dialogs', () => {
     await answerConfirm(page, 'Cancel')
     await expectRowSelection(selected.map((name) => row(page, name)))
     expect(server.changes).toEqual([])
+
+    const succeed = refuse(server, 'DELETE', '/api/addons/*/*')
+    await rowMenu(page, selected[0], 'Uninstall')
+    await answerConfirm(page, 'Delete')
+    await expectRefused(page, 'Error deleting Versions: Still in use', 'Versions deleted')
+    await expectRowSelection(selected.map((name) => row(page, name)))
+    await expect(row(page, selected[0])).not.toContainText('(deleted)')
+    succeed()
 
     await rowMenu(page, selected[0], 'Uninstall')
     await answerConfirm(page, 'Delete')
@@ -143,6 +166,13 @@ test.describe('studio files: confirm dialogs', () => {
     await answerConfirm(page, 'close')
     await expect(row(page, OLD[0])).toBeVisible()
     expect(server.changes).toEqual([])
+
+    const succeed = refuse(server, 'PATCH', '/api/bundles/*')
+    await rowMenu(page, OLD[0], 'Archive')
+    await answerConfirm(page, 'Archive')
+    await expectRefused(page, 'Error archiving Bundles: Still in use', 'Bundles archived')
+    await expect(row(page, OLD[0])).toBeVisible()
+    succeed()
 
     await rowMenu(page, OLD[0], 'Archive')
     await answerConfirm(page, 'Archive')
@@ -174,6 +204,13 @@ test.describe('studio files: confirm dialogs', () => {
     await answerConfirm(page, 'Cancel')
     await expectRowSelection([row(page, OLD[0]), row(page, OLD[1])], [row(page, OLD[2])])
     expect(server.changes).toEqual([])
+
+    const succeed = refuse(server, 'DELETE', '/api/bundles/*')
+    await askDelete()
+    await answerConfirm(page, 'Delete')
+    await expectRefused(page, 'Error deleting 2 bundles: Still in use', '2 bundles deleted')
+    await expectRowSelection([row(page, OLD[0]), row(page, OLD[1])], [row(page, OLD[2])])
+    succeed()
 
     await askDelete()
     await answerConfirm(page, 'Delete')
@@ -212,6 +249,14 @@ test.describe('studio files: confirm dialogs', () => {
       await answerConfirm(page, 'No')
       await expect(row(page, first)).toBeVisible()
       expect(server.changes).toEqual([])
+
+      const succeed = refuse(server, 'DELETE', `/api/desktop/${path}/*`)
+      await askDelete()
+      await answerConfirm(page, 'Yes')
+      await expectRefused(page, 'Error deleting files: Still in use', 'Files deleted')
+      await expect(row(page, first)).toBeVisible()
+      await expect(row(page, second)).toBeVisible()
+      succeed()
 
       await askDelete()
       await answerConfirm(page, 'Yes')
