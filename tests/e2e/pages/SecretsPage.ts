@@ -36,8 +36,13 @@ export class SecretsPage {
     await row.getByRole('button', { name: 'Save secret', exact: true }).click()
   }
 
-  async deleteSecret(name: string) {
+  /** The secret's delete button, which asks first */
+  async askDeleteSecret(name: string) {
     await this.secretRow(name).getByRole('button', { name: 'Delete secret', exact: true }).click()
+  }
+
+  async deleteSecret(name: string) {
+    await this.askDeleteSecret(name)
     await confirmDialog(this.page).getByRole('button', { name: 'Delete' }).click()
     await expect(toast(this.page, 'Secret deleted')).toBeVisible()
   }

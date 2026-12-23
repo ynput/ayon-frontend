@@ -4,7 +4,7 @@
 // (navigate) is not caught.
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 
 /** the page a click on a link leaves to, or null when the click stays on this page */
 const leavingTo = (event: MouseEvent) => {

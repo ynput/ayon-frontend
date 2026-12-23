@@ -1,6 +1,7 @@
 import { toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('workfiles', () => {
   test('delete a workfile of a task', async ({ page, api, projectName }) => {
@@ -24,6 +25,31 @@ test.describe('workfiles', () => {
     await workfiles.openTask('sh010', 'lighting')
     await expect(workfiles.row('scene_v001.ma')).toBeVisible()
     await expect(workfiles.row('scene_v002.ma')).toBeVisible()
+
+    const changes = recordChanges(page, /\/workfiles\//)
+    await workfiles.askDeleteWorkfile('scene_v002.ma')
+    await expectConfirm(page, {
+      header: 'Delete scene_v002.ma',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Escape')
+    await expect(workfiles.row('scene_v002.ma')).toBeVisible()
+    expect(await api.workfileExists(projectName, old)).toBe(true)
+    expect(changes).toEqual([])
+
+    // a refused delete keeps the file and says so
+    const workfile = `**/api/projects/${projectName}/workfiles/${old}`
+    await page.route(workfile, (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({ status: 500, json: { detail: 'No' } })
+        : route.fallback(),
+    )
+    await workfiles.askDeleteWorkfile('scene_v002.ma')
+    await answerConfirm(page, 'Delete')
+    await expect(toast(page, 'Error deleting workfile')).toBeVisible()
+    await expect(workfiles.row('scene_v002.ma')).toBeVisible()
+    await page.unroute(workfile)
 
     await workfiles.deleteWorkfile('scene_v002.ma')
 

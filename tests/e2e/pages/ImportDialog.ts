@@ -131,6 +131,19 @@ export class ImportDialog {
     await expect(row.getByRole('cell').nth(1)).toContainText(target)
   }
 
+  /** Map columns: pick a target another file column already has, which asks to move it here */
+  async askMoveTarget(source: string, target: string) {
+    await this.mapperRow(source).getByRole('cell').nth(1).getByRole('button').first().click()
+    const options = this.page.locator('.options')
+    const search = this.page.locator('.search input')
+    await expect(options).toBeVisible()
+    if (await search.count()) await search.fill(target)
+    await options
+      .locator('.option')
+      .filter({ hasText: `${target} - mapped to` })
+      .click()
+  }
+
   /** Map columns: leave a file column out of the import */
   async skipColumn(source: string) {
     await this.setAction(this.mapperRow(source), 'Skip')

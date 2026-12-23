@@ -15,8 +15,8 @@ export const toast = (page: Page, text: string | RegExp) =>
 export const dialog = (page: Page, header: string | RegExp): Locator =>
   page.locator('.dialog').filter({ has: page.locator('.header', { hasText: header }) })
 
-/** primereact confirm dialog (used by confirmDelete) */
-export const confirmDialog = (page: Page) => page.locator('.p-confirm-dialog')
+/** the app's confirm dialog (used by confirmDelete) */
+export const confirmDialog = (page: Page) => page.locator('.confirm-dialog')
 
 /**
  * A menu item by its visible label. Covers both menu implementations in the app:
