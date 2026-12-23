@@ -2,13 +2,14 @@ import styled from 'styled-components'
 import { SimpleTableCellTemplate } from '@shared/containers/SimpleTable'
 
 // the name takes the width it needs, the rest of the row goes to the username and the teams
+// && wins over the cell's own styles in any order of the stylesheets
 export const UserCell = styled(SimpleTableCellTemplate)`
-  .text {
+  && .text {
     width: auto;
     flex: 0 1 auto;
   }
 
-  .spacer {
+  && .spacer {
     display: none;
   }
 `
