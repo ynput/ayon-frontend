@@ -418,7 +418,7 @@ const ProjectUserAccess = () => {
 
   return (
     // @ts-ignore
-    <ProjectManagerPageLayout style={{ height: '100%' }} sectionStyle={{ gap: 0 }}>
+    <ProjectManagerPageLayout style={{ height: '100%' }}>
       <Shortcuts
         // @ts-ignore
         shortcuts={shortcuts}
