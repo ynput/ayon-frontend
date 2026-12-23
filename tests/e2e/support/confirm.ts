@@ -77,6 +77,13 @@ export class FakeServer {
   constructor(readonly page: Page) {}
 
   async start() {
+    // the page is in production, whatever the admin works in: in developer mode it follows a dev bundle
+    await this.changeAnswer('/api/info', (info) => {
+      if (info.user?.attrib) info.user.attrib.developerMode = false
+      if (info.user?.data?.frontendPreferences)
+        info.user.data.frontendPreferences.stagingMode = false
+      return info
+    })
     await this.page.route('**/api/**', async (route) => {
       const request = route.request()
       if (!isChange(request)) return route.fallback()
@@ -85,9 +92,7 @@ export class FakeServer {
       if (READS_AND_PREFERENCES.test(name)) return route.fulfill({ json: {} })
       const path = name.slice(request.method().length + 1)
       // the last one set wins, so a test can let the next request fail
-      const found = this.answers.findLast(
-        (a) => a.method === request.method() && a.path.test(path),
-      )
+      const found = this.answers.findLast((a) => a.method === request.method() && a.path.test(path))
       if (!found) {
         this.unexpected.push(name)
         return route.fulfill({ status: 500, json: { detail: `Not faked: ${name}` } })

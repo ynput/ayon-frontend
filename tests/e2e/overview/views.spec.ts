@@ -1,8 +1,7 @@
-import { expect, test } from '../fixtures'
 import { toast } from '@ynput/ayon-e2e'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ViewsMenu } from '../pages/ViewsMenu'
-import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
+import { answerConfirm, expect, expectConfirm, recordChanges, test } from '../support/confirm'
 import { requireAddon } from '../support/addons'
 
 const columns = (...names: string[]) => ({
@@ -88,5 +87,52 @@ test.describe('overview views', () => {
     await expect(views.defaultView('Project', false)).toBeVisible()
     expect(await baseId()).toBeUndefined()
     expect(changes).toEqual([`DELETE /api/views/overview/${id}`])
+  })
+
+  test('removing the default view of the studio asks first', async ({
+    page,
+    projectName,
+    server,
+  }) => {
+    // it is everyone's: only the page sees it, and `server` answers its removal
+    let base: object | null = {
+      id: 'e2ebase',
+      label: '__base__',
+      scope: 'studio',
+      working: false,
+      settings: {},
+    }
+    await page.route(
+      (url) => url.pathname === '/api/views/overview/base' && !url.searchParams.has('project_name'),
+      (route) =>
+        base
+          ? route.fulfill({ json: base })
+          : route.fulfill({ status: 404, json: { code: 404, detail: 'View not found' } }),
+    )
+    server.on('DELETE', '/api/views/overview/e2ebase', { apply: () => (base = null) })
+    // the user's own view, which the page may save
+    server.on('POST', '/api/views/overview')
+    const removals = () => server.changes.filter((change) => change.startsWith('DELETE'))
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const views = new ViewsMenu(page)
+    await views.open()
+
+    await views.askRemoveDefault('Studio')
+    await expectConfirm(page, {
+      header: 'Remove Default view',
+      message: 'Are you sure you want to remove this default view?',
+      cancel: 'Cancel',
+      confirm: 'Remove',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expect(views.defaultView('Studio', true)).toBeVisible()
+    expect(removals()).toEqual([])
+
+    await views.askRemoveDefault('Studio')
+    await answerConfirm(page, 'Remove')
+    await expect(toast(page, 'Studio default view removed successfully')).toBeVisible()
+    await expect(views.defaultView('Studio', false)).toBeVisible()
+    expect(removals()).toEqual(['DELETE /api/views/overview/e2ebase'])
   })
 })

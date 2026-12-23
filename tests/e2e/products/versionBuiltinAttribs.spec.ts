@@ -109,6 +109,12 @@ test.describe('version built-in attributes', () => {
 
       await expect(confirmDialog(page)).toHaveCount(1)
       await expect(warning(page)).toContainText('on 2 versions')
+      await answerConfirm(page, 'Cancel')
+      expect(await versionFps(api, projectName, second.id)).toBe(24)
+      expect(await versionFps(api, projectName, third.id)).toBe(24)
+
+      // the cells are still selected
+      await page.keyboard.press('ControlOrMeta+v')
       await warning(page).getByRole('button', { name: 'Change' }).click()
       await expect
         .poll(() =>

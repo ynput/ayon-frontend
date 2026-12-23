@@ -62,9 +62,10 @@ const fakeStudio = async (page: Page, server: FakeServer) => {
       return route.fulfill({ json: { bundles, productionBundle: PRODUCTION, devBundles: [] } })
     },
   )
-  const remove = (list: 'versions' | 'installers' | 'packages') => (_body: unknown, name: string) => {
-    studio[list] = studio[list].filter((item) => item !== name)
-  }
+  const remove =
+    (list: 'versions' | 'installers' | 'packages') => (_body: unknown, name: string) => {
+      studio[list] = studio[list].filter((item) => item !== name)
+    }
   server.on('DELETE', '/api/addons/*/*', { apply: remove('versions') })
   server.on('DELETE', '/api/desktop/installers/*', { apply: remove('installers') })
   server.on('DELETE', '/api/desktop/dependencyPackages/*', { apply: remove('packages') })

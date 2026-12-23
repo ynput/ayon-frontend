@@ -418,7 +418,10 @@ export class ListsPage {
       .last()
     await item.hover()
     await item.getByRole('button', { name: 'more_horiz', exact: true }).click()
-    await this.page.getByText(/Delete$/).last().click()
+    await this.page
+      .getByText(/Delete$/)
+      .last()
+      .click()
   }
 
   private async importDialog(header: string | RegExp) {

@@ -32,7 +32,9 @@ const fakeServices = async (page: Page, server: FakeServer) => {
   server.on('PATCH', '/api/services/*', {
     apply: ({ shouldRun }, name) => {
       if (shouldRun === undefined) return
-      services = services.map((s) => (s.name === name ? { ...s, shouldRun, isRunning: shouldRun } : s))
+      services = services.map((s) =>
+        s.name === name ? { ...s, shouldRun, isRunning: shouldRun } : s,
+      )
     },
   })
 }

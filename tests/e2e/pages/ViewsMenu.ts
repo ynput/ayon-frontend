@@ -6,12 +6,17 @@ export class ViewsMenu {
 
   async open() {
     // FLAG: the views button is an icon next to the page tab, not a button
-    await this.page.locator('.icon', { hasText: /^view_quilt$/ }).first().click()
+    await this.page
+      .locator('.icon', { hasText: /^view_quilt$/ })
+      .first()
+      .click()
     await expect(this.page.getByText('Create new view', { exact: true })).toBeVisible()
   }
 
   item(label: string) {
-    return this.page.getByRole('listitem').filter({ has: this.page.getByText(label, { exact: true }) })
+    return this.page
+      .getByRole('listitem')
+      .filter({ has: this.page.getByText(label, { exact: true }) })
   }
 
   /** The save button of a view that is not selected: saves the current settings over that view */

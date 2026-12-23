@@ -15,8 +15,7 @@ const requireRestart = (server: FakeServer, required: boolean) =>
       : route.fallback(),
   )
 
-const openAppMenu = (page: Page) =>
-  page.getByRole('button', { name: 'apps', exact: true }).click()
+const openAppMenu = (page: Page) => page.getByRole('button', { name: 'apps', exact: true }).click()
 
 const snooze = (page: Page) => page.evaluate(() => localStorage.getItem('restart-snooze'))
 

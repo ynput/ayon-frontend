@@ -1,8 +1,7 @@
-import { expect, test } from '../fixtures'
 import { assigned, hierarchy, onlyFolders } from '../permissions/restrictedUser'
-import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
+import { answerConfirm, expect, expectConfirm, recordChanges, test } from '../support/confirm'
 import { AccessGroupsPage } from '../pages/AccessGroupsPage'
-import { dialog, menuItem, uniqueName } from '@ynput/ayon-e2e'
+import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 
 test.describe('access groups', () => {
   test('create an access group', async ({ page, api }) => {
@@ -64,6 +63,49 @@ test.describe('access groups', () => {
     } finally {
       await api.deleteAccessGroup(name)
     }
+  })
+
+  test('the delete button asks first and deletes the selected access group', async ({
+    page,
+    accessGroup,
+    server,
+  }) => {
+    // `server` answers the delete, the page's list leaves the group out after it
+    let deleted = false
+    await server.changeAnswer('/api/accessGroups/_', (groups) =>
+      groups.filter((g: any) => !deleted || g.name !== accessGroup),
+    )
+    server.on('DELETE', '/api/accessGroups/*/_', { apply: () => (deleted = true) })
+    const groups = new AccessGroupsPage(page)
+    await groups.goto()
+    const deleteButton = page.getByRole('button', { name: /Delete access group$/ })
+    await expect(deleteButton).toBeDisabled()
+    await groups.select(accessGroup)
+
+    await deleteButton.click()
+    await expectConfirm(page, {
+      header: 'Delete Access group',
+      message: 'Are you sure you want to delete this access group ?',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'close')
+    await groups.expectSelected(accessGroup)
+    expect(server.changes).toEqual([])
+
+    // the server refuses: the group stays and the user is told
+    server.on('DELETE', '/api/accessGroups/*/_', { status: 403, json: { detail: 'Group in use' } })
+    await deleteButton.click()
+    await answerConfirm(page, 'Delete')
+    await expect(toast(page, 'Error deleting Access group')).toBeVisible()
+    await groups.expectSelected(accessGroup)
+
+    server.on('DELETE', '/api/accessGroups/*/_', { apply: () => (deleted = true) })
+    await deleteButton.click()
+    await answerConfirm(page, 'Delete')
+    await expect(toast(page, 'Access group deleted')).toBeVisible()
+    await expect(groups.row(accessGroup)).toBeHidden()
+    expect(server.changes).toEqual(Array(2).fill(`DELETE /api/accessGroups/${accessGroup}/_`))
   })
 
   test('clearing the project overrides of an access group asks first', async ({
