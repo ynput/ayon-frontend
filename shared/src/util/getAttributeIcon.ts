@@ -33,6 +33,7 @@ export const getAttributeIcon: GetAttributesIcon = (name, type, hasEnum) => {
     colorSpace: 'palette',
     description: 'description',
     latest: 'verified',
+    billable: 'attach_money',
   }
 
   const typeIcons: {
