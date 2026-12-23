@@ -7,8 +7,8 @@ import { Addon } from '@pages/SettingsPage/Bundles/types.ts'
 
 type Bundle = {
   name: string
-  installerVersion?: string
-  addons: Record<string, string | null>
+  installerVersion?: string | null
+  addons?: Record<string, string | null>
 }
 
 type BundleCompareProps = {
@@ -22,7 +22,7 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
   const diffAddonVersions: string[] = []
   const [sortField, setSortField] = useState<string | null>(null)
   const [sortOrder, setSortOrder] = useState<0 | 1 | -1 | null | undefined>(null)
-  const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons)
+  const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons || {})
 
   addons.forEach(({ name }) => {
     // from addons get all the versions of that addon
@@ -46,7 +46,6 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
   const handleSort = (e: DataTableSortEvent) => {
     setSortOrder(e.sortOrder)
     setSortField(e.sortField)
-
   }
   return (
     <Section direction="row" style={{ alignItems: 'flex-start', overflow: 'auto' }}>
