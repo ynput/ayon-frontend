@@ -464,12 +464,15 @@ const contextSlice = createSlice({
           filesTotal,
         },
       }: PayloadAction<{
-        progress: { loaded: number; total: number }
+        // the total is missing when the browser can't tell it
+        progress: { loaded: number; total?: number }
         index: number
         filesTotal: number
       }>,
     ) => {
-      const percent = Math.round(((index - 1) * 100 + (loaded * 100) / total) / filesTotal)
+      const percent = Math.round(
+        ((index - 1) * 100 + (loaded * 100) / (total || loaded)) / filesTotal,
+      )
       state.uploadProgress = percent
     },
     onUploadFinished: (state) => {
