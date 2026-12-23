@@ -94,7 +94,7 @@ test.describe('addon settings: confirm dialogs', () => {
       }]`,
     )
     await page.goto('/settings/studio')
-    await page.locator('.addon-list-table').getByRole('row').filter({ hasText: 'E2E tool' }).click()
+    await page.getByRole('row').filter({ hasText: 'E2E tool' }).click()
     await editor.expandSection(editor.section('root'))
     await expect(input('interval')).toHaveValue('20')
   })
