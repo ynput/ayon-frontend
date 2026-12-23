@@ -6,17 +6,14 @@ import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 
 import { selectProject } from '@state/context'
-import { useDeleteProjectMutation, useUpdateProjectMutation } from '@shared/api'
-import { getProjectDisplayName } from '@shared/util'
 import ProjectManagerPageContainer from './ProjectManagerPageContainer'
 import ProjectManagerPageLayout from './ProjectManagerPageLayout'
 import AppNavLinks, { type NavLinkItem } from '@containers/header/AppNavLinks'
-import { confirmDelete } from '@shared/util'
 import useUserProjectPermissions, { UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
 import { isActiveDecider, projectSorter, Module, ModuleList, ModulePath } from './mappers'
 import { replaceQueryParams } from '@helpers/url'
 import HelpButton from '@components/HelpButton/HelpButton'
-import { ProjectContextProvider, useGlobalContext } from '@shared/context'
+import { ProjectContextProvider } from '@shared/context'
 import LoadingPage from '@pages/LoadingPage'
 
 // each tab loads when it is opened
@@ -56,9 +53,6 @@ const SiteSettings = ({ projectList, projectManager, projectName }: ModuleProps)
 const ProjectManagerPage = () => {
   const isUser = useAppSelector((state) => state.user.data.isUser)
   const projectName = useAppSelector((state) => state.project.name)
-  const {
-    projects: { all: allProjects },
-  } = useGlobalContext()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
 
@@ -75,9 +69,6 @@ const ProjectManagerPage = () => {
   const { isLoading: isLoadingUserPermissions, permissions: userPermissions } =
     useUserProjectPermissions(isUser)
 
-  // UPDATE DATA
-  const [updateProject] = useUpdateProjectMutation()
-
   useEffect(() => {
     // what was selected in the other project no longer applies
     dispatch(selectProject())
@@ -91,26 +82,6 @@ const ProjectManagerPage = () => {
   useEffect(() => {
     if (queryProject) setSelectedProject(queryProject)
   }, [])
-
-  const [deleteProject] = useDeleteProjectMutation()
-
-  const handleDeleteProject = (sel: string) => {
-    const project = allProjects.find((p) => p.name === sel)
-    const displayName = project ? getProjectDisplayName(project) : sel
-    const confirmLabel =
-      displayName && displayName !== sel ? `Project: ${displayName} (${sel})` : `Project: ${sel}`
-    confirmDelete({
-      label: confirmLabel,
-      accept: async () => {
-        await deleteProject({ projectName: sel }).unwrap()
-        setSelectedProject(null)
-      },
-    })
-  }
-
-  const handleActivateProject = async (sel: string, active: boolean) => {
-    await updateProject({ projectName: sel, projectPatchModel: { active } }).unwrap()
-  }
 
   const projectParams: Record<string, string> = selectedProject ? { project: selectedProject } : {}
   const links: NavLinkItem[] = []
@@ -231,8 +202,6 @@ const ProjectManagerPage = () => {
             onNoProject={(s: string | null) => setSelectedProject(s)}
             isUser={isUser}
             onNewProject={() => setShowNewProject(true)}
-            onDeleteProject={handleDeleteProject}
-            onActivateProject={handleActivateProject}
             customSort={projectSorter({ isLoadingUserPermissions, userPermissions, module })}
             isActiveCallable={isActiveDecider({
               userPermissions,

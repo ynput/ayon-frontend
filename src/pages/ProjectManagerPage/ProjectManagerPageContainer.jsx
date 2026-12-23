@@ -9,9 +9,7 @@ const ProjectManagerPageContainer = ({
   isUser,
   onSelect,
   selection,
-  onDeleteProject,
   onNewProject,
-  onActivateProject,
   onNoProject,
   ...props
 }) => {
@@ -33,9 +31,7 @@ const ProjectManagerPageContainer = ({
             />
           </>
         ),
-        onDeleteProject,
         onNewProject,
-        onActivateProject,
       })
     }
     return child
@@ -51,7 +47,6 @@ ProjectManagerPageContainer.propTypes = {
   onNoProject: PropTypes.func,
   onSelect: PropTypes.func,
   selection: PropTypes.string,
-  onDeleteProject: PropTypes.func,
   onNewProject: PropTypes.func,
 }
 
