@@ -217,6 +217,8 @@ export const TableContainer = styled.div`
   outline: none;
   background-color: var(--md-sys-color-surface-container-low);
   border-radius: var(--border-radius-m);
+  /* the header, and the buttons that cover its titles */
+  --list-header-bg: var(--md-sys-color-surface-container-low);
 
   &[data-hover-frozen] .th-actions {
     visibility: hidden !important;
@@ -236,6 +238,7 @@ export const TableContainer = styled.div`
 
   &.data {
     padding: 0;
+    --list-header-bg: var(--md-sys-color-surface-container);
 
     table {
       min-width: max-content;
@@ -243,7 +246,6 @@ export const TableContainer = styled.div`
 
     thead {
       min-height: ${DATA_HEADER_HEIGHT}px;
-      background-color: var(--md-sys-color-surface-container);
       border-bottom: 1px solid var(--md-sys-color-outline-variant);
     }
 
@@ -302,7 +304,7 @@ export const THead = styled.thead`
   top: 0;
   min-height: 34px;
   z-index: 10;
-  background-color: var(--md-sys-color-surface-container-low);
+  background-color: var(--list-header-bg);
 
   &.hidden {
     display: none !important;
@@ -393,7 +395,7 @@ export const SortableTHStyled = styled.th`
   &.menu-open .th-actions {
     visibility: visible;
     pointer-events: auto;
-    background-color: var(--md-sys-color-surface-container-low);
+    background-color: var(--list-header-bg);
   }
 
   &:hover .resize-handle {
