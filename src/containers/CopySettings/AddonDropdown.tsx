@@ -5,7 +5,19 @@ import { useListAddonsQuery } from '@shared/api'
 import compareBuild from 'semver/functions/compare-build'
 import coerce from 'semver/functions/coerce'
 
-const AddonDropdown = ({ addonName, addonVersion, setAddonVersion, disabled }) => {
+interface AddonDropdownProps {
+  addonName: string
+  addonVersion?: string | null
+  setAddonVersion: (version: string) => void
+  disabled?: boolean
+}
+
+const AddonDropdown = ({
+  addonName,
+  addonVersion,
+  setAddonVersion,
+  disabled,
+}: AddonDropdownProps) => {
   const { data: { addons = [] } = {}, isLoading, isError } = useListAddonsQuery({})
 
   const versions = useMemo(() => {

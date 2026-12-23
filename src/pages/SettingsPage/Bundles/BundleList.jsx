@@ -51,7 +51,7 @@ const getBundleId = (bundle) => bundle.name
 const getBundleClassName = (bundle) => (bundle.isArchived ? 'archived' : undefined)
 
 const BundleList = ({
-  selectedBundles = [],
+  selectedBundles = /** @type {string[]} */ ([]),
   onBundleSelect,
   bundleList,
   isLoading,
