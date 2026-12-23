@@ -1,20 +1,24 @@
 import { Badge, BadgeWrapper } from '@shared/components'
 import { TablePanel } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
-import { useDeleteBundleMutation, useUpdateBundleMutation } from '@shared/api'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import { useDeleteBundleMutation, useUpdateBundleMutation, type BundleModel } from '@shared/api'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
+import type { ColumnDef } from '@tanstack/react-table'
 import { useMemo } from 'react'
 import { confirmDelete } from '@shared/util'
 import { toast } from 'react-toastify'
 import styled from 'styled-components'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 
-const StyledTable = styled(RecordsTable)`
+type BundleStatus = 'production' | 'staging' | 'dev'
+
+const StyledTable = styled(RecordsTable<BundleModel>)`
   .table-list-row.archived {
     opacity: 0.5;
   }
-`
+` as typeof RecordsTable<BundleModel>
 
-const formatStatus = (bundle) => (
+const formatStatus = (bundle: BundleModel) => (
   <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
     {bundle.isProduction && <Badge data-testid={`${bundle.name}-production`} label="Production" />}
     {bundle.isStaging && <Badge data-testid={`${bundle.name}-staging`} label="Staging" />}
@@ -29,7 +33,7 @@ const formatStatus = (bundle) => (
   </BadgeWrapper>
 )
 
-const COLUMNS = [
+const COLUMNS: ColumnDef<BundleModel, any>[] = [
   {
     id: 'name',
     header: 'Name',
@@ -46,12 +50,24 @@ const COLUMNS = [
   },
 ]
 
-const getBundleId = (bundle) => bundle.name
+const getBundleId = (bundle: BundleModel) => bundle.name
 
-const getBundleClassName = (bundle) => (bundle.isArchived ? 'archived' : undefined)
+const getBundleClassName = (bundle: BundleModel) => (bundle.isArchived ? 'archived' : undefined)
+
+interface BundleListProps {
+  selectedBundles?: string[]
+  onBundleSelect: (bundleNames: string[]) => void
+  bundleList: BundleModel[]
+  isLoading?: boolean
+  onDuplicate: (bundleName: string) => void
+  onCopySettings: (bundle: BundleModel) => void
+  toggleBundleStatus: (status: BundleStatus, bundleName: string) => void
+  errorMessage?: string | false
+  developerMode?: boolean
+}
 
 const BundleList = ({
-  selectedBundles = /** @type {string[]} */ ([]),
+  selectedBundles = [],
   onBundleSelect,
   bundleList,
   isLoading,
@@ -60,7 +76,7 @@ const BundleList = ({
   toggleBundleStatus,
   errorMessage,
   developerMode,
-}) => {
+}: BundleListProps) => {
   const prodBundleName = useMemo(() => bundleList.find((b) => b.isProduction)?.name, [bundleList])
   const stagingBundleName = useMemo(() => bundleList.find((b) => b.isStaging)?.name, [bundleList])
   const hasDevBundles = useMemo(() => bundleList.some((b) => b.isDev), [bundleList])
@@ -75,26 +91,24 @@ const BundleList = ({
     return [...notArchived, ...archived].filter((b) => b !== undefined)
   }, [bundleList])
 
-  const onArchive = async (bundles = [], isArchived = true) => {
+  const onArchive = async (bundles: BundleModel[] = [], isArchived = true) => {
     try {
       await Promise.all(
         bundles.map((bundle) => {
+          // `patch` shows the change in the list right away (updateBundles.ts), it is not sent
           const patch = { ...bundle, isArchived }
-          return updateBundle({
-            bundleName: bundle.name,
-            bundlePatchModel: { isArchived },
-            patch,
-          }).unwrap()
+          const args = { bundleName: bundle.name, bundlePatchModel: { isArchived }, patch }
+          return updateBundle(args).unwrap()
         }),
       )
 
       toast.success(`Bundles ${isArchived ? 'archived' : 'un-archived'}`)
-    } catch (error) {
+    } catch {
       toast.error('Error archiving bundles')
     }
   }
 
-  const onDelete = async (selected = []) =>
+  const onDelete = async (selected: string[] = []) =>
     confirmDelete({
       label: `${selected.length} bundles`,
       accept: async () => {
@@ -104,17 +118,26 @@ const BundleList = ({
 
           // drop the deleted bundles from the selection
           onBundleSelect(selectedBundles.filter((name) => !selected.includes(name)))
-        } catch (error) {
+        } catch {
           toast.error('Error deleting bundles')
         }
       },
     })
 
-  const getBundleStatusItem = (status, bundle, disabledExtra, multipleSelected) => {
-    const key = 'is' + status.charAt(0).toUpperCase() + status.slice(1)
+  const getBundleStatusItem = (
+    status: BundleStatus,
+    bundle: BundleModel,
+    disabledExtra: boolean | undefined,
+    multipleSelected: boolean,
+  ): ContextMenuItemType => {
+    const statusValues = {
+      production: bundle.isProduction,
+      staging: bundle.isStaging,
+      dev: bundle.isDev,
+    }
     const setLabel = 'Set ' + status
     const unsetLabel = 'Unset ' + status
-    const isStatus = bundle[key]
+    const isStatus = statusValues[status]
     const label = isStatus ? unsetLabel : setLabel
     const icon = isStatus ? 'remove' : 'add'
     const command = () => toggleBundleStatus(status, bundle.name)
@@ -123,10 +146,13 @@ const BundleList = ({
   }
 
   // a right-clicked bundle outside the selection is acted on alone, without selecting it
-  const getMenuItems = (e, { row, selectedRows: newSelection }) => {
+  const getMenuItems: ListTableRowContextMenuBuilder<BundleModel> = (
+    e,
+    { row, selectedRows: newSelection },
+  ) => {
     const multipleSelected = newSelection.length > 1
 
-    const ctxMenuItems = []
+    const ctxMenuItems: ContextMenuItemType[] = []
     // active bundle is the bundle that is right clicked on
     // you can only set production, staging, dev status on one bundle at a time
     const activeBundle = row.original
