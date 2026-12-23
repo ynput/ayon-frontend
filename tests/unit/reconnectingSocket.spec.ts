@@ -161,7 +161,7 @@ test('retries slower and slower but never stops, and starts over once the server
     last().drop()
     return delay
   })
-  expect(delays.slice(0, 5)).toEqual([1000, 2000, 4000, 8000, MAX_RETRY_DELAY])
+  expect(delays.slice(0, 5)).toEqual([1000, 2000, 4000, MAX_RETRY_DELAY, MAX_RETRY_DELAY])
   expect(delays[49]).toBe(MAX_RETRY_DELAY)
 
   // the server accepts the connection and closes it, e.g. for a token that expired
@@ -262,33 +262,59 @@ test('keeps a connection that only looked silent because the computer slept', ()
   expect(live()).toEqual([sockets[0]])
 })
 
-test('keeps the connection to a server that is too busy to talk to it, and checks less often', () => {
-  const { sockets, last, advance, live, page } = connected()
-  let handled = 1
-  for (let i = 0; i < 60; i++) {
-    advance(60_000)
-    if (sockets.length > handled) {
-      handled = sockets.length
-      if (last().readyState === 0) last().open()
-    }
+test('a server too busy to talk to it gets one connection at a time, checked less often', () => {
+  const { sockets, last, advance, live } = connected()
+  for (let i = 0; i < 360; i++) {
+    advance(10_000)
+    if (last().readyState === 0) last().open()
+    expect(live().length).toBeLessThanOrEqual(2)
   }
-  advance(PROBE_TIMEOUT)
-
-  expect(live()).toEqual([sockets[0]])
-  expect(page.opened).toBe(1)
   // an hour of silence
-  expect(sockets.length).toBeLessThan(12)
+  expect(sockets.length).toBeLessThan(35)
 })
 
-test('a silent connection is lost when the server cannot be reached either', () => {
+test('a dead connection to a server that is mostly silent is replaced after one check', () => {
+  const { sockets, last, advance, live, messages, page } = connected()
+  advance(SILENCE_LIMIT + 10_000)
+  last().open()
+  advance(PROBE_TIMEOUT)
+  expect(live()).toEqual([sockets[1]])
+  expect(page.opened).toBe(2)
+  last().receive('update')
+  expect(messages).toEqual(['update'])
+})
+
+test('a network that is gone without a trace is noticed, and retried until it is back', () => {
+  const { sockets, advance, states, last } = connected()
+  // the check never opens
+  advance(SILENCE_LIMIT + 10_000 + PROBE_TIMEOUT)
+  expect(states).toContain(ReadyState.CLOSED)
+  // an hour later
+  advance(60 * 60_000)
+  const count = sockets.length
+  advance(CONNECT_TIMEOUT + MAX_RETRY_DELAY)
+  expect(sockets.length).toBeGreaterThan(count)
+  last().open()
+  expect(states[states.length - 1]).toBe(ReadyState.OPEN)
+})
+
+test('one refused check changes nothing, a second in a row means the connection is lost', () => {
   const { sockets, last, advance, states, live } = connected()
+  advance(SILENCE_LIMIT + 10_000)
+  last().drop()
+  expect(live()).toEqual([sockets[0]])
+  sockets[0].receive()
+  advance(SILENCE_LIMIT + 10_000)
+  last().drop()
+  expect(live()).toEqual([sockets[0]])
+
   advance(SILENCE_LIMIT + 10_000)
   last().drop()
   expect(states[states.length - 1]).toBe(ReadyState.CLOSED)
   expect(live()).toHaveLength(0)
+  const count = sockets.length
   advance(RETRY_DELAY)
-  expect(sockets).toHaveLength(3)
-  expect(live()).toHaveLength(1)
+  expect(sockets).toHaveLength(count + 1)
 })
 
 test('a subscription change during a check reaches both connections', () => {

@@ -12,7 +12,7 @@ export type ReadyState = (typeof ReadyState)[keyof typeof ReadyState]
 
 /** The wait before a retry doubles from the first to the second, less up to half at random. */
 export const RETRY_DELAY = 1_000
-export const MAX_RETRY_DELAY = 10_000
+export const MAX_RETRY_DELAY = 5_000
 /** A connection attempt that hangs this long is given up and retried. */
 export const CONNECT_TIMEOUT = 20_000
 
@@ -22,8 +22,8 @@ export const CONNECT_TIMEOUT = 20_000
  * that a connection is dead. After this much silence a second connection is opened to compare with.
  */
 export const SILENCE_LIMIT = 30_000
-export const MAX_SILENCE_LIMIT = 10 * 60_000
-/** How long the second connection may stay silent too before it is closed again. */
+export const MAX_SILENCE_LIMIT = 2 * 60_000
+/** How long the second connection may take to open and hear something. */
 export const PROBE_TIMEOUT = 20_000
 /** Once it did hear something, how long the first one has to hear something as well. */
 export const PROBE_GRACE = 10_000
@@ -71,6 +71,7 @@ export const createReconnectingSocket = (
   let watchTimer: any
   let lastHeard = 0
   let silenceLimit = SILENCE_LIMIT
+  let refusedProbes = 0
   let probe: { socket: WebSocket; held: MessageEvent[]; timer: any } | null = null
 
   const setReadyState = (state: ReadyState) => {
@@ -122,6 +123,7 @@ export const createReconnectingSocket = (
   const heard = (message: MessageEvent) => {
     lastHeard = env.now()
     silenceLimit = SILENCE_LIMIT
+    refusedProbes = 0
     // not on open: the server accepts a client before it checks (and maybe rejects) its token
     retries = 0
     stopProbe()
@@ -134,6 +136,7 @@ export const createReconnectingSocket = (
     ws.onmessage = heard
     ws.onclose = lost
     lastHeard = env.now()
+    refusedProbes = 0
     env.clearTimeout(watchTimer)
     watchTimer = env.setTimeout(watch, WATCH_INTERVAL)
     setReadyState(ReadyState.OPEN)
@@ -145,21 +148,27 @@ export const createReconnectingSocket = (
     watchTimer = env.setTimeout(watch, WATCH_INTERVAL)
   }
 
-  // Timers run late in a hidden or sleeping tab, so it may only look silent. That costs a probe, not
-  // the connection: that one is only replaced when the server talks to the probe and not to it.
+  // Timers run late in a hidden or sleeping tab, so it may only look silent. The connection stays when
+  // it hears something as well while the probe runs.
   const checkSilence = () => {
     if (readyState !== ReadyState.OPEN || probe) return
     if (env.now() - lastHeard < silenceLimit) return
 
     const ws = env.createSocket(options.url)
+    const useProbe = () => {
+      probe = null
+      discard(socket)
+      adopt(ws)
+    }
     const current = {
       socket: ws,
       held: [] as MessageEvent[],
       timer: env.setTimeout(() => {
-        // both silent: a busy server, look again later
-        stopProbe()
-        lastHeard = env.now()
+        // the server can't be reached
+        if (ws.readyState !== ReadyState.OPEN) return lost()
+        // both silent: a busy server, or the first one is dead. Only the probe is known to work.
         silenceLimit = Math.min(silenceLimit * 2, MAX_SILENCE_LIMIT)
+        useProbe()
       }, PROBE_TIMEOUT),
     }
     probe = current
@@ -169,14 +178,16 @@ export const createReconnectingSocket = (
       env.clearTimeout(current.timer)
       current.timer = env.setTimeout(() => {
         // the server talks to the probe only: use it, with what it heard in the meantime
-        probe = null
-        discard(socket)
-        adopt(ws)
+        useProbe()
         current.held.forEach(heard)
       }, PROBE_GRACE)
     }
-    // the server can't be reached, or closes the connection
-    ws.onclose = lost
+    // refused once can be a passing problem of the probe's own, twice in a row isn't
+    ws.onclose = () => {
+      if (++refusedProbes > 1) return lost()
+      stopProbe()
+      lastHeard = env.now()
+    }
   }
 
   // later, so that StrictMode's immediate dispose leaves no socket behind
