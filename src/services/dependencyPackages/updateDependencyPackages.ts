@@ -11,10 +11,10 @@ const updateDependencyPackagesApi = api.enhanceEndpoints({
   },
 })
 
-import queryUpload from '@queries/queryUpload'
+import queryUpload, { type UploadArg, type UploadResult } from '@queries/queryUpload'
 const updateDependencyPackagesApiInjected = updateDependencyPackagesApi.injectEndpoints({
   endpoints: (build) => ({
-    uploadDependencyPackages: build.mutation({
+    uploadDependencyPackages: build.mutation<UploadResult[], UploadArg>({
       queryFn: (arg, api) => queryUpload(arg, api, { endpoint: '/api/desktop/dependencyPackages' }),
     }),
   }), // endpoints

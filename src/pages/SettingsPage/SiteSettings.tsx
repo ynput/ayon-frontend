@@ -6,14 +6,35 @@ import { toast } from 'react-toastify'
 import { Section, Spacer, Panel, Toolbar, ScrollPanel, Button } from '@ynput/ayon-react-components'
 
 import SettingsEditor from '@containers/SettingsEditor'
-import SettingsAddonList from '@containers/AddonSettings/SettingsAddonList'
+import SettingsAddonList, { type Addon } from '@containers/AddonSettings/SettingsAddonList'
 import SiteList from '@containers/SiteList'
 
 import { useGetSiteSettingsSchemaQuery, useGetSiteSettingsQuery } from '@queries/siteSettings'
 import { useSetSiteSettingsMutation } from '@queries/siteSettings'
 
-const SiteSettingsEditor = ({ addonName, addonVersion, siteId, onChange }) => {
-  const [formData, setFormData] = useState(null)
+// the values of an addon's site settings form
+type SiteSettingsData = Record<string, unknown>
+
+interface SiteSettingsEditorProps {
+  addonName: string
+  addonVersion: string
+  siteId: string
+  // the edited values, null without changes
+  onChange: (data: SiteSettingsData | null) => void
+}
+
+interface SaveError {
+  detail?: string
+  errors?: { loc: (string | number)[]; msg: string }[]
+}
+
+const SiteSettingsEditor = ({
+  addonName,
+  addonVersion,
+  siteId,
+  onChange,
+}: SiteSettingsEditorProps) => {
+  const [formData, setFormData] = useState<SiteSettingsData | null>(null)
 
   const { data: schema, isLoading: schemaLoading } = useGetSiteSettingsSchemaQuery({
     addonName,
@@ -51,15 +72,14 @@ const SiteSettingsEditor = ({ addonName, addonVersion, siteId, onChange }) => {
 }
 
 const SiteSettings = () => {
-  const [selectedAddons, setSelectedAddons] = useState([])
-  const [selectedSites, setSelectedSites] = useState([])
-  const [newData, setNewData] = useState({})
+  const [selectedAddons, setSelectedAddons] = useState<Addon[]>([])
+  const [selectedSites, setSelectedSites] = useState<string[]>([])
+  const [newData, setNewData] = useState<Record<string, SiteSettingsData>>({})
   const [setSiteSettings] = useSetSiteSettingsMutation()
 
   const saveChanges = async () => {
     for (const key in newData) {
-      // eslint-disable-next-line no-unused-vars
-      const [addonName, addonVersion, siteId, projectName] = key.split('|')
+      const [addonName, addonVersion, siteId] = key.split('|')
       const data = newData[key]
 
       try {
@@ -69,14 +89,14 @@ const SiteSettings = () => {
           siteId,
           data,
         }).unwrap()
-      } catch (error) {
-        const e = error.data || error
+      } catch (error: any) {
+        const e: SaveError = error.data || error
         toast.error(
           <>
             <strong>Unable to save {addonName} settings</strong>
             <br />
             {!e.errors?.length && e.detail}
-            {e.errors?.length && (
+            {!!e.errors?.length && (
               <ul>
                 {e.errors.map((error, i) => (
                   <li key={i}>
@@ -94,7 +114,12 @@ const SiteSettings = () => {
     setNewData({})
   }
 
-  const onChange = (addonName, addonVersion, siteId, data) => {
+  const onChange = (
+    addonName: string,
+    addonVersion: string,
+    siteId: string,
+    data: SiteSettingsData | null,
+  ) => {
     const key = `${addonName}|${addonVersion}|${siteId}|_`
     setNewData((newData) => {
       if (data) newData[key] = data
@@ -109,7 +134,6 @@ const SiteSettings = () => {
         <SettingsAddonList
           selectedAddons={selectedAddons}
           setSelectedAddons={setSelectedAddons}
-          environment="production"
           siteSettings={true}
         />
         <SiteList
@@ -140,7 +164,6 @@ const SiteSettings = () => {
                     key={`${addon.name}|${addon.version}|${siteId}`}
                     style={{ flexGrow: 0 }}
                     className="transparent nopad"
-                    size={1}
                   >
                     <SiteSettingsEditor
                       addonName={addon.name}
@@ -155,7 +178,7 @@ const SiteSettings = () => {
           </ScrollPanel>
         )) || (
           <EmptyPlaceholderFlexWrapper>
-            {!ayonClient.settings.sites.length ? (
+            {!ayonClient.settings.sites?.length ? (
               <EmptyPlaceholder
                 className="muted"
                 icon="computer"

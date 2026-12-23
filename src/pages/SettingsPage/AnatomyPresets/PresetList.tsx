@@ -1,8 +1,22 @@
 import { useMemo } from 'react'
 import { Icon, TablePanel } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import type { AnatomyPresetListItem } from '@shared/api'
+import type { ColumnDef } from '@tanstack/react-table'
 
-const COLUMNS = [
+type PresetRow = Pick<AnatomyPresetListItem, 'name' | 'primary'> & { label: string }
+
+interface PresetListProps {
+  selectedPreset: string
+  setSelectedPreset: (name: string) => void
+  onSetPrimary: (name: string) => void
+  onDelete: (name: string, isPrimary: boolean) => void
+  onRename: (name: string) => void
+  presetList: AnatomyPresetListItem[]
+  isLoading?: boolean
+}
+
+const COLUMNS: ColumnDef<PresetRow, any>[] = [
   { id: 'name', header: 'Name', accessorKey: 'label', size: 160, meta: { listTableGrow: true } },
   {
     id: 'primary',
@@ -21,8 +35,8 @@ const PresetList = ({
   onRename,
   presetList,
   isLoading,
-}) => {
-  const getMenuItems = (_e, { row }) => {
+}: PresetListProps) => {
+  const getMenuItems: ListTableRowContextMenuBuilder<PresetRow> = (_e, { row }) => {
     const { name, primary } = row.original
     const isBuiltIn = name === '_'
 
@@ -50,7 +64,7 @@ const PresetList = ({
   }
 
   // add built-in presets to the start of the list
-  const presetListWithBuiltIn = useMemo(() => {
+  const presetListWithBuiltIn = useMemo<PresetRow[]>(() => {
     const noPrimary = presetList.every((preset) => !preset.primary)
     return [
       {

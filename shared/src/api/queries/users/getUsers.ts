@@ -6,7 +6,7 @@ import type {
   GetAllProjectUsersAsAssigneeQuery,
 } from '@shared/api/generated'
 import { DefinitionsFromApi, OverrideResultType, TagTypesFromApi } from '@reduxjs/toolkit/query'
-import type { EnumItem } from '@shared/api/generated'
+import type { EnumItem, UserSessionModel } from '@shared/api/generated'
 import { parseJSONField } from '../overview'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { enumOptionsQueries, USERS_ENUM_TAGS } from '../enums'
@@ -113,8 +113,9 @@ interface GetCurrentUserResult extends GetCurrentUserApiResponse {
 type RestDefinitions = DefinitionsFromApi<typeof usersApi>
 type RestTagTypes = TagTypesFromApi<typeof usersApi>
 // update the definitions to include the new types
-type RestUpdatedDefinitions = Omit<RestDefinitions, 'getCurrentUser'> & {
+type RestUpdatedDefinitions = Omit<RestDefinitions, 'getCurrentUser' | 'getUserSessions'> & {
   getCurrentUser: OverrideResultType<RestDefinitions['getCurrentUser'], GetCurrentUserResult>
+  getUserSessions: OverrideResultType<RestDefinitions['getUserSessions'], UserSessionModel[]>
 }
 
 const enhancedApi = usersApi.enhanceEndpoints<RestTagTypes, RestUpdatedDefinitions>({
