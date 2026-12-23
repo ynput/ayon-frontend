@@ -10,6 +10,12 @@ export const StyledHeader = styled.p`
   padding: 4px 8px;
   background-color: var(--panel-background);
   border-radius: var(--border-radius-m) var(--border-radius-m) 0 0;
+
+  /* one panel with its title: no rounded corners between the two */
+  & + * {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
 `
 
 export const DataColumn = styled.div`
@@ -70,7 +76,11 @@ export const CompactPlaceholder = styled.div`
 export const AccessGroupsWrapper = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  flex: 1 0 auto;
+  gap: var(--base-gap-small);
+  padding: 0 4px 4px;
+  background-color: var(--panel-background);
+  border-radius: var(--border-radius-m);
 `
 export const ProjectUserAccessUserListWrapper = styled.div`
   position: relative;
