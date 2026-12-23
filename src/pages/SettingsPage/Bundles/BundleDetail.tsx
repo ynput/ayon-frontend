@@ -25,10 +25,10 @@ type Bundle = {
   isProduction?: boolean
   isStaging?: boolean
   isProject?: boolean
-  installerVersion?: string
-  addons: Record<string, string | null>
+  installerVersion?: string | null
+  addons?: Record<string, string | null>
   addonDevelopment?: Record<string, { enabled?: boolean; path?: string }>
-  activeUser?: string
+  activeUser?: string | null
   isDev?: boolean
   createdAt?: string
   updatedAt?: string

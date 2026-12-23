@@ -1,5 +1,5 @@
 import { toast } from 'react-toastify'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, type SetStateAction } from 'react'
 import { SplitterPanel } from '@shared/components/Splitter'
 import { TablePanel, Button, Section, Toolbar, SaveButton } from '@ynput/ayon-react-components'
 import { arrayMove } from '@dnd-kit/sortable'
@@ -10,13 +10,20 @@ import {
   AttributesFilter,
   AttributesTable,
   filterAttributes,
+  type AttributeFilterField,
+  type AttributeForm,
+  type AttributesTableColumn,
 } from '@shared/components'
-import { useGetAttributeListQuery, useSetAttributeListMutation } from '@shared/api'
+import {
+  useGetAttributeListQuery,
+  useSetAttributeListMutation,
+  type AttributeModel,
+} from '@shared/api'
 import { isEqual, omit } from 'lodash'
 import { JsonParam, useQueryParam } from 'use-query-params'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 
-const TABLE_COLUMNS = [
+const TABLE_COLUMNS: AttributesTableColumn[] = [
   'title',
   'name',
   'type',
@@ -26,28 +33,32 @@ const TABLE_COLUMNS = [
   'description',
   'inherit',
 ]
-const getAttribute = (attribute) => attribute
-const FILTER_FIELDS = ['scope', 'type', 'origin', 'inherit']
+const getAttribute = (attribute: AttributeModel) => attribute
+const FILTER_FIELDS: AttributeFilterField[] = ['scope', 'type', 'origin', 'inherit']
 const FILTER_SOURCE = { getAttribute }
 
 // Validation errors point at an index (loc: ['body', 'attributes', 44, 'name']), not a name
-const getSaveErrorReason = (err, attributes) => {
+interface SaveError {
+  data?: { detail?: string; errors?: { loc: (string | number)[]; msg: string }[] }
+}
+
+const getSaveErrorReason = (err: SaveError, attributes: AttributeModel[]) => {
   const invalid = err?.data?.errors?.find((e) => e.loc?.[1] === 'attributes')
   if (!invalid) return err?.data?.detail
-  const name = attributes[invalid.loc[2]]?.name
+  const name = attributes[Number(invalid.loc[2])]?.name
   return `${name ? `"${name}" ` : ''}${invalid.loc[3] || ''} ${invalid.msg}`.trim()
 }
 
 const Attributes = () => {
-  const [attributes, setAttributes] = useState([])
+  const [attributes, setAttributes] = useState<AttributeModel[]>([])
   // by name: edits replace the row object, the selection stays on it
-  const [selectedName, setSelectedName] = useState(null)
+  const [selectedName, setSelectedName] = useState<string | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   // names of the rows dragged since the last save
-  const [movedNames, setMovedNames] = useState([])
+  const [movedNames, setMovedNames] = useState<string[]>([])
   // "Clear changes" remounts the open form, its fields hold state of their own
   const [clearCount, setClearCount] = useState(0)
-  const { data, isLoading, isError, error, isFetching } = useGetAttributeListQuery()
+  const { data, isLoading, isError, isFetching } = useGetAttributeListQuery()
 
   const [updateAttributes, { isLoading: updateLoading, isError: saveFailed, reset: resetSave }] =
     useSetAttributeListMutation()
@@ -67,10 +78,12 @@ const Attributes = () => {
   )
 
   // the panel edits the selected attribute in the unsaved list; "Save changes" sends it
-  const updateSelected = (action) =>
+  const updateSelected = (action: SetStateAction<AttributeForm>) =>
     setAttributes((attrs) =>
       attrs.map((a) =>
-        a.name === selectedName ? (typeof action === 'function' ? action(a) : action) : a,
+        a.name === selectedName
+          ? ((typeof action === 'function' ? action(a) : action) as AttributeModel)
+          : a,
       ),
     )
 
@@ -86,7 +99,7 @@ const Attributes = () => {
     const saved = new Map(
       (data ?? []).map((attribute, index) => [attribute.name, { attribute, index }]),
     )
-    const isChanged = (attribute, index) => {
+    const isChanged = (attribute: AttributeModel, index: number) => {
       const before = saved.get(attribute.name)
       if (!before) return true
       if (movedNames.includes(attribute.name) && before.index !== index) return true
@@ -119,14 +132,15 @@ const Attributes = () => {
       })
   }
 
-  const onCreate = (attribute) => {
-    setAttributes((attrs) => [...attrs, attribute])
+  const onCreate = (attribute: AttributeForm) => {
+    // the server gives an attribute without a position one
+    setAttributes((attrs) => [...attrs, attribute as AttributeModel])
     setSelectedName(attribute.name)
     setShowCreate(false)
   }
 
   // by name: the table may show a filtered part of the list
-  const onReorder = (name, targetName) => {
+  const onReorder = (name: string, targetName: string) => {
     setMovedNames((names) => [...names, name])
     setAttributes((attrs) => {
       const from = attrs.findIndex((a) => a.name === name)
@@ -137,7 +151,7 @@ const Attributes = () => {
   }
 
   const onClear = () => {
-    setAttributes(data)
+    setAttributes(data ?? [])
     setMovedNames([])
     setClearCount((count) => count + 1)
     resetSave()
@@ -145,8 +159,8 @@ const Attributes = () => {
 
   const onNewAttribute = () => setShowCreate(true)
 
-  const onDelete = (selected) => {
-    if (!selected?.name || Array.isArray(selected)) return
+  const onDelete = (selected?: AttributeModel) => {
+    if (!selected?.name) return
     setAttributes((attrs) => {
       return attrs.filter((attr) => attr.name !== selected.name)
     })
@@ -159,7 +173,7 @@ const Attributes = () => {
     [attributes, filters],
   )
 
-  const getContextMenu = ([name]) => {
+  const getContextMenu = ([name]: string[]) => {
     const selected = attributes.find((a) => a.name === name)
     return [
       {
@@ -196,7 +210,7 @@ const Attributes = () => {
               onChange={(next) => setUrlFilters(next.length ? next : undefined)}
             />
             {isChanges && 'Unsaved changes'}
-            <Button label="Clear changes" icon="clear" disabled={!isChanges} onClick={onClear} />
+            <Button label="Clear changes" icon="close" disabled={!isChanges} onClick={onClear} />
             <SaveButton
               label="Save changes"
               onClick={onSave}

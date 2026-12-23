@@ -1,11 +1,11 @@
 // Shared types for Bundles pages
 
 export type AddonVersionMeta = {
-  hasSettings: boolean
-  hasSiteSettings: boolean
-  frontendScopes: Record<string, unknown>
-  isBroken: boolean
-  projectCanOverrideAddonVersion: boolean
+  hasSettings?: boolean
+  hasSiteSettings?: boolean
+  frontendScopes?: Record<string, unknown>
+  isBroken?: boolean
+  projectCanOverrideAddonVersion?: boolean
 }
 
 export type Addon = {
@@ -17,7 +17,7 @@ export type Addon = {
   stagingVersion?: string | null
   addonType: 'pipeline' | 'server' | string
   system?: boolean
-  projectCanOverrideAddonVersion: boolean
+  projectCanOverrideAddonVersion?: boolean
   // current selected version (may be present in rows/selection)
   version?: string
 }
