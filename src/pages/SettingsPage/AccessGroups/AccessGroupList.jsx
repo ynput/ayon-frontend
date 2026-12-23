@@ -37,6 +37,8 @@ const AccessGroupList = ({
   const onNewAccessGroup = (name) => {
     // close form
     setShowNewAccessGroup(false)
+    // closed without creating one
+    if (!name) return
     // select new access group
     onSelectAccessGroup({ name, isProjectLevel: true })
   }
