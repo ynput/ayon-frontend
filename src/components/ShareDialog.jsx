@@ -70,14 +70,14 @@ const ShareDialog = () => {
   if (!name || !data) return null
 
   const convertToBlob = async (base64) => {
-    const res = await fetch(base64).catch((error) => console.error(error))
+    const res = await fetch(base64)
     return res.blob()
   }
 
   const copyImage = async (img) => {
     const blob = await convertToBlob(img)
     // copies image to clipboard
-    copyToClipboard([new ClipboardItem({ [blob.type]: blob })])
+    await navigator.clipboard?.write([new ClipboardItem({ [blob.type]: blob })])
   }
 
   const string = JSON.stringify(data, null, 2).replace(/"/g, '').replace(/{|}/g, '').slice(1, -1)
