@@ -114,18 +114,18 @@ const DropdownBundleItem = ({ bundle, isSelected }: DropdownBundleItemProps) => 
 }
 
 export interface BundleIdentifier {
-  bundleName?: string
+  bundleName?: string | null
   projectBundleName?: string
   variant?: string
 }
 
 interface BundlesSelectorProps {
   selected: BundleIdentifier
-  onChange: (value: BundleIdentifier) => void
+  onChange?: (value: BundleIdentifier) => void
   disabled?: boolean
 }
 
-const BundlesSelector = ({ selected, onChange, disabled }: BundlesSelectorProps) => {
+const BundlesSelector = ({ selected, onChange = () => {}, disabled }: BundlesSelectorProps) => {
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
   const userName = useAppSelector((state) => state.user.name)
   const isDeveloper = useAppSelector((state) => state.user.data.isDeveloper)

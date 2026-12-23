@@ -12,9 +12,10 @@ import { AddonSettingsItemModel } from '@shared/api'
 import { EmptyPlaceholder } from '@shared/components'
 import { getRequestErrorString } from '@shared/util'
 
-interface Addon extends AddonSettingsItemModel {
+export interface Addon extends AddonSettingsItemModel {
   key?: string
-  variant: 'production' | 'staging'
+  // `production`, `staging` or the name of a dev bundle
+  variant: string
 }
 
 interface AddonFocusEvent {
@@ -29,7 +30,7 @@ interface SettingsAddonListProps {
   setSelectedAddons: (addons: Addon[]) => void
   setBundleName?: (name: string | null) => void
   onContextMenu?: (event: any) => void
-  variant?: 'production' | 'staging'
+  variant?: string
   bundleName?: string | null
   projectBundleName?: string | null
   siteSettings?: boolean
@@ -67,7 +68,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   // add 'version' property to each addon
   const addons = useMemo(() => {
     if (isLoading) return []
-    let result: Addon[] = []
+    const result: Addon[] = []
     for (const addon of data?.addons || []) {
       if (siteSettings) {
         if (!projectName && !addon.hasSiteSettings)

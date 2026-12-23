@@ -62,6 +62,8 @@ export type ProjectTableSettingsProps = {
   extraMenuItems?: MenuItemType[]
   parentColumns?: ParentColumnDefinition[]
   parentLinkScopes?: EntityType[]
+  // attributes in the add-column menu itself instead of in a submenu
+  flatAttributes?: boolean
   columnIdAliases?: ColumnIdAliases
 }
 
@@ -79,6 +81,7 @@ export const ProjectTableSettings: FC<ProjectTableSettingsProps> = ({
   parentColumns,
   parentLinkScopes,
   columnIdAliases,
+  flatAttributes,
 }) => {
   const { scopes } = useProjectTableContext()
   const {
@@ -128,6 +131,7 @@ export const ProjectTableSettings: FC<ProjectTableSettingsProps> = ({
     columns: visibleColumns,
     scopes,
     extraItems: extraMenuItems,
+    flatAttributes,
   })
 
   const groupBySettings = useGroupBySettings({ scope })

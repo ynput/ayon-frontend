@@ -1,7 +1,8 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, type ChangeEvent } from 'react'
 import { toast } from 'react-toastify'
 import compareBuild from 'semver/functions/compare-build'
 import { Dialog, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import type { AddonListItem, ServiceConfigModel, ServiceModel } from '@shared/api'
 import { getDialogKeyDown } from '@shared/util'
 import {
   FormLayout,
@@ -20,7 +21,7 @@ import { useGetServiceAddonsQuery, useListHostsQuery } from '@queries/services/g
 import { confirmDialog } from '@shared/components/ConfirmDialog'
 
 // Function to validate bucket name
-const validateServiceName = (name) => {
+const validateServiceName = (name: string) => {
   // Check length
   if (name.length < 3 || name.length > 63) {
     return 'Bucket name must be between 3 and 63 characters long'
@@ -50,7 +51,7 @@ const validateServiceName = (name) => {
 }
 
 // Function to sanitize bucket name during typing
-const sanitizeServiceName = (name) => {
+const sanitizeServiceName = (name: string) => {
   if (!name) return ''
 
   // Convert to lowercase
@@ -72,10 +73,10 @@ const STAGING_ENV_KEY = 'AYON_USE_STAGING'
 
 // Environment variables and ports defined in addon package.py
 // (docker-compose style: environment as a dict or a list of KEY=VALUE)
-const getServiceDefaults = (serviceDef) => {
+const getServiceDefaults = (serviceDef?: { environment?: unknown; ports?: unknown }) => {
   const { environment, ports } = serviceDef || {}
 
-  let envLines = []
+  let envLines: string[] = []
   if (Array.isArray(environment)) {
     envLines = environment.map((item) => String(item))
   } else if (environment && typeof environment === 'object') {
@@ -88,15 +89,21 @@ const getServiceDefaults = (serviceDef) => {
   }
 }
 
-const ServiceDialog = ({ onHide, editService = null }) => {
+interface ServiceDialogProps {
+  onHide: () => void
+  // the service to edit, a new one is spawned without it
+  editService?: ServiceModel | null
+}
+
+const ServiceDialog = ({ onHide, editService = null }: ServiceDialogProps) => {
   const isEditMode = !!editService
   const [serviceName, setServiceName] = useState('')
-  const [selectedAddon, setSelectedAddon] = useState(null)
-  const [selectedVersion, setSelectedVersion] = useState(null)
-  const [selectedService, setSelectedService] = useState(null)
-  const [selectedHost, setSelectedHost] = useState(null)
+  const [selectedAddon, setSelectedAddon] = useState<AddonListItem | null>(null)
+  const [selectedVersion, setSelectedVersion] = useState<string | null>(null)
+  const [selectedService, setSelectedService] = useState<string | null>(null)
+  const [selectedHost, setSelectedHost] = useState<string | null>(null)
   // from the service being edited, once: the effect below runs again while addons load
-  const [settingsVariant, setSettingsVariant] = useState(() => {
+  const [settingsVariant, setSettingsVariant] = useState<string>(() => {
     const env = editService?.data?.env || {}
     return env[STAGING_ENV_KEY] === '1' ? 'staging' : env[VARIANT_ENV_KEY] || 'production'
   })
@@ -114,7 +121,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
 
   // Initialize form with existing service data when in edit mode
   useEffect(() => {
-    if (isEditMode) {
+    if (editService) {
       setServiceName(editService.name)
       setSelectedHost(editService.hostname)
 
@@ -158,7 +165,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
   }, [isEditMode, editService, addonData])
 
   // Handle service name change with validation
-  const handleServiceNameChange = (e) => {
+  const handleServiceNameChange = (e: ChangeEvent<HTMLInputElement>) => {
     const rawValue = e.target.value
     const sanitized = sanitizeServiceName(rawValue)
     setServiceName(sanitized)
@@ -188,7 +195,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
 
   const serviceOptions = useMemo(() => {
     if (!selectedVersion) return []
-    const services = selectedAddon.versions[selectedVersion]?.services || {}
+    const services = selectedAddon?.versions[selectedVersion]?.services || {}
     return Object.keys(services).map((v) => {
       return { value: v, label: v }
     })
@@ -207,12 +214,13 @@ const ServiceDialog = ({ onHide, editService = null }) => {
       return
     }
 
-    const serviceConfig = {
+    const env: Record<string, string> = {}
+    const serviceConfig: ServiceConfigModel = {
       volumes: [],
       ports: [],
-      mem_limit: null,
+      memLimit: null,
       user: null,
-      env: {},
+      env,
     }
     if (storages) {
       serviceConfig.volumes = storages.split('\n').map((s) => s.trim())
@@ -223,26 +231,23 @@ const ServiceDialog = ({ onHide, editService = null }) => {
     }
 
     if (envVars) {
-      serviceConfig.env = envVars.split('\n').reduce((acc, line) => {
+      for (const line of envVars.split('\n')) {
         const separatorIndex = line.indexOf('=')
-        if (separatorIndex === -1) return acc
+        if (separatorIndex === -1) continue
         const key = line.slice(0, separatorIndex).trim()
         const value = line.slice(separatorIndex + 1).trim()
-        if (key) {
-          acc[key] = value
-        }
-        return acc
-      }, {})
+        if (key) env[key] = value
+      }
     }
 
     // after parsing env vars so the selected variant replaces the one in them
-    delete serviceConfig.env[VARIANT_ENV_KEY]
-    delete serviceConfig.env[STAGING_ENV_KEY]
+    delete env[VARIANT_ENV_KEY]
+    delete env[STAGING_ENV_KEY]
     if (settingsVariant !== 'production') {
-      serviceConfig.env[VARIANT_ENV_KEY] = settingsVariant
+      env[VARIANT_ENV_KEY] = settingsVariant
     }
     if (settingsVariant === 'staging') {
-      serviceConfig.env[STAGING_ENV_KEY] = '1'
+      env[STAGING_ENV_KEY] = '1'
     }
 
     serviceConfig.registryAuth = useRegistryAuth
@@ -250,7 +255,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
       : null
 
     try {
-      if (isEditMode) {
+      if (editService) {
         // Update existing service
         await patchService({
           serviceName: editService.name,
@@ -277,7 +282,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
                   patchServiceRequestModel: { shouldRun: true },
                 }).unwrap()
                 toast.success('Service started')
-              } catch (error) {
+              } catch (error: any) {
                 toast.error(`Unable to start service: ${error.data?.detail || error.message}`)
               }
             },
@@ -289,7 +294,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
           toast.success(`Service updated`)
           onHide()
         }
-      } else {
+      } else if (selectedAddon && selectedVersion && selectedService && selectedHost) {
         // Create new service
         const serviceData = {
           addonName: selectedAddon.name,
@@ -302,7 +307,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         toast.success(`Service spawned`)
         onHide()
       }
-    } catch (error) {
+    } catch (error: any) {
       console.log(error)
       toast.error(`Unable to ${isEditMode ? 'update' : 'spawn'} service: ${error.data?.detail}`)
     }
@@ -312,8 +317,8 @@ const ServiceDialog = ({ onHide, editService = null }) => {
     !useRegistryAuth || (registryUsername?.length > 0 && registryPassword?.length > 0)
 
   const canSubmit =
-    (isEditMode
-      ? !!selectedHost
+    !!(isEditMode
+      ? selectedHost
       : selectedAddon?.name &&
         selectedVersion &&
         selectedService &&
@@ -347,7 +352,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
         <FormRow label="Host">
           <Dropdown
             options={hostOptions}
-            value={[selectedHost]}
+            value={[selectedHost] as string[]}
             onChange={(e) => setSelectedHost(e[0])}
             placeholder="Select a host..."
           />
@@ -358,9 +363,10 @@ const ServiceDialog = ({ onHide, editService = null }) => {
             <FormRow label="Addon name">
               <Dropdown
                 options={addonOptions}
-                value={[selectedAddon]}
+                // the options' values are the addons, which the Dropdown's types do not know of
+                value={[selectedAddon] as unknown as string[]}
                 onChange={(e) => {
-                  setSelectedAddon(e[0])
+                  setSelectedAddon(e[0] as unknown as AddonListItem)
                   setSelectedVersion(null)
                   setSelectedService(null)
                   setServiceName('')
@@ -372,7 +378,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
             <FormRow label="Addon version">
               <Dropdown
                 options={versionOptions}
-                value={[selectedVersion]}
+                value={[selectedVersion] as string[]}
                 onChange={(e) => setSelectedVersion(e[0])}
                 placeholder="Select a version..."
               />
@@ -381,12 +387,13 @@ const ServiceDialog = ({ onHide, editService = null }) => {
             <FormRow label="Service">
               <Dropdown
                 options={serviceOptions}
-                value={[selectedService]}
+                value={[selectedService] as string[]}
                 onChange={(e) => {
                   setSelectedService(e[0])
                   setServiceName(sanitizeServiceName(e[0]))
                   // pre-fill environment and ports defined in addon package.py
-                  const serviceDef = selectedAddon?.versions[selectedVersion]?.services?.[e[0]]
+                  const serviceDef =
+                    selectedVersion && selectedAddon?.versions[selectedVersion]?.services?.[e[0]]
                   const defaults = getServiceDefaults(serviceDef)
                   setPorts(defaults.ports)
                   setEnvVars(defaults.envVars)
@@ -413,12 +420,7 @@ const ServiceDialog = ({ onHide, editService = null }) => {
 
       <FormLayout>
         <FormRow label="Settings variant">
-          <VariantSelector
-            addonName={selectedAddon?.name}
-            addonVersion={selectedVersion}
-            variant={settingsVariant}
-            setVariant={setSettingsVariant}
-          />
+          <VariantSelector variant={settingsVariant} setVariant={setSettingsVariant} />
         </FormRow>
 
         <FormRow label="Storages">
