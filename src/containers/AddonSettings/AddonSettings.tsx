@@ -1,7 +1,7 @@
-import { useState, useMemo, useRef } from 'react'
-import { useSelector } from 'react-redux'
+import { useState, useMemo, useRef, type ComponentType } from 'react'
 import { toast } from 'react-toastify'
 
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import {
   Button,
   Spacer,
@@ -13,13 +13,13 @@ import {
 } from '@ynput/ayon-react-components'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 
-import SettingsAddonList from '@containers/AddonSettings/SettingsAddonList'
+import SettingsAddonList, { type Addon } from '@containers/AddonSettings/SettingsAddonList'
 import SiteList from '@containers/SiteList'
 import AddonSettingsPanel from './AddonSettingsPanel'
 import SettingsChangesTable from './SettingsChangesTable'
 import CopyBundleSettingsButton from './CopyBundleSettingsButton'
 import VariantSelector from './VariantSelector'
-import BundlesSelector from './BundlesSelector'
+import BundlesSelector, { type BundleIdentifier } from './BundlesSelector'
 import CopySettingsDialog from '@containers/CopySettings/CopySettingsDialog'
 import RawSettingsDialog from '@containers/RawSettingsDialog'
 
@@ -30,8 +30,14 @@ import {
   useGetAddonSettingsListQuery,
 } from '@queries/addonSettings'
 
-import { usePromoteBundleMutation } from '@shared/api'
-import { useListBundlesQuery } from '@shared/api'
+import { useListBundlesQuery, type AddonSettingsItemModel } from '@shared/api'
+import { useAppSelector } from '@state/store'
+import type {
+  AddonSettingsAddon,
+  AddonSettingsChanges,
+  AddonSettingsMenu,
+  AddonSettingsMenuItem,
+} from '@ynput/ayon-addon'
 import { confirmDialog } from 'primereact/confirmdialog'
 
 import { getValueByPath, setValueByPath, sameKeysStructure, compareObjects } from './utils'
@@ -81,26 +87,70 @@ const StyledEmptyPlaceholder = styled(EmptyPlaceholder)`
   widows: 100%;
 `
 
-const StyledBundleLabel = styled.div`
-  padding: 6px var(--padding-m);
-  background-color: var(--md-sys-color-surface-container-low);
-  border-radius: var(--border-radius-m);
-  width: 100%;
-  display: flex;
-  align-items: center;
+type SettingsPath = string[]
+// the settings of an addon: their shape is the addon's
+type SettingsData = Record<string, any>
+type Paths = Record<string, SettingsPath[]>
 
-  .label {
-    font-style: italic;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    width: 100%;
-    flex: 1;
-    color: var(--md-sys-color-outline);
-  }
-`
+interface Selection {
+  addonName: string
+  addonVersion?: string
+  addonString: string
+  siteId?: string | null
+  path: SettingsPath
+  fieldId: string
+}
 
-const isChildPath = (childPath, parentPath) => {
+interface FocusTarget {
+  addonName: string
+  addonVersion?: string
+  siteId?: string
+  path?: SettingsPath
+  scrollToSetting?: boolean
+}
+
+interface ChangeTarget extends FocusTarget {
+  addonVersion: string
+  variant: string
+  projectKey: string
+  path: SettingsPath
+}
+
+type StoredBundle = BundleIdentifier & { variant: string }
+
+// a setting whose changed state changed
+interface PathChange {
+  path?: SettingsPath
+  isChanged: boolean
+}
+
+// by addon name, the ids of the settings a search found
+type FilterKeys = Record<string, string[]>
+
+interface SettingsPanelProps {
+  addon: Addon
+  localData?: SettingsData
+  changedKeys?: SettingsPath[]
+  projectName?: string | null
+  searchText: string
+  filterKeys: FilterKeys
+  siteId?: string | null
+  onChange: (data: SettingsData) => void
+  onLoad: (data: SettingsData) => void
+  onSetChangedKeys: (data: PathChange[]) => void
+  onSelect: (selection: Selection | null) => void
+  updateAddonSchema: (addonName: string, schema: SettingsData) => void
+  currentSelection: Selection | null
+  scrollRequest: number
+  includeStudioScope?: boolean
+  // what the form's templates read
+  context: Record<string, unknown>
+}
+
+// still javascript: the inferred types of its default props take no arguments
+const SettingsPanel = AddonSettingsPanel as unknown as ComponentType<SettingsPanelProps>
+
+const isChildPath = (childPath: SettingsPath, parentPath: SettingsPath) => {
   if (childPath.length < parentPath.length) return false
   for (let i = 0; i < parentPath.length; i++) {
     if (childPath[i] !== parentPath[i]) return false
@@ -109,66 +159,83 @@ const isChildPath = (childPath, parentPath) => {
 }
 
 // an addon as the slots get it (@ynput/ayon-addon AddonSettingsAddon)
-const toSlotAddon = ({ name, version, variant, title }) => ({
+const toSlotAddon = ({ name, version, variant, title }: Addon): AddonSettingsAddon => ({
   name,
   version,
   variant,
   title: title || name,
 })
 
-const AddonSettings = ({ projectName, showSites = false, bypassPermissions = false }) => {
-  const isUser = useSelector((state) => state.user.data.isUser)
+interface AddonSettingsProps {
+  // without it the studio settings show
+  projectName?: string
+  showSites?: boolean
+  bypassPermissions?: boolean
+}
+
+const AddonSettings = ({
+  projectName,
+  showSites = false,
+  bypassPermissions = false,
+}: AddonSettingsProps) => {
+  const isUser = useAppSelector((state) => state.user.data.isUser)
   //const navigate = useNavigate()
-  const user = useSelector((state) => state.user)
+  const user = useAppSelector((state) => state.user)
   const developerMode = useMemo(() => user?.attrib?.developerMode, [JSON.stringify(user?.attrib)])
   const isDeveloper = user?.data?.isDeveloper
-  const userName = useSelector((state) => state.user.name)
+  const userName = useAppSelector((state) => state.user.name)
 
   const [showHelp, setShowHelp] = useState(false)
-  const [selectedAddons, setSelectedAddons] = useState([])
-  const [originalData, setOriginalData] = useState({})
-  const [localData, setLocalData] = useState({})
-  const [changedKeys, setChangedKeys] = useState({})
-  const [unpinnedKeys, setUnpinnedKeys] = useState({})
-  const [currentSelection, setCurrentSelection] = useState(null)
+  const [selectedAddons, setSelectedAddons] = useState<Addon[]>([])
+  const [originalData, setOriginalData] = useState<Record<string, SettingsData>>({})
+  const [localData, setLocalData] = useState<Record<string, SettingsData>>({})
+  const [changedKeys, setChangedKeys] = useState<Paths>({})
+  const [unpinnedKeys, setUnpinnedKeys] = useState<Paths>({})
+  const [currentSelection, setCurrentSelection] = useState<Selection | null>(null)
   // bumped by the changes panel, so the editor scrolls even to the setting already selected
   const [scrollRequest, setScrollRequest] = useState(0)
-  const [selectedSites, setSelectedSites] = useState([])
+  const [selectedSites, setSelectedSites] = useState<string[]>([])
 
   const siteId = showSites ? selectedSites[0] || '_' : undefined
 
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
 
   // kept per browser tab; toggling developer mode sets it (setSettingsVariantForDeveloperMode)
-  const [storedBundle, setSelectedBundle] = useSessionStorage(SETTINGS_VARIANT_KEY, {
+  const [storedBundle, setSelectedBundle] = useSessionStorage<StoredBundle>(SETTINGS_VARIANT_KEY, {
     variant: developerMode ? 'dev' : 'production',
     bundleName: null,
     projectBundleName: undefined,
   })
 
-  const [loadedBundleName, setLoadedBundleName] = useState('????')
+  const [loadedBundleName, setLoadedBundleName] = useState<string | null>('????')
 
-  const [addonSchemas, setAddonSchemas] = useState({})
+  const [addonSchemas, setAddonSchemas] = useState<Record<string, SettingsData>>({})
   // keys of the addons whose settings the editor has loaded
-  const [loadedKeys, setLoadedKeys] = useState(() => new Set())
+  const [loadedKeys, setLoadedKeys] = useState(() => new Set<string>())
 
   const [showCopySettings, setShowCopySettings] = useState(false)
   const [showRawEdit, setShowRawEdit] = useState(false)
   const [searchText, setSearchText] = useState('')
-  const [filterKeys, setFilterKeys] = useState([])
-  const [searchTree, setSearchTree] = useState([])
+  const [filterKeys, setFilterKeys] = useState<FilterKeys>({})
+  const [searchTree, setSearchTree] = useState<Record<string, SettingsData>>({})
 
   const [setAddonSettings, { isLoading: setAddonSettingsUpdating }] = useSetAddonSettingsMutation()
   const [deleteAddonSettings] = useDeleteAddonSettingsMutation()
   const [modifyAddonOverride] = useModifyAddonOverrideMutation()
-  const [promoteBundle] = usePromoteBundleMutation()
+
   const { requestPaste } = usePaste()
 
   const { isLoading, permissions: userPermissions } = useUserProjectPermissions(isUser)
 
   const projectKey = projectName || '_'
 
-  const onAddonFocus = ({ addonName, addonVersion, siteId, path, scrollToSetting }) => {
+  const onAddonFocus = ({
+    addonName,
+    addonVersion,
+    siteId,
+    path,
+    scrollToSetting,
+  }: FocusTarget) => {
     if (scrollToSetting) setScrollRequest((request) => request + 1)
 
     if (!path?.length) {
@@ -190,7 +257,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }
 
   // from the changes panel
-  const onFocusChange = (target) => {
+  const onFocusChange = (target: ChangeTarget) => {
     // changes survive a variant switch, the editor only shows the current one
     if (target.variant !== selectedBundle.variant || target.projectKey !== projectKey) {
       toast.info('This change belongs to another variant or project')
@@ -199,14 +266,15 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
     // a changed group opens too: a section opens by itself only for a setting below it
     const panelId = ['root', ...target.path].join('_')
-    const expanded = readSessionStorage('expanded-settings-keys', [])
+    const expanded = readSessionStorage<string[]>('expanded-settings-keys', [])
     if (!expanded.includes(panelId))
       writeSessionStorage('expanded-settings-keys', [...expanded, panelId])
 
     // an addon that is not open is added next to the open ones
     if (!selectedAddons.some((addon) => addon.name === target.addonName)) {
       const addon = addonList?.addons.find(
-        (a) => a.name === target.addonName && a.version === target.addonVersion,
+        (a: AddonSettingsItemModel) =>
+          a.name === target.addonName && a.version === target.addonVersion,
       )
       if (!addon) return
       // the same shape the addon list selects
@@ -222,7 +290,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }, [bundles, userName])
 
   // 'dev' is the user's dev bundle; a dev bundle falls back to production for non-developers
-  const selectedBundle = useMemo(() => {
+  const selectedBundle = useMemo((): StoredBundle => {
     const production = { variant: 'production', bundleName: null, projectBundleName: undefined }
     if (!isDeveloper && !['production', 'staging'].includes(storedBundle.variant)) {
       return production
@@ -252,23 +320,37 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   const addonSlots = useAddonSettingsSlots(showSites, shownAddons.length > 0)
 
   // what the addons' sections and tabs read and changes of the editor, through functions that never change
-  const editor = useRef(null)
-  const settingMenus = useRef(new Set())
+  const editor = useRef<{
+    addons: Addon[]
+    projectKey: string
+    localData: Record<string, SettingsData>
+    changedKeys: Paths
+    unpinnedKeys: Paths
+    onRevertChange: (keysToRevert: Paths) => void
+  }>({
+    addons: [],
+    projectKey,
+    localData,
+    changedKeys,
+    unpinnedKeys,
+    onRevertChange: () => {},
+  })
+  const settingMenus = useRef(new Set<AddonSettingsMenu>())
   const [slotActions] = useState(() => {
-    const keyOf = (addonName) => {
+    const keyOf = (addonName: string) => {
       const addon = editor.current.addons.find((a) => a.name === addonName)
       return (
         addon && `${addon.name}|${addon.version}|${addon.variant}|_|${editor.current.projectKey}`
       )
     }
     // the editor keeps no entry for an addon without changes
-    const setFor = (key, value) => (state) => {
+    const setFor = (key: string, value: SettingsPath[]) => (state: Paths) => {
       const next = { ...state, [key]: value }
       if (!value.length) delete next[key]
       return next
     }
     return {
-      focusSetting: (addonName, path) => {
+      focusSetting: (addonName: string, path: SettingsPath) => {
         const addon = editor.current.addons.find((a) => a.name === addonName)
         if (!addon) return
         setCurrentSelection({
@@ -279,7 +361,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           fieldId: ['root', ...path].join('_'),
         })
       },
-      getChanges: (addonName) => {
+      getChanges: (addonName: string): AddonSettingsChanges => {
         const key = keyOf(addonName)
         const { localData, changedKeys, unpinnedKeys } = editor.current
         return {
@@ -288,27 +370,30 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           unpinned: (key && unpinnedKeys[key]) || [],
         }
       },
-      setChanges: (addonName, { data, changed, unpinned }) => {
+      setChanges: (addonName: string, { data, changed, unpinned }: AddonSettingsChanges) => {
         const key = keyOf(addonName)
         if (!key) return
-        setLocalData((localData) => ({ ...localData, [key]: data }))
+        // without data the panel loads the settings again
+        setLocalData((localData) => ({ ...localData, [key]: data as SettingsData }))
         setChangedKeys(setFor(key, changed))
         setUnpinnedKeys(setFor(key, unpinned))
       },
-      revertChange: (addonName, path) => {
+      revertChange: (addonName: string, path: SettingsPath) => {
         const key = keyOf(addonName)
         if (key) editor.current.onRevertChange({ [key]: [path] })
       },
-      formSelector: (addonName) => `[data-addon-settings="${CSS.escape(addonName)}"]`,
-      addSettingMenu: (menu) => {
+      formSelector: (addonName: string) => `[data-addon-settings="${CSS.escape(addonName)}"]`,
+      addSettingMenu: (menu: AddonSettingsMenu) => {
         settingMenus.current.add(menu)
-        return () => settingMenus.current.delete(menu)
+        return () => {
+          settingMenus.current.delete(menu)
+        }
       },
     }
   })
   // an addon's broken menu leaves the editor's own items
-  const getSettingMenuItems = (addonName, path) =>
-    [...settingMenus.current].flatMap((menu) => {
+  const getSettingMenuItems = (addonName: string, path: SettingsPath) =>
+    [...settingMenus.current].flatMap((menu): AddonSettingsMenuItem[] => {
       try {
         return menu(addonName, path)
       } catch (error) {
@@ -317,7 +402,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       }
     })
 
-  const onSettingsLoad = (addonName, addonVersion, variant, siteId, data) => {
+  const onSettingsLoad = (
+    addonName: string,
+    addonVersion: string,
+    variant: string,
+    siteId: string,
+    data: SettingsData,
+  ) => {
     const key = `${addonName}|${addonVersion}|${variant}|${siteId}|${projectKey}`
     setLoadedKeys((loaded) => (loaded.has(key) ? loaded : new Set(loaded).add(key)))
     if (key in originalData) return
@@ -327,7 +418,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const onSettingsChange = (addonName, addonVersion, variant, siteId, data) => {
+  const onSettingsChange = (
+    addonName: string,
+    addonVersion: string,
+    variant: string,
+    siteId: string,
+    data: SettingsData,
+  ) => {
     const key = `${addonName}|${addonVersion}|${variant}|${siteId}|${projectKey}`
 
     setLocalData((localData) => {
@@ -336,9 +433,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const updateChangedKeys = (addonName, addonVersion, variant, siteId, data) => {
-    // data is a list of [{path:list, isChanged: bool}]
-
+  const updateChangedKeys = (
+    addonName: string,
+    addonVersion: string,
+    variant: string,
+    siteId: string,
+    data: PathChange[],
+  ) => {
     if (data.length === 0) return
     if (data.length === 1 && !data[0].path?.length) return
 
@@ -346,11 +447,11 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       const key = `${addonName}|${addonVersion}|${variant}|${siteId}|${projectKey}`
       const keyData = changedKeys[key] || []
 
-      for (const item of data) {
-        const index = keyData.findIndex((keyItem) => arrayEquals(keyItem, item.path))
-        if (index === -1 && item.isChanged) {
-          keyData.push(item.path)
-        } else if (index > -1 && !item.isChanged) {
+      for (const { path = [], isChanged } of data) {
+        const index = keyData.findIndex((keyItem) => arrayEquals(keyItem, path))
+        if (index === -1 && isChanged) {
+          keyData.push(path)
+        } else if (index > -1 && !isChanged) {
           keyData.splice(index, 1)
         }
       }
@@ -364,9 +465,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const reloadAddons = (keys) => {
+  const reloadAddons = (keys: string[]) => {
     setLocalData((localData) => {
-      const newData = {}
+      const newData: Record<string, SettingsData> = {}
       for (const key in localData) {
         if (keys.includes(key)) {
           continue
@@ -378,7 +479,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   }
 
   const onSave = async () => {
-    let updatedKeys = []
+    const updatedKeys: string[] = []
     let allOk = true
 
     for (const key in changedKeys) {
@@ -403,7 +504,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         await setAddonSettings(payload).unwrap()
 
         updatedKeys.push(key)
-      } catch (error) {
+      } catch (error: any) {
         allOk = false
         const e = error?.data || error
         toast.error(
@@ -415,7 +516,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             {e.detail}
             {e.errors?.length > 0 && (
               <ul>
-                {e.errors.map((error, i) => (
+                {e.errors.map((error: { loc: (string | number)[]; msg: string }, i: number) => (
                   <li key={i}>
                     {error.loc.join('/')}: {error.msg}
                   </li>
@@ -428,7 +529,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     } // for key in localData
 
     setChangedKeys((overrides) => {
-      const newOverrides = {}
+      const newOverrides: Paths = {}
       for (const key in overrides) {
         if (updatedKeys.includes(key)) continue
         newOverrides[key] = overrides[key]
@@ -467,7 +568,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       reject: () => {},
     })
 
-  const onRevertChange = (keysToRevert) => {
+  const onRevertChange = (keysToRevert: Paths) => {
     // keys to revert is a dict {addonKey: [ [path, to, change1], [path, to, change2] ]}
     for (const addonKey in keysToRevert) {
       for (const path of keysToRevert[addonKey]) {
@@ -488,7 +589,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
           for (const index in addonChanges) {
             if (isChildPath(addonChanges[index], path)) {
-              addonChanges.splice(index, 1)
+              addonChanges.splice(Number(index), 1)
             }
           }
 
@@ -507,7 +608,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
 
           for (const index in addonChanges) {
             if (isChildPath(addonChanges[index], path)) {
-              addonChanges.splice(index, 1)
+              addonChanges.splice(Number(index), 1)
             }
           }
 
@@ -526,7 +627,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
   // Context menu actions
   //
 
-  const onRemoveOverride = async (addon, siteId, path) => {
+  const onRemoveOverride = async (addon: Addon, siteId: string, path: SettingsPath) => {
     // Remove a single override for this addon (within current project and variant)
     // path is an array of strings
 
@@ -575,7 +676,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           variant: addon.variant,
           action: 'delete',
         }).unwrap()
-      } catch (e) {
+      } catch {
         toast.error(`Unable to remove ${addon.variant} override of ${addon.name} ${addon.version} `)
         return
       }
@@ -594,7 +695,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const onRemoveAllOverrides = async (addon, siteId) => {
+  const onRemoveAllOverrides = async (addon: Addon, siteId: string) => {
     // Remove all overrides for this addon (within current project and variant)
     const message = (
       <>
@@ -612,7 +713,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           variant: addon.variant,
           siteId,
         }).unwrap()
-      } catch (e) {
+      } catch {
         toast.error(`Unable to remove overrides of ${addon.name} ${addon.version} `)
         return
       }
@@ -630,7 +731,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const onPinOverride = async (addon, siteId, path) => {
+  const onPinOverride = async (addon: Addon, siteId: string, path: SettingsPath) => {
     const message = (
       <>
         <p>This action will instantly pin the current value as an override. </p>
@@ -649,7 +750,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           variant: addon.variant,
           action: 'pin',
         }).unwrap()
-      } catch (e) {
+      } catch {
         toast.error(`Unable to pin override of ${addon.name} ${addon.version} `)
         return
       }
@@ -667,7 +768,12 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     })
   }
 
-  const pushValueToPath = (addon, siteId, path, value) => {
+  const pushValueToPath = (
+    addon: Addon,
+    siteId: string,
+    path: SettingsPath,
+    value: SettingsData,
+  ) => {
     // Push a value to a given path of the settings
     // Validate that the value is compatible with the existing value
 
@@ -692,9 +798,9 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
       return
     }
 
-    let newData = { ...localData }
+    const newData = { ...localData }
 
-    let currentAddonData = cloneDeep(localData[key])
+    const currentAddonData = cloneDeep(localData[key])
     if (path.length === 0) {
       newData[key] = value
     } else {
@@ -709,7 +815,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setLocalData(newData)
   }
 
-  const onPasteValue = async (addon, siteId, path) => {
+  const onPasteValue = async (addon: Addon, siteId: string, path: SettingsPath) => {
     const pastedContent = await requestPaste()
     if (!pastedContent) {
       toast.error('No content to paste')
@@ -718,54 +824,24 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     let value
     try {
       value = JSON.parse(pastedContent)
-    } catch (e) {
+    } catch {
       toast.error('Invalid JSON')
       return
     }
     pushValueToPath(addon, siteId, path, value)
   } // paste
 
-  const onPushToProduction = async () => {
-    // Push the current bundle to production
-
-    const message = (
-      <>
-        <p>
-          Are you sure you want to push <strong>{loadedBundleName}</strong> to production?
-        </p>
-        <p>
-          This will mark the current staging bundle as production and copy all staging studio
-          settings and staging projects overrides to production as well.
-        </p>
-      </>
-    )
-
-    confirmDialog({
-      header: `Push ${loadedBundleName} to production`,
-      message,
-      accept: async () => {
-        await promoteBundle({ name: loadedBundleName }).unwrap()
-        setLocalData({})
-        setOriginalData({})
-        setSelectedAddons([])
-        toast.success('Bundle pushed to production')
-        setSelectedBundle({ variant: 'production', bundleName: null })
-      },
-      reject: () => {},
-    })
-  }
-
   // Addon list context menu
 
-  const getAddonMenuItems = (clickedAddon) => {
+  const getAddonMenuItems = (clickedAddon: Addon): ContextMenuItemType[] => {
     const isSelected = selectedAddons.some((addon) => addon.name === clickedAddon.name)
     const targetAddons = isSelected ? selectedAddons : [clickedAddon]
     // the dialogs act on the selected addons, so an action selects a right-clicked addon first
-    const withSelection = (open) => () => {
+    const withSelection = (open: () => void) => () => {
       if (!isSelected) onSelectAddon(targetAddons)
       open()
     }
-    const menuItems = [
+    const menuItems: ContextMenuItemType[] = [
       {
         label: 'Copy settings from...',
         command: withSelection(() => setShowCopySettings(true)),
@@ -799,13 +875,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     onRevertChange,
   }
   const slotAddons = useMemo(() => shownAddons.map(toSlotAddon), [shownAddons])
-  const selectedAddonName = currentSelection?.path?.length
-    ? currentSelection.addonString.split('@')[0]
-    : null
   // a new object on every click, also of the same setting, so a slot can react to the click
   const selectedSetting = useMemo(
-    () => selectedAddonName && { addonName: selectedAddonName, path: currentSelection.path },
-    [selectedAddonName, currentSelection],
+    () =>
+      currentSelection?.path?.length
+        ? { addonName: currentSelection.addonString.split('@')[0], path: currentSelection.path }
+        : null,
+    [currentSelection],
   )
   // a new object only when the paths change: the editor replaces changedKeys on every edit
   const changedPathsJson = JSON.stringify(
@@ -873,7 +949,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             <PerProjectBundleConfig
               projectName={projectName}
               variant={selectedBundle.variant}
-              isPerProjectBundle={!!projectBundleFromName(loadedBundleName)}
+              isPerProjectBundle={!!projectBundleFromName(loadedBundleName ?? undefined)}
             />
           )}
           <CopyBundleSettingsButton
@@ -882,20 +958,26 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
             disabled={canCommit}
             localData={localData}
             changedKeys={changedKeys}
-            unpinnedKeys={unpinnedKeys}
             setLocalData={setLocalData}
             setChangedKeys={setChangedKeys}
             setUnpinnedKeys={setUnpinnedKeys}
-            setSelectedAddons={setSelectedAddons}
             originalData={originalData}
             setOriginalData={setOriginalData}
             projectName={projectName}
+            siteId={undefined}
+            pt={undefined}
           />
         </Toolbar>
         {projectName ? (
-          <BundlesSelector selected={{ projectBundleName: loadedBundleName }} disabled />
+          <BundlesSelector
+            selected={{ projectBundleName: loadedBundleName ?? undefined }}
+            disabled
+          />
         ) : (
-          <BundlesSelector selected={selectedBundle} onChange={setSelectedBundle} />
+          <BundlesSelector
+            selected={selectedBundle}
+            onChange={(bundle) => setSelectedBundle({ ...selectedBundle, ...bundle })}
+          />
         )}
       </>
     )
@@ -916,10 +998,11 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
           label="Save changes"
           style={{ flexShrink: 0 }}
           disabled={
-            (!bypassPermissions && !userPermissions.canEditSettings(projectName)) || !canCommit
+            (!bypassPermissions && !userPermissions.canEditSettings(projectName ?? '')) ||
+            !canCommit
           }
           data-tooltip={
-            !bypassPermissions && !userPermissions.canEditSettings(projectName)
+            !bypassPermissions && !userPermissions.canEditSettings(projectName ?? '')
               ? "You don't have edit permissions"
               : undefined
           }
@@ -932,11 +1015,11 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     [onClearAllChanges, onSave, canCommit],
   )
 
-  const onSelectAddon = (newSelection) => {
+  const onSelectAddon = (newSelection: Addon[]) => {
     // Open the root section of a newly picked addon, so its settings show without another click.
     // The root panel id is the same for every addon.
     if (newSelection.some((a) => !selectedAddons.find((s) => s.name === a.name))) {
-      const expanded = readSessionStorage('expanded-settings-keys', [])
+      const expanded = readSessionStorage<string[]>('expanded-settings-keys', [])
       if (!expanded.includes('root'))
         writeSessionStorage('expanded-settings-keys', [...expanded, 'root'])
     }
@@ -944,10 +1027,10 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
     setCurrentSelection(null)
   }
 
-  const onUpdateAddonSchema = (addonName, schema) => {
+  const onUpdateAddonSchema = (addonName: string, schema: SettingsData) => {
     // TODO: Rewrite this to not rely on `settings` in addon settings list
     // as it requires addon list to load the entire payload, which is not optimal
-    const settings = selectedAddons.find((el) => el.name == addonName).settings
+    const settings = selectedAddons.find((el) => el.name == addonName)?.settings || {}
     const hydratedObject = attachLabels(settings, schema, schema)
     setSearchTree((prev) => {
       return {
@@ -1040,7 +1123,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
         </Section>
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
-        <Section className={showHelp && 'settings-help-visible'}>
+        <Section className={showHelp ? 'settings-help-visible' : undefined}>
           {!!selectedAddons.length && (
             <SettingsListHeader
               addonsData={selectedAddons}
@@ -1048,22 +1131,21 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
               addonSchemas={addonSchemas || {}}
               showHelp={showHelp}
               setShowHelp={setShowHelp}
-              projectName={projectName}
               searchCallback={(searchText, filterKeys) => {
                 if (searchText === undefined) {
                   setSearchText('')
-                  setFilterKeys([])
+                  setFilterKeys({})
                   return
                 }
 
                 setSearchText(searchText)
-                setFilterKeys(filterKeys)
+                setFilterKeys(filterKeys || {})
               }}
             />
           )}
           <AddonSettingsSections sections={addonSlots.sections} context={slotContext} />
           <Section style={{ position: 'relative' }}>
-            {showSites && !ayonClient.settings.sites.length ? (
+            {showSites && !ayonClient.settings.sites?.length ? (
               <EmptyPlaceholder
                 className="muted"
                 style={{ zIndex: 1 }}
@@ -1111,7 +1193,6 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
                       key={key}
                       style={{ flexGrow: 0 }}
                       className="transparent nopad"
-                      size={1}
                       data-addon-settings={addon.name}
                     >
                       {addon.isProjectBundle && (
@@ -1121,7 +1202,7 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
                           icon={FROZEN_BUNDLE_ICON}
                         />
                       )}
-                      <AddonSettingsPanel
+                      <SettingsPanel
                         addon={addon}
                         updateAddonSchema={onUpdateAddonSchema}
                         onChange={(data) =>
@@ -1151,11 +1232,13 @@ const AddonSettings = ({ projectName, showSites = false, bypassPermissions = fal
                           addonName: addon.name,
                           searchText,
                           filterKeys,
-                          onRemoveOverride: (path) => onRemoveOverride(addon, siteId, path),
-                          onPinOverride: (path) => onPinOverride(addon, siteId, path),
+                          onRemoveOverride: (path: SettingsPath) =>
+                            onRemoveOverride(addon, siteId, path),
+                          onPinOverride: (path: SettingsPath) => onPinOverride(addon, siteId, path),
                           onRemoveAllOverrides: () => onRemoveAllOverrides(addon, siteId),
-                          onPasteValue: (path) => onPasteValue(addon, siteId, path),
-                          getSettingMenuItems: (path) => getSettingMenuItems(addon.name, path),
+                          onPasteValue: (path: SettingsPath) => onPasteValue(addon, siteId, path),
+                          getSettingMenuItems: (path: SettingsPath) =>
+                            getSettingMenuItems(addon.name, path),
                           includeStudioScope: !!addon.isProjectBundle,
                         }}
                       />
