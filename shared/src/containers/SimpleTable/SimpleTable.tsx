@@ -429,6 +429,14 @@ const SimpleTable: FC<SimpleTableProps> = ({
             }),
             onKeyDown: (e) => {
               if (e.target instanceof HTMLInputElement) return
+              // a focused button in the row gets its own Enter and Space
+              if (
+                ['Enter', ' '].includes(e.key) &&
+                (e.target as HTMLElement).closest('button, a')
+              ) {
+                e.stopPropagation()
+                return
+              }
               // Corrected typo: handleRowKeydown -> handleRowKeyDown
               handleRowKeyDown(e, row)
             },
