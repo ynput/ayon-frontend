@@ -1,36 +1,11 @@
-import clsx from 'clsx'
 import { $Any } from '@types'
 import UserImage from '@shared/components/UserImage'
-
 import * as Styled from './ProjectUserAccess.styled'
 
-type Props = {
-  rowData: $Any
-  selected: boolean
-  showButtonsOnHover: boolean
-  addButtonDisabled: boolean
-  showAddButton: boolean
-  showAddMoreButton: boolean
-  readOnly: boolean
-  onAdd: (user: string) => void
-  onRemove?: () => void
-}
-
-export const UserCell = ({
-  rowData,
-  selected = false,
-  showAddButton = false,
-  showButtonsOnHover = false,
-  addButtonDisabled = false,
-  showAddMoreButton = false,
-  readOnly,
-  onAdd,
-  onRemove,
-}: Props) => {
-  const { attrib, name, self, isMissing } = rowData
+const UserCell = ({ user }: { user: $Any }) => {
+  const { attrib, name, self, isMissing } = user
   return (
-    <Styled.DataColumn className={clsx({ actionable: showButtonsOnHover, selected })}>
-      {/* @ts-ignore */}
+    <Styled.DataColumn>
       <UserImage name={name} highlight={self} size={22} />
       <span
         className="name"
@@ -39,42 +14,6 @@ export const UserCell = ({
       >
         {attrib?.fullName || name}
       </span>
-      {!readOnly && showButtonsOnHover && (showAddButton || showAddMoreButton) && (
-        <Styled.ActionButton
-          className="action"
-          disabled={addButtonDisabled}
-          data-tooltip={addButtonDisabled ? 'No project selected' : undefined}
-          variant={showAddButton ? 'filled' : 'text'}
-          icon={'add'}
-          onClick={(e) => {
-            e.stopPropagation()
-            // Handle click outside selection on hovering, make sure selection changes accordingly (one user selection only)
-            onAdd(name)
-          }}
-        >
-          {showAddButton ? (
-            <>
-              Add <span className="shortcut">A</span>
-            </>
-          ) : (
-            'Add more'
-          )}
-        </Styled.ActionButton>
-      )}
-
-      {!readOnly && !showAddButton && onRemove && (
-        <Styled.ActionButton
-          className="action"
-          icon={'remove'}
-          variant="filled"
-          onClick={(e) => {
-            e.stopPropagation()
-            onRemove()
-          }}
-        >
-          Remove <span className="shortcut">R</span>
-        </Styled.ActionButton>
-      )}
     </Styled.DataColumn>
   )
 }

@@ -100,7 +100,6 @@ export function ListTable<TData extends RowData>({
   getRowClassName,
   variant = 'default',
   rowHeight: dataRowHeight = Styled.DATA_ROW_HEIGHT,
-  hideHeader = false,
   scrollToSelection = false,
   ariaLabel,
 }: ListTableProps<TData>) {
@@ -232,22 +231,17 @@ export function ListTable<TData extends RowData>({
   // 'grid' is the 'data' layout with the tree table's colours, so it keeps the 'data' class too
   const isDataVariant = variant === 'data' || variant === 'grid'
   const isGridVariant = variant === 'grid'
-  const rowHeight = isGridVariant
-    ? Styled.GRID_ROW_HEIGHT
-    : isDataVariant
-    ? dataRowHeight
-    : 44
+  const rowHeight = isGridVariant ? Styled.GRID_ROW_HEIGHT : isDataVariant ? dataRowHeight : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd:
-      !isDataVariant || hideHeader
-        ? 0
-        : isGridVariant
-        ? Styled.GRID_HEADER_HEIGHT
-        : Styled.DATA_HEADER_HEIGHT,
+    scrollPaddingEnd: !isDataVariant
+      ? 0
+      : isGridVariant
+      ? Styled.GRID_HEADER_HEIGHT
+      : Styled.DATA_HEADER_HEIGHT,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -418,7 +412,7 @@ export function ListTable<TData extends RowData>({
           onDragCancel={handleColumnDragCancel}
           modifiers={[restrictToHorizontalAxis]}
         >
-          <Styled.THead role="rowgroup" className={clsx({ hidden: hideHeader })}>
+          <Styled.THead role="rowgroup">
             {table.getHeaderGroups().map((headerGroup) => (
               <Styled.HeaderTR key={headerGroup.id} role="row" aria-rowindex={1}>
                 <SortableContext

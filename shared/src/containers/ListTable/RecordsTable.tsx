@@ -29,7 +29,6 @@ type PassedProps<TData> = Pick<
   | 'scrollToSelection'
   | 'toggleOnClick'
   | 'selectOnContextMenu'
-  | 'hideHeader'
   | 'rowHeight'
   | 'sorting'
   | 'onSortingChange'

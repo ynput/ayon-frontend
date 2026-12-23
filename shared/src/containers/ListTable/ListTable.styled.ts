@@ -394,10 +394,6 @@ export const THead = styled.thead`
   min-height: 34px;
   z-index: 10;
   background-color: var(--list-header-bg);
-
-  &.hidden {
-    display: none !important;
-  }
 `
 
 export const HeaderTR = styled.tr`
