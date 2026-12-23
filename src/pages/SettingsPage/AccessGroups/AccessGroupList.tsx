@@ -1,18 +1,33 @@
 import { useState, useMemo } from 'react'
 import { Button, TablePanel, Section, Toolbar, Spacer } from '@ynput/ayon-react-components'
-import { useDeleteAccessGroupMutation, useGetAccessGroupsQuery } from '@shared/api'
+import {
+  useDeleteAccessGroupMutation,
+  useGetAccessGroupsQuery,
+  type AccessGroupObject,
+} from '@shared/api'
+import type { ColumnDef } from '@tanstack/react-table'
 import NewAccessGroup from './NewAccessGroup'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
 import { confirmDelete } from '@shared/util'
 
-const COLUMNS = [{ id: 'name', header: 'Access group', accessorKey: 'name' }]
+interface AccessGroupListProps {
+  // the studio's access groups without one
+  projectName?: string
+  selectedAccessGroup: AccessGroupObject | null
+  onSelectAccessGroup: (accessGroup: AccessGroupObject) => void
+  canCreateOrDelete?: boolean
+}
+
+const COLUMNS: ColumnDef<AccessGroupObject, any>[] = [
+  { id: 'name', header: 'Access group', accessorKey: 'name' },
+]
 
 const AccessGroupList = ({
   projectName,
   selectedAccessGroup,
   onSelectAccessGroup,
   canCreateOrDelete,
-}) => {
+}: AccessGroupListProps) => {
   const [showNewAccessGroup, setShowNewAccessGroup] = useState(false)
 
   // Load user list
@@ -29,12 +44,13 @@ const AccessGroupList = ({
     }
   }, [selectedAccessGroup, accessGroupList])
 
-  const onSelectionChange = ([selectedName]) => {
-    const { name, isProjectLevel } = accessGroupList.find((group) => group.name === selectedName)
-    onSelectAccessGroup?.({ name, isProjectLevel })
+  const onSelectionChange = ([selectedName]: string[]) => {
+    const group = accessGroupList.find((group) => group.name === selectedName)
+    if (!group) return
+    onSelectAccessGroup({ name: group.name, isProjectLevel: group.isProjectLevel })
   }
 
-  const onNewAccessGroup = (name) => {
+  const onNewAccessGroup = (name?: string) => {
     // close form
     setShowNewAccessGroup(false)
     // closed without creating one
@@ -45,16 +61,17 @@ const AccessGroupList = ({
 
   // Render
 
-  const globalGroupPayload = {
-    label: 'Access group',
-    accept: async () =>
-      await deleteAccessGroup({ accessGroupName: selection.name, projectName: '_' }).unwrap(),
-    message: 'Are you sure you want to delete this access group ?',
+  const onDeleteGlobal = () => {
+    if (!selection) return
+    confirmDelete({
+      label: 'Access group',
+      accept: async () =>
+        await deleteAccessGroup({ accessGroupName: selection.name, projectName: '_' }).unwrap(),
+      message: 'Are you sure you want to delete this access group ?',
+    })
   }
 
-  const onDeleteGlobal = async () => confirmDelete(globalGroupPayload)
-
-  const getMenuItems = (_e, { row }) => {
+  const getMenuItems: ListTableRowContextMenuBuilder<AccessGroupObject> = (_e, { row }) => {
     const group = row.original
     return [
       {
@@ -67,7 +84,11 @@ const AccessGroupList = ({
             deleteLabel: 'Clear',
             label: 'Project overrides',
             accept: async () =>
-              await deleteAccessGroup({ accessGroupName: group.name, projectName }).unwrap(),
+              await deleteAccessGroup({
+                accessGroupName: group.name,
+                // only a project has overrides
+                projectName: projectName as string,
+              }).unwrap(),
             message:
               'Are you sure you want to delete all project override settings for this access group?',
           }),
