@@ -196,7 +196,7 @@ const AddonsManager = (): JSX.Element => {
           {/* ADDONS TABLE */}
           <AddonsManagerTable
             title="Addons"
-            value={addonsTableData as any}
+            value={addonsTableData}
             selection={selectedAddons}
             onChange={handleAddonsSelect}
             field={'name'}
@@ -228,7 +228,7 @@ const AddonsManager = (): JSX.Element => {
           {/* VERSIONS TABLE */}
           <AddonsManagerTable
             title="Versions"
-            value={versionsTableData as any}
+            value={versionsTableData}
             selection={selectedVersions}
             onChange={handleVersionSelect}
             field={'version'}
@@ -249,7 +249,7 @@ const AddonsManager = (): JSX.Element => {
           {/* BUNDLES TABLE */}
           <AddonsManagerTable
             title="Bundles"
-            value={bundlesTableData as any}
+            value={bundlesTableData}
             selection={selectedBundles}
             onChange={setSelectedBundles}
             field={'name'}
