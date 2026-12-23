@@ -181,23 +181,14 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
       teams.forEach((team) => {
         team.members.forEach((member) => {
           if (!usersObject[member.name]) {
-            const user = {
-              name: member.name,
-              teams: {
-                [team.name]: {
-                  leader: member.leader,
-                  roles: member.roles,
-                },
-              },
-            }
+            const user = { name: member.name, teams: {}, teamsList: [], rolesList: [] }
             usersObject[member.name] = user
             userList.push(user)
-          } else {
-            usersObject[member.name].teams[team.name] = {
-              leader: member.leader,
-              roles: member.roles,
-            }
           }
+          const user = usersObject[member.name]
+          user.teams[team.name] = { leader: member.leader, roles: member.roles }
+          user.teamsList.push(team.name)
+          user.rolesList.push(...member.roles)
         })
       })
     }
