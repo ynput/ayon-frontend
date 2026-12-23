@@ -1,21 +1,51 @@
-import { useMemo, useState } from 'react'
-import { functionalUpdate } from '@tanstack/react-table'
+import { useMemo, useState, type MouseEvent, type SetStateAction } from 'react'
+import { functionalUpdate, type ExpandedState, type RowSelectionState } from '@tanstack/react-table'
 
 import { Button } from '@ynput/ayon-react-components'
 import { Badge, EmptyPlaceholder } from '@shared/components'
 import SimpleTable, {
   SimpleTableCellTemplate,
   SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
 
-// onFocus({ addonName, addonVersion, variant, projectKey, siteId, path }) shows the clicked change
-const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
-  const [selection, setSelection] = useState({})
-  // the addons the user closed: the others, also ones that get their first change, are open
-  const [closed, setClosed] = useState({})
+// changed paths by addon key: name|version|variant|site|project
+type Changes = Record<string, string[][]>
 
-  const rows = useMemo(() => {
-    const revertButton = (addonKey, path) => (
+interface SettingChange {
+  id: string
+  addonKey: string
+  path: string[]
+}
+
+interface SettingsChangesTableProps {
+  changes?: Changes
+  unpins: Changes
+  onRevert: (changes: Changes) => void
+  // shows the clicked change
+  onFocus?: (change: {
+    addonName: string
+    addonVersion: string
+    variant: string
+    projectKey: string
+    siteId?: string
+    path: string[]
+  }) => void
+}
+
+const SettingsChangesTable = ({
+  changes,
+  unpins,
+  onRevert,
+  onFocus,
+}: SettingsChangesTableProps) => {
+  const [selection, setSelection] = useState<RowSelectionState>({})
+  // the addons the user closed: the others, also ones that get their first change, are open
+  const [closed, setClosed] = useState<Record<string, boolean>>({})
+
+  const rows = useMemo<SimpleTableRow[]>(() => {
+    const revertButton = (addonKey: string, path: string[]) => (
       <Button
         variant="text"
         icon="delete"
@@ -58,14 +88,16 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
       })
   }, [changes, unpins, onRevert])
 
-  const getExpanded = (closed) => Object.fromEntries(rows.map(({ id }) => [id, !closed[id]]))
-  const setExpanded = (update) =>
+  const getExpanded = (closed: Record<string, boolean>) =>
+    Object.fromEntries(rows.map(({ id }) => [id, !closed[id]]))
+  const setExpanded = (update: SetStateAction<ExpandedState>) =>
     setClosed((closed) => {
-      const expanded = functionalUpdate(update, getExpanded(closed))
+      // never `true` (all open), the update gets the record above
+      const expanded = functionalUpdate(update, getExpanded(closed)) as Record<string, boolean>
       return { ...closed, ...Object.fromEntries(rows.map(({ id }) => [id, !expanded[id]])) }
     })
 
-  const getMenuItems = (_e, { rowId, row, selectedRows }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, row, selectedRows }) => {
     // an addon has no menu
     if (row.getCanExpand()) return []
     if (!selection[rowId]) setSelection({ [rowId]: true })
@@ -75,7 +107,7 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
         label: 'Clear selected',
         icon: 'delete',
         command: () => {
-          const result = {}
+          const result: Changes = {}
           for (const { data } of rows.flatMap((addon) => addon.subRows)) {
             if (selectedRows.includes(data.id)) (result[data.addonKey] ??= []).push(data.path)
           }
@@ -86,11 +118,11 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
   }
 
   // every click on a change, also on the one already selected, brings the editor to it
-  const showChange = (event, { addonKey, path }) => {
+  const showChange = (event: MouseEvent, { addonKey, path }: SettingChange) => {
     if (!onFocus) return
     // ctrl / shift build a selection for the context menu, the trash button reverts the change
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
-    if (event.target.closest('button')) return
+    if ((event.target as Element).closest('button')) return
 
     const [addonName, addonVersion, variant, siteName, projectKey] = addonKey.split('|')
     onFocus({
@@ -126,9 +158,9 @@ const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
             {...props}
             onClick={(event) => {
               // an addon opens and closes
-              if (row.getCanExpand()) return props.onExpandClick(event)
-              props.onClick(event)
-              showChange(event, row.original.data)
+              if (row.getCanExpand()) return props.onExpandClick?.(event)
+              props.onClick?.(event)
+              showChange(event, row.original.data as SettingChange)
             }}
           />
         )}
