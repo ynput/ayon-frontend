@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react'
+import { useState, useMemo, useCallback, type MouseEvent } from 'react'
 import { toast } from 'react-toastify'
 import { DataTable } from 'primereact/datatable'
 import { Column } from 'primereact/column'
@@ -7,6 +7,7 @@ import { TablePanel, Button, Spacer, Section, Toolbar } from '@ynput/ayon-react-
 import ServiceDialog from './NewServiceDialog'
 import ServiceDetailsPanel from './ServiceDetailsPanel'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import type { ServiceModel } from '@shared/api'
 import { confirmDelete } from '@shared/util'
 import styled from 'styled-components'
 import { useListServicesQuery } from '@queries/services/getServices'
@@ -40,7 +41,7 @@ const StatusBadge = styled.span`
   }
 `
 
-const formatStatus = (rowData) => {
+const formatStatus = (rowData: ServiceModel) => {
   if (rowData.lastSeenDelta === undefined || rowData.lastSeenDelta === null)
     return <StatusBadge>Unknown</StatusBadge>
   if (rowData.lastSeenDelta > 10000)
@@ -69,14 +70,10 @@ const formatStatus = (rowData) => {
   )
 }
 
-const detailsMinWidth = 450
-const detailsMaxWidth = '40vw'
-const detailsMaxMaxWidth = 700
-
 const ServicesPage = () => {
   const [showServiceDialog, setShowServiceDialog] = useState(false)
-  const [editingService, setEditingService] = useState(null)
-  const [selectedServices, setSelectedServices] = useState([])
+  const [editingService, setEditingService] = useState<ServiceModel | null>(null)
+  const [selectedServices, setSelectedServices] = useState<string[]>([])
 
   const { data: servicesData } = useListServicesQuery(undefined, {
     pollingInterval: 2000,
@@ -85,7 +82,7 @@ const ServicesPage = () => {
 
   const [deleteService] = useDeleteServiceMutation()
 
-  const deleteSelected = (selected) => {
+  const deleteSelected = (selected: string[]) => {
     confirmDelete({
       label: 'Services',
       accept: async () => {
@@ -98,7 +95,7 @@ const ServicesPage = () => {
         try {
           await Promise.all(promises)
           toast.success(`Services deleted`)
-        } catch (error) {
+        } catch (error: any) {
           toast.error(error.data?.detail || 'Unable to delete services')
         }
       },
@@ -108,7 +105,7 @@ const ServicesPage = () => {
 
   const [patchService] = usePatchServiceMutation()
 
-  const toggleShouldRun = async (selected, shouldRun) => {
+  const toggleShouldRun = async (selected: string[], shouldRun: boolean) => {
     const patches = selected ? selected : selectedServices
 
     const promises = patches.map((serviceName) => {
@@ -118,12 +115,12 @@ const ServicesPage = () => {
     try {
       await Promise.all(promises)
       toast.success(`Services ${shouldRun ? 'started' : 'stopped'}`)
-    } catch (error) {
+    } catch (error: any) {
       toast.error(error.data?.detail || 'Unable to stop/start services')
     }
   }
 
-  const handleEditService = (service) => {
+  const handleEditService = (service: ServiceModel) => {
     // Check if the service is running (shouldRun is true)
     if (service.shouldRun) {
       confirmDialog({
@@ -144,7 +141,7 @@ const ServicesPage = () => {
             // Set small timeout to ensure service has time to update its status
             setEditingService({ ...service, shouldRun: false })
             setShowServiceDialog(true)
-          } catch (error) {
+          } catch (error: any) {
             toast.error(`Unable to stop service: ${error.data?.detail || error.message}`)
           }
         },
@@ -175,8 +172,8 @@ const ServicesPage = () => {
   }, [selection])
 
   const getCtxMenuItems = useCallback(
-    (data) => {
-      const serviceName = data?.name
+    (data: ServiceModel) => {
+      const serviceName = data.name
 
       const services = selectedServices.includes(serviceName) ? selectedServices : [serviceName]
       const isSingleService = services.length === 1
@@ -202,7 +199,7 @@ const ServicesPage = () => {
         {
           label: 'Edit service',
           disabled: !isSingleService,
-          command: () => handleEditService(serviceObj),
+          command: () => serviceObj && handleEditService(serviceObj),
           icon: 'edit',
         },
         {
@@ -256,17 +253,23 @@ const ServicesPage = () => {
               <TablePanel style={{ height: '100%' }}>
                 <DataTable
                   value={services}
-                  scrollable="true"
+                  scrollable
                   scrollHeight="flex"
                   dataKey="name"
                   className="standard-rows"
                   selectionMode="multiple"
                   selection={selection}
-                  onContextMenu={(e) => ctxMenuShow(e.originalEvent, getCtxMenuItems(e.data))}
+                  onContextMenu={(e) =>
+                    ctxMenuShow(
+                      e.originalEvent as MouseEvent,
+                      getCtxMenuItems(e.data as ServiceModel),
+                    )
+                  }
                   onSelectionChange={(e) => setSelectedServices(e.value.map((i) => i.name))}
                   onContextMenuSelectionChange={(e) => {
-                    if (!selectedServices.includes(e.value.name))
-                      setSelectedServices([e.value.name])
+                    // the type is the selection's, the value is the clicked row
+                    const { name } = e.value as unknown as ServiceModel
+                    if (!selectedServices.includes(name)) setSelectedServices([name])
                   }}
                 >
                   <Column field="name" header="Service name" sortable />
