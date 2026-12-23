@@ -349,7 +349,7 @@ export const TasksProgressTable = ({
     // update the selected progress
     dispatch(selectProgress({ ids: [folderId], type: 'folder' }))
     // remove any selected tasks
-    dispatch(setFocusedTasks([]))
+    dispatch(setFocusedTasks({ ids: [] }))
     // open the details panel
     togglePanel(true)
   }
