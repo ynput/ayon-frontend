@@ -89,8 +89,6 @@ export function useTableSelection<TData extends RowData>({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-      // the arrows move the row the handle has picked up
-      if (e.target instanceof Element && e.target.closest('.row-drag-handle')) return
       e.preventDefault()
       if (!rows.length) return
 
