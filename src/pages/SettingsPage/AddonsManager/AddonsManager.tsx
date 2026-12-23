@@ -74,7 +74,7 @@ const AddonsManager = (): JSX.Element => {
 
     // remove bundles that are not in the selected versions
     const newBundles = selectedBundles.filter((b: string) =>
-      selectedVersions.some((v: string) => filteredVersionsMap.get(v)?.has(b)),
+      versions.some((v: string) => filteredVersionsMap.get(v)?.bundles.has(b)),
     )
 
     setSelectedBundles(newBundles)

@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, formRow, menuItem, toast } from '@ynput/ayon-e2e'
+import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
@@ -172,7 +172,10 @@ test.describe('project anatomy: attributes and roots', () => {
 })
 
 test.describe('attribute library', () => {
-  test('edit an attribute that is not selected from its context menu', async ({ page, api }) => {
+  test('the context menu keeps the selection, the panel closes without changes', async ({
+    page,
+    api,
+  }) => {
     const { attributes } = await api.get('/api/attributes')
     const titleOf = (name: string) => attributes.find((a: any) => a.name === name).data.title
     const library = new AttributesPage(page)
@@ -181,20 +184,141 @@ test.describe('attribute library', () => {
     await library.select('resolutionHeight')
 
     await library.row('resolutionWidth').click({ button: 'right' })
-
-    await expect(menuItem(page, 'Edit')).toBeVisible()
+    await expect(menuItem(page, 'Delete')).toBeVisible()
     await library.expectSelected('resolutionHeight')
     await library.expectSelected('resolutionWidth', false)
+    await page.keyboard.press('Escape')
 
-    await menuItem(page, 'Edit').click()
-
-    const editor = dialog(page, titleOf('resolutionWidth'))
-    await expect(editor).toBeVisible()
+    await library.select('resolutionWidth')
+    const editor = library.editor
+    await expect(editor.getByRole('heading', { name: titleOf('resolutionWidth') })).toBeVisible()
     await expect(editor.getByRole('textbox').first()).toHaveValue(titleOf('resolutionWidth'))
-    await expect(dialog(page, titleOf('resolutionHeight'))).toBeHidden()
-    await editor.getByRole('button', { name: 'close', exact: true }).click()
+    await editor.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(editor).toBeHidden()
     await expect(page.getByText('Unsaved Changes')).toBeHidden()
+    await library.expectUnsaved('resolutionWidth', false)
+  })
+
+  test('filter attributes by scope, type, origin and inherit', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+
+    await library.filters.add('Scope', 'User')
+    await library.filters.close()
+    await expect(library.row('fullName')).toBeVisible()
+    await expect(library.row('resolutionWidth')).toBeHidden()
+
+    await library.filters.add('Type', 'Checkbox')
+    await library.filters.close()
+    await expect(library.row('developerMode')).toBeVisible()
+    await expect(library.row('fullName')).toBeHidden()
+
+    await library.filters.add('Origin', 'Custom')
+    await library.filters.close()
+    await expect(library.row('developerMode')).toBeHidden()
+
+    for (const label of ['Scope', 'Type', 'Origin']) await library.filters.remove(label)
+    await library.filters.add('Inherit', 'Not inherited')
+    await library.filters.close()
+    await expect(library.row('description')).toBeVisible()
+    await expect(library.row('resolutionWidth')).toBeHidden()
+  })
+
+  test('selecting an attribute opens it in the panel, edits wait for save', async ({
+    page,
+    api,
+  }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const titleOf = (name: string) => attributes.find((a: any) => a.name === name).data.title
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await expect(library.editor).toBeHidden()
+
+    await library.select('resolutionWidth')
+    const title = library.editor.getByRole('textbox').first()
+    await expect(title).toHaveValue(titleOf('resolutionWidth'))
+
+    await library.select('resolutionHeight')
+    await expect(title).toHaveValue(titleOf('resolutionHeight'))
+
+    // the edit stays in the page until "Save changes", the test never saves
+    await title.fill('Height edited')
+    await expect(library.row('resolutionHeight')).toContainText('Height edited')
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await library.expectUnsaved('resolutionHeight')
+    await library.expectUnsaved('resolutionWidth', false)
+    await page.getByRole('button', { name: 'Clear changes' }).click()
+    await library.expectUnsaved('resolutionHeight', false)
+    await expect(title).toHaveValue(titleOf('resolutionHeight'))
+  })
+
+  test('dragging a row in a filtered list keeps the hidden attributes', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const names: string[] = attributes.map((a: any) => a.name)
+    const shown = names.filter((name) => /^resolution(Width|Height)$/.test(name))
+    const saved = new Promise<any[]>((resolve) =>
+      page.route('**/api/attributes', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        resolve(route.request().postDataJSON().attributes)
+        await route.fulfill({ status: 204 })
+      }),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+
+    await library.drag(shown[0], shown[1])
+    await library.expectUnsaved(shown[0])
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    const savedAttributes = await saved
+    const expected = names.filter((name) => name !== shown[0])
+    expected.splice(expected.indexOf(shown[1]) + 1, 0, shown[0])
+    expect(savedAttributes.map((a) => a.name)).toEqual(expected)
+    expect(savedAttributes.map((a) => a.position)).toEqual(expected.map((_, i) => i))
+  })
+
+  test('move a row with the keyboard', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const [first, second, third, fourth]: string[] = attributes.map((a: any) => a.name)
+    const library = new AttributesPage(page)
+    await library.goto()
+    // the first row is the header
+    await expect(library.rows.nth(1)).toContainText(first)
+
+    await library.moveDownWithKeys(first, [second, third])
+
+    // the arrow keys moved the row, not the selection
+    for (const name of [first, second, third]) await library.expectSelected(name, false)
+    await expect(library.editor).toBeHidden()
+
+    for (const [i, name] of [second, third, first, fourth].entries()) {
+      await expect(
+        library.rows.nth(i + 1).getByRole('gridcell', { name, exact: true }),
+      ).toBeVisible()
+    }
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+
+    // dropped: they change the selection again
+    await page.keyboard.press('ArrowDown')
+    await expect(library.editor).toBeVisible()
+  })
+
+  test('rows of a sorted list can not be moved', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await expect(library.handle('resolutionWidth')).toBeVisible()
+
+    await library.sort('Name')
+    await expect(library.handle('resolutionWidth')).toBeHidden()
+    await expect(library.row('resolutionWidth')).toBeVisible()
+
+    // the third click clears the sort
+    await library.sort('Name')
+    await library.sort('Name')
+    await expect(library.handle('resolutionWidth')).toBeVisible()
   })
 
   test('a new attribute saves only the settings of its final type', async ({ page }) => {
@@ -211,10 +335,10 @@ test.describe('attribute library', () => {
     await dialog(page, 'New attribute').getByRole('textbox').first().fill('Shot length')
     const editor = dialog(page, 'Shot length')
 
-    await formRow(editor, 'MaxLength').getByRole('textbox').fill('10')
-    await formRow(editor, 'Type').getByRole('button').first().click()
+    await library.field(editor, 'MaxLength').getByRole('textbox').fill('10')
+    await library.field(editor, 'Field type').getByRole('button').first().click()
     await page.locator('.options [data-value="number"]').click()
-    await expect(formRow(editor, 'MaxLength')).toBeHidden()
+    await expect(library.field(editor, 'MaxLength')).toBeHidden()
     await editor.getByRole('button', { name: 'Create attribute' }).click()
     await page.getByRole('button', { name: 'Save changes' }).click()
 
@@ -222,5 +346,70 @@ test.describe('attribute library', () => {
     expect(attribute.data.type).toBe('integer')
     expect(attribute.data).not.toHaveProperty('maxLength')
     await expect(toast(page, 'Attribute set saved')).toBeVisible()
+  })
+  test('a name typed by hand is kept as typed', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await page.getByRole('button', { name: 'Add attribute' }).click()
+    await dialog(page, 'New attribute').getByRole('textbox').first().fill('Test')
+    const editor = dialog(page, 'Test')
+    const typeName = async (name: string) => {
+      await editor.getByRole('button', { name: 'Edit Name' }).click()
+      await editor.getByRole('textbox', { name: 'Name', exact: true }).fill(name)
+      await page.keyboard.press('Enter')
+    }
+
+    await typeName('test HDR')
+    await expect(editor.getByText('Invalid attribute name')).toBeVisible()
+    await typeName('testHDR')
+    await expect(editor.getByText('Invalid attribute name')).toBeHidden()
+    await editor.getByRole('button', { name: 'Create attribute' }).click()
+
+    await expect(library.row('testHDR')).toBeVisible()
+  })
+
+  test('clear changes resets the limits of the open attribute', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.select('fps')
+    const orEqual = library.field(library.editor, 'Min').getByRole('button', { name: '≥' })
+    await expect(orEqual).not.toHaveClass(/\bselected\b/)
+
+    await orEqual.click()
+    await expect(orEqual).toHaveClass(/\bselected\b/)
+    await page.getByRole('button', { name: 'Clear changes' }).click()
+
+    await expect(orEqual).not.toHaveClass(/\bselected\b/)
+    await library.expectUnsaved('fps', false)
+  })
+
+  test('a failed save keeps the edits, an emptied limit is removed', async ({ page }) => {
+    let fail = true
+    let saved: any[] = []
+    await page.route('**/api/attributes', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      saved = route.request().postDataJSON().attributes
+      await route.fulfill(fail ? { status: 500, json: { detail: 'Nope' } } : { status: 204 })
+    })
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.select('fps')
+    const min = library.field(library.editor, 'Min').getByRole('spinbutton')
+    await min.fill('')
+    const refetched = page.waitForResponse(
+      (r) => r.url().endsWith('/api/attributes') && r.request().method() === 'GET',
+    )
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page, 'Unable to set attributes: Nope')).toBeVisible()
+    await refetched
+
+    await library.expectUnsaved('fps')
+    await expect(min).toHaveValue('')
+    fail = false
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(toast(page, 'Attribute set saved')).toBeVisible()
+    const { data } = saved.find((a) => a.name === 'fps')
+    expect(data.gt ?? null).toBeNull()
+    expect(data.ge ?? null).toBeNull()
   })
 })

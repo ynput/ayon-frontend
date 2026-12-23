@@ -1,4 +1,5 @@
 const ayonClient = {
+  /** @type {Pick<import('@shared/api').InfoResponseModel, 'attributes' | 'sites' | 'version'>} */
   settings: {
     attributes: [],
   },
