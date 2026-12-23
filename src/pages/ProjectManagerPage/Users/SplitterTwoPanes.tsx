@@ -1,6 +1,5 @@
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { ReactNode } from 'react'
-import { StyledHeader } from './ProjectUserAccess.styled'
 
 type Props = {
   leftContent: ReactNode
@@ -19,13 +18,8 @@ const SplitterContainerTwoPanes = ({ leftContent, mainContent }: Props) => {
         {leftContent}
       </SplitterPanel>
 
-      <SplitterPanel size={100}
-        style={{ display: 'flex', flexDirection: 'column' }}
-      >
-        <>
-          <StyledHeader>&nbsp;</StyledHeader>
-          {mainContent}
-        </>
+      <SplitterPanel size={100} style={{ display: 'flex', flexDirection: 'column' }}>
+        {mainContent}
       </SplitterPanel>
     </Splitter>
   )

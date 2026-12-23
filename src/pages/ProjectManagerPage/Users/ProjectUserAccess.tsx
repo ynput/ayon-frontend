@@ -24,14 +24,13 @@ import {
 import { SelectedAccessGroupUsers, SelectionStatus } from './types'
 import { useUserPreferencesExpandedPanels, useProjectAccessGroupData } from './hooks'
 import ProjectUserAccessUserList from './ProjectUserAccessUserList'
+import ProjectUserAccessGroupUserList from './ProjectUserAccessGroupUserList'
 import ProjectUserAccessAssignDialog from './ProjectUserAccessAssignDialog'
 import ProjectUserAccessSearchFilterWrapper from './ProjectUserAccessSearchFilterWrapper'
 import ProjectUserAccessProjectList from './ProjectUserAccessProjectList'
-import {
-  AccessGroupsWrapper,
-  ProjectUserAccessUserListWrapper,
-  StyledHeader,
-} from './ProjectUserAccess.styled'
+import { AccessGroupsPanel, AccessGroupsWrapper } from './ProjectUserAccess.styled'
+import { PanelTitle } from '@containers/PanelTitle.styled'
+import { Container } from '@shared/containers/SimpleTable'
 import SplitterContainerThreePanes from './SplitterThreePanes'
 import SplitterContainerTwoPanes from './SplitterTwoPanes'
 import { ProjectNode, UserNode } from '@shared/api'
@@ -331,44 +330,35 @@ const ProjectUserAccess = () => {
   )
 
   const projectsContent = (
-    <>
-      <StyledHeader>Projects</StyledHeader>
-      <ProjectUserAccessProjectList
-        selection={filteredSelectedProjects}
-        projects={filteredProjects}
-        isLoading={isLoadingProjects}
-        // @ts-ignore
-        userPermissions={userPermissions}
-        onSelectionChange={setSelectedProjects}
-      />
-    </>
+    <ProjectUserAccessProjectList
+      selection={filteredSelectedProjects}
+      projects={filteredProjects}
+      isLoading={isLoadingProjects}
+      // @ts-ignore
+      userPermissions={userPermissions}
+      onSelectionChange={setSelectedProjects}
+    />
   )
 
   const usersContent = (
-    <>
-      <StyledHeader>All users</StyledHeader>
-      <ProjectUserAccessUserListWrapper>
-        <ProjectUserAccessUserList
-          header="User"
-          emptyMessage="All users assigned"
-          selectedProjects={filteredSelectedProjects}
-          selectedUsers={selectedAccessGroupUsers?.accessGroup ? [] : selectedUsers}
-          tableList={filteredUsersWithAccessGroups}
-          isLoading={isLoadingUsers || isLoadingAccessGroupsData}
-          readOnly={!hasEditRightsOnProject}
-          getMenuItems={(user) => getMenuItems(user)}
-          onAdd={handleRowAddButton}
-          onSelectUsers={(selection) => setSelectedAccessGroupUsers({ users: selection })}
-          showAddButton
-          showAccessGroups
-        />
-      </ProjectUserAccessUserListWrapper>
-    </>
+    <Container>
+      <PanelTitle>All users</PanelTitle>
+      <ProjectUserAccessUserList
+        selectedUsers={selectedAccessGroupUsers?.accessGroup ? [] : selectedUsers}
+        tableList={filteredUsersWithAccessGroups}
+        isLoading={isLoadingUsers || isLoadingAccessGroupsData}
+        readOnly={!hasEditRightsOnProject}
+        addButtonDisabled={!filteredSelectedProjects.length}
+        getMenuItems={(user) => getMenuItems(user)}
+        onAdd={(user) => handleRowAddButton({ users: [user] })}
+        onSelectUsers={(selection) => setSelectedAccessGroupUsers({ users: selection })}
+      />
+    </Container>
   )
 
   const accessGroupsContent = (
-    <>
-      <StyledHeader>Access groups</StyledHeader>
+    <AccessGroupsPanel>
+      <PanelTitle>Access groups</PanelTitle>
       <AccessGroupsWrapper>
         {filteredAccessGroups
           .map((item: { name: string }) => item.name)
@@ -388,28 +378,26 @@ const ProjectUserAccess = () => {
                   handleToggleExpandedAccessGroup(accessGroup, value)
                 }}
               >
-                <ProjectUserAccessUserList
-                  selectedProjects={filteredSelectedProjects}
+                <ProjectUserAccessGroupUserList
+                  accessGroup={accessGroup}
+                  users={members}
                   selectedUsers={getAccessGroupUsers(selectedAccessGroupUsers!, accessGroup)}
                   readOnly={!hasEditRightsOnProject}
                   showAddMoreButton={filteredAccessGroups.length > 1}
-                  accessGroup={accessGroup}
-                  emptyMessage="No users assigned"
+                  addButtonDisabled={!filteredSelectedProjects.length}
                   getMenuItems={(user) => getMenuItems(user, accessGroup)}
-                  tableList={members}
-                  onSelectUsers={(selection: string[]) =>
+                  onSelectUsers={(selection) =>
                     updateSelectedAccessGroupUsers(accessGroup, selection)
                   }
-                  onAdd={handleRowAddButton}
-                  onRemove={onRemove(accessGroup)}
-                  isLoading={isLoadingUsers}
+                  onAdd={(user) => handleRowAddButton({ accessGroup, users: [user] })}
+                  onRemove={(user) => onRemove(accessGroup)([user])}
                 />
               </ProjectUserAccessAccessGroupPanel>
             )
           })}
       </AccessGroupsWrapper>
       {error && <EmptyPlaceholder error={error} />}
-    </>
+    </AccessGroupsPanel>
   )
 
   if (permissionsLoading || isLoadingUsers || isLoadingProjects) {

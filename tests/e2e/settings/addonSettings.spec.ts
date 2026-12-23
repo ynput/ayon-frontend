@@ -1,13 +1,17 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
 
 /** The addon list, once it has loaded */
 const addonList = async (page: Page) => {
   const list = page.getByRole('grid', { name: 'Addons' })
-  await expect(page.locator('.records-table', { has: list })).not.toHaveAttribute('aria-busy')
+  // the rows that shimmer while it loads can't be selected
+  await expect(list.locator('[aria-selected]').first()).toBeVisible()
   return list
 }
+
+const addonRow = (list: Locator, title: string) =>
+  list.getByRole('row').filter({ has: list.page().getByText(title, { exact: true }) })
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -19,18 +23,16 @@ test.describe('addon settings', () => {
     const rows = await list
       .locator('tbody tr')
       .evaluateAll((trs) =>
-        trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent!.trim())),
+        trs.map((tr) =>
+          ['.value', '.badges'].map((part) => tr.querySelector(part)!.textContent!.trim()),
+        ),
       )
     test.skip(rows.length < 2, 'the production bundle needs two addons with settings')
     const [[selectedTitle], [otherTitle, otherVersion]] = rows
     const { addons } = await api.get('/api/addons')
     const otherName = addons.find((a: any) => a.title === otherTitle).name
-    const addonRow = (title: string) =>
-      list
-        .getByRole('row')
-        .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
-    const selected = addonRow(selectedTitle)
-    const other = addonRow(otherTitle)
+    const selected = addonRow(list, selectedTitle)
+    const other = addonRow(list, otherTitle)
 
     // the dialogs read the selection, so opening one selects the right-clicked addon
     await selected.click()
@@ -80,19 +82,15 @@ test.describe('addon settings', () => {
     await page.goto('/settings/studio')
     const list = await addonList(page)
     const titles = await list
-      .locator('tbody tr td:first-child')
+      .locator('tbody tr .value')
       .evaluateAll((tds) => tds.map((td) => td.textContent!.trim()))
     test.skip(titles.length < 2, 'the production bundle needs two addons with settings')
     const [firstTitle, otherTitle] = titles
-    const addonRow = (title: string) =>
-      list
-        .getByRole('row')
-        .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
     const search = page.getByPlaceholder('Search and filter settings')
 
     // no addon selected: the header is hidden; selecting one shows it
     await expect(search).toBeHidden()
-    await addonRow(firstTitle).click()
+    await addonRow(list, firstTitle).click()
     await expect(search).toBeVisible()
 
     // staging without the selected addon empties the selection, which hides the header again;
@@ -114,7 +112,7 @@ test.describe('addon settings', () => {
     await expect(page.getByText('Select an addon to edit its settings')).toBeVisible()
     await expect(search).toBeHidden()
 
-    await addonRow(otherTitle).click()
+    await addonRow(list, otherTitle).click()
     await expect(search).toBeVisible()
     expect(hookWarnings).toEqual([])
   })
@@ -122,9 +120,7 @@ test.describe('addon settings', () => {
   test('the changes panel shows the whole revert button of an unsaved change', async ({ page }) => {
     await page.goto('/settings/studio')
     const list = await addonList(page)
-    const core = list
-      .getByRole('row')
-      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
+    const core = addonRow(list, 'Core')
     test.skip(!(await core.count()), 'the production bundle needs the core addon')
     await core.click()
 
@@ -174,9 +170,7 @@ test.describe('addon settings', () => {
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/settings/studio')
     const list = await addonList(page)
-    const core = list
-      .getByRole('row')
-      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
+    const core = addonRow(list, 'Core')
     test.skip(!(await core.count()), 'the production bundle needs the core addon')
     await core.click()
 

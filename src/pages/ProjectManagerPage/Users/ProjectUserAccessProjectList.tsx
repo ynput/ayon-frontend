@@ -5,6 +5,7 @@ import SimpleTable, {
   SimpleTableProvider,
   type SimpleTableRow,
 } from '@shared/containers/SimpleTable'
+import { PanelTitle } from '@containers/PanelTitle.styled'
 import { ProjectNode } from '@shared/api'
 import { getProjectDisplayName } from '@shared/util'
 import { UserPermissions, UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
@@ -57,6 +58,7 @@ const ProjectUserAccessProjectList = ({
 
   return (
     <Container>
+      <PanelTitle>Projects</PanelTitle>
       <SimpleTableProvider
         rowSelection={Object.fromEntries(selection.map((name) => [name, true]))}
         onRowSelectionChange={(next) => onSelectionChange(Object.keys(next).filter((n) => next[n]))}

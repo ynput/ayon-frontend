@@ -17,9 +17,6 @@ export interface TeamUser {
   teamsList: string[]
   rolesList: string[]
   leader?: boolean
-  isTeamSelected?: boolean
-  // the heading of the users table the user is listed under
-  group?: string
   // on a team, but deleted or without access to the project
   isMissing?: boolean
   missingReason?: string

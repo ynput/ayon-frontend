@@ -226,6 +226,34 @@ export const Cell = styled.div`
     flex: 1;
   }
 
+  /* a mark in front of rows with changes: unsaved, or made in the studio or the project */
+  /* a long name is cut before the avatar gets narrower */
+  .user-image {
+    flex-shrink: 0;
+  }
+
+  &.changed-studio {
+    --row-mark-color: var(--color-hl-studio);
+  }
+
+  &.changed-project {
+    --row-mark-color: var(--color-hl-project);
+  }
+
+  &.changed {
+    --row-mark-color: var(--color-changed);
+  }
+
+  &.changed,
+  &.changed-studio,
+  &.changed-project {
+    background-image: linear-gradient(to right, var(--row-mark-color) 4px, transparent 4px);
+
+    .text {
+      padding-left: 4px;
+    }
+  }
+
   &.inactive {
     .icon,
     .value {

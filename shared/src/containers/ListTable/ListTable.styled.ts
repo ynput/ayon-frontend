@@ -287,11 +287,6 @@ export const TableContainer = styled.div`
       right: 0;
     }
 
-    .group-row {
-      height: var(--data-row-height);
-      border-radius: 0;
-    }
-
     .table-list-row {
       height: var(--data-row-height);
       border-radius: 0;
@@ -399,10 +394,6 @@ export const THead = styled.thead`
   min-height: 34px;
   z-index: 10;
   background-color: var(--list-header-bg);
-
-  &.hidden {
-    display: none !important;
-  }
 `
 
 export const HeaderTR = styled.tr`

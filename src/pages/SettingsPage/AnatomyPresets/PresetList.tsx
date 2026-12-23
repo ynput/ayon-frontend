@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
-import { Icon, TablePanel } from '@ynput/ayon-react-components'
-import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import { useMemo, useState } from 'react'
+import SimpleTable, {
+  Container,
+  SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
+} from '@shared/containers/SimpleTable'
+import { TableListHeader } from '@shared/components/TableListHeader'
 import type { AnatomyPresetListItem } from '@shared/api'
-import type { ColumnDef } from '@tanstack/react-table'
-
-type PresetRow = Pick<AnatomyPresetListItem, 'name' | 'primary'> & { label: string }
 
 interface PresetListProps {
   selectedPreset: string
@@ -16,16 +18,14 @@ interface PresetListProps {
   isLoading?: boolean
 }
 
-const COLUMNS: ColumnDef<PresetRow, any>[] = [
-  { id: 'name', header: 'Name', accessorKey: 'label', size: 160, meta: { listTableGrow: true } },
-  {
-    id: 'primary',
-    header: 'Primary',
-    accessorKey: 'primary',
-    size: 80,
-    cell: ({ getValue }) => (getValue() ? <Icon icon="check" /> : null),
-  },
-]
+const getRow = (name: string, label: string, primary: boolean): SimpleTableRow => ({
+  id: name,
+  name,
+  label,
+  badge: primary ? 'Primary' : undefined,
+  subRows: [],
+  data: { id: name, primary },
+})
 
 const PresetList = ({
   selectedPreset,
@@ -36,8 +36,13 @@ const PresetList = ({
   presetList,
   isLoading,
 }: PresetListProps) => {
-  const getMenuItems: ListTableRowContextMenuBuilder<PresetRow> = (_e, { row }) => {
-    const { name, primary } = row.original
+  const [search, setSearch] = useState<string>()
+
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { row }) => {
+    const {
+      name,
+      data: { primary },
+    } = row.original
     const isBuiltIn = name === '_'
 
     return [
@@ -64,35 +69,38 @@ const PresetList = ({
   }
 
   // add built-in presets to the start of the list
-  const presetListWithBuiltIn = useMemo<PresetRow[]>(() => {
+  const presetListWithBuiltIn = useMemo(() => {
     const noPrimary = presetList.every((preset) => !preset.primary)
     return [
-      {
-        name: '_',
-        label: 'AYON default (read only)',
-        primary: noPrimary,
-      },
-      ...presetList.map((preset) => ({
-        ...preset,
-        label: preset.name,
-      })),
+      getRow('_', 'AYON default (read only)', noPrimary),
+      ...presetList.map(({ name, primary }) => getRow(name, name, primary)),
     ]
   }, [presetList])
 
   return (
-    <TablePanel style={{ height: '100%' }}>
-      <RecordsTable
-        ariaLabel="Anatomy presets"
-        data={presetListWithBuiltIn}
-        columns={COLUMNS}
-        getRowId={(preset) => preset.name}
-        isLoading={isLoading}
-        loadingRows={6}
-        selectedRows={[selectedPreset]}
-        onSelectedRowsChange={([name]) => setSelectedPreset(name)}
-        rowContextMenuBuilders={[getMenuItems]}
-      />
-    </TablePanel>
+    <SimpleTableProvider
+      rowSelection={{ [selectedPreset]: true }}
+      onRowSelectionChange={(rows) => setSelectedPreset(Object.keys(rows)[0])}
+    >
+      <Container>
+        <TableListHeader
+          title="Anatomy presets"
+          searchLabel="Search presets"
+          search={search}
+          onSearch={setSearch}
+        />
+        <SimpleTable
+          ariaLabel="Anatomy presets"
+          data={presetListWithBuiltIn}
+          isLoading={!!isLoading}
+          globalFilter={search}
+          isMultiSelect={false}
+          enableClickToDeselect={false}
+          emptyMessage="No presets found"
+          rowContextMenuBuilders={[getMenuItems]}
+        />
+      </Container>
+    </SimpleTableProvider>
   )
 }
 
