@@ -42,7 +42,11 @@ export const ConfirmDialog = () => {
   }
   // like primereact's: Tab goes round inside the dialog, never to the page behind it
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    if (e.key === 'Escape') return hideConfirmDialog('cancel')
+    if (e.key === 'Escape') {
+      // also like primereact's: it closes only this dialog, not the details panel behind it
+      e.stopPropagation()
+      return hideConfirmDialog('cancel')
+    }
     if (e.key !== 'Tab') return
     const dialog = e.currentTarget
     const fields = dialog.querySelectorAll<HTMLElement>('button, input, a[href]')
