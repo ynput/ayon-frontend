@@ -149,7 +149,10 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
   }
 
   // CONTEXT MENU
-  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, selectedRows: selected }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (
+    _e,
+    { rowId, selectedRows: selected },
+  ) => {
     const task = tasks.find((task) => task.id === rowId)
     // a group has no menu
     if (!task) return []

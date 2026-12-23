@@ -88,7 +88,10 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }: HierarchyProps) => {
     }
   }
 
-  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, selectedRows: selected }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (
+    _e,
+    { rowId, selectedRows: selected },
+  ) => {
     // the menu acts on the selected folders
     if (!focusedFolders.includes(rowId)) selectFolders([rowId])
 
