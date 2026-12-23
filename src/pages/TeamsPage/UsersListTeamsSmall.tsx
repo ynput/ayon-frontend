@@ -1,8 +1,15 @@
+import type { MouseEvent } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { TablePanel, Section } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type RecordsTableProps } from '@shared/containers'
 import TeamMemberRow from './TeamMemberRow'
+import type { TeamUser } from './TeamsPage.types'
 
-const COLUMNS = [
+interface UsersListTeamsSmallProps extends Omit<RecordsTableProps<TeamUser>, 'columns'> {
+  onContextMenu: (e: MouseEvent) => void
+}
+
+const COLUMNS: ColumnDef<TeamUser, any>[] = [
   {
     id: 'name',
     header: 'User',
@@ -11,7 +18,7 @@ const COLUMNS = [
   },
 ]
 
-const UsersListTeamsSmall = ({ onContextMenu, ...tableProps }) => (
+const UsersListTeamsSmall = ({ onContextMenu, ...tableProps }: UsersListTeamsSmallProps) => (
   <Section>
     <TablePanel onContextMenu={onContextMenu}>
       <RecordsTable {...tableProps} columns={COLUMNS} />
