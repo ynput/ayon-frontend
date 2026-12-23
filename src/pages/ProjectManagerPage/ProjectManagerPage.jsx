@@ -198,7 +198,8 @@ const ProjectManagerPage = () => {
 
     for (const item of ModuleList) {
       if (userPermissions.canAccessModule({ module: item, projectName: selectedProject })) {
-        navigate(replaceQueryParams(ModulePath[item], { project: selectedProject }))
+        const params = selectedProject ? { project: selectedProject } : {}
+        navigate(replaceQueryParams(ModulePath[item], params))
         return
       }
     }
