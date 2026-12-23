@@ -19,10 +19,58 @@ export class AttributesPage {
     await expect(this.row('priority')).toBeHidden()
   }
 
+  get rows() {
+    return this.page.getByRole('grid', { name: 'Attributes' }).getByRole('row')
+  }
+
   row(name: string) {
-    return this.page
-      .getByRole('row')
-      .filter({ has: this.page.getByRole('gridcell', { name, exact: true }) })
+    return this.rows.filter({ has: this.page.getByRole('gridcell', { name, exact: true }) })
+  }
+
+  /** drags its row to another place, there is none while the table is sorted */
+  handle(name: string) {
+    return this.row(name).getByRole('button', { name: 'Drag to reorder' })
+  }
+
+  /** Drags the row by its handle onto another row */
+  async drag(name: string, target: string) {
+    const handle = this.handle(name)
+    await handle.hover()
+    const from = (await handle.boundingBox())!
+    const to = (await this.row(target).boundingBox())!
+    const x = from.x + from.width / 2
+    await this.page.mouse.down()
+    // small steps, or the drag does not start
+    await this.page.mouse.move(x, to.y + to.height / 2, { steps: 10 })
+    await this.page.mouse.up()
+  }
+
+  /** Moves the row down by its handle: Space picks it up, the arrow keys move it, Space drops it */
+  async moveDownWithKeys(name: string, targets: string[]) {
+    // what a screen reader is told at each step
+    const announced = (text: string) =>
+      expect(this.page.getByRole('status').filter({ hasText: text })).toBeAttached()
+    await this.handle(name).focus()
+    await this.page.keyboard.press('Space')
+    // picked up, it is over its own place
+    await announced(`${name} was moved over droppable area ${name}`)
+    for (const target of targets) {
+      await this.page.keyboard.press('ArrowDown')
+      await announced(`${name} was moved over droppable area ${target}`)
+    }
+    await this.page.keyboard.press('Space')
+    await announced(`${name} was dropped over droppable area ${targets.at(-1)}`)
+  }
+
+  /** Clicks the sort button of a column: ascending, descending, then not sorted */
+  async sort(header: string) {
+    const column = this.page
+      .getByRole('grid', { name: 'Attributes' })
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(header, { exact: true }) })
+    // the button shows on hover
+    await column.hover()
+    await column.getByRole('button', { name: 'sort' }).click()
   }
 
   async expectUnsaved(name: string, unsaved = true) {

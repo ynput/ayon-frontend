@@ -253,6 +253,66 @@ test.describe('attribute library', () => {
     await expect(title).toHaveValue(titleOf('resolutionHeight'))
   })
 
+  test('dragging a row in a filtered list keeps the hidden attributes', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const names: string[] = attributes.map((a: any) => a.name)
+    const shown = names.filter((name) => /^resolution(Width|Height)$/.test(name))
+    const saved = new Promise<any[]>((resolve) =>
+      page.route('**/api/attributes', async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback()
+        resolve(route.request().postDataJSON().attributes)
+        await route.fulfill({ status: 204 })
+      }),
+    )
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+
+    await library.drag(shown[0], shown[1])
+    await library.expectUnsaved(shown[0])
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    const savedAttributes = await saved
+    const expected = names.filter((name) => name !== shown[0])
+    expected.splice(expected.indexOf(shown[1]) + 1, 0, shown[0])
+    expect(savedAttributes.map((a) => a.name)).toEqual(expected)
+    expect(savedAttributes.map((a) => a.position)).toEqual(expected.map((_, i) => i))
+  })
+
+  test('move a row with the keyboard', async ({ page, api }) => {
+    const { attributes } = await api.get('/api/attributes')
+    const [first, second, third, fourth]: string[] = attributes.map((a: any) => a.name)
+    const library = new AttributesPage(page)
+    await library.goto()
+    // the first row is the header
+    await expect(library.rows.nth(1)).toContainText(first)
+
+    await library.moveDownWithKeys(first, [second, third])
+
+    for (const [i, name] of [second, third, first, fourth].entries()) {
+      await expect(
+        library.rows.nth(i + 1).getByRole('gridcell', { name, exact: true }),
+      ).toBeVisible()
+    }
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+  })
+
+  test('rows of a sorted list can not be moved', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await library.filter('resolution')
+    await expect(library.handle('resolutionWidth')).toBeVisible()
+
+    await library.sort('Name')
+    await expect(library.handle('resolutionWidth')).toBeHidden()
+    await expect(library.row('resolutionWidth')).toBeVisible()
+
+    // the third click clears the sort
+    await library.sort('Name')
+    await library.sort('Name')
+    await expect(library.handle('resolutionWidth')).toBeVisible()
+  })
+
   test('a new attribute saves only the settings of its final type', async ({ page }) => {
     const saved = new Promise<any[]>((resolve) =>
       page.route('**/api/attributes', async (route) => {
