@@ -296,7 +296,11 @@ const contextSlice = createSlice({
     setFocusedFolders: (state, action: PayloadAction<FocusPayload>) => {
       updateStateWithReducer(reducers.setFocusedFolders, state, action)
     },
-    setFocusedTasks: (state, action: PayloadAction<FocusPayload & { names?: string[] }>) => {
+    setFocusedTasks: (
+      state,
+      // the task progress page sends an empty list, which changes nothing
+      action: PayloadAction<(FocusPayload & { names?: string[] }) | never[]>,
+    ) => {
       updateStateWithReducer(reducers.setFocusedTasks, state, action)
     },
     setFocusedWorkfiles: (state, action: PayloadAction<string[]>) => {
