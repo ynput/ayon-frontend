@@ -32,18 +32,21 @@ const useSlicerFoldersInStore = () => {
   }, [folderIds, focusedFolders, dispatch])
 }
 
-// "Show details" of a folder in the slicer
+const noop = () => {}
+
+// "Show details" of a folder in the slicer. The panel reads the folder from its context and clears
+// it on close: ids given here would replace the context's.
 const FolderDetailsPanel = () => {
   const { projectName } = useProjectContext()
-  const { entities, setEntities } = useDetailsPanelContext()
+  const { entities } = useDetailsPanelContext()
   if (!entities) return null
 
   return (
     <AddonDetailsPanel
       projectName={projectName}
       entityType={entities.entityType}
-      entityIds={entities.entities.map(({ id }) => id)}
-      onClose={() => setEntities(null)}
+      entityIds={[]}
+      onClose={noop}
     />
   )
 }
@@ -72,7 +75,7 @@ const WorkfilesPage = () => {
             style={{ width: '100%', height: '100%' }}
           >
             <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
-              <Section wrap direction="row" style={{ height: '100%' }}>
+              <Section wrap direction="row" style={{ height: '100%', alignItems: 'stretch' }}>
                 <TaskList style={{ flex: 0.75, minWidth: 200, maxWidth: 500 }} autoSelect />
                 <WorkfileList style={{ flex: 1, minWidth: 250 }} />
                 <WorkfileDetail style={{ flex: 1.5, overflow: 'hidden', maxWidth: 500 }} />

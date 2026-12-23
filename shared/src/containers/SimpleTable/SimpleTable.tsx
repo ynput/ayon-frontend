@@ -194,6 +194,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
   onCancelRenameRef.current = onCancelRename
   const onRenameRef = useRef(onRename)
   onRenameRef.current = onRename
+  const onRowOptionClickRef = useRef(onRowOptionClick)
+  onRowOptionClickRef.current = onRowOptionClick
 
   // stable data reference
   const tableData = useMemo(() => {
@@ -413,7 +415,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
                 )
               : cellTableInstance.getState().rowSelection || {}
             if (event.altKey) {
-              onRowOptionClick?.(row.original, Object.keys(nextSelection))
+              onRowOptionClickRef.current?.(row.original, Object.keys(nextSelection))
             }
           }
 
@@ -496,7 +498,6 @@ const SimpleTable: FC<SimpleTableProps> = ({
       enableNonFolderIndent,
       imgRatio,
       imgPosition,
-      onRowOptionClick,
     ],
   )
 

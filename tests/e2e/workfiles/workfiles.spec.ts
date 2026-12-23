@@ -330,6 +330,8 @@ test.describe('workfiles', () => {
     await menuItem(page, 'Show details').click()
     const panel = page.locator('.details')
     await expect(panel).toContainText('sh020')
+    await panel.getByRole('button', { name: 'close', exact: true }).click()
+    await expect(panel).toBeHidden()
     // the panel leaves the picked folder and its tasks alone
     await expect(workfiles.row('layout')).toBeVisible()
   })
