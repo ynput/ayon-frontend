@@ -41,4 +41,43 @@ export class AccountPage {
     await expect(toast(this.page, 'Password changed')).toBeVisible()
     await expect(setPassword).toBeHidden()
   }
+
+  async gotoSessions() {
+    await this.page.goto('/account/sessions')
+    await expect(this.sessions.getByRole('button', { name: 'Invalidate' }).first()).toBeVisible({
+      timeout: 30_000,
+    })
+  }
+
+  get sessions() {
+    return this.page.getByRole('grid', { name: 'Sessions' })
+  }
+
+  session(device: string) {
+    return this.sessions
+      .getByRole('row')
+      .filter({ has: this.page.getByRole('gridcell', { name: device, exact: true }) })
+  }
+
+  sessionsHeader(name: string) {
+    return this.sessions
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(name, { exact: true }) })
+  }
+
+  async sortSessions(header: string) {
+    const column = this.sessionsHeader(header)
+    // the sort button shows on hover
+    await column.hover()
+    await column.getByRole('button', { name: 'sort' }).click()
+  }
+
+  /** Drags the edge between the column and the next one */
+  async widenSessionsColumn(header: string, by: number) {
+    const { x, y, width, height } = (await this.sessionsHeader(header).boundingBox())!
+    await this.page.mouse.move(x + width, y + height / 2)
+    await this.page.mouse.down()
+    await this.page.mouse.move(x + width + by, y + height / 2, { steps: 10 })
+    await this.page.mouse.up()
+  }
 }
