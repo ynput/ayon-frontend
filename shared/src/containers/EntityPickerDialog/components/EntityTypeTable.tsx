@@ -45,7 +45,6 @@ const EntityTypeTable: FC<EntityTypeTableProps> = ({
   focusScrolledRow,
 }) => {
   const tooltip = useRowTooltip(entityType, tableData)
-  const isSearching = typeof search === 'string'
 
   const handleDoubleClick = (e: React.MouseEvent<HTMLTableRowElement>) => {
     e.preventDefault()
@@ -60,17 +59,7 @@ const EntityTypeTable: FC<EntityTypeTableProps> = ({
     <Container>
       <TableListHeader
         title={upperFirst(entityType) + 's'}
-        menuItems={[
-          {
-            id: 'search',
-            label: `Search ${entityType}s`,
-            icon: 'search',
-            isPinned: true,
-            active: isSearching,
-            buttonProps: { tooltip: isSearching ? 'Close search' : `Search ${entityType}s` },
-            onClick: () => onSearch(isSearching ? undefined : ''),
-          },
-        ]}
+        searchLabel={`Search ${entityType}s`}
         search={search}
         onSearch={onSearch}
         // only the folder search runs here and reads commas as OR; the others search on the server

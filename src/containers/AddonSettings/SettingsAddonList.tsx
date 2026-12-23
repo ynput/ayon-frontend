@@ -1,12 +1,16 @@
 import { useMemo, useEffect, useState, FC } from 'react'
-import { Icon, Section, TablePanel } from '@ynput/ayon-react-components'
-
 import { useGetAddonSettingsListQuery } from '@queries/addonSettings'
 import clsx from 'clsx'
 import { useURIContext } from '@shared/context'
 import { AddonSettingsItemModel } from '@shared/api'
 import { EmptyPlaceholder } from '@shared/components'
-import { RecordsTable, type RecordsTableProps } from '@shared/containers'
+import { TableListHeader } from '@shared/components/TableListHeader'
+import SimpleTable, {
+  Container,
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+  type SimpleTableRow,
+} from '@shared/containers/SimpleTable'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import { getRequestErrorString } from '@shared/util'
 
@@ -60,6 +64,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
     projectBundleName,
   })
 
+  const [search, setSearch] = useState<string>()
   const [preferredSelection, setPreferredSelection] = useState<Addon[]>([])
 
   // Filter addons by variant
@@ -165,67 +170,75 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
       : getRequestErrorString(error) || 'Unable to load addons'
 
   const inheritedAddons = data?.inheritedAddons
-  const columns = useMemo<RecordsTableProps<Addon>['columns']>(
-    () => [
-      {
-        id: 'title',
-        header: 'Addon',
-        accessorKey: 'title',
-        size: 150,
-        meta: { listTableGrow: true },
-        cell: ({ row: { original: addon } }) =>
-          addon.isBroken ? (
-            <>
-              <Icon icon="error" style={{ color: 'var(--md-sys-color-error)', fontSize: 18 }} />
-              <span
-                className="ellipsis"
-                data-tooltip={addon.reason?.error || 'Settings could not be loaded'}
-              >
-                {addon.title}
-              </span>
-            </>
-          ) : (
-            addon.title
-          ),
-      },
-      {
-        id: 'version',
-        header: 'Version',
-        accessorFn: ({ name, version }) =>
-          inheritedAddons?.includes(name) ? `${version} (Inherited)` : version,
-        size: inheritedAddons?.length ? 130 : 92,
-      },
-    ],
-    [inheritedAddons],
+  const tableData = useMemo(
+    () =>
+      addons.map(
+        (addon): SimpleTableRow => ({
+          id: addon.key,
+          name: addon.name,
+          label: addon.title,
+          icon: addon.isBroken ? 'error' : undefined,
+          iconColor: addon.isBroken ? 'var(--md-sys-color-error)' : undefined,
+          badge: inheritedAddons?.includes(addon.name)
+            ? `${addon.version} (Inherited)`
+            : addon.version,
+          subRows: [],
+          data: { id: addon.key },
+        }),
+      ),
+    [addons, inheritedAddons],
   )
 
+  const getAddon = (key: string) => addons.find((addon) => addon.key === key)
+
   return (
-    <Section>
-      <TablePanel>
-        {!isError && (isLoading || addons.length) ? (
-          <RecordsTable
-            ariaLabel="Addons"
-            data={addons}
-            columns={columns}
-            getRowId={(addon) => addon.key}
-            isLoading={isLoading}
-            loadingRows={40}
-            multiSelection
-            selectedRows={selectedAddons.map((addon) => addon.key)}
-            onSelectedRowsChange={onSelectionChange}
-            getRowClassName={getRowClassName}
-            selectOnContextMenu={false}
-            rowContextMenuBuilders={getMenuItems && [(_e, { row }) => getMenuItems(row.original)]}
-          />
+    <SimpleTableProvider
+      rowSelection={Object.fromEntries(selectedAddons.map((addon) => [addon.key, true]))}
+      onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
+    >
+      <Container>
+        <TableListHeader
+          title="Addons"
+          searchLabel="Search addons"
+          search={search}
+          onSearch={setSearch}
+        />
+        {isError ? (
+          <EmptyPlaceholder className="compact" icon="warning" message={errorMessage} />
         ) : (
-          <EmptyPlaceholder
-            className="compact"
-            icon={isError ? 'warning' : 'extension_off'}
-            message={isError ? errorMessage : 'No addons found'}
-          />
+          <SimpleTable
+            ariaLabel="Addons"
+            data={tableData}
+            isLoading={isLoading}
+            globalFilter={search}
+            enableClickToDeselect={false}
+            emptyMessage="No addons found"
+            emptyIcon="extension_off"
+            rowContextMenuBuilders={[
+              (_e, { rowId }) => {
+                const addon = getAddon(rowId)
+                return addon && getMenuItems?.(addon)
+              },
+            ]}
+          >
+            {(props, row) => {
+              const addon = getAddon(row.id)
+              return (
+                <SimpleTableCellTemplate
+                  {...props}
+                  className={clsx(props.className, addon && getRowClassName(addon))}
+                  data-tooltip={
+                    addon?.isBroken
+                      ? addon.reason?.error || 'Settings could not be loaded'
+                      : undefined
+                  }
+                />
+              )
+            }}
+          </SimpleTable>
         )}
-      </TablePanel>
-    </Section>
+      </Container>
+    </SimpleTableProvider>
   )
 }
 

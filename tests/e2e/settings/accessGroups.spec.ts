@@ -7,8 +7,9 @@ test.describe('access groups', () => {
   test('create an access group', async ({ page, api }) => {
     const name = uniqueName('ag')
     try {
-      await page.goto('/settings/accessGroups')
-      await page.getByRole('button', { name: 'New access group' }).click()
+      const groups = new AccessGroupsPage(page)
+      await groups.goto()
+      await groups.newButton.click()
       const newGroup = dialog(page, 'New access group')
       await expect(newGroup).toBeVisible()
       // FLAG: the "Access group name" label is not associated with its input; it is the autofocused field
