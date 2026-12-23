@@ -4,8 +4,9 @@ import { confirmDialog, dialog, expectRowSelection, menuItem, toast } from '@ynp
 
 test.describe('project teams', () => {
   test('create a team', async ({ page, api, projectName }) => {
-    await page.goto(`/manageProjects/teams?project=${projectName}`)
-    await page.getByRole('button', { name: 'Add new team' }).click()
+    const teams = new TeamsPage(page)
+    await teams.goto(projectName)
+    await teams.createButton.click()
     const newTeam = dialog(page, 'Create new team')
     await expect(newTeam).toBeVisible()
     // FLAG: the "Team Name" label is not associated with its input; it is the autofocused field
@@ -142,7 +143,7 @@ test.describe('project teams', () => {
     const other = await createUser(access)
     const teams = new TeamsPage(page)
     await teams.goto(projectName)
-    await page.getByRole('button', { name: 'Add new team' }).click()
+    await teams.createButton.click()
     const newTeam = dialog(page, 'Create new team')
     const userRow = (name: string) => newTeam.getByRole('row').filter({ hasText: name })
     await userRow(picked.name).click()
@@ -150,8 +151,9 @@ test.describe('project teams', () => {
 
     await userRow(other.name).click({ button: 'right' })
 
-    await expect(menuItem(page, 'Add to team')).toBeVisible()
     await expectRowSelection([userRow(picked.name)], [userRow(other.name)])
+    // the new team is not there yet to add them to
+    await expect(menuItem(page, 'Add to team')).toBeHidden()
   })
 
   test('make a team member the team leader', async ({
@@ -176,7 +178,7 @@ test.describe('project teams', () => {
       .toBe(true)
   })
 
-  test('a closed group of users stays closed when another team is picked', async ({
+  test('members of the selected team are listed first, or alone', async ({
     page,
     api,
     projectName,
@@ -190,19 +192,21 @@ test.describe('project teams', () => {
     await api.createTeam(projectName, 'light_team', [{ name: lighter.name }])
     const teams = new TeamsPage(page)
     await teams.goto(projectName)
+
     await teams.selectTeam('anim_team')
+    await expect(teams.userRows.first()).toContainText(animator.name)
+    await teams.selectTeam('light_team')
+    await expect(teams.userRows.first()).toContainText(lighter.name)
     await expect(teams.userRow(animator.name)).toBeVisible()
+
+    await teams.toggleMembersOnly()
+    await expect(teams.userRow(animator.name)).toBeHidden()
     await expect(teams.userRow(lighter.name)).toBeVisible()
 
-    await teams.userGroup('On a selected team').click()
-    await expect(teams.userRow(animator.name)).toBeHidden()
-    await teams.selectTeam('light_team')
-
-    // the users change places: the group that is closed now has the lighter
+    await teams.toggleMembersOnly()
+    await teams.searchUsers(animator.name)
     await expect(teams.userRow(animator.name)).toBeVisible()
     await expect(teams.userRow(lighter.name)).toBeHidden()
-    await teams.userGroup('On a selected team').click()
-    await expect(teams.userRow(lighter.name)).toBeVisible()
   })
 
   test('shift click selects a range of users, and a role is set on all of them', async ({

@@ -15,12 +15,12 @@ export class AnatomyPresetsPage {
     await expect(this.editor.sectionHeader('Folder types')).toBeVisible()
   }
 
-  // the primary preset's row name ends with an extra "check" (its icon)
+  // the row name of the primary preset ends with its "Primary" badge
   row(name: string) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     return this.page
       .getByRole('grid', { name: 'Anatomy presets' })
-      .getByRole('row', { name: new RegExp(`^${escaped}( check)?$`) })
+      .getByRole('row', { name: new RegExp(`^${escaped}( Primary)?$`) })
   }
 
   async select(name: string) {

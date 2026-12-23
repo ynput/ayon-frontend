@@ -6,15 +6,33 @@ export class TeamsPage {
 
   async goto(project: string) {
     await this.page.goto(`/manageProjects/teams?project=${project}`)
-    await expect(this.page.getByRole('button', { name: 'Add new team' })).toBeVisible()
+    await expect(this.createButton).toBeVisible()
+  }
+
+  // icon-only buttons in the headers of the lists
+  get createButton() {
+    return this.page.locator('button[data-tooltip="Create team"]')
+  }
+
+  async toggleMembersOnly() {
+    await this.page.locator('button[data-pin-id="members-only"]').click()
+  }
+
+  async searchUsers(text: string) {
+    await this.page.locator('button[data-tooltip="Search users"]').click()
+    await this.page.getByPlaceholder('Search', { exact: true }).fill(text)
   }
 
   teamRow(name: string) {
     return this.page.getByRole('grid', { name: 'Teams' }).getByRole('row', { name, exact: true })
   }
 
+  get userRows() {
+    return this.page.getByRole('grid', { name: 'Users' }).getByRole('row')
+  }
+
   userRow(name: string) {
-    return this.page.getByRole('grid', { name: 'Users' }).getByRole('row').filter({ hasText: name })
+    return this.userRows.filter({ hasText: name })
   }
 
   async selectTeam(name: string) {
@@ -35,11 +53,6 @@ export class TeamsPage {
   async selectUsersUpTo(name: string) {
     await this.userRow(name).click({ modifiers: ['Shift'] })
     await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
-  }
-
-  /** The header row above a group of users, e.g. "On other teams" */
-  userGroup(label: string) {
-    return this.userRow(label)
   }
 
   /** Give the selected users a role that a member of the team already has */
