@@ -61,6 +61,13 @@ const getFieldValues = (users, field, selectedTeams) => {
   return [values, isMultiple]
 }
 
+/** @typedef {import('./TeamsPage.types').Team} Team */
+
+/**
+ * @param {{ users?: import('./TeamsPage.types').TeamUser[], teams?: Team[],
+ *  selectedTeams?: string[], rolesList?: string[], isFetching?: boolean,
+ *  onUpdateTeams: (teams: Team[]) => void }} props
+ */
 const TeamUsersDetails = ({
   users = [],
   teams = [],

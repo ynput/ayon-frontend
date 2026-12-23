@@ -1,7 +1,39 @@
 import { onUploadFinished, onUploadProgress } from '@state/context'
 import { normalizeQueryError } from '@shared/api/base/queryError'
+import type { AxiosRequestConfig } from 'axios'
+import type { BaseQueryApi, FetchBaseQueryError } from '@reduxjs/toolkit/query'
 
-const queryUpload = async (arg, api, { endpoint, method = 'put', overwrite = false }) => {
+// a file picked by the user (data) or one the server downloads itself (url)
+export interface UploadFile {
+  data?: File
+  url?: string | null
+  name?: string
+  version?: string
+}
+
+export interface UploadArg {
+  files: UploadFile[]
+  isNameEndpoint?: boolean
+  abortController?: AbortController
+}
+
+export interface UploadResult {
+  eventId: string | null
+  file: UploadFile
+  error?: FetchBaseQueryError
+}
+
+interface UploadOptions {
+  endpoint: string
+  method?: 'put' | 'post'
+  overwrite?: boolean
+}
+
+const queryUpload = async (
+  arg: UploadArg,
+  api: Pick<BaseQueryApi, 'dispatch'>,
+  { endpoint, method = 'put', overwrite = false }: UploadOptions,
+) => {
   // isNameEndpoint is used to determine if the endpoint has the name of the file in the url
   const { files, isNameEndpoint, abortController } = arg
   const { dispatch } = api
@@ -11,12 +43,12 @@ const queryUpload = async (arg, api, { endpoint, method = 'put', overwrite = fal
   const cancelToken = axios.CancelToken
   const cancelTokenSource = cancelToken.source()
 
-  const results = []
+  const results: UploadResult[] = []
 
   let index = 0
   for (const file of files) {
     try {
-      const opts = {
+      const opts: AxiosRequestConfig = {
         signal: abortController?.signal,
         cancelToken: cancelTokenSource.token,
         onUploadProgress: (e) =>
@@ -33,7 +65,7 @@ const queryUpload = async (arg, api, { endpoint, method = 'put', overwrite = fal
 
       if (isNameEndpoint && !file.url) {
         // file is actually a name
-        fullEndpoint += `/${file.data.name}`
+        fullEndpoint += `/${file.data?.name}`
       }
 
       if (file.url) {

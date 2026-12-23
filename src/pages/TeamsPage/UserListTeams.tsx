@@ -1,18 +1,39 @@
-import { useMemo } from 'react'
+import { useMemo, type MouseEvent } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { TablePanel, Section } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable, type RecordsTableProps } from '@shared/containers'
+import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
 import TeamMemberRow from './TeamMemberRow'
 import addRemoveMembers from './addRemoveMembers'
 import UsersListTeamsSmall from './UsersListTeamsSmall'
+import type { Team, TeamUser } from './TeamsPage.types'
 
-const getUserGroup = (user) => user.group
+interface UserTeamsProps {
+  teams?: TeamUser['teams']
+  selectedTeams: string[]
+}
+
+interface UserListTeamsProps {
+  selectedUsers?: string[]
+  userList?: TeamUser[]
+  onSelectUsers: (userNames: string[]) => void
+  isLoading?: boolean
+  selectedTeams: string[]
+  showAllUsers: boolean
+  onShowAllUsers?: () => void
+  teams?: Team[]
+  onUpdateTeams?: (teams: Team[]) => void
+  isFullSize?: boolean
+}
+
+const getUserGroup = (user: TeamUser) => user.group
 
 // the user's teams: the selected ones first, then the ones they lead
-const UserTeams = ({ teams = {}, selectedTeams }) => {
+const UserTeams = ({ teams = {}, selectedTeams }: UserTeamsProps) => {
   const names = Object.keys(teams).sort(
     (a, b) =>
-      selectedTeams.includes(b) - selectedTeams.includes(a) || teams[b].leader - teams[a].leader,
+      Number(selectedTeams.includes(b)) - Number(selectedTeams.includes(a)) ||
+      Number(teams[b].leader) - Number(teams[a].leader),
   )
 
   return (
@@ -34,8 +55,8 @@ const UserTeams = ({ teams = {}, selectedTeams }) => {
   )
 }
 
-const UserRoles = ({ teams = {}, selectedTeams }) => {
-  const rolesOf = (names) => [...new Set(names.flatMap((team) => teams[team].roles))]
+const UserRoles = ({ teams = {}, selectedTeams }: UserTeamsProps) => {
+  const rolesOf = (names: string[]) => [...new Set(names.flatMap((team) => teams[team].roles))]
   const roles = rolesOf(Object.keys(teams))
   const selectedRoles = rolesOf(Object.keys(teams).filter((team) => selectedTeams.includes(team)))
 
@@ -62,40 +83,40 @@ const UserListTeams = ({
   teams = [],
   onUpdateTeams,
   isFullSize = true,
-}) => {
-  const handleAddRemove = (add = [], remove = [], users) => {
+}: UserListTeamsProps) => {
+  const handleAddRemove = (add: string[], remove: string[], users: string[]) => {
     const updatedTeams = addRemoveMembers(teams, users, add, remove)
 
-    onUpdateTeams(updatedTeams)
+    onUpdateTeams?.(updatedTeams)
   }
 
   // two arrays one for adding to teams and one for removing from teams
   // only one user that is not in the team is required to add to the team
-  function getAddToList(selectedUsers, teams) {
+  function getAddToList(selectedUsers: string[], teams: Team[]) {
     return teams.filter((team) =>
       selectedUsers.some((user) => !team.members.some((mem) => mem.name === user)),
     )
   }
 
   // only one user that is in the team is required to remove from the team
-  function getRemoveFromList(selectedUsers, teams) {
+  function getRemoveFromList(selectedUsers: string[], teams: Team[]) {
     return teams.filter((team) =>
       selectedUsers.some((user) => team.members.some((mem) => mem.name === user)),
     )
   }
 
   function createListItems(
-    showAllUsers,
-    onShowAllUsers,
-    addToList,
-    removeFromList,
-    handleAddRemoveCommand,
-    users = [],
+    showAllUsers: boolean,
+    onShowAllUsers: (() => void) | undefined,
+    addToList: Team[],
+    removeFromList: Team[],
+    handleAddRemoveCommand: typeof handleAddRemove,
+    users: string[] = [],
   ) {
     const addToSelectedDisabled =
       !selectedTeams.length || !selectedTeams.some((team) => addToList.some((t) => t.name === team))
 
-    const items = [
+    const items: ContextMenuItemType[] = [
       {
         label: showAllUsers ? 'Show all users' : 'Show members only',
         command: onShowAllUsers,
@@ -135,7 +156,7 @@ const UserListTeams = ({
 
   const [contextMenuShow] = useCreateContextMenu([])
 
-  const getMenuItems = (users) =>
+  const getMenuItems = (users: string[]) =>
     createListItems(
       showAllUsers,
       onShowAllUsers,
@@ -146,9 +167,9 @@ const UserListTeams = ({
     )
 
   // a right-click on the empty space around the rows
-  const handleContext = (e) => contextMenuShow(e, getMenuItems(selectedUsers))
+  const handleContext = (e: MouseEvent) => contextMenuShow(e, getMenuItems(selectedUsers))
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<TeamUser, any>[]>(
     () => [
       {
         id: 'name',
@@ -182,7 +203,7 @@ const UserListTeams = ({
     [selectedTeams],
   )
 
-  const tableProps = {
+  const tableProps: Omit<RecordsTableProps<TeamUser>, 'columns'> = {
     ariaLabel: 'Users',
     data: userList,
     getRowId: (user) => user.name,

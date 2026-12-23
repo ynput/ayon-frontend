@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useGetTeamsQuery } from '@queries/team/getTeams'
 import TeamList from '@containers/TeamList'
 import { ArrayParam, useQueryParam } from 'use-query-params'
@@ -18,13 +18,15 @@ import { useGetUsersQuery } from '@shared/api'
 import TeamUsersDetails from './TeamUsersDetails'
 import TeamDetails from './TeamDetails'
 import { useDeleteTeamMutation, useUpdateTeamsMutation } from '@queries/team/updateTeams'
-import { toast } from 'react-toastify'
+import { toast, type Id } from 'react-toastify'
 import CreateNewTeam from './CreateNewTeam/CreateNewTeam'
 import styled from 'styled-components'
 import useSearchFilter from '@hooks/useSearchFilter'
 import { useSearchParams } from 'react-router-dom'
 import { confirmDelete } from '@shared/util'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
+import type { SettingsUser } from '@pages/SettingsPage/UsersSettings/UsersSettings.types'
+import type { Team, TeamUser, UpdateTeamsConfig } from './TeamsPage.types'
 
 const SectionStyled = styled(Section)`
   align-items: start;
@@ -45,13 +47,20 @@ const SectionStyled = styled(Section)`
   }
 `
 
-const TeamsPage = ({ projectName, projectList, isUser }) => {
+interface TeamsPageProps {
+  projectName: string
+  projectList?: ReactNode
+  // not an admin or manager: can only view the teams
+  isUser?: boolean
+}
+
+const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
   // QUERY PARAMS STATE
   const [searchParams] = useSearchParams()
   const queryNames = searchParams.getAll('name')
 
   // STATES
-  const [selectedUsers, setSelectedUsers] = useState([])
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [showTeamUsersOnly, setShowTeamUsersOnly] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
   const [createTeamOpen, setCreateTeamOpen] = useState(false)
@@ -72,22 +81,22 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
   // RTK QUERY HOOKS
   const {
-    data: teams = [],
+    data: teamsData = [],
     isLoading: isLoadingTeams,
     isError: isErrorTeams,
   } = useGetTeamsQuery({ projectName, showMembers: true }, { skip: !projectName })
+  const teams: Team[] = teamsData
   if (isErrorTeams) toast.error('Unable to load teams')
 
-  let {
-    data: allUsers = [],
+  const {
+    data: usersData = [],
     isLoading: isLoadingUsers,
     isError: isErrorUsers,
   } = useGetUsersQuery({}, { skip: !projectName || isUser })
 
-  if (isErrorUsers || !Array.isArray(allUsers)) {
-    toast.error('Unable to load users')
-    allUsers = []
-  }
+  const isUsersInvalid = isErrorUsers || !Array.isArray(usersData)
+  const allUsers: SettingsUser[] = isUsersInvalid ? [] : usersData
+  if (isUsersInvalid) toast.error('Unable to load users')
 
   // filter out users that have 0 accessGroups for the selected projects
   const users = useMemo(
@@ -107,13 +116,14 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
   // update multiple teams
   const [updateTeams, { isLoading: isUpdatingTeams }] = useUpdateTeamsMutation()
 
-  const [selectedTeams = [], setSelectedTeams] = useQueryParam(['teams'], ArrayParam)
+  const [teamsParam = [], setSelectedTeams] = useQueryParam('teams', ArrayParam)
+  const selectedTeams = teamsParam as string[]
 
   // Merge users and teams data
-  // NOTE: there is a usersObject below [userList, usersObject]
-  let [userList] = useMemo(() => {
-    const usersObject = {}
-    const userList = []
+
+  const allUserList = useMemo(() => {
+    const usersObject: Record<string, TeamUser> = {}
+    const userList: TeamUser[] = []
 
     // isUser doesn't have access to users list
     if (!isUser || !users) {
@@ -125,7 +135,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
         .map((name) => {
           const user = allUsersByName.get(name)
           return {
-            ...(user || { name, attrib: {} }),
+            ...(user || { name, attrib: {} as Partial<SettingsUser['attrib']> }),
             isMissing: true,
             missingReason: user ? 'User has no access to this project' : 'User does not exist',
           }
@@ -134,15 +144,15 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
       // admins and managers for editing
       const editableUsers = [...users, ...missingMembers]
       editableUsers.forEach((user) => {
-        usersObject[user.name] = { teams: {} }
-        const teamsList = []
-        let rolesList = []
+        const userTeams: TeamUser['teams'] = {}
+        const teamsList: string[] = []
+        let rolesList: string[] = []
         let leader = false
 
         teams.forEach((team) => {
           const member = team.members.find((member) => member.name === user.name)
           if (member) {
-            usersObject[user.name].teams[team.name] = {
+            userTeams[team.name] = {
               leader: member.leader,
               roles: member.roles,
             }
@@ -164,7 +174,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
         // Include any other user data in the merged object
         usersObject[user.name] = {
-          ...usersObject[user.name],
+          teams: userTeams,
           ...user,
           teamsList,
           rolesList,
@@ -181,33 +191,24 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
       teams.forEach((team) => {
         team.members.forEach((member) => {
           if (!usersObject[member.name]) {
-            const user = {
-              name: member.name,
-              teams: {
-                [team.name]: {
-                  leader: member.leader,
-                  roles: member.roles,
-                },
-              },
-            }
+            const user: TeamUser = { name: member.name, teams: {}, teamsList: [], rolesList: [] }
             usersObject[member.name] = user
             userList.push(user)
-          } else {
-            usersObject[member.name].teams[team.name] = {
-              leader: member.leader,
-              roles: member.roles,
-            }
           }
+          const user = usersObject[member.name]
+          user.teams[team.name] = { leader: member.leader, roles: member.roles }
+          user.teamsList.push(team.name)
+          user.rolesList.push(...member.roles)
         })
       })
     }
 
-    return [userList, usersObject]
+    return userList
   }, [users, allUsers, teams, selectedTeams])
 
   // SORTING
-  userList = useMemo(() => {
-    const sortedList = [...userList]
+  const userList = useMemo(() => {
+    const sortedList = [...allUserList]
     // sort users by name
     sortedList.sort((a, b) => a.name.localeCompare(b.name))
 
@@ -232,10 +233,10 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
     })
 
     return sortedList
-  }, [userList, selectedTeams])
+  }, [allUserList, selectedTeams])
 
   // filter users by team if showTeamUsersOnly is true
-  let filteredUserList = useMemo(() => {
+  const filteredUserList = useMemo(() => {
     let filteredUsers = userList
 
     if (showTeamUsersOnly) {
@@ -255,7 +256,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
   // find all roles on all teams
   const rolesList = useMemo(() => {
-    const roles = new Set()
+    const roles = new Set<string>()
     teams.forEach((team) => {
       team.members.forEach((member) => {
         member.roles.forEach((role) => {
@@ -268,7 +269,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
   //   create array of all roles for selected teams
   const selectedTeamsRoles = useMemo(() => {
-    const roles = []
+    const roles: string[] = []
     teams.forEach((team) => {
       if (selectedTeams.includes(team.name)) {
         team.members.forEach((member) => {
@@ -291,7 +292,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
   // HANDLERS
 
   // UPDATE TEAMS (MULTIPLE) 2
-  const handleUpdateTeams = async (teams = [], config = {}) => {
+  const handleUpdateTeams = async (teams: Team[] = [], config: UpdateTeamsConfig = {}) => {
     // const { noToast = false, noOpt = false, noInvalidate = false } = config || {}
     // filter out duplicate team names
     teams = teams.filter((team, index, self) => {
@@ -312,9 +313,9 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
 
   // CREATE TEAM
   // keepOpen: leave the create dialog open for the next team. Resolves true once created.
-  const handleNewTeam = async (team, config) => {
+  const handleNewTeam = async (team: Team, config?: UpdateTeamsConfig) => {
     const { noToast = false, keepOpen = false } = config || {}
-    let { name } = team
+    const { name } = team
 
     // check if name is already taken
     if (teams.some((team) => team.name.toLowerCase() === name.toLowerCase())) {
@@ -338,9 +339,9 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
   }
 
   // HANDLE DELETE TEAMS
-  const handleDeleteTeams = async (names = [], config) => {
+  const handleDeleteTeams = async (names: string[] = [], config?: UpdateTeamsConfig) => {
     const { noToast = false } = config || {}
-    toastId.current = !noToast && toast.info('Deleting teams...')
+    if (!noToast) toastId.current = toast.info('Deleting teams...')
     setSelectedUsers([])
     let i = 0
     for (const teamName of names) {
@@ -351,7 +352,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
             render: `Deleted team: ${teamName}`,
             type: toast.TYPE.SUCCESS,
           })
-        setSelectedTeams((teams) => teams.filter((t) => t !== teamName))
+        setSelectedTeams((teams) => (teams || []).filter((t) => t !== teamName))
         i += 1
       } catch {
         toast.error(`Unable to delete team: ${teamName}`)
@@ -362,7 +363,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
   }
 
   // HANDLE RENAME TEAM
-  const handleRenameTeam = async (oldName, newName) => {
+  const handleRenameTeam = async (oldName: string, newName: string) => {
     // check it's not the oldName
     if (oldName === newName || !newName) return
 
@@ -373,6 +374,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
     }
 
     const oldTeam = teams.find((team) => team.name === oldName)
+    if (!oldTeam) return
 
     const newTeam = {
       members: oldTeam.members,
@@ -398,7 +400,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
     setIsUpdating(false)
   }
 
-  const toastId = useRef(null)
+  const toastId = useRef<Id>('')
   // DELETE TEAM
   const onDelete = async (names = selectedTeams) => {
     confirmDelete({
@@ -417,7 +419,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
   }, [duplicateTeamName, teams])
 
   // DUPLICATE TEAM
-  const onDuplicate = async (e, name) => {
+  const onDuplicate = async (e: FormEvent, name: string) => {
     e.preventDefault()
 
     // get selected team
@@ -550,7 +552,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
                 selectedTeams={selectedTeams}
                 onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
                 roles={selectedTeamsRoles}
-                onRenameTeam={(v) => handleRenameTeam(selectedTeams[0], v)}
+                onRenameTeam={(v: string) => handleRenameTeam(selectedTeams[0], v)}
               />
             </SectionStyled>
           )}
@@ -558,7 +560,7 @@ const TeamsPage = ({ projectName, projectList, isUser }) => {
             <CreateNewTeam
               onClose={() => setCreateTeamOpen(false)}
               users={filteredUserList}
-              {...{ projectName, selectedTeams, isLoading, rolesList }}
+              {...{ selectedTeams, isLoading, rolesList }}
               onCreate={handleNewTeam}
               isUpdating={isUpdatingTeams}
             />
