@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react'
+import React, { createContext, useContext } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
+import { Icon } from '@ynput/ayon-react-components'
 import { CSS } from '@dnd-kit/utilities'
 import { ColumnDef, Row, RowData } from '@tanstack/react-table'
 import clsx from 'clsx'
@@ -17,10 +18,41 @@ import {
 } from './ListTableWidgets'
 import { GroupRow } from './ListTableGroupRow'
 import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
-import { RowDragContext } from './RowDragContextInstance'
 
 const isPlaceholderRowValue = (value: unknown): value is { __listTablePlaceholder: true } =>
   !!value && typeof value === 'object' && '__listTablePlaceholder' in (value as object)
+
+// --- Row drag handle ---
+
+type RowDrag = Pick<
+  ReturnType<typeof useSortable>,
+  'attributes' | 'listeners' | 'setActivatorNodeRef'
+>
+const RowDragContext = createContext<RowDrag | null>(null)
+
+/** Put in a cell to let the row be dragged by it (onReorderRows). Only the handle starts a drag,
+ * so a click anywhere else on the row still selects it. */
+export const ListTableRowDragHandle = () => {
+  const drag = useContext(RowDragContext)
+  // the drag overlay renders the cells outside a row: show the icon only
+  if (!drag)
+    return (
+      <Styled.RowDragHandle aria-hidden>
+        <Icon icon="drag_indicator" />
+      </Styled.RowDragHandle>
+    )
+  return (
+    <Styled.RowDragHandle
+      ref={drag.setActivatorNodeRef}
+      {...drag.attributes}
+      {...drag.listeners}
+      aria-label="Drag to reorder"
+      data-tooltip="Drag to reorder"
+    >
+      <Icon icon="drag_indicator" />
+    </Styled.RowDragHandle>
+  )
+}
 
 // --- DraggableRow (regular data row) ---
 
@@ -51,8 +83,6 @@ interface DraggableRowProps<TData extends RowData> {
   editable?: boolean
   isInactive?: boolean
   rowClassName?: string
-  // the rows can be dragged by a RowDragHandle in one of their cells
-  reorderable?: boolean
 }
 
 function DraggableRowInner<TData extends RowData>({
@@ -72,26 +102,21 @@ function DraggableRowInner<TData extends RowData>({
   editable,
   isInactive,
   rowClassName,
-  reorderable = false,
 }: DraggableRowProps<TData>) {
   const isGroupRow = isCustomGroupRowValue(row.original)
   const isPlaceholderRow = isPlaceholderRowValue(row.original)
   const {
-    attributes,
-    listeners,
-    setActivatorNodeRef,
     transform,
     transition,
     setNodeRef,
     isDragging,
+    attributes,
+    listeners,
+    setActivatorNodeRef,
   } = useSortable({
     id: row.id,
-    disabled: !reorderable || isGroupRow || isPlaceholderRow,
+    disabled: isGroupRow || isPlaceholderRow,
   })
-  const rowDrag = useMemo(
-    () => (reorderable ? { attributes, listeners, setActivatorNodeRef } : null),
-    [reorderable, attributes, listeners, setActivatorNodeRef],
-  )
 
   // Group rows get a different, simpler rendering
   if (isGroupRow) {
@@ -121,6 +146,10 @@ function DraggableRowInner<TData extends RowData>({
     )
   }
 
+  // placed with top, not a transform: dnd-kit measures sortable rows without their transform, so a
+  // translateY placement puts every row at the top for it and drops land on the wrong row
+  const dndTransform = transform ? CSS.Translate.toString(transform) : undefined
+
   return (
     <Styled.TR
       ref={setNodeRef}
@@ -129,9 +158,8 @@ function DraggableRowInner<TData extends RowData>({
       aria-rowindex={rowIndex + 2}
       aria-selected={isPlaceholderRow ? undefined : isSelected}
       style={{
-        // not a transform: dnd-kit leaves those out when it measures where the rows are
         top: virtualRow.start,
-        transform: CSS.Transform.toString(transform),
+        transform: dndTransform,
         transition,
       }}
       tabIndex={-1}
@@ -145,7 +173,7 @@ function DraggableRowInner<TData extends RowData>({
         'placeholder-row': isPlaceholderRow,
       })}
     >
-      <RowDragContext.Provider value={rowDrag}>
+      <RowDragContext.Provider value={{ attributes, listeners, setActivatorNodeRef }}>
         <RowCells
           row={row}
           cellWrapper={cellWrapper}
