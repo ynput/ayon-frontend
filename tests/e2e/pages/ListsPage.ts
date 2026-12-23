@@ -98,11 +98,16 @@ export class ListsPage {
     return this.itemsTable.locator('td.name').filter({ hasText: label })
   }
 
-  async removeItem(label: string) {
+  /** Remove from list in the item's menu, which asks first */
+  async askRemoveItem(label: string) {
     const cell = this.itemNameCell(label)
     await cell.click()
     await cell.click({ button: 'right' })
     await menuItem(this.page, 'Remove from list').click()
+  }
+
+  async removeItem(label: string) {
+    await this.askRemoveItem(label)
     await confirmDialog(this.page).getByRole('button', { name: 'Remove' }).click()
     await expect(toast(this.page, 'Deleted 1 item from list')).toBeVisible()
   }

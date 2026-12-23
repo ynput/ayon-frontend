@@ -57,9 +57,14 @@ export class AnatomyPresetsPage {
     await expect(nameDialog).toBeHidden()
   }
 
-  async deletePreset(name: string) {
+  /** Delete in the preset's menu, which asks first */
+  async askDeletePreset(name: string) {
     await this.row(name).click({ button: 'right' })
     await menuItem(this.page, 'Delete').click()
+  }
+
+  async deletePreset(name: string) {
+    await this.askDeletePreset(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(`Preset: ${name}`)
     await confirm.getByRole('button', { name: 'Delete' }).click()
