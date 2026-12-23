@@ -1,25 +1,36 @@
 import ayonClient from '@/ayon'
-import { useEffect, type CSSProperties } from 'react'
-import type { ColumnDef } from '@tanstack/react-table'
-import { Section, TablePanel } from '@ynput/ayon-react-components'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { useLocalStorage } from '@shared/hooks'
-import { EmptyPlaceholder } from '@shared/components'
-import { RecordsTable } from '@shared/containers'
-import type { SiteInfo } from '@shared/api'
+import { TableListHeader } from '@shared/components/TableListHeader'
+import SimpleTable, {
+  Container,
+  SimpleTableProvider,
+  type SimpleTableRow,
+} from '@shared/containers/SimpleTable'
 
 type SiteListProps = { style?: CSSProperties } & (
   | { multiselect: true; value?: string[]; onChange: (siteIds: string[]) => void }
   | { multiselect?: false; value?: string | null; onChange: (siteId: string) => void }
 )
 
-const COLUMNS: ColumnDef<SiteInfo, any>[] = [
-  { id: 'id', header: 'Site ID', accessorKey: 'id', size: 150, meta: { listTableGrow: true } },
-  { id: 'platform', header: 'Platform', accessorKey: 'platform', size: 110 },
-]
-
 const SiteList = ({ style, ...props }: SiteListProps) => {
   const [preferredSite, setPreferredSite] = useLocalStorage<string | null>('prefferedSite', null)
-  const sites = ayonClient.settings.sites || []
+  const [search, setSearch] = useState<string>()
+  const sites = ayonClient.settings.sites
+  const tableData = useMemo(
+    () =>
+      (sites || []).map(
+        ({ id, platform }): SimpleTableRow => ({
+          id,
+          name: id,
+          label: id,
+          badge: platform,
+          subRows: [],
+          data: { id },
+        }),
+      ),
+    [sites],
+  )
   const selection = (props.multiselect ? props.value : props.value && [props.value]) || []
 
   const select = (siteIds: string[]) =>
@@ -31,28 +42,34 @@ const SiteList = ({ style, ...props }: SiteListProps) => {
   }
 
   useEffect(() => {
-    if (!selection.length && preferredSite && sites.find((site) => site.id === preferredSite))
+    if (!selection.length && preferredSite && sites?.find((site) => site.id === preferredSite))
       select([preferredSite])
   }, [preferredSite])
 
   return (
-    <Section style={style}>
-      <TablePanel>
-        {sites.length ? (
-          <RecordsTable
-            ariaLabel="Sites"
-            data={sites}
-            columns={COLUMNS}
-            getRowId={(site) => site.id}
-            multiSelection={props.multiselect}
-            selectedRows={selection}
-            onSelectedRowsChange={onSelectionChange}
-          />
-        ) : (
-          <EmptyPlaceholder className="compact" icon="computer" message="No sites found" />
-        )}
-      </TablePanel>
-    </Section>
+    <SimpleTableProvider
+      rowSelection={Object.fromEntries(selection.map((id) => [id, true]))}
+      onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
+    >
+      <Container style={style}>
+        <TableListHeader
+          title="Sites"
+          searchLabel="Search sites"
+          search={search}
+          onSearch={setSearch}
+        />
+        <SimpleTable
+          ariaLabel="Sites"
+          data={tableData}
+          isLoading={false}
+          globalFilter={search}
+          isMultiSelect={!!props.multiselect}
+          enableClickToDeselect={false}
+          emptyMessage="No sites found"
+          emptyIcon="computer"
+        />
+      </Container>
+    </SimpleTableProvider>
   )
 }
 

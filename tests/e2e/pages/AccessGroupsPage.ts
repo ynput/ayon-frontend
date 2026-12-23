@@ -11,7 +11,12 @@ export class AccessGroupsPage {
 
   async goto() {
     await this.page.goto('/settings/accessGroups')
-    await expect(this.page.getByRole('button', { name: 'New access group' })).toBeVisible()
+    await expect(this.newButton).toBeVisible()
+  }
+
+  // an icon-only button in the header of the list
+  get newButton() {
+    return this.page.locator('button[data-tooltip="New access group"]')
   }
 
   /** Manage projects > Project permissions: the same groups with the project's own settings */
