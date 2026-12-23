@@ -13,8 +13,6 @@ import {
   useDeleteUserMutation,
   useUpdateUserMutation,
   useGetStudioAccessGroupsQuery,
-  type UserAttribModel,
-  type UserNode,
 } from '@shared/api'
 import UserDetail from './userDetail'
 import UserList from './UserList'
@@ -34,18 +32,7 @@ import { StringParam, useQueryParam } from 'use-query-params'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import { TableExportButton } from '@shared/containers/TableExport'
 import UsersExportSource from './UsersExportSource'
-
-// a user as getUsers returns it
-export interface SettingsUser
-  extends Omit<UserNode, 'accessGroups' | 'attrib' | 'inviteSentAt' | 'inviteAcceptedAt'> {
-  self: boolean
-  avatarUrl: string
-  // by project
-  accessGroups: Record<string, string[]>
-  attrib: UserAttribModel
-  inviteSentAt?: string | null
-  inviteAcceptedAt?: string | null
-}
+import type { SettingsUser } from './UsersSettings.types'
 
 // what to show in the access column
 const formatAccessGroups = (rowData: SettingsUser) => {
