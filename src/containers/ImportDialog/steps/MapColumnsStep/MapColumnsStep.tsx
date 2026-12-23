@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react"
 import { Button, Icon, SwitchButton } from "@ynput/ayon-react-components"
 
 import { ImportData } from "../../utils"
@@ -269,6 +269,9 @@ export default function MapColumnsStep({
     setMappings((m) => ({ ...m, ...filteredPreset }))
   }, [preset.current])
 
+  // the target dropdowns show the mappings again, instead of the target that was picked
+  const [, resetTargets] = useReducer((count: number) => count + 1, 0)
+
   const onTargetChange = useCallback((column: string) => (targetColumn: TargetColumn) => {
     const updater = mappingUpdater(
       [column],
@@ -278,7 +281,9 @@ export default function MapColumnsStep({
     )
 
     if (mappings && columnForTarget[targetColumn]) {
-      const targetName = targetOptions.find(({ value }) => value === targetColumn)?.label
+      const targetName = columnSettings[targetColumn]?.label ?? targetColumn
+      // the target only changes with a yes, and after a no it can be picked again
+      resetTargets()
 
       confirmDialog({
         header: `"${targetName}" already has a mapping from "${columnForTarget[targetColumn]}"`,
@@ -302,7 +307,7 @@ export default function MapColumnsStep({
     } else {
       setMappings(updater)
     }
-  }, [mappings, targetOptions, columnForTarget, columnSettings])
+  }, [mappings, columnForTarget, columnSettings])
 
   return (
     <StepContainer>

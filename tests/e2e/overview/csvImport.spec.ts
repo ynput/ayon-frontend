@@ -205,7 +205,7 @@ test.describe('overview import', () => {
 
     await wizard.askMoveTarget('First Frame', 'Start frame')
     await expectConfirm(page, {
-      header: /^"Start frame.* already has a mapping from "Cut in"$/,
+      header: '"Start frame" already has a mapping from "Cut in"',
       message: 'the mapping will be removed from "Cut in"',
       cancel: 'No',
       confirm: 'Yes',
@@ -215,7 +215,12 @@ test.describe('overview import', () => {
     await expect(target('Cut in')).toContainText('Start frame')
     await expect(target('First Frame')).toContainText('End frame')
 
-    // FLAG (app bug): asking for the same column and target again after "No" does nothing, the dropdown thinks it is picked
+    // the same target can be picked again
+    await wizard.askMoveTarget('First Frame', 'Start frame')
+    await answerConfirm(page, 'Escape')
+    await expect(target('Cut in')).toContainText('Start frame')
+    await expect(target('First Frame')).toContainText('End frame')
+
     await wizard.askMoveTarget('Cut in', 'End frame')
     await answerConfirm(page, 'Yes')
     await expect(target('Cut in')).toContainText('End frame')
