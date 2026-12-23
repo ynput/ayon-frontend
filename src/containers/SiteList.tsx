@@ -1,43 +1,50 @@
 import ayonClient from '@/ayon'
-import { useEffect } from 'react'
+import { useEffect, type CSSProperties } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { Section, TablePanel } from '@ynput/ayon-react-components'
 import { useLocalStorage } from '@shared/hooks'
 import { EmptyPlaceholder } from '@shared/components'
 import { RecordsTable } from '@shared/containers'
+import type { SiteInfo } from '@shared/api'
 
-const COLUMNS = [
+type SiteListProps = { style?: CSSProperties } & (
+  | { multiselect: true; value?: string[]; onChange: (siteIds: string[]) => void }
+  | { multiselect?: false; value?: string | null; onChange: (siteId: string) => void }
+)
+
+const COLUMNS: ColumnDef<SiteInfo, any>[] = [
   { id: 'id', header: 'Site ID', accessorKey: 'id', size: 150, meta: { listTableGrow: true } },
   { id: 'platform', header: 'Platform', accessorKey: 'platform', size: 110 },
 ]
 
-const SiteList = ({ value, onChange, style, multiselect = false }) => {
-  const [preferredSite, setPreferredSite] = useLocalStorage('prefferedSite', null)
-  const selection = (multiselect ? value : value && [value]) || []
+const SiteList = ({ style, ...props }: SiteListProps) => {
+  const [preferredSite, setPreferredSite] = useLocalStorage<string | null>('prefferedSite', null)
+  const sites = ayonClient.settings.sites || []
+  const selection = (props.multiselect ? props.value : props.value && [props.value]) || []
 
-  const onSelectionChange = (siteIds) => {
-    onChange(multiselect ? siteIds : siteIds[0])
+  const select = (siteIds: string[]) =>
+    props.multiselect ? props.onChange(siteIds) : props.onChange(siteIds[0])
+
+  const onSelectionChange = (siteIds: string[]) => {
+    select(siteIds)
     setPreferredSite(siteIds[0])
   }
 
   useEffect(() => {
-    if (
-      !(multiselect ? value?.length : value) &&
-      preferredSite &&
-      ayonClient.settings.sites.find((site) => site.id === preferredSite)
-    )
-      onChange(multiselect ? [preferredSite] : preferredSite)
+    if (!selection.length && preferredSite && sites.find((site) => site.id === preferredSite))
+      select([preferredSite])
   }, [preferredSite])
 
   return (
     <Section style={style}>
       <TablePanel>
-        {ayonClient.settings.sites.length ? (
+        {sites.length ? (
           <RecordsTable
             ariaLabel="Sites"
-            data={ayonClient.settings.sites}
+            data={sites}
             columns={COLUMNS}
             getRowId={(site) => site.id}
-            multiSelection={multiselect}
+            multiSelection={props.multiselect}
             selectedRows={selection}
             onSelectedRowsChange={onSelectionChange}
           />
