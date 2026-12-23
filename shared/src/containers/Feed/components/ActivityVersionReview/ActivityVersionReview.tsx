@@ -67,7 +67,8 @@ const ActivityVersionReview: React.FC<ActivityVersionReviewProps> = ({
         danger: true,
         command: () =>
           confirmDelete({
-            title: 'Delete review',
+            header: 'Delete review',
+            label: 'Review',
             message: 'Are you sure you want to delete this review?',
             accept: async () => {
               // a review shown as a reference also has to go from its origin's feed

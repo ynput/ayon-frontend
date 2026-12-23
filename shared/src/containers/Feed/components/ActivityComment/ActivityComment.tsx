@@ -171,7 +171,8 @@ const ActivityComment = ({
 
   const deleteConfirmation = () => {
     confirmDelete({
-      title: 'Delete comment',
+      header: 'Delete comment',
+      label: 'Comment',
       message: 'Are you sure you want to delete this comment?',
       accept: async () => {
         await handleDelete()

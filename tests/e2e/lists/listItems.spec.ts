@@ -130,7 +130,7 @@ test.describe('list items', () => {
 
     await lists.askRemoveItem('anim')
     await expectConfirm(page, {
-      header: /remove 1 item from list$/,
+      header: 'Remove 1 item from list',
       cancel: 'Cancel',
       confirm: 'Remove',
     })
@@ -141,7 +141,7 @@ test.describe('list items', () => {
     await lists.itemNameCell('light').click({ modifiers: ['Shift'] })
     await lists.removeItemsButton.click()
     await expectConfirm(page, {
-      header: /remove 2 items from list$/,
+      header: 'Remove 2 items from list',
       cancel: 'Cancel',
       confirm: 'Remove',
     })

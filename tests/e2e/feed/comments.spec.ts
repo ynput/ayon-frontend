@@ -73,7 +73,7 @@ test.describe('activity feed', () => {
 
     await panel.askDeleteComment('Remove this one')
     await expectConfirm(page, {
-      header: /^Delete/,
+      header: 'Delete comment',
       message: 'Are you sure you want to delete this comment?',
       cancel: 'Cancel',
       confirm: 'Delete',
@@ -108,7 +108,7 @@ test.describe('activity feed', () => {
     await review.click({ button: 'right' })
     await menuItem(page, 'Delete').click()
     await expectConfirm(page, {
-      header: /^Delete/,
+      header: 'Delete review',
       message: 'Are you sure you want to delete this review?',
       cancel: 'Cancel',
       confirm: 'Delete',

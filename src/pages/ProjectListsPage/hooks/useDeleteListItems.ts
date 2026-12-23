@@ -130,7 +130,7 @@ const useDeleteListItems = ({
   ) => {
     const itemIds = uniqueListItems(allItems)
     return confirmDelete({
-      label: `remove ${itemIds.length} item${itemIds.length > 1 ? 's' : ''} from list`,
+      label: `${itemIds.length} item${itemIds.length > 1 ? 's' : ''} from list`,
       deleteLabel: 'Remove',
       accept: async () => onDeleteListItems(itemIds, history),
       showToasts: false,
