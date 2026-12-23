@@ -6,8 +6,8 @@ import { Addon } from '@pages/SettingsPage/Bundles/types.ts'
 
 type Bundle = {
   name: string
-  installerVersion?: string
-  addons: Record<string, string | null>
+  installerVersion?: string | null
+  addons?: Record<string, string | null>
 }
 
 type BundleCompareProps = {
@@ -21,7 +21,7 @@ const BundleCompare: React.FC<BundleCompareProps> = ({ bundles = [], addons }) =
   const diffAddonVersions: string[] = []
   // one sort for all the lists, so an addon is on the same row in each
   const [sorting, setSorting] = useState<SortingState>([])
-  const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons)
+  const bundlesAddons: Array<Record<string, string | null>> = bundles.map((b) => b.addons || {})
 
   addons.forEach(({ name }) => {
     // from addons get all the versions of that addon
