@@ -219,7 +219,7 @@ export class OverviewPage {
   async pickCalendarDay(date: string) {
     const calendar = this.dateCalendar
     const [year, month, day] = date.split('-').map(Number)
-    const header = calendar.locator('.react-datepicker__current-month')
+    const header = calendar.locator('.date-calendar__current-month')
     for (let step = 0; step < 36; step++) {
       const shown = new Date(`1 ${await header.textContent()}`)
       const diff = (year - shown.getFullYear()) * 12 + (month - 1 - shown.getMonth())
@@ -234,7 +234,7 @@ export class OverviewPage {
     })
     await expect(header).toHaveText(target)
     await calendar
-      .locator('.react-datepicker__day:not(.react-datepicker__day--outside-month)')
+      .locator('.date-calendar__day:not(.date-calendar__day--outside-month)')
       .getByText(String(day), { exact: true })
       .click()
     await expect(calendar).toBeHidden()
