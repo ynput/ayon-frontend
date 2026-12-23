@@ -30,7 +30,6 @@ function RestartProvider({ children }: { children: ReactNode }) {
     confirmDialog({
       // message,
       header: 'Restart Server?',
-      // icon: 'pi pi-exclamation-triangle',
       contentStyle: { display: 'none' },
       accept: () => {
         if (typeof callback === 'function') {

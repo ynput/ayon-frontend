@@ -59,7 +59,6 @@ const globalStyles = (root: string) => {
     [SHARED, 'dist/style.css'],
     ['react-toastify', 'dist/ReactToastify.css'],
     ['primereact', 'resources/primereact.min.css'],
-    ['primeicons', 'primeicons.css'],
   ]
   return candidates.flatMap(([pkg, file]) => {
     const dir = findPackageDir(root, pkg) || (sharedDir && findPackageDir(sharedDir, pkg))

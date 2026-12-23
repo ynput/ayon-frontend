@@ -42,9 +42,6 @@ window.senderId = uuid()
 
 // ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
 afterStartup(() => void loadOverlayScrollbars())
-// the app draws no primeicons (primereact 9.6 uses svg icons), but addons may use `pi pi-*` classes:
-// load the icon font's css after start up instead of blocking the first paint
-afterStartup(() => void import('primeicons/primeicons.css'))
 // the other primereact components' css, for addons that use them
 afterStartup(() => void import('virtual:primereact-rest.css'))
 afterStartup(() => void import('virtual:arc-rest.css'))
