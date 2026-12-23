@@ -12,7 +12,8 @@ interface UseRowKeydownProps<T> {
     currentRow: Row<T>,
     event: RowKeyboardEvent,
   ) => void
-  handleRename?: (event: RowKeyboardEvent, row: Row<T>) => void
+  /** Returns false when the list has no rename: the key is then free for the page's own shortcut */
+  handleRename?: (event: RowKeyboardEvent, row: Row<T>) => boolean
 }
 
 function useRowKeydown<T>({
@@ -38,10 +39,10 @@ function useRowKeydown<T>({
         const direction = event.key === 'ArrowDown' ? 'down' : 'up'
         handleArrowNavigation?.(direction, row, event)
       } else if (event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey) {
+        if (!handleRename?.(event, row)) return
         // prevent default and stop propagation to ensure the shortcut is handled correctly
         event.preventDefault()
         event.stopPropagation()
-        handleRename?.(event, row)
       }
     },
     [handleRowSelect, handleArrowNavigation, handleRename],

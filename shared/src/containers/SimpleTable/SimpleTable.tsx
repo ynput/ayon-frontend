@@ -366,7 +366,9 @@ const SimpleTable: FC<SimpleTableProps> = ({
   // permanently stable — keeping handleRowKeyDown and therefore columns stable.
   const handleRenameForKeydown = useCallback(
     (e: RowKeyboardEvent, row: Row<SimpleTableRow>) => {
-      if (!row.original.isDisabled) onRenameRef.current?.(row.id, row)
+      if (!onRenameRef.current) return false
+      if (!row.original.isDisabled) onRenameRef.current(row.id, row)
+      return true
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
