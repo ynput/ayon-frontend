@@ -1,9 +1,23 @@
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import { TablePanel, Section } from '@ynput/ayon-react-components'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 
-const COLUMNS = [{ id: 'name', header: 'Team', accessorKey: 'name' }]
+type TeamRow = { name: string }
+
+interface TeamListProps {
+  teams: TeamRow[]
+  isLoading?: boolean
+  selection: string[]
+  onSelect: (teams: string[]) => void
+  styleSection?: CSSProperties
+  onDelete: (teams: string[]) => void
+  onNewTeam: () => void
+  onDuplicate: () => void
+}
+
+const COLUMNS: ColumnDef<TeamRow, any>[] = [{ id: 'name', header: 'Team', accessorKey: 'name' }]
 
 const TeamList = ({
   teams,
@@ -14,7 +28,7 @@ const TeamList = ({
   onDelete,
   onNewTeam,
   onDuplicate,
-}) => {
+}: TeamListProps) => {
   const teamList = useMemo(() => [...teams].sort((a, b) => a.name.localeCompare(b.name)), [teams])
 
   const createItem = { label: 'Create team', icon: 'group_add', command: onNewTeam }
@@ -23,7 +37,10 @@ const TeamList = ({
   const [globalContextMenuShow] = useCreateContextMenu([createItem])
 
   // a right-clicked team that is not selected is acted on alone
-  const getMenuItems = (_e, { isSelected, selectedRows }) => [
+  const getMenuItems: ListTableRowContextMenuBuilder<TeamRow> = (
+    _e,
+    { isSelected, selectedRows },
+  ) => [
     createItem,
     {
       label: 'Duplicate team',

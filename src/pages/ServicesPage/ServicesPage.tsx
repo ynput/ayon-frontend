@@ -4,7 +4,9 @@ import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { TablePanel, Button, Spacer, Section, Toolbar } from '@ynput/ayon-react-components'
 import ServiceDialog from './NewServiceDialog'
 import ServiceDetailsPanel from './ServiceDetailsPanel'
-import { RecordsTable } from '@shared/containers'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import type { ColumnDef } from '@tanstack/react-table'
+import type { ServiceModel } from '@shared/api'
 import { confirmDelete } from '@shared/util'
 import styled from 'styled-components'
 import { useListServicesQuery } from '@queries/services/getServices'
@@ -39,7 +41,7 @@ const StatusBadge = styled.span`
   }
 `
 
-const formatStatus = (rowData) => {
+const formatStatus = (rowData: ServiceModel) => {
   if (rowData.lastSeenDelta === undefined || rowData.lastSeenDelta === null)
     return <StatusBadge>Unknown</StatusBadge>
   if (rowData.lastSeenDelta > 10000)
@@ -68,7 +70,7 @@ const formatStatus = (rowData) => {
   )
 }
 
-const COLUMNS = [
+const COLUMNS: ColumnDef<ServiceModel, any>[] = [
   {
     id: 'name',
     header: 'Service name',
@@ -103,14 +105,10 @@ const COLUMNS = [
   },
 ]
 
-const detailsMinWidth = 450
-const detailsMaxWidth = '40vw'
-const detailsMaxMaxWidth = 700
-
 const ServicesPage = () => {
   const [showServiceDialog, setShowServiceDialog] = useState(false)
-  const [editingService, setEditingService] = useState(null)
-  const [selectedServices, setSelectedServices] = useState([])
+  const [editingService, setEditingService] = useState<ServiceModel | null>(null)
+  const [selectedServices, setSelectedServices] = useState<string[]>([])
 
   const { data: servicesData, isLoading } = useListServicesQuery(undefined, {
     pollingInterval: 2000,
@@ -119,7 +117,7 @@ const ServicesPage = () => {
 
   const [deleteService] = useDeleteServiceMutation()
 
-  const deleteSelected = (selected) => {
+  const deleteSelected = (selected: string[]) => {
     confirmDelete({
       label: 'Services',
       accept: async () => {
@@ -130,7 +128,7 @@ const ServicesPage = () => {
         try {
           await Promise.all(promises)
           toast.success(`Services deleted`)
-        } catch (error) {
+        } catch (error: any) {
           toast.error(error.data?.detail || 'Unable to delete services')
         }
       },
@@ -140,7 +138,7 @@ const ServicesPage = () => {
 
   const [patchService] = usePatchServiceMutation()
 
-  const toggleShouldRun = async (selected, shouldRun) => {
+  const toggleShouldRun = async (selected: string[], shouldRun: boolean) => {
     const promises = selected.map((serviceName) => {
       return patchService({ serviceName, patchServiceRequestModel: { shouldRun } }).unwrap()
     })
@@ -148,12 +146,12 @@ const ServicesPage = () => {
     try {
       await Promise.all(promises)
       toast.success(`Services ${shouldRun ? 'started' : 'stopped'}`)
-    } catch (error) {
+    } catch (error: any) {
       toast.error(error.data?.detail || 'Unable to stop/start services')
     }
   }
 
-  const handleEditService = (service) => {
+  const handleEditService = (service: ServiceModel) => {
     // Check if the service is running (shouldRun is true)
     if (service.shouldRun) {
       confirmDialog({
@@ -174,7 +172,7 @@ const ServicesPage = () => {
             // Set small timeout to ensure service has time to update its status
             setEditingService({ ...service, shouldRun: false })
             setShowServiceDialog(true)
-          } catch (error) {
+          } catch (error: any) {
             toast.error(`Unable to stop service: ${error.data?.detail || error.message}`)
           }
         },
@@ -204,8 +202,9 @@ const ServicesPage = () => {
     return selection[0]
   }, [selection])
 
-  const getMenuItems = (_e, { selectedRows }) => {
-    const isSingleService = selectedRows.length === 1
+  const getMenuItems: ListTableRowContextMenuBuilder<ServiceModel> = (_e, { selectedRows }) => {
+    const service =
+      selectedRows.length === 1 ? services.find((s) => s.name === selectedRows[0]) : undefined
 
     return [
       {
@@ -220,8 +219,8 @@ const ServicesPage = () => {
       },
       {
         label: 'Edit service',
-        disabled: !isSingleService,
-        command: () => handleEditService(services.find((s) => s.name === selectedRows[0])),
+        disabled: !service,
+        command: () => service && handleEditService(service),
         icon: 'edit',
       },
       {

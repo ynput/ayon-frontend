@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   AssigneeSelect,
   Button,
@@ -14,6 +14,21 @@ import { getCreateAnotherTooltip, getDialogKeyDown, parseAndFormatName } from '@
 import UserListTeams from '../UserListTeams'
 import useSearchFilter from '@hooks/useSearchFilter'
 import * as Styled from './CreateNewTeam.styled'
+import type { Team, TeamUser, UpdateTeamsConfig } from '../TeamsPage.types'
+
+interface CreateNewTeamProps {
+  rolesList: string[]
+  // resolves true once created
+  onCreate: (team: Team, config?: UpdateTeamsConfig) => Promise<boolean>
+  // what the form starts with
+  createTeamOpen?: { duplicate?: string; subTitle?: string; roles?: string[]; name?: string }
+  onClose: () => void
+  teams?: Team[]
+  users?: TeamUser[]
+  isLoading?: boolean
+  isUpdating?: boolean
+  selectedTeams: string[]
+}
 
 const CreateNewTeam = ({
   rolesList,
@@ -21,17 +36,16 @@ const CreateNewTeam = ({
   createTeamOpen,
   onClose,
   teams = [],
-  projectName,
   users = [],
   isLoading,
   isUpdating,
   selectedTeams,
-}) => {
-  const [selectedUsers, setSelectedUsers] = useState([])
+}: CreateNewTeamProps) => {
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const rolesOptions = useMemo(() => rolesList.map((role) => ({ name: role })), [rolesList])
   const [nameForm, setNameForm] = useState('')
-  const [rolesForm, setRolesForm] = useState([])
-  const nameRef = useRef(null)
+  const [rolesForm, setRolesForm] = useState<string[]>([])
+  const nameRef = useRef<HTMLInputElement>(null)
 
   const [search, setSearch, searchedUsers] = useSearchFilter(
     ['name', 'attrib.fullName'],
@@ -40,7 +54,7 @@ const CreateNewTeam = ({
   )
 
   // get data from open state or defaults
-  const { duplicate = null, subTitle = '', roles = [], name = '' } = createTeamOpen || {}
+  const { duplicate, subTitle = '', roles = [], name = '' } = createTeamOpen || {}
 
   // set any initial state
   useEffect(() => {
@@ -61,7 +75,7 @@ const CreateNewTeam = ({
     [users],
   )
 
-  const duplicateTeam = () => {
+  const duplicateTeam = (duplicate: string): Team => {
     const addedRoles = rolesForm.filter((role) => !roles.includes(role))
     const removedRoles = roles.filter((role) => !rolesForm.includes(role))
 
@@ -71,8 +85,8 @@ const CreateNewTeam = ({
       members: users
         .filter((user) => selectedUsers.includes(user.name))
         .map((user) => {
-          const teamMember = user.teams[duplicate] || {}
-          const originalRoles = teamMember.roles || []
+          const teamMember = user.teams[duplicate]
+          const originalRoles = teamMember?.roles || []
           // remove any roles that were removed
           const newRoles = originalRoles.filter((role) => !removedRoles.includes(role))
           // add on any new roles
@@ -81,13 +95,13 @@ const CreateNewTeam = ({
           return {
             name: user.name,
             roles: newRoles,
-            leader: teamMember.leader || false,
+            leader: teamMember?.leader || false,
           }
         }),
     }
   }
 
-  const createNewTeam = () => {
+  const createNewTeam = (): Team => {
     const formatted = parseAndFormatName(nameForm)
     const newTeam = {
       name: formatted,
@@ -106,15 +120,7 @@ const CreateNewTeam = ({
     // first check team name is valid
     if (!nameForm) return
 
-    let newTeam
-
-    if (duplicate) {
-      newTeam = duplicateTeam()
-    } else {
-      newTeam = createNewTeam()
-    }
-
-    if (!newTeam) return
+    const newTeam = duplicate ? duplicateTeam(duplicate) : createNewTeam()
     const created = await onCreate(newTeam, { keepOpen: !closeDialog })
     if (created && !closeDialog) {
       setNameForm('')
@@ -150,7 +156,7 @@ const CreateNewTeam = ({
           <Button
             onClick={handleClear}
             label="Clear"
-            icon="clear"
+            icon="close"
             style={{ flex: 1 }}
             disabled={!nameForm}
           />
@@ -206,7 +212,7 @@ const CreateNewTeam = ({
                 search
                 searchFields={['name']}
                 multiSelect
-                emptyIcon={false}
+                emptyIcon={null}
                 emptyMessage="Add Team Members..."
               />
             </FormRow>

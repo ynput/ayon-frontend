@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
-import { Button, FileUpload, SaveButton } from '@ynput/ayon-react-components'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Button, FileUpload, SaveButton, type FileUploadProps } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
-import api from '@shared/api'
-import { useDispatch, useSelector } from 'react-redux'
+import type { AxiosRequestConfig } from 'axios'
+import type { DependencyPackage, Installer } from '@shared/api'
 import {
+  installersQueries,
   useCreateInstallerMutation,
   useUploadInstallersMutation,
 } from '@queries/installers/updateInstallers'
@@ -12,6 +13,8 @@ import {
   useCreateDependencyPackageMutation,
 } from '@queries/dependencyPackages/updateDependencyPackages'
 import { onUploadFinished, onUploadProgress } from '@state/context'
+import { useAppDispatch, useAppSelector } from '@state/store'
+import type { UploadResult } from '@queries/queryUpload'
 import axios from '@shared/util/axios'
 import { getRequestErrorString } from '@shared/util'
 import AddonManager from './AddonManager'
@@ -34,7 +37,7 @@ const StyledFooter = styled.div`
   }
 `
 
-const StyledProgressBar = styled.hr`
+const StyledProgressBar = styled.hr<{ $progress: number }>`
   height: 4px;
   border-radius: 2px;
   background-color: var(--md-sys-color-primary-container);
@@ -45,6 +48,27 @@ const StyledProgressBar = styled.hr`
 
   transition: width 0.3s;
 `
+
+type CustomFile = FileUploadProps['files'][number]
+
+export type AddonUploadType = 'addon' | 'installer' | 'package'
+
+interface AddonUploadProps extends Partial<Omit<FileUploadProps, 'files' | 'setFiles'>> {
+  onClose?: () => void
+  type?: AddonUploadType
+  // the ids of the install events of the uploaded addons
+  onAddonInstall?: (eventIds: string[]) => void
+  isInstalling?: boolean
+  installError?: string
+  // uploads as soon as files are dropped, without the footer's buttons
+  dropOnly?: boolean
+  abortController?: AbortController
+  onUploadStateChange?: (isUploading: boolean) => void
+  // which uploads "Manage uploads" lists
+  manager?: string
+  manageMode?: boolean
+  setManageMode?: (manageMode: boolean) => void
+}
 
 const AddonUpload = ({
   onClose,
@@ -59,18 +83,18 @@ const AddonUpload = ({
   manageMode,
   setManageMode,
   ...props
-}) => {
-  const dispatch = useDispatch()
-  const [files, setFiles] = useState([])
+}: AddonUploadProps) => {
+  const dispatch = useAppDispatch()
+  const [files, setFiles] = useState<CustomFile[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [isComplete, setIsComplete] = useState(false)
-  const [errorMessage, setErrorMessage] = useState(null)
-  const progress = useSelector((state) => state.context.uploadProgress)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const progress = useAppSelector((state) => state.context.uploadProgress)
 
   // Wrapping state callback to sync the parent uploading state
-  const toggleIsUploading = (value) => {
+  const toggleIsUploading = (value: boolean) => {
     setIsUploading(value)
-    onUploadStateChange(value)
+    onUploadStateChange?.(value)
   }
 
   // installers
@@ -84,17 +108,17 @@ const AddonUpload = ({
     type === 'package' ? 'dependency package' : type === 'addon' ? 'addon' : 'installer'
 
   // first create the installer using the .json file
-  const handleCreateInstaller = async (files) => {
+  const handleCreateInstaller = async (files: CustomFile[]) => {
     console.log('progress: creating ' + type, files)
     try {
       // now extract the .json data as an object for each file
       for (const { file: jsonFile } of files) {
-        const data = await new Promise((resolve, reject) => {
+        const data = await new Promise<Installer | DependencyPackage>((resolve, reject) => {
           const reader = new FileReader()
           reader.readAsText(jsonFile)
           reader.onload = () => {
             try {
-              const data = JSON.parse(reader.result)
+              const data = JSON.parse(reader.result as string)
               resolve(data)
             } catch (error) {
               reject(error)
@@ -105,13 +129,14 @@ const AddonUpload = ({
           }
         })
         // Use the data object here
-        if (type === 'package') await createPackage({ dependencyPackage: data }).unwrap()
+        if (type === 'package')
+          await createPackage({ dependencyPackage: data as DependencyPackage }).unwrap()
         if (type === 'installer') {
           console.log('creating installer', data)
-          await createInstaller({ installer: data }).unwrap()
+          await createInstaller({ installer: data as Installer }).unwrap()
           dispatch(
-            api.util.updateQueryData('listInstallers', {}, (draft) => {
-              draft.installers.push(data)
+            installersQueries.util.updateQueryData('listInstallers', {}, (draft) => {
+              draft.installers?.push(data as Installer)
             }),
           )
         }
@@ -127,11 +152,12 @@ const AddonUpload = ({
   }
 
   // then upload the .exe file
-  const handleUploadInstaller = async (files) => {
+  const handleUploadInstaller = async (files: CustomFile[]) => {
     const filesToUpload = files.map(({ file }) => ({ data: file }))
     console.log('progress: uploading ' + type, filesToUpload)
     try {
-      let success, res
+      let success = false
+      let res: UploadResult[] = []
       if (type === 'installer') {
         res = await uploadInstallers({
           files: filesToUpload,
@@ -146,13 +172,10 @@ const AddonUpload = ({
           abortController,
         }).unwrap()
         success = true
-      } else success = false
-
-      if (res.some((r) => r?.error)) {
-        // filter and reduce down to an object with the error message
-        const error = res.filter((r) => r?.error)[0].error
-        throw error
       }
+
+      const error = res.find((r) => r?.error)?.error
+      if (error) throw error
 
       console.log('finished: uploaded ' + type)
       return success
@@ -223,12 +246,12 @@ const AddonUpload = ({
 
   const handleAddonInstall = async () => {
     let index = 0
-    const eventIds = []
+    const eventIds: string[] = []
     toggleIsUploading(true)
     try {
       for (const file of files) {
-        const opts = {
-          signal: abortController.signal,
+        const opts: AxiosRequestConfig = {
+          signal: abortController?.signal,
           cancelToken: cancelTokenSource.token,
           onUploadProgress: (e) =>
             dispatch(
@@ -248,7 +271,7 @@ const AddonUpload = ({
       setIsComplete(true)
 
       setFiles([])
-    } catch (error) {
+    } catch (error: any) {
       console.log(error)
       toggleIsUploading(false)
       setIsComplete(true)
@@ -269,7 +292,7 @@ const AddonUpload = ({
     if (files.length && dropOnly) handleSubmit()
   }, [files])
 
-  let message = ''
+  let message: ReactNode = ''
   // complete message
   const error = errorMessage || installError
   if (isComplete && !isUploading) {
@@ -293,20 +316,19 @@ const AddonUpload = ({
   }
   // default message
 
-  if (manager && manageMode) {
+  if (manager && manageMode && setManageMode) {
     return <AddonManager manager={manager} manageMode={manageMode} setManageMode={setManageMode} />
   }
   return (
     <FileUpload
       files={files}
       setFiles={setFiles}
-      title={null}
       accept={type === 'addon' ? ['.zip'] : ['*']}
       allowMultiple
       placeholder={`Drop ${typeLabel} files`}
       isSuccess={isComplete}
       extraHeaderActions={
-        !!manager && <Button onClick={() => setManageMode(true)} label="Manage uploads" />
+        !!manager && <Button onClick={() => setManageMode?.(true)} label="Manage uploads" />
       }
       footer={
         !dropOnly && (
@@ -317,7 +339,7 @@ const AddonUpload = ({
               {onClose && <Button onClick={onClose} label={isComplete ? 'Close' : 'Cancel'} />}
               <SaveButton
                 disabled={isUploading}
-                active={files.length}
+                active={files.length > 0}
                 label="Upload"
                 onClick={handleSubmit}
                 saving={isUploading}

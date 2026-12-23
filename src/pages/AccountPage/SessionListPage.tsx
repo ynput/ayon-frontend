@@ -1,10 +1,11 @@
 import { useCallback, useMemo } from 'react'
 import { TablePanel, Section, Button } from '@ynput/ayon-react-components'
+import type { ColumnDef } from '@tanstack/react-table'
 import styled from 'styled-components'
 
 import { TimestampField } from '@containers/fieldFormat'
 import { RecordsTable } from '@shared/containers'
-import { useGetUserSessionsQuery } from '@shared/api'
+import { useGetUserSessionsQuery, type UserSessionModel } from '@shared/api'
 import { useInvalidateUserSessionMutation } from '@shared/api'
 
 // its label starts where the column title does, and it fits the standard row height;
@@ -23,9 +24,9 @@ const InvalidateButton = styled(Button)`
   }
 `
 
-const getSessionId = (session) => session.token
+const getSessionId = (session: UserSessionModel) => session.token
 
-const SessionList = ({ userName }) => {
+const SessionList = ({ userName = '' }: { userName?: string }) => {
   const {
     data: sessionList = [],
     isLoading,
@@ -36,7 +37,7 @@ const SessionList = ({ userName }) => {
   const [invalidateToken] = useInvalidateUserSessionMutation()
 
   const invalidate = useCallback(
-    (token) => {
+    (token: string) => {
       invalidateToken({
         name: userName,
         token,
@@ -56,7 +57,7 @@ const SessionList = ({ userName }) => {
     [userName, invalidateToken, refetch],
   )
 
-  const columns = useMemo(
+  const columns = useMemo<ColumnDef<UserSessionModel, any>[]>(
     () => [
       { id: 'ip', header: 'IP', size: 200, accessorFn: (s) => s.clientInfo?.ip },
       {
@@ -101,7 +102,7 @@ const SessionList = ({ userName }) => {
   )
 
   // this browser's session
-  const currentSession = useMemo(() => [localStorage.getItem('accessToken')], [])
+  const currentSession = useMemo(() => [localStorage.getItem('accessToken') ?? ''], [])
 
   return (
     <main>
