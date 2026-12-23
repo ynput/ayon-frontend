@@ -1,35 +1,45 @@
-import { useMemo, type MouseEvent } from 'react'
-import type { ColumnDef } from '@tanstack/react-table'
-import { TablePanel, Section } from '@ynput/ayon-react-components'
-import { RecordsTable, type RecordsTableProps } from '@shared/containers'
+import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import clsx from 'clsx'
+import { Icon } from '@ynput/ayon-react-components'
+import UserImage from '@shared/components/UserImage'
+import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
 import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
-import TeamMemberRow from './TeamMemberRow'
+import SimpleTable, {
+  Container,
+  SimpleTableProvider,
+  type SimpleTableRow,
+} from '@shared/containers/SimpleTable'
 import addRemoveMembers from './addRemoveMembers'
-import UsersListTeamsSmall from './UsersListTeamsSmall'
+import * as Styled from './UserListTeams.styled'
 import type { Team, TeamUser } from './TeamsPage.types'
-
-interface UserTeamsProps {
-  teams?: TeamUser['teams']
-  selectedTeams: string[]
-}
 
 interface UserListTeamsProps {
   selectedUsers?: string[]
   userList?: TeamUser[]
   onSelectUsers: (userNames: string[]) => void
   isLoading?: boolean
+  // can only view the teams: no adding to and removing from them
+  readOnly?: boolean
+  search: string
+  onSearch: (search: string) => void
   selectedTeams: string[]
-  showAllUsers: boolean
-  onShowAllUsers?: () => void
+  showTeamUsersOnly?: boolean
+  // without it, the list has no button to show only the members of the selected teams
+  onToggleTeamUsersOnly?: () => void
   teams?: Team[]
   onUpdateTeams?: (teams: Team[]) => void
-  isFullSize?: boolean
+  // the users alone, without the teams they are on
+  hideTeams?: boolean
+  style?: CSSProperties
 }
 
-const getUserGroup = (user: TeamUser) => user.group
+interface UserTeamsProps {
+  teams: TeamUser['teams']
+  selectedTeams: string[]
+}
 
-// the user's teams: the selected ones first, then the ones they lead
-const UserTeams = ({ teams = {}, selectedTeams }: UserTeamsProps) => {
+// the user's teams with their roles: the selected ones first, then the ones they lead
+const UserTeams = ({ teams, selectedTeams }: UserTeamsProps) => {
   const names = Object.keys(teams).sort(
     (a, b) =>
       Number(selectedTeams.includes(b)) - Number(selectedTeams.includes(a)) ||
@@ -37,38 +47,21 @@ const UserTeams = ({ teams = {}, selectedTeams }: UserTeamsProps) => {
   )
 
   return (
-    <span className="ellipsis">
-      {names.map((team, i) => (
-        <span
-          key={team}
-          style={{
-            color: teams[team].leader ? 'var(--md-sys-color-tertiary)' : 'inherit',
-            opacity: selectedTeams.includes(team) ? 1 : 0.5,
-          }}
-          data-tooltip={teams[team].leader ? 'Team leader' : undefined}
-        >
-          {team}
-          {i < names.length - 1 && ', '}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-const UserRoles = ({ teams = {}, selectedTeams }: UserTeamsProps) => {
-  const rolesOf = (names: string[]) => [...new Set(names.flatMap((team) => teams[team].roles))]
-  const roles = rolesOf(Object.keys(teams))
-  const selectedRoles = rolesOf(Object.keys(teams).filter((team) => selectedTeams.includes(team)))
-
-  return (
-    <span className="ellipsis">
-      {roles.map((role, i) => (
-        <span key={role} style={{ opacity: selectedRoles.includes(role) ? 1 : 0.5 }}>
-          {role}
-          {i < roles.length - 1 && ', '}
-        </span>
-      ))}
-    </span>
+    <Styled.Teams>
+      {names.map((name) => {
+        const { leader, roles } = teams[name]
+        return (
+          <Styled.Team
+            key={name}
+            className={clsx({ leader, selected: selectedTeams.includes(name) })}
+            data-tooltip={leader ? 'Team leader' : undefined}
+          >
+            <span className="team">{name}</span>
+            {!!roles.length && <span className="roles"> · {roles.join(', ')}</span>}
+          </Styled.Team>
+        )
+      })}
+    </Styled.Teams>
   )
 }
 
@@ -76,164 +69,151 @@ const UserListTeams = ({
   selectedUsers = [],
   userList = [],
   onSelectUsers,
-  isLoading,
+  isLoading = false,
+  readOnly,
+  search,
+  onSearch,
   selectedTeams,
-  showAllUsers,
-  onShowAllUsers,
+  showTeamUsersOnly = false,
+  onToggleTeamUsersOnly,
   teams = [],
   onUpdateTeams,
-  isFullSize = true,
+  hideTeams,
+  style,
 }: UserListTeamsProps) => {
-  const handleAddRemove = (add: string[], remove: string[], users: string[]) => {
-    const updatedTeams = addRemoveMembers(teams, users, add, remove)
-
-    onUpdateTeams?.(updatedTeams)
+  // the search row closes with its button, but a search from the url opens it
+  const [searchOpen, setSearchOpen] = useState(false)
+  const handleSearch = (search: string | undefined) => {
+    setSearchOpen(search !== undefined)
+    onSearch(search ?? '')
   }
 
-  // two arrays one for adding to teams and one for removing from teams
-  // only one user that is not in the team is required to add to the team
-  function getAddToList(selectedUsers: string[], teams: Team[]) {
-    return teams.filter((team) =>
-      selectedUsers.some((user) => !team.members.some((mem) => mem.name === user)),
-    )
+  const canEdit = !readOnly && !!onUpdateTeams
+
+  const membersOnlyItem = {
+    label: showTeamUsersOnly ? 'Show all users' : 'Show members only',
+    icon: showTeamUsersOnly ? 'visibility' : 'visibility_off',
   }
 
-  // only one user that is in the team is required to remove from the team
-  function getRemoveFromList(selectedUsers: string[], teams: Team[]) {
-    return teams.filter((team) =>
-      selectedUsers.some((user) => team.members.some((mem) => mem.name === user)),
-    )
-  }
+  const getMenuItems = (users: string[]): ContextMenuItemType[] => {
+    const addRemove = (add: string[], remove: string[]) => () =>
+      onUpdateTeams?.(addRemoveMembers(teams, users, add, remove))
+    const isMember = (team: Team, user: string) => team.members.some((mem) => mem.name === user)
+    // one user that is not on the team is enough to add to it, one that is on it to remove from it
+    const addToList = teams.filter((team) => users.some((user) => !isMember(team, user)))
+    const removeFromList = teams.filter((team) => users.some((user) => isMember(team, user)))
+    const addToSelectedDisabled = !addToList.some((team) => selectedTeams.includes(team.name))
 
-  function createListItems(
-    showAllUsers: boolean,
-    onShowAllUsers: (() => void) | undefined,
-    addToList: Team[],
-    removeFromList: Team[],
-    handleAddRemoveCommand: typeof handleAddRemove,
-    users: string[] = [],
-  ) {
-    const addToSelectedDisabled =
-      !selectedTeams.length || !selectedTeams.some((team) => addToList.some((t) => t.name === team))
-
-    const items: ContextMenuItemType[] = [
-      {
-        label: showAllUsers ? 'Show all users' : 'Show members only',
-        command: onShowAllUsers,
-        icon: showAllUsers ? 'visibility' : 'visibility_off',
-      },
-      {
+    const items: (ContextMenuItemType | false)[] = [
+      !!onToggleTeamUsersOnly && { ...membersOnlyItem, command: onToggleTeamUsersOnly },
+      canEdit && {
         label:
           selectedTeams.length > 1 || addToSelectedDisabled
             ? 'Add to selected teams'
             : `Add to ${selectedTeams[0]}`,
         icon: 'add_circle',
         disabled: addToSelectedDisabled,
-        command: () => handleAddRemoveCommand(selectedTeams, [], users),
+        command: addRemove(selectedTeams, []),
       },
-      {
+      canEdit && {
         label: 'Add to team',
         icon: 'add',
-        items: addToList.map((team) => ({
-          label: team.name,
+        disabled: !addToList.length,
+        items: addToList.map(({ name }) => ({
+          label: name,
           icon: 'add',
-          command: () => handleAddRemoveCommand([team.name], [], users),
+          command: addRemove([name], []),
         })),
       },
-      {
+      canEdit && {
         label: 'Remove from team',
         icon: 'remove',
-        items: removeFromList.map((team) => ({
-          label: team.name,
+        disabled: !removeFromList.length,
+        items: removeFromList.map(({ name }) => ({
+          label: name,
           icon: 'remove',
-          command: () => handleAddRemoveCommand([], [team.name], users),
+          command: addRemove([], [name]),
         })),
       },
     ]
-
-    return items
+    return items.filter((item) => item !== false)
   }
-
-  const [contextMenuShow] = useCreateContextMenu([])
-
-  const getMenuItems = (users: string[]) =>
-    createListItems(
-      showAllUsers,
-      onShowAllUsers,
-      getAddToList(users, teams),
-      getRemoveFromList(users, teams),
-      handleAddRemove,
-      users,
-    )
 
   // a right-click on the empty space around the rows
-  const handleContext = (e: MouseEvent) => contextMenuShow(e, getMenuItems(selectedUsers))
-
-  const columns = useMemo<ColumnDef<TeamUser, any>[]>(
-    () => [
-      {
-        id: 'name',
-        header: 'Username',
-        accessorKey: 'name',
-        size: 180,
-        cell: ({ row }) => <TeamMemberRow rowData={row.original} />,
-      },
-      {
-        id: 'fullName',
-        header: 'Full name',
-        accessorFn: (user) => user.attrib?.fullName,
-        size: 150,
-      },
-      {
-        id: 'teams',
-        header: 'Teams',
-        accessorKey: 'teamsList',
-        size: 150,
-        meta: { listTableGrow: true },
-        cell: ({ row }) => <UserTeams teams={row.original.teams} selectedTeams={selectedTeams} />,
-      },
-      {
-        id: 'roles',
-        header: 'Roles',
-        accessorKey: 'rolesList',
-        size: 150,
-        cell: ({ row }) => <UserRoles teams={row.original.teams} selectedTeams={selectedTeams} />,
-      },
-    ],
-    [selectedTeams],
-  )
-
-  const tableProps: Omit<RecordsTableProps<TeamUser>, 'columns'> = {
-    ariaLabel: 'Users',
-    data: userList,
-    getRowId: (user) => user.name,
-    getGroup: getUserGroup,
-    isLoading,
-    emptyMessage: 'No users found',
-    multiSelection: true,
-    selectedRows: userList.map((user) => user.name).filter((name) => selectedUsers.includes(name)),
-    onSelectedRowsChange: onSelectUsers,
-    selectOnContextMenu: false,
-    // a right-clicked user that is not selected is acted on alone
-    rowContextMenuBuilders: [
-      (_e, { rowId, isSelected, isGroupRow }) =>
-        getMenuItems(isSelected || isGroupRow ? selectedUsers : [rowId]),
-    ],
+  const [showContextMenu] = useCreateContextMenu([])
+  const handleContextMenu = (e: MouseEvent) => {
+    const items = getMenuItems(selectedUsers)
+    if (items.length) showContextMenu(e, items)
   }
 
-  if (!isFullSize) return <UsersListTeamsSmall {...tableProps} onContextMenu={handleContext} />
+  const headerItems: TableListHeaderItem[] = onToggleTeamUsersOnly
+    ? [
+        {
+          id: 'members-only',
+          ...membersOnlyItem,
+          isPinned: true,
+          active: showTeamUsersOnly,
+          onClick: onToggleTeamUsersOnly,
+        },
+      ]
+    : []
+
+  const tableData = useMemo(
+    () =>
+      userList.map((user): SimpleTableRow => {
+        const { name, attrib, isMissing, missingReason } = user
+        const fullName = attrib?.fullName
+        return {
+          id: name,
+          name,
+          label: fullName || name,
+          startContent: <UserImage name={name} size={24} />,
+          endContent: (
+            <Styled.Details>
+              {fullName && <span className="username">{name}</span>}
+              {isMissing && (
+                <Icon icon="warning" className="missing" data-tooltip={missingReason} />
+              )}
+              {!hideTeams && <UserTeams teams={user.teams} selectedTeams={selectedTeams} />}
+            </Styled.Details>
+          ),
+          subRows: [],
+          data: { id: name },
+        }
+      }),
+    [userList, selectedTeams, hideTeams],
+  )
 
   return (
-    <Section
-      style={{
-        height: '100%',
-        flex: 1.5,
-      }}
+    <SimpleTableProvider
+      rowSelection={Object.fromEntries(
+        userList.filter(({ name }) => selectedUsers.includes(name)).map(({ name }) => [name, true]),
+      )}
+      onRowSelectionChange={(rows) => onSelectUsers(Object.keys(rows))}
     >
-      <TablePanel onContextMenu={handleContext}>
-        <RecordsTable {...tableProps} columns={columns} />
-      </TablePanel>
-    </Section>
+      <Container style={style}>
+        <TableListHeader
+          title="Users"
+          menuItems={headerItems}
+          searchLabel="Search users"
+          search={searchOpen || search ? search : undefined}
+          onSearch={handleSearch}
+        />
+        <SimpleTable
+          ariaLabel="Users"
+          data={tableData}
+          isLoading={isLoading}
+          emptyMessage="No users found"
+          emptyIcon="person"
+          rowIdPrefix="user"
+          // a right-clicked user that is not selected is acted on alone
+          rowContextMenuBuilders={[(_e, { selectedRows }) => getMenuItems(selectedRows)]}
+          onContextMenu={handleContextMenu}
+        >
+          {(props) => <Styled.UserCell {...props} />}
+        </SimpleTable>
+      </Container>
+    </SimpleTableProvider>
   )
 }
 

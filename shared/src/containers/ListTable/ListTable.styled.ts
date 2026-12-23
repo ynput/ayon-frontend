@@ -287,11 +287,6 @@ export const TableContainer = styled.div`
       right: 0;
     }
 
-    .group-row {
-      height: var(--data-row-height);
-      border-radius: 0;
-    }
-
     .table-list-row {
       height: var(--data-row-height);
       border-radius: 0;

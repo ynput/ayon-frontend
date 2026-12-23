@@ -9,7 +9,6 @@ import {
   SaveButton,
   Spacer,
 } from '@ynput/ayon-react-components'
-import SearchInput from '@components/SearchInput'
 import { getCreateAnotherTooltip, getDialogKeyDown, parseAndFormatName } from '@shared/util'
 import UserListTeams from '../UserListTeams'
 import useSearchFilter from '@hooks/useSearchFilter'
@@ -23,7 +22,6 @@ interface CreateNewTeamProps {
   // what the form starts with
   createTeamOpen?: { duplicate?: string; subTitle?: string; roles?: string[]; name?: string }
   onClose: () => void
-  teams?: Team[]
   users?: TeamUser[]
   isLoading?: boolean
   isUpdating?: boolean
@@ -35,7 +33,6 @@ const CreateNewTeam = ({
   onCreate,
   createTeamOpen,
   onClose,
-  teams = [],
   users = [],
   isLoading,
   isUpdating,
@@ -173,21 +170,15 @@ const CreateNewTeam = ({
     >
       <Styled.Container direction="row">
         <Styled.Column>
-          <SearchInput
-            style={{ width: '100%' }}
-            placeholder="Filter users"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
           <UserListTeams
             selectedUsers={selectedUsers}
             onSelectUsers={(users) => setSelectedUsers(users)}
             userList={searchedUsers}
             isLoading={isLoading}
             selectedTeams={selectedTeams}
-            showAllUsers={true}
-            teams={teams}
-            isFullSize={false}
+            search={search}
+            onSearch={setSearch}
+            hideTeams
           />
         </Styled.Column>
         <Styled.Column>

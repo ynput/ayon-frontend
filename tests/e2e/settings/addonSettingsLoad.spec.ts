@@ -35,7 +35,7 @@ test.describe('addon settings loading', () => {
     const core = page
       .getByRole('grid', { name: 'Addons' })
       .getByRole('row')
-      .filter({ has: page.getByRole('gridcell', { name: 'Core', exact: true }) })
+      .filter({ has: page.getByText('Core', { exact: true }) })
     await Promise.all([answered('settings'), answered('overrides'), core.click()])
     release()
     const editor = new SettingsEditor(page)

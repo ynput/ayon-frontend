@@ -1,13 +1,20 @@
 import { useState, useMemo } from 'react'
-import { Button, TablePanel, Section, Toolbar, Spacer } from '@ynput/ayon-react-components'
+import clsx from 'clsx'
+import { Section } from '@ynput/ayon-react-components'
 import {
   useDeleteAccessGroupMutation,
   useGetAccessGroupsQuery,
   type AccessGroupObject,
 } from '@shared/api'
-import type { ColumnDef } from '@tanstack/react-table'
 import NewAccessGroup from './NewAccessGroup'
-import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import SimpleTable, {
+  Container,
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
+} from '@shared/containers/SimpleTable'
+import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
 import { confirmDelete } from '@shared/util'
 
 interface AccessGroupListProps {
@@ -18,10 +25,6 @@ interface AccessGroupListProps {
   canCreateOrDelete?: boolean
 }
 
-const COLUMNS: ColumnDef<AccessGroupObject, any>[] = [
-  { id: 'name', header: 'Access group', accessorKey: 'name' },
-]
-
 const AccessGroupList = ({
   projectName,
   selectedAccessGroup,
@@ -29,6 +32,7 @@ const AccessGroupList = ({
   canCreateOrDelete,
 }: AccessGroupListProps) => {
   const [showNewAccessGroup, setShowNewAccessGroup] = useState(false)
+  const [search, setSearch] = useState<string>()
 
   // Load user list
   const { data: accessGroupList = [], isLoading } = useGetAccessGroupsQuery({
@@ -43,6 +47,20 @@ const AccessGroupList = ({
       if (accessGroup.name === selectedAccessGroup?.name) return accessGroup
     }
   }, [selectedAccessGroup, accessGroupList])
+
+  const tableData = useMemo(
+    () =>
+      accessGroupList.map(
+        ({ name, isProjectLevel }): SimpleTableRow => ({
+          id: name,
+          name,
+          label: name,
+          subRows: [],
+          data: { id: name, isProjectLevel },
+        }),
+      ),
+    [accessGroupList],
+  )
 
   const onSelectionChange = ([selectedName]: string[]) => {
     const group = accessGroupList.find((group) => group.name === selectedName)
@@ -71,13 +89,32 @@ const AccessGroupList = ({
     })
   }
 
-  const getMenuItems: ListTableRowContextMenuBuilder<AccessGroupObject> = (_e, { row }) => {
-    const group = row.original
+  // the actions in the header of the list
+  const menuItems: TableListHeaderItem[] = [
+    {
+      id: 'new',
+      label: 'New access group',
+      icon: 'add',
+      isPinned: true,
+      onClick: () => setShowNewAccessGroup(true),
+    },
+    {
+      id: 'delete',
+      label: 'Delete access group',
+      icon: 'delete',
+      danger: true,
+      disabled: !selection,
+      onClick: onDeleteGlobal,
+    },
+  ]
+
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { row }) => {
+    const { name, data } = row.original
     return [
       {
         label: 'Clear overrides',
         icon: 'clear',
-        disabled: !group.isProjectLevel,
+        disabled: !data.isProjectLevel,
         command: async () =>
           confirmDelete({
             header: 'Clear project overrides',
@@ -85,7 +122,7 @@ const AccessGroupList = ({
             label: 'Project overrides',
             accept: async () =>
               await deleteAccessGroup({
-                accessGroupName: group.name,
+                accessGroupName: name,
                 // only a project has overrides
                 projectName: projectName as string,
               }).unwrap(),
@@ -101,7 +138,7 @@ const AccessGroupList = ({
             label: 'Access group',
             accept: async () =>
               await deleteAccessGroup({
-                accessGroupName: group.name,
+                accessGroupName: name,
                 projectName: '_',
               }).unwrap(),
             message: 'Are you sure you want to delete this access group ?',
@@ -117,38 +154,40 @@ const AccessGroupList = ({
         <NewAccessGroup onClose={onNewAccessGroup} accessGroupList={accessGroupList} />
       )}
 
-      {canCreateOrDelete && (
-        <Toolbar>
-          <Button
-            label="New access group"
-            onClick={() => setShowNewAccessGroup(true)}
-            icon="group_add"
+      <SimpleTableProvider
+        rowSelection={selection ? { [selection.name]: true } : {}}
+        onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
+      >
+        <Container>
+          <TableListHeader
+            title="Access groups"
+            menuItems={canCreateOrDelete ? menuItems : undefined}
+            searchLabel="Search access groups"
+            search={search}
+            onSearch={setSearch}
           />
-          <Spacer />
-          <Button
-            label="Delete access group"
-            onClick={onDeleteGlobal}
-            icon="delete"
-            disabled={!selection}
-          />
-        </Toolbar>
-      )}
-
-      <TablePanel>
-        <RecordsTable
-          ariaLabel="Access groups"
-          data={accessGroupList}
-          columns={COLUMNS}
-          getRowId={(group) => group.name}
-          isLoading={isLoading}
-          loadingRows={5}
-          selectedRows={selection ? [selection.name] : []}
-          onSelectedRowsChange={onSelectionChange}
-          getRowClassName={(group) => (group.isProjectLevel ? 'changed-project' : undefined)}
-          selectOnContextMenu={false}
-          rowContextMenuBuilders={[getMenuItems]}
-        />
-      </TablePanel>
+          <SimpleTable
+            ariaLabel="Access groups"
+            data={tableData}
+            isLoading={isLoading}
+            globalFilter={search}
+            isMultiSelect={false}
+            enableClickToDeselect={false}
+            emptyMessage="No access groups found"
+            emptyIcon="group"
+            rowContextMenuBuilders={[getMenuItems]}
+          >
+            {(props, row) => (
+              <SimpleTableCellTemplate
+                {...props}
+                className={clsx(props.className, {
+                  'changed-project': row.original.data.isProjectLevel,
+                })}
+              />
+            )}
+          </SimpleTable>
+        </Container>
+      </SimpleTableProvider>
     </Section>
   )
 }

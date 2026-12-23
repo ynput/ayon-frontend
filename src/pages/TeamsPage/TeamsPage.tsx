@@ -2,16 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { useGetTeamsQuery } from '@queries/team/getTeams'
 import TeamList from '@containers/TeamList'
 import { ArrayParam, useQueryParam } from 'use-query-params'
-import {
-  Button,
-  InputSwitch,
-  InputText,
-  SaveButton,
-  Section,
-  Spacer,
-  Dialog,
-} from '@ynput/ayon-react-components'
-import SearchInput from '@components/SearchInput'
+import { InputText, SaveButton, Section, Dialog } from '@ynput/ayon-react-components'
 import ProjectManagerPageLayout from '../ProjectManagerPage/ProjectManagerPageLayout'
 import UserListTeams from './UserListTeams'
 import { useGetUsersQuery } from '@shared/api'
@@ -162,24 +153,12 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
           }
         })
 
-        const isTeamSelected = selectedTeams.some((team) => teamsList.includes(team))
-
-        const group = isTeamSelected
-          ? 'On a selected team'
-          : teamsList.filter((t) => !selectedTeams.includes(t)).length
-          ? selectedTeams.length
-            ? 'On other teams'
-            : 'On teams'
-          : 'On no teams'
-
         // Include any other user data in the merged object
         usersObject[user.name] = {
           teams: userTeams,
           ...user,
           teamsList,
           rolesList,
-          isTeamSelected: isTeamSelected,
-          group,
           leader,
         }
 
@@ -204,7 +183,7 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
     }
 
     return userList
-  }, [users, allUsers, teams, selectedTeams])
+  }, [users, allUsers, teams, isUser])
 
   // SORTING
   const userList = useMemo(() => {
@@ -482,35 +461,7 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
           />
         </form>
       </Dialog>
-      <ProjectManagerPageLayout
-        projectList={projectList}
-        toolbar={
-          <>
-            {!isUser && (
-              <>
-                <Button
-                  icon={'group_add'}
-                  label="Add new team"
-                  onClick={() => setCreateTeamOpen(true)}
-                  style={{ width: 200 }}
-                />
-                <SearchInput
-                  style={{ width: '200px' }}
-                  placeholder="Filter users"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-                <InputSwitch
-                  checked={showTeamUsersOnly}
-                  onChange={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
-                />
-                Hide other team members
-                <Spacer />
-              </>
-            )}
-          </>
-        }
-      >
+      <ProjectManagerPageLayout projectList={projectList}>
         <Section
           style={{
             flexDirection: 'row',
@@ -521,7 +472,8 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
             selection={selectedTeams}
             isLoading={isLoadingTeams}
             onSelect={(teams) => setSelectedTeams(teams)}
-            styleSection={{ height: '100%', flex: 0.4 }}
+            readOnly={isUser}
+            style={{ minWidth: 200, maxWidth: 300, flex: 0.4 }}
             onDelete={onDelete}
             onDuplicate={() => setDuplicateTeamNameVisible(true)}
             onNewTeam={() => setCreateTeamOpen(true)}
@@ -532,8 +484,12 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
             userList={searchedUsers}
             isLoading={isLoading}
             selectedTeams={selectedTeams}
-            onShowAllUsers={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
-            showAllUsers={showTeamUsersOnly}
+            readOnly={isUser}
+            search={search}
+            onSearch={setSearch}
+            showTeamUsersOnly={showTeamUsersOnly}
+            onToggleTeamUsersOnly={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
+            style={{ flex: 1.5 }}
             teams={teams}
             onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
           />
