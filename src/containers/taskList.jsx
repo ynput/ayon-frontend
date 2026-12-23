@@ -7,8 +7,8 @@ import { Column } from 'primereact/column'
 
 import { DetailsDialog, useVersionUploadContext } from '@shared/components'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { useTableKeyboardNavigation, extractIdFromClassList } from '@shared/containers/Feed'
-import { setFocusedTasks, setPairing, setUri, updateBrowserFilters } from '@state/context'
+import { useTableKeyboardNavigation } from '@shared/containers/Feed'
+import { setFocusedTasks, setPairing } from '@state/context'
 import { toast } from 'react-toastify'
 import { useGetTasksQuery } from '@queries/getTasks'
 import NoEntityFound from '@components/NoEntityFound'
@@ -114,18 +114,6 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     dispatch(setFocusedTasks({ ids: taskIds, names, subTypes }))
   }
 
-  const handleFilterProductsBySelected = (selected = []) => {
-    // get taskTypes based on selected tasks
-    const taskTypes = selected.map(
-      (taskId) => tasksData.find((task) => task.data.id === taskId)?.data?.taskType,
-    )
-
-    // filter out duplicates
-    const uniqueTaskTypes = [...new Set(taskTypes)]
-
-    dispatch(updateBrowserFilters({ productTaskTypes: uniqueTaskTypes }))
-  }
-
   // viewer open
   const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
 
@@ -193,11 +181,6 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
           }),
         disabled: selected.length !== 1,
         hidden: !onOpenVersionUpload,
-      },
-      {
-        label: `Filter products by task${selected.length > 1 ? 's' : ''}`,
-        icon: 'filter_list',
-        command: () => handleFilterProductsBySelected(selected),
       },
       {
         label: 'Add to list (deprecated)',

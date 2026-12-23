@@ -1,16 +1,54 @@
-import { createSlice } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import getInitialStateLocalStorage from './middleware/getInitialStateLocalStorage'
 import { cloneDeep, get, set } from 'lodash'
 
-const initialState = {
+interface PreviewFile {
+  id: string
+  [key: string]: any
+}
+
+interface ShareState {
+  name?: string | null
+  data?: any
+  link?: string | null
+  img?: string | null
+}
+
+export interface ContextState {
+  // by folder id
+  expandedFolders: Record<string, boolean>
+  focused: {
+    type: string | null
+    subTypes: (string | null | undefined)[]
+    folders: string[]
+    products: string[]
+    versions: string[]
+    representations: string[]
+    tasks: string[]
+    tasksNames: string[]
+    workfiles: string[]
+  }
+  // by product id
+  selectedVersions: Record<string, { versionId: string; folderId: string }>
+  pairing: { taskId: string }[]
+  reload: Record<string, unknown>
+  breadcrumbs: { scope: string }
+  share: ShareState
+  uploadProgress: number
+  activeReactionPopup: string | null
+  previewFiles: PreviewFile[]
+  previewFilesProjectName: string
+  previewFilesIndex: number | null
+  previewFilesActivityId: string | null
+}
+
+interface FocusPayload {
+  ids?: string[]
+  subTypes?: ContextState['focused']['subTypes']
+}
+
+const initialState: ContextState = {
   expandedFolders: {},
-  expandedProducts: {},
-  expandedRepresentations: {},
-  filters: {
-    browser: {
-      productTaskTypes: [],
-    },
-  },
   focused: {
     type: null,
     subTypes: [],
@@ -21,7 +59,6 @@ const initialState = {
     tasks: [],
     tasksNames: [],
     workfiles: [],
-    lastFocused: null,
   },
   selectedVersions: {},
   pairing: [],
@@ -40,9 +77,6 @@ const initialState = {
 // TODO: remove focus local keys marked with // as they are not used anymore
 const localStorageKeys = [
   'expandedFolders',
-  'expandedProducts',
-  'expandedRepresentations',
-  'filters.browser.productTaskTypes',
   'focused.type', //
   'focused.subTypes', //
   'focused.folders', //
@@ -65,8 +99,15 @@ localStorageKeys.forEach((key) => {
   set(initialStateWithLocalStorage, key, newValue)
 })
 
+interface StateUpdate {
+  value?: unknown
+  // a key of the payload, or true for the whole payload
+  payload?: string | true
+  initFallback?: boolean
+}
+
 // each reducer defined how a specific key is updated, using the payload or a specific value
-const reducers = {
+const reducers: Record<string, Record<string, StateUpdate>> = {
   selectProject: {
     expandedFolders: {
       value: initialState.expandedFolders,
@@ -107,16 +148,6 @@ const reducers = {
       payload: true,
     },
   },
-  setExpandedProducts: {
-    expandedProducts: {
-      payload: true,
-    },
-  },
-  setExpandedReps: {
-    expandedRepresentations: {
-      payload: true,
-    },
-  },
   setFocusedFolders: {
     'focused.type': {
       value: 'folder',
@@ -137,20 +168,6 @@ const reducers = {
       value: [],
     },
     pairing: {
-      value: [],
-    },
-  },
-  setFocusedProducts: {
-    'focused.type': {
-      value: 'product',
-    },
-    'focused.subTypes': {
-      payload: 'subTypes',
-    },
-    'focused.products': {
-      payload: 'ids',
-    },
-    'focused.versions': {
       value: [],
     },
   },
@@ -183,53 +200,9 @@ const reducers = {
       payload: true,
     },
   },
-  setFocusedRepresentations: {
-    'focused.type': {
-      value: 'representation',
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-  },
-  setFocusedVersions: {
-    'focused.type': {
-      value: 'version',
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-    'focused.versions': {
-      payload: true,
-    },
-    'focused.tasks': {
-      value: [],
-    },
-  },
-  setFocusedType: {
-    'focused.type': {
-      payload: 'type',
-    },
-  },
   setSelectedVersions: {
     selectedVersions: {
       payload: true,
-    },
-  },
-  clearFocus: {
-    'focused.type': {
-      value: null,
-    },
-    'focused.subTypes': {
-      value: [],
-    },
-    'focused.folders': {
-      value: [],
-    },
-    'focused.products': {
-      value: [],
-    },
-    'focused.versions': {
-      value: [],
     },
   },
   setPairing: {
@@ -274,15 +247,14 @@ const reducers = {
       value: [],
     },
   },
-  updateBrowserFilters: {
-    'filters.browser.productTaskTypes': {
-      payload: 'productTaskTypes',
-    },
-  },
 }
 
 // we use this function to update the state with the reducer values
-const updateStateWithReducer = (reducer, state, action) => {
+const updateStateWithReducer = (
+  reducer: Record<string, StateUpdate> | undefined,
+  state: ContextState,
+  action?: PayloadAction<unknown>,
+) => {
   if (!reducer) return
 
   Object.keys(reducer).forEach((k) => {
@@ -294,13 +266,11 @@ const updateStateWithReducer = (reducer, state, action) => {
     }
     // if payload is not a string, use the payload on the action
     else if (typeof payload !== 'string') {
-      newValue = action.payload
+      newValue = action?.payload
     }
     // if payload is a string, use that as the key, split by '.'
     else {
-      let payloadValue = get(action.payload, payload)
-
-      newValue = payloadValue
+      newValue = get(action?.payload, payload)
     }
 
     if (newValue === undefined && initFallback) {
@@ -320,67 +290,44 @@ const contextSlice = createSlice({
     selectProject: (state) => {
       updateStateWithReducer(reducers.selectProject, state)
     },
-    setExpandedFolders: (state, action) => {
+    setExpandedFolders: (state, action: PayloadAction<ContextState['expandedFolders']>) => {
       updateStateWithReducer(reducers.setExpandedFolders, state, action)
     },
-    setExpandedProducts: (state, action) => {
-      updateStateWithReducer(reducers.setExpandedProducts, state, action)
-    },
-    setExpandedReps: (state, action) => {
-      updateStateWithReducer(reducers.setExpandedReps, state, action)
-    },
-    setFocusedFolders: (state, action) => {
+    setFocusedFolders: (state, action: PayloadAction<FocusPayload>) => {
       updateStateWithReducer(reducers.setFocusedFolders, state, action)
     },
-    setFocusedProducts: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedProducts, state, action)
-    },
-    setFocusedTasks: (state, action) => {
+    setFocusedTasks: (
+      state,
+      // the task progress page sends an empty list, which changes nothing
+      action: PayloadAction<(FocusPayload & { names?: string[] }) | never[]>,
+    ) => {
       updateStateWithReducer(reducers.setFocusedTasks, state, action)
     },
-    setFocusedWorkfiles: (state, action) => {
+    setFocusedWorkfiles: (state, action: PayloadAction<string[]>) => {
       updateStateWithReducer(reducers.setFocusedWorkfiles, state, action)
     },
-    setFocusedRepresentations: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedRepresentations, state, action)
-    },
-    setFocusedVersions: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedVersions, state, action)
-    },
-    setFocusedType: (state, action) => {
-      updateStateWithReducer(reducers.setFocusedType, state, action)
-    },
-    setSelectedVersions: (state, action) => {
+    setSelectedVersions: (state, action: PayloadAction<ContextState['selectedVersions']>) => {
       updateStateWithReducer(reducers.setSelectedVersions, state, action)
     },
-    clearFocus: (state) => {
-      updateStateWithReducer(reducers.clearFocus, state)
-    },
-    setPairing: (state, action) => {
+    setPairing: (state, action: PayloadAction<ContextState['pairing']>) => {
       updateStateWithReducer(reducers.setPairing, state, action)
     },
-    productSelected: (state, action) => {
+    productSelected: (state, action: PayloadAction<{ products: string[]; versions: string[] }>) => {
       updateStateWithReducer(reducers.productSelected, state, action)
     },
-    setUri: (state, action) => {
+    setUri: (state, action: PayloadAction<unknown>) => {
       updateStateWithReducer(reducers.setUri, state, action)
     },
-    onUriNavigate: (state, action) => {
+    onUriNavigate: (state, action: PayloadAction<Partial<ContextState['focused']>>) => {
       updateStateWithReducer(reducers.onUriNavigate, state, action)
     },
-    updateBrowserFilters: (state, action) => {
-      updateStateWithReducer(reducers.updateBrowserFilters, state, action)
-    },
-    onFocusChanged: (state, action) => {
-      state.focused.lastFocused = action.payload
-    },
-    setReload: (state, action) => {
+    setReload: (state, action: PayloadAction<{ type: string; reload: unknown }>) => {
       state.reload = {
         ...state.reload,
         [action.payload.type]: action.payload.reload,
       }
     },
-    onShare: (state, action) => {
+    onShare: (state, action: PayloadAction<ShareState | undefined>) => {
       state.share.name = action.payload?.name
       state.share.data = action.payload?.data
       state.share.img = action.payload?.img
@@ -402,27 +349,45 @@ const contextSlice = createSlice({
           index,
           filesTotal,
         },
-      },
+      }: PayloadAction<{
+        // the total is missing when the browser can't tell it
+        progress: { loaded: number; total?: number }
+        index: number
+        filesTotal: number
+      }>,
     ) => {
-      const percent = Math.round(((index - 1) * 100 + (loaded * 100) / total) / filesTotal)
+      const percent = Math.round(
+        ((index - 1) * 100 + (loaded * 100) / (total || loaded)) / filesTotal,
+      )
       state.uploadProgress = percent
     },
     onUploadFinished: (state) => {
       state.uploadProgress = 0
     },
-    onCommentImageOpen: (state, action) => {
+    onCommentImageOpen: (
+      state,
+      action: PayloadAction<{
+        files: PreviewFile[]
+        projectName: string
+        activityId: string
+        index: number
+      }>,
+    ) => {
       // set the preview file
       state.previewFiles = action.payload.files
       state.previewFilesProjectName = action.payload.projectName
       state.previewFilesActivityId = action.payload.activityId
       state.previewFilesIndex = action.payload.index
     },
-    onCommentImageActivityAndIndexChange: (state, action) => {
+    onCommentImageActivityAndIndexChange: (
+      state,
+      action: PayloadAction<{ activityId: string; index: number }>,
+    ) => {
       state.previewFilesActivityId = action.payload.activityId
       state.previewFilesIndex = action.payload.index
     },
-    onCommentImageIndexChange: (state, action) => {
-      state.previewFilesIndex += action.payload.delta
+    onCommentImageIndexChange: (state, action: PayloadAction<{ delta: number }>) => {
+      state.previewFilesIndex = (state.previewFilesIndex ?? 0) + action.payload.delta
     },
     onFilePreviewClose: (state) => {
       // clear the preview file
@@ -436,29 +401,20 @@ const contextSlice = createSlice({
 
 export const {
   setFocusedFolders,
-  setFocusedProducts,
-  setFocusedVersions,
   setFocusedTasks,
   setFocusedWorkfiles,
-  setFocusedRepresentations,
   setSelectedVersions,
   setExpandedFolders,
-  setExpandedReps,
-  setExpandedProducts,
   setPairing,
   setReload,
-  setFocusedType,
   setUri,
   productSelected,
-  projectSelected,
   onShare,
   closeShare,
   selectProject,
-  onFocusChanged,
   onUploadProgress,
   onUploadFinished,
   onUriNavigate,
-  updateBrowserFilters,
   onCommentImageOpen,
   onCommentImageIndexChange,
   onCommentImageActivityAndIndexChange,
@@ -468,14 +424,21 @@ export const {
 export default contextSlice.reducer
 
 // topics that need to set localStorage. If there is no explicit value, it will be the payload value
-const contextLocalItems = {}
+interface LocalItem {
+  key: string
+  initialValue: unknown
+  value?: unknown
+  payload?: string
+}
+
+const contextLocalItems: Record<string, LocalItem[]> = {}
 
 // for each reducer we check if we need to set localStorage middleware and what values to set
 Object.entries(reducers).forEach(([reducerKey, reducerStates]) => {
   const statePathKeys = Object.keys(reducerStates)
   if (statePathKeys.length === 0) return
 
-  const localStates = []
+  const localStates: string[] = []
 
   // check if path is in local storage keys
   statePathKeys.forEach((key) => {
@@ -492,7 +455,7 @@ Object.entries(reducers).forEach(([reducerKey, reducerStates]) => {
       const payload = reducerStates[key].payload
       const initialValue = get(initialState, key)
 
-      const stateObj = {
+      const stateObj: LocalItem = {
         key: `context/${key.replace(/\./g, '/')}`,
         initialValue,
       }
