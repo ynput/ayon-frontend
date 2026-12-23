@@ -49,7 +49,10 @@ import {
 import { NewEntityProvider } from '@shared/containers/NewEntity'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { SimpleTableRow } from '@shared/containers/SimpleTable'
-import { OnAddToList, OnOpenViewer } from '@shared/containers/Slicer'
+import { OnAddToList, OnOpenViewer, type SlicerViewSettings } from '@shared/containers/Slicer'
+import type { ViewSettings } from '@shared/containers/Views/context'
+import type { UpdateViewSettingsFn } from '@shared/containers/Views/utils/viewUpdateHelper'
+import { useSessionStorage } from '@shared/hooks/useSessionStorage'
 import { ProjectNewEntityHost } from './ProjectNewEntityHost'
 
 const BROWSER_FLAG = 'enable-legacy-version-browser'
@@ -161,16 +164,25 @@ const SlicerWithViews = ({
   onAddToList?: OnAddToList
   onOpenViewer?: OnOpenViewer
 }) => {
-  const { viewSettings, isLoadingViews } = useViewsContext()
+  const { viewType, viewSettings, isLoadingViews } = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
+  // a page without views (workfiles) keeps the slicer's sort and filter for the session
+  const [localSettings, setLocalSettings] = useSessionStorage<SlicerViewSettings>(
+    `slicer-settings-${projectName}-${page}`,
+    {},
+  )
+  const updateLocalSettings = useCallback<UpdateViewSettingsFn>(
+    async (changed) => setLocalSettings((settings) => ({ ...settings, ...changed })),
+    [setLocalSettings],
+  )
 
   return (
     <SlicerProvider
       page={page}
       projectName={projectName}
-      viewSettings={viewSettings}
+      viewSettings={viewType ? viewSettings : (localSettings as ViewSettings)}
       isLoadingViews={isLoadingViews}
-      updateViewSettings={updateViewSettings}
+      updateViewSettings={viewType ? updateViewSettings : updateLocalSettings}
       onOpenViewer={onOpenViewer}
       onAddToList={onAddToList}
     >

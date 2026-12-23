@@ -1,45 +1,25 @@
 import { expect, Locator, Page } from '@playwright/test'
 import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { HierarchySlicer } from './HierarchySlicer'
+import { SearchFilterBar } from './SearchFilterBar'
 
 export class WorkfilesPage {
-  constructor(readonly page: Page) {}
+  readonly slicer: HierarchySlicer
+  /** the slicer's Filter folders bar */
+  readonly folderFilter: SearchFilterBar
+
+  constructor(readonly page: Page) {
+    this.slicer = new HierarchySlicer(page)
+    this.folderFilter = new SearchFilterBar(page)
+  }
 
   async goto(project: string) {
     await this.page.goto(`/projects/${project}/workfiles`)
-    await expect(this.page.getByPlaceholder('Filter folders')).toBeVisible({ timeout: 30_000 })
-  }
-
-  // FLAG: the filter has no label, and its placeholder is gone once a type is picked
-  private get folderTypes() {
-    return this.page
-      .locator(':has(> .dropdown)')
-      .filter({ has: this.page.getByPlaceholder('Filter folders') })
-      .locator('.dropdown')
-  }
-
-  /** Ticks or unticks options of the folder type filter ("Select All" is one too) */
-  async toggleFolderTypes(...labels: string[]) {
-    await this.folderTypes.click()
-    for (const label of labels) {
-      await this.page.locator('.options').getByText(label, { exact: true }).click()
-    }
-    // the filter applies when it closes
-    await this.page.getByPlaceholder('Filter folders').click()
-    await expect(this.page.locator('.options')).toBeHidden()
-  }
-
-  async clearFolderTypes() {
-    await this.folderTypes.locator('[data-tooltip="Clear folder types"]').click()
-    await expect(this.folderTypes).toContainText('Folder types')
+    await expect(this.slicer.searchButton()).toBeVisible({ timeout: 30_000 })
   }
 
   row(text: string): Locator {
     return this.page.getByRole('row').filter({ hasText: text })
-  }
-
-  // FLAG: the arrow that opens a row is an icon without a role or name
-  expander(row: Locator): Locator {
-    return row.getByText(/^(chevron_right|expand_more)$/)
   }
 
   /** The empty space below the rows of the task list */
@@ -50,13 +30,13 @@ export class WorkfilesPage {
   }
 
   async openTask(folderLabel: string, taskLabel: string) {
-    await this.row(folderLabel).click()
+    await this.slicer.row(folderLabel).click()
     await expect(this.row(taskLabel)).toBeVisible()
     await this.row(taskLabel).click()
   }
 
   /** Opens "Detail" ("Workfile detail" for a workfile) from the row's menu and returns the dialog */
-  async openDetail(row: Locator, entityType: 'folder' | 'task' | 'workfile') {
+  async openDetail(row: Locator, entityType: 'task' | 'workfile') {
     await row.click({ button: 'right' })
     await menuItem(this.page, entityType === 'workfile' ? 'Workfile detail' : 'Detail').click()
     const detail = dialog(this.page, `${entityType} detail`)
