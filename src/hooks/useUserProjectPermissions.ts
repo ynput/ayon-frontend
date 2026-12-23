@@ -176,7 +176,7 @@ class UserPermissions {
 
 const useUserProjectPermissions = (
   hasLimitedPermissions?: boolean,
-): { isLoading: boolean; permissions: UserPermissions | undefined } => {
+): { isLoading: boolean; permissions: UserPermissions } => {
   const { data: permissions, isLoading } = useGetMyPermissionsQuery()
 
   // keep the same instance while the permissions do not change, so consumers can memoize on it

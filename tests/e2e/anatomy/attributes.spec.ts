@@ -289,12 +289,20 @@ test.describe('attribute library', () => {
 
     await library.moveDownWithKeys(first, [second, third])
 
+    // the arrow keys moved the row, not the selection
+    for (const name of [first, second, third]) await library.expectSelected(name, false)
+    await expect(library.editor).toBeHidden()
+
     for (const [i, name] of [second, third, first, fourth].entries()) {
       await expect(
         library.rows.nth(i + 1).getByRole('gridcell', { name, exact: true }),
       ).toBeVisible()
     }
     await expect(page.getByText('Unsaved changes')).toBeVisible()
+
+    // dropped: they change the selection again
+    await page.keyboard.press('ArrowDown')
+    await expect(library.editor).toBeVisible()
   })
 
   test('rows of a sorted list can not be moved', async ({ page }) => {

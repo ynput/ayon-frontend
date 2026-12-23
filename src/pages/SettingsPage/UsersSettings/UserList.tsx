@@ -5,6 +5,7 @@ import { BooleanValue } from '@shared/components'
 import './users.scss'
 
 import { memo, useMemo } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import styled from 'styled-components'
 import { RecordsTable } from '@shared/containers'
 import { useTableExportContext } from '@shared/context'
@@ -14,12 +15,17 @@ import { getUserComparators, USERS_TABLE_STATE_KEY } from './tableSorting'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState } from './InvitationStatusHelpers'
 import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
+import type { MenuItemType } from '@shared/components/Menu/Menu'
+import type { SettingsUser } from './UsersSettings.types'
 
-const StyledTable = styled(RecordsTable)`
+// a row of the table: UsersSettings turns the access groups into what the search reads
+type TableUser = Omit<SettingsUser, 'accessGroups'> & { accessGroupList?: string[] }
+
+const StyledTable = styled(RecordsTable<TableUser>)`
   .inactive .user-image {
     opacity: 0.7;
   }
-`
+` as typeof RecordsTable<TableUser>
 
 const StyledProfileRow = styled.div`
   display: flex;
@@ -39,7 +45,11 @@ const StyledLicense = styled.span`
   }
 `
 
-export const ProfileRow = ({ rowData }) => {
+interface ProfileRowProps {
+  rowData: { name: string; self?: boolean; isMissing?: boolean; missingReason?: string }
+}
+
+export const ProfileRow = ({ rowData }: ProfileRowProps) => {
   const { name, self, isMissing, missingReason } = rowData
   return (
     <StyledProfileRow data-tooltip={missingReason}>
@@ -66,16 +76,30 @@ export const ProfileRow = ({ rowData }) => {
   )
 }
 
-const getUserRole = (user) => {
+const getUserRole = (user: TableUser) => {
   if (user.isAdmin) return 'Admin'
   if (user.isService) return 'Service'
   if (user.isManager) return 'Manager'
   return 'User'
 }
 
-const getUserId = (user) => user.name
+const getUserId = (user: TableUser) => user.name
 
-const isInactive = (user) => !user.active
+const isInactive = (user: TableUser) => !user.active
+
+interface UserListProps {
+  selectedUsers: string[]
+  userList: SettingsUser[]
+  tableList: TableUser[]
+  setShowRenameUser: (show: boolean) => void
+  setShowDeleteUser: (show: boolean) => void
+  setShowSetPassword: (show: boolean) => void
+  setShowInviteUser: (show: boolean) => void
+  isLoading: boolean
+  onSelectUsers: (userNames: string[]) => void
+  selfName: string
+  managerDisabled?: boolean
+}
 
 const UserList = ({
   selectedUsers,
@@ -89,7 +113,7 @@ const UserList = ({
   onSelectUsers,
   selfName,
   managerDisabled,
-}) => {
+}: UserListProps) => {
   // GET LICENSE USER POOLS
   const { data: userPools } = useGetUserPoolsQuery()
   const tableExport = useTableExportContext()
@@ -97,10 +121,10 @@ const UserList = ({
   // IDEA: Can these go into the details panel as well?
   // built from the right-clicked selection; the dialogs act on the selected users, so an action
   // selects a right-clicked user that is not selected yet
-  const ctxMenuItems = (newSelectedUsers) => {
-    const withSelection = (open) => () => {
+  const ctxMenuItems = (newSelectedUsers: string[]) => {
+    const withSelection = (open?: () => void) => () => {
       if (newSelectedUsers !== selectedUsers) onSelectUsers(newSelectedUsers)
-      open()
+      open?.()
     }
     const ctxSelection = userList.filter((u) => newSelectedUsers.includes(u.name))
     const ctxSelfSelected = newSelectedUsers.includes(selfName)
@@ -109,7 +133,10 @@ const UserList = ({
     const addonMenu = addonMenuItemsFor(ctxSelection)
     addonMenu.prefetch()
     // as the panel's items (id and slot inspector tags), with the context menu's `command`
-    const toCtxItem = ({ onClick, ...item }) => ({ ...item, command: withSelection(onClick) })
+    const toCtxItem = ({ onClick, ...item }: MenuItemType) => ({
+      ...item,
+      command: withSelection(onClick as (() => void) | undefined),
+    })
     const inviteLabel =
       ctxSelection.length === 1 && getInvitationState(ctxSelection[0]) === 'pending'
         ? 'Resend'
@@ -146,7 +173,7 @@ const UserList = ({
       {
         label: 'Delete selected',
         disabled: !ctxSelection.length || ctxSelfSelected,
-        command: withSelection(() => setShowDeleteUser(newSelectedUsers)),
+        command: withSelection(() => setShowDeleteUser(true)),
         icon: 'delete',
         danger: true,
       },
@@ -157,7 +184,7 @@ const UserList = ({
 
   const columns = useMemo(() => {
     const comparators = getUserComparators(userPools || [])
-    const columns = [
+    const columns: (ColumnDef<TableUser, any> | false)[] = [
       {
         id: 'name',
         header: 'Username',
@@ -207,14 +234,18 @@ const UserList = ({
         cell: ({ row }) => <InvitationStatus user={row.original} plain />,
       },
     ]
-    return columns.filter(Boolean).map((column) => ({
-      // only columns with a value can sort; the comparators read the user
-      accessorFn: getUserId,
-      sortingFn: (a, b) => comparators[column.id](a.original, b.original),
-      // the comparators place the users without a value, the same way in the export
-      sortUndefined: false,
-      ...column,
-    }))
+    return columns
+      .filter((column) => column !== false)
+      .map(
+        (column): ColumnDef<TableUser, any> => ({
+          // only columns with a value can sort; the comparators read the user
+          accessorFn: getUserId,
+          sortingFn: (a, b) => comparators[column.id as string](a.original, b.original),
+          // the comparators place the users without a value, the same way in the export
+          sortUndefined: false,
+          ...column,
+        }),
+      )
   }, [userPools])
 
   // Render

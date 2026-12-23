@@ -24,7 +24,7 @@ type AddonData = {
   version: string
   variant: string
   title: string
-  settings: $Any
+  settings?: $Any
 }
 type Props = {
   showHelp: boolean

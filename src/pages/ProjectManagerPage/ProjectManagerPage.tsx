@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState, useEffect, useMemo } from 'react'
+import { lazy, Suspense, useState, useEffect, useMemo, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useSelector, useDispatch } from 'react-redux'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { StringParam, useQueryParam, withDefault } from 'use-query-params'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
@@ -10,7 +10,7 @@ import { useDeleteProjectMutation, useUpdateProjectMutation } from '@shared/api'
 import { getProjectDisplayName } from '@shared/util'
 import ProjectManagerPageContainer from './ProjectManagerPageContainer'
 import ProjectManagerPageLayout from './ProjectManagerPageLayout'
-import AppNavLinks from '@containers/header/AppNavLinks'
+import AppNavLinks, { type NavLinkItem } from '@containers/header/AppNavLinks'
 import { confirmDelete } from '@shared/util'
 import useUserProjectPermissions, { UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
 import { isActiveDecider, projectSorter, Module, ModuleList, ModulePath } from './mappers'
@@ -28,14 +28,24 @@ const TeamsPage = lazy(() => import('../TeamsPage'))
 const ProjectUserAccess = lazy(() => import('./Users/ProjectUserAccess'))
 const ProjectPermissions = lazy(() => import('./ProjectPermissions'))
 
-const ProjectSettings = ({ projectList, projectManager, projectName }) => {
+// what ProjectManagerPageContainer adds to the module it shows
+interface ModuleProps {
+  projectName: string
+  projectList: ReactNode
+  projectManager: boolean
+  isUser: boolean
+}
+
+const fromContainer = {} as ModuleProps
+
+const ProjectSettings = ({ projectList, projectManager, projectName }: ModuleProps) => {
   return (
     <ProjectManagerPageLayout projectList={projectList} passthrough={!projectManager}>
       <AddonSettings projectName={projectName} />
     </ProjectManagerPageLayout>
   )
 }
-const SiteSettings = ({ projectList, projectManager, projectName }) => {
+const SiteSettings = ({ projectList, projectManager, projectName }: ModuleProps) => {
   return (
     <ProjectManagerPageLayout projectList={projectList} passthrough={!projectManager}>
       <AddonSettings projectName={projectName} showSites bypassPermissions />
@@ -44,15 +54,15 @@ const SiteSettings = ({ projectList, projectManager, projectName }) => {
 }
 
 const ProjectManagerPage = () => {
-  const isUser = useSelector((state) => state.user.data.isUser)
-  const projectName = useSelector((state) => state.project.name)
+  const isUser = useAppSelector((state) => state.user.data.isUser)
+  const projectName = useAppSelector((state) => state.project.name)
   const {
     projects: { all: allProjects },
   } = useGlobalContext()
   const navigate = useNavigate()
-  const dispatch = useDispatch()
+  const dispatch = useAppDispatch()
 
-  let { module } = useParams()
+  const { module = '' } = useParams()
 
   const [showNewProject, setShowNewProject] = useState(false)
 
@@ -69,8 +79,8 @@ const ProjectManagerPage = () => {
   const [updateProject] = useUpdateProjectMutation()
 
   useEffect(() => {
-    // Update project name in header
-    dispatch(selectProject(selectedProject))
+    // what was selected in the other project no longer applies
+    dispatch(selectProject())
   }, [selectedProject])
 
   // Search params
@@ -84,7 +94,7 @@ const ProjectManagerPage = () => {
 
   const [deleteProject] = useDeleteProjectMutation()
 
-  const handleDeleteProject = (sel) => {
+  const handleDeleteProject = (sel: string) => {
     const project = allProjects.find((p) => p.name === sel)
     const displayName = project ? getProjectDisplayName(project) : sel
     const confirmLabel =
@@ -98,11 +108,12 @@ const ProjectManagerPage = () => {
     })
   }
 
-  const handleActivateProject = async (sel, active) => {
+  const handleActivateProject = async (sel: string, active: boolean) => {
     await updateProject({ projectName: sel, projectPatchModel: { active } }).unwrap()
   }
 
-  const links = []
+  const projectParams: Record<string, string> = selectedProject ? { project: selectedProject } : {}
+  const links: NavLinkItem[] = []
   if (!isUser || (!isLoadingUserPermissions && userPermissions.projectSettingsAreEnabled())) {
     if (userPermissions.canViewAny(UserPermissionsEntity.anatomy) || module === Module.anatomy) {
       links.push({
@@ -169,9 +180,9 @@ const ProjectManagerPage = () => {
   )
 
   const linksWithProject = useMemo(() => {
-    const mappedLinks = links.map((link) => ({
+    const mappedLinks: NavLinkItem[] = links.map((link) => ({
       ...link,
-      path: replaceQueryParams(link.path, selectedProject ? { project: selectedProject } : {}),
+      path: link.path && replaceQueryParams(link.path, projectParams),
     }))
 
     // Add spacer and help button
@@ -186,19 +197,20 @@ const ProjectManagerPage = () => {
   useEffect(() => {
     // the access page used to live at /manageProjects/userAccess
     if (module === 'userAccess') {
-      const params = selectedProject ? { project: selectedProject } : {}
-      navigate(replaceQueryParams(ModulePath[Module.projectAccess], params), { replace: true })
+      navigate(replaceQueryParams(ModulePath[Module.projectAccess], projectParams), {
+        replace: true,
+      })
       return
     }
 
     // unknown modules fall back to the first page the user can open, like no module
-    if (isLoadingUserPermissions || ModuleList.includes(module)) {
+    if (isLoadingUserPermissions || ModuleList.includes(module as Module)) {
       return
     }
 
     for (const item of ModuleList) {
-      if (userPermissions.canAccessModule({ module: item, projectName: selectedProject })) {
-        navigate(replaceQueryParams(ModulePath[item], { project: selectedProject }))
+      if (userPermissions.canAccessModule({ module: item, projectName: selectedProject || '' })) {
+        navigate(replaceQueryParams(ModulePath[item], projectParams))
         return
       }
     }
@@ -216,21 +228,27 @@ const ProjectManagerPage = () => {
           <ProjectManagerPageContainer
             selection={selectedProject}
             onSelect={setSelectedProject}
-            onNoProject={(s) => setSelectedProject(s)}
+            onNoProject={(s: string | null) => setSelectedProject(s)}
             isUser={isUser}
             onNewProject={() => setShowNewProject(true)}
             onDeleteProject={handleDeleteProject}
             onActivateProject={handleActivateProject}
             customSort={projectSorter({ isLoadingUserPermissions, userPermissions, module })}
-            isActiveCallable={isActiveDecider({ userPermissions, projectName, module })}
+            isActiveCallable={isActiveDecider({
+              userPermissions,
+              projectName: projectName ?? '',
+              module,
+            })}
           >
-            {module === Module.anatomy && <ProjectAnatomy />}
-            {module === Module.projectSettings && <ProjectSettings />}
-            {module === Module.siteSettings && <SiteSettings />}
-            {module === Module.projectAccess && <ProjectUserAccess onSelect={setSelectedProject} />}
-            {module === Module.roots && <ProjectRoots userPermissions={userPermissions} />}
-            {module === Module.teams && <TeamsPage />}
-            {module === Module.permissions && <ProjectPermissions />}
+            {module === Module.anatomy && <ProjectAnatomy {...fromContainer} />}
+            {module === Module.projectSettings && <ProjectSettings {...fromContainer} />}
+            {module === Module.siteSettings && <SiteSettings {...fromContainer} />}
+            {module === Module.projectAccess && <ProjectUserAccess />}
+            {module === Module.roots && (
+              <ProjectRoots {...fromContainer} userPermissions={userPermissions} />
+            )}
+            {module === Module.teams && <TeamsPage {...fromContainer} />}
+            {module === Module.permissions && <ProjectPermissions {...fromContainer} />}
           </ProjectManagerPageContainer>
         </Suspense>
       </ProjectContextProvider>
@@ -238,7 +256,7 @@ const ProjectManagerPage = () => {
       {showNewProject && (
         <Suspense fallback={null}>
           <NewProjectDialog
-            onHide={(name) => {
+            onHide={(name?: string) => {
               setShowNewProject(false)
               if (name) setSelectedProject(name)
             }}

@@ -1,8 +1,17 @@
-import React from 'react'
-import PropTypes from 'prop-types'
+import type { CSSProperties, ReactNode } from 'react'
 import { Section, Toolbar } from '@ynput/ayon-react-components'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { PROJECTS_LIST_WIDTH_KEY } from '@shared/containers/ProjectsTable'
+
+interface ProjectManagerPageLayoutProps {
+  projectList?: ReactNode
+  children?: ReactNode
+  // renders only the children, for a page that has its own layout
+  passthrough?: boolean
+  toolbar?: ReactNode
+  sectionStyle?: CSSProperties
+  style?: CSSProperties
+}
 
 const ProjectManagerPageLayout = ({
   projectList,
@@ -10,9 +19,9 @@ const ProjectManagerPageLayout = ({
   passthrough,
   toolbar,
   sectionStyle,
-  ...props
-}) => {
-  if (passthrough) return children
+  style,
+}: ProjectManagerPageLayoutProps) => {
+  if (passthrough) return <>{children}</>
 
   if (!projectList) {
     return (
@@ -38,7 +47,7 @@ const ProjectManagerPageLayout = ({
         height: '100%',
         padding: 8,
         position: 'relative',
-        ...props.style,
+        ...style,
       }}
       stateKey={PROJECTS_LIST_WIDTH_KEY}
       stateStorage="local"
@@ -58,12 +67,6 @@ const ProjectManagerPageLayout = ({
       </SplitterPanel>
     </Splitter>
   )
-}
-
-ProjectManagerPageLayout.propTypes = {
-  toolbar: PropTypes.node,
-  projectList: PropTypes.node,
-  children: PropTypes.node,
 }
 
 export default ProjectManagerPageLayout
