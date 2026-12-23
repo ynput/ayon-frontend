@@ -13,7 +13,7 @@ import useTableLoadingData from '@hooks/useTableLoadingData'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 
 const BundleList = ({
-  selectedBundles = [],
+  selectedBundles = /** @type {string[]} */ ([]),
   onBundleSelect,
   bundleList,
   isLoading,

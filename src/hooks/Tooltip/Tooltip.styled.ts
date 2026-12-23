@@ -11,7 +11,7 @@ export const TooltipWidget = styled.div`
   max-width: 400px;
 `
 
-export const TooltipInner = styled.div`
+export const TooltipInner = styled.div<{ $hasOverflow?: boolean }>`
   background-color: var(--md-sys-color-surface-container-lowest);
   border-radius: var(--border-radius-m);
   border: solid 1px var(--md-sys-color-outline-variant);

@@ -1,10 +1,12 @@
 import { useMemo } from 'react'
-import { useListBundlesQuery } from '@shared/api'
+import { useListBundlesQuery, type Installer } from '@shared/api'
 import coerce from 'semver/functions/coerce'
 import compareBuild from 'semver/functions/compare-build'
 import { useLocalStorage } from '@shared/hooks'
 import { toast } from 'react-toastify'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
+
+type InstallerSources = NonNullable<Installer['sources']>
 
 const useGetInstallerDownload = ({ skip = false } = {}) => {
   const { data: { installers = [] } = {} } = useListInstallersQuery({}, { skip })
@@ -46,8 +48,8 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
   }, [sortedInstallers, installerVersion])
 
   // Function to group installers by platform
-  const groupInstallersBy = (installers, key) => {
-    return installers.reduce((acc, installer) => {
+  const groupInstallersBy = (installers: Installer[], key: 'platform' | 'version') => {
+    return installers.reduce<Record<string, Installer[]>>((acc, installer) => {
       if (!acc[installer[key]]) {
         acc[installer[key]] = []
       }
@@ -114,28 +116,28 @@ const useGetInstallerDownload = ({ skip = false } = {}) => {
     return null
   }, [productionInstallers])
 
-  const [installersDownloaded, setInstallersDownloaded] = useLocalStorage(
+  const [installersDownloaded, setInstallersDownloaded] = useLocalStorage<string[]>(
     'installers-downloaded',
     [],
   )
 
-  const downloadFromUrl = (url, filename) => {
+  const downloadFromUrl = (url: string, filename: string) => {
     const link = document.createElement('a')
     link.href = url
     link.setAttribute('download', filename)
     document.body.appendChild(link)
     link.click()
-    link.parentNode.removeChild(link)
+    link.remove()
     // set localStorage
     setInstallersDownloaded([...installersDownloaded, filename])
   }
 
-  const handleDownload = async (sources, filename) => {
+  const handleDownload = async (sources: InstallerSources, filename: string) => {
     // find a source of type === 'server
     const serverSource = sources.find((source) => source.type === 'server')
     const urlSource = sources.find((source) => source.type === 'http')
-    if (serverSource || urlSource) {
-      const url = serverSource ? `/api/desktop/installers/${filename}` : urlSource.url
+    const url = serverSource ? `/api/desktop/installers/${filename}` : urlSource?.url
+    if (url) {
       // download the file
       downloadFromUrl(url, filename)
     } else {
