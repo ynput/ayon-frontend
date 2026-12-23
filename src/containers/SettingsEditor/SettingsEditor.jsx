@@ -86,6 +86,23 @@ const buildOverrides = (formData, saveOriginalValue = false) => {
 
 const noop = () => {}
 
+/**
+ * @typedef {object} SettingsEditorProps
+ * @property {any} schema JSON schema of the form
+ * @property {any} formData
+ * @property {(formData: any) => void} onChange
+ * @property {any} [originalData]
+ * @property {Record<string, any>} [overrides]
+ * @property {string[]} [breadcrumbs]
+ * @property {any} [scrollRequest]
+ * @property {(breadcrumbs: string[]) => void} [onSetBreadcrumbs]
+ * @property {(...args: any[]) => void} [onSetChangedKeys]
+ * @property {string} [level]
+ * @property {(string | number)[][]} [changedKeys]
+ * @property {Record<string, any>} [context]
+ */
+
+/** @param {SettingsEditorProps} props */
 const SettingsEditor = ({
   schema,
   originalData,

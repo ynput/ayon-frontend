@@ -51,7 +51,8 @@ export interface SimpleTableCellTemplateProps extends React.HTMLAttributes<HTMLD
   isRowExpanded?: boolean
   isTableExpandable?: boolean
   enableNonFolderIndent?: boolean
-  onExpandClick?: () => void
+  // with alt the row opens or closes with everything below it
+  onExpandClick?: (event?: { altKey: boolean }) => void
   //  when used as a template
   startContent?: React.ReactNode
   endContent?: React.ReactNode
