@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
 import { useGetWorkfileListQuery } from '@queries/getWorkfiles'
@@ -11,6 +11,8 @@ import SimpleTable, {
   Container,
   SimpleTableCellTemplate,
   SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
 import { confirmDelete, getRequestErrorString } from '@shared/util'
 import NoEntityFound from '@components/NoEntityFound'
@@ -21,24 +23,37 @@ import { WorkfileUsers } from './WorkfileUsers'
 
 const NOT_EXPANDED = {}
 
-const WorkfileList = ({ style }) => {
-  const dispatch = useDispatch()
-  const folderIds = useSelector((state) => state.context.focused.folders)
-  const focusedTasks = useSelector((state) => state.context.focused.tasks)
+// the fields getWorkfiles asks for
+interface Workfile {
+  id: string
+  taskId: string
+  name: string
+  path: string
+  createdAt: string
+  updatedAt: string
+  createdBy?: string
+  updatedBy?: string
+}
+
+const WorkfileList = ({ style }: { style?: CSSProperties }) => {
+  const dispatch = useAppDispatch()
+  const folderIds = useAppSelector((state) => state.context.focused.folders)
+  const focusedTasks = useAppSelector((state) => state.context.focused.tasks)
   // a group in the task list has no id
   const taskIds = useMemo(() => focusedTasks.filter(Boolean), [focusedTasks])
-  const pairing = useSelector((state) => state.context.pairing)
-  const projectName = useSelector((state) => state.project.name)
-  const focusedWorkfiles = useSelector((state) => state.context.focused.workfiles)
-  const userName = useSelector((state) => state.user.name)
+  const pairing = useAppSelector((state) => state.context.pairing)
+  const projectName = useAppSelector((state) => state.project.name)
+  const focusedWorkfiles: string[] = useAppSelector((state) => state.context.focused.workfiles)
+  const userName = useAppSelector((state) => state.user.name)
   const [showDetail, setShowDetail] = useState(false)
 
   const {
-    data = [],
+    data: workfiles = [],
     isLoading,
     isError,
     error,
   } = useGetWorkfileListQuery({ projectName, taskIds }, { skip: !taskIds.length })
+  const data: Workfile[] = workfiles
 
   // the task list's query with the same args, so it comes from the cache:
   // the prompt stays muted while there is no task to pick
@@ -55,7 +70,7 @@ const WorkfileList = ({ style }) => {
 
   const [deleteWorkfile] = useDeleteWorkfileMutation()
 
-  const rows = useMemo(
+  const rows = useMemo<SimpleTableRow[]>(
     () =>
       data.map((workfile) => ({
         id: workfile.id,
@@ -79,9 +94,9 @@ const WorkfileList = ({ style }) => {
     [data, pairing, users],
   )
 
-  const selectWorkfiles = (ids) => dispatch(setFocusedWorkfiles(ids))
+  const selectWorkfiles = (ids: string[]) => dispatch(setFocusedWorkfiles(ids))
 
-  const handleDeleteWorkfile = (workfile) => {
+  const handleDeleteWorkfile = (workfile: SimpleTableRow) => {
     confirmDelete({
       label: workfile.name,
       accept: async () => {
@@ -98,7 +113,7 @@ const WorkfileList = ({ style }) => {
     })
   }
 
-  const getMenuItems = (_e, { rowId, row }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, row }) => {
     // the menu acts on the selected workfile
     if (!focusedWorkfiles?.includes(rowId)) selectWorkfiles([rowId])
 
@@ -155,7 +170,7 @@ const WorkfileList = ({ style }) => {
         )}
       </Container>
       <DetailsDialog
-        projectName={projectName}
+        projectName={projectName ?? undefined}
         entityType={'workfile'}
         entityIds={focusedWorkfiles}
         visible={!!showDetail}
