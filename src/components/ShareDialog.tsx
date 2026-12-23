@@ -1,7 +1,7 @@
-import React, { useState } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
+import { useState } from 'react'
 import styled from 'styled-components'
 import { closeShare } from '@state/context'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { Button, Dialog } from '@ynput/ayon-react-components'
 import { copyToClipboard } from '@shared/util'
 
@@ -63,18 +63,18 @@ const ShareTabs = styled.div`
 
 const ShareDialog = () => {
   const [tab, setTab] = useState('text')
-  const dispatch = useDispatch()
-  const share = useSelector((state) => state.context.share)
+  const dispatch = useAppDispatch()
+  const share = useAppSelector((state) => state.context.share)
   const { name, data, img, link } = share
 
   if (!name || !data) return null
 
-  const convertToBlob = async (base64) => {
+  const convertToBlob = async (base64: string) => {
     const res = await fetch(base64)
     return res.blob()
   }
 
-  const copyImage = async (img) => {
+  const copyImage = async (img: string) => {
     const blob = await convertToBlob(img)
     // copies image to clipboard
     await navigator.clipboard?.write([new ClipboardItem({ [blob.type]: blob })])
@@ -85,7 +85,7 @@ const ShareDialog = () => {
     <Dialog header={`Share: ${name}`} size="lg" isOpen onClose={() => dispatch(closeShare())}>
       <ShareStyled>
         <span>{link}</span>
-        <Button icon="content_copy" onClick={() => copyToClipboard(link)} />
+        <Button icon="content_copy" onClick={() => copyToClipboard(link ?? '')} />
       </ShareStyled>
       <br />
       <ShareTabs role="tablist">
@@ -113,8 +113,8 @@ const ShareDialog = () => {
         </ShareStyled>
       ) : (
         <ShareStyled>
-          <img src={img} />
-          <Button icon="content_copy" onClick={() => copyImage(img)} />
+          <img src={img ?? undefined} />
+          <Button icon="content_copy" onClick={() => img && copyImage(img)} />
         </ShareStyled>
       )}
     </Dialog>

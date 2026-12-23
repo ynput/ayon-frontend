@@ -3,7 +3,7 @@ import { useDispatch } from 'react-redux'
 import { login } from '@state/user'
 import api from '@shared/api'
 import { toast } from 'react-toastify'
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, type FormEvent } from 'react'
 import * as Styled from '@shared/components/LoginPage/LoginPage.styled'
 import { InputText, InputPassword, Button, Panel } from '@ynput/ayon-react-components'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
@@ -12,7 +12,7 @@ const RequestPage = () => {
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
 
     const payload = {
@@ -56,13 +56,15 @@ const RequestPage = () => {
           value={email}
           onChange={(e) => setEmail(e.target.value.replace(/\s/g, ''))}
         />
-        <Button label={<strong>Send Reset Link</strong>} type="submit" />
+        <Button type="submit">
+          <strong>Send Reset Link</strong>
+        </Button>
       </form>
     </>
   )
 }
 
-const ResetPage = ({ token }) => {
+const ResetPage = ({ token }: { token: string }) => {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [loading, setLoading] = useState(true)
@@ -88,7 +90,7 @@ const ResetPage = ({ token }) => {
     return <p>Invalid password reset token</p>
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     axios
       .post('/api/users/passwordReset', { token, password })
@@ -126,11 +128,9 @@ const ResetPage = ({ token }) => {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
-        <Button
-          label={<strong>Reset Password</strong>}
-          type="submit"
-          disabled={!password || password !== confirmPassword}
-        />
+        <Button type="submit" disabled={!password || password !== confirmPassword}>
+          <strong>Reset Password</strong>
+        </Button>
       </form>
     </>
   )
@@ -153,13 +153,13 @@ const PasswordResetPage = () => {
     <>
       <DocumentTitle title="Password reset • AYON" />
       <main className="center">
-      <Styled.LoginForm>
-        <Panel>
-          {mainComponent}
-          <a href="/login">Back to login page</a>
-        </Panel>
-      </Styled.LoginForm>
-    </main>
+        <Styled.LoginForm>
+          <Panel>
+            {mainComponent}
+            <a href="/login">Back to login page</a>
+          </Panel>
+        </Styled.LoginForm>
+      </main>
     </>
   )
 }

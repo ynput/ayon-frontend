@@ -1,40 +1,39 @@
 import compare from 'semver/functions/compare'
 import valid from 'semver/functions/valid'
+import type { AddonListItem, BundleModel, VersionInfo } from '@shared/api'
+import type { TableDataItem } from './useGetTableData'
 
-export const transformAddonsWithBundles = (addons = [], bundles = []) => {
-  const result = new Map()
+// a version that is only in bundles has no info of its own
+type AddonVersion = VersionInfo & { bundles: Map<string, BundleModel> }
+
+// addon name > version > the version and the bundles it is in
+export type AddonsVersionsBundles = Map<string, Map<string | null, AddonVersion>>
+
+export const transformAddonsWithBundles = (
+  addons: AddonListItem[] = [],
+  bundles: BundleModel[] = [],
+): AddonsVersionsBundles => {
+  const result: AddonsVersionsBundles = new Map()
 
   // we invert bundles to list addons by version and then by bundle
   bundles.forEach((item) => {
-    Object.entries(item.addons).forEach(([addonName, version]) => {
-      if (!result.has(addonName)) {
-        // create empty array for versions
-        result.set(addonName, new Map())
-      }
-      if (!result.get(addonName).has(version)) {
-        // create empty array for bundles
-        result.get(addonName).set(version, { bundles: new Map() })
-      }
-      result.get(addonName).get(version)?.bundles?.set(item.name, item)
+    Object.entries(item.addons || {}).forEach(([addonName, version]) => {
+      const versions = result.get(addonName) || new Map<string | null, AddonVersion>()
+      result.set(addonName, versions)
+      const addonVersion = versions.get(version) || { bundles: new Map() }
+      versions.set(version, addonVersion)
+      addonVersion.bundles.set(item.name, item)
     })
   })
 
   // merge in remaining addons and versions from addons (these are versions that are not in bundles)
   addons.forEach((addon) => {
     Object.entries(addon.versions).forEach(([versionName, version]) => {
-      if (!result.has(addon.name)) {
-        // create empty array for versions
-        result.set(addon.name, new Map())
-      }
-      if (!result.get(addon.name).has(versionName)) {
-        // add version and create empty array for bundles
-        result.get(addon.name).set(versionName, { bundles: new Map(), ...version })
-      } else {
-        // merge version with existing version
-        result
-          .get(addon.name)
-          .set(versionName, { ...result.get(addon.name).get(versionName), ...version })
-      }
+      const versions = result.get(addon.name) || new Map<string | null, AddonVersion>()
+      result.set(addon.name, versions)
+      // a version that is in bundles keeps them
+      const bundles = versions.get(versionName)?.bundles || new Map()
+      versions.set(versionName, { bundles, ...version })
     })
   })
 
@@ -44,21 +43,23 @@ export const transformAddonsWithBundles = (addons = [], bundles = []) => {
   return sortedResult
 }
 
-const statuses = ['dev', 'staging', 'production']
+const statuses = [
+  ['dev', 'isDev'],
+  ['staging', 'isStaging'],
+  ['production', 'isProduction'],
+] as const
 
-export const transformAddonsTable = (addons = []) => {
-  let tableData = []
+export const transformAddonsTable = (addons: AddonsVersionsBundles) => {
+  const tableData: TableDataItem[] = []
   addons.forEach((versionsMap, addonName) => {
-    let status = []
+    const status: string[] = []
     if (versionsMap.size > 0) {
       const versionsArray = Array.from(versionsMap.values())
 
-      statuses.forEach((s) => {
+      statuses.forEach(([s, key]) => {
         if (
           versionsArray.some((version) =>
-            Array.from(version.bundles.values()).some(
-              (bundle) => bundle[`is${s.charAt(0).toUpperCase() + s.slice(1)}`],
-            ),
+            Array.from(version.bundles.values()).some((bundle) => bundle[key]),
           )
         ) {
           status.push(s)
@@ -79,30 +80,31 @@ export const transformAddonsTable = (addons = []) => {
 
 // data: map of the addons, versions, bundles
 // get map of unique versions for addons
-export const getVersionsForAddons = (data, addons = []) => {
-  const result = new Map()
+export const getVersionsForAddons = (data: AddonsVersionsBundles, addons: string[] = []) => {
+  const result = new Map<string, AddonVersion>()
 
   addons.forEach((addonName) => {
-    if (data.has(addonName)) {
-      const versionsMap = data.get(addonName)
-      versionsMap.forEach((version, versionName) => {
-        if (!result.has(versionName)) {
-          result.set(addonName + ' ' + versionName, version)
-        }
-      })
-    }
+    data.get(addonName)?.forEach((version, versionName) => {
+      result.set(addonName + ' ' + versionName, version)
+    })
   })
 
   return result
 }
 
 // versions: maps of the versions
-export const transformVersionsTable = (data, addons = [], deletedVersions) => {
-  const versionSort = (sortOrder) => (a, b) => {
-    const aVersion = a.version.split(' ')[1]
-    const bVersion = b.version.split(' ')[1]
+export const transformVersionsTable = (
+  data: AddonsVersionsBundles,
+  addons: string[] = [],
+  deletedVersions: string[],
+) => {
+  const versionSort = (sortOrder: number) => (a: TableDataItem, b: TableDataItem) => {
+    const { version: aName = '' } = a
+    const { version: bName = '' } = b
+    const aVersion = aName.split(' ')[1]
+    const bVersion = bName.split(' ')[1]
     const fallbackCompare = () =>
-      sortOrder === 1 ? a.version.localeCompare(b.version) : b.version.localeCompare(a.version)
+      sortOrder === 1 ? aName.localeCompare(bName) : bName.localeCompare(aName)
 
     // check if either version is null/undefined
     if (!aVersion || !bVersion) {
@@ -125,22 +127,20 @@ export const transformVersionsTable = (data, addons = [], deletedVersions) => {
 
   const versionsMap = getVersionsForAddons(data, addons)
 
-  if (!versionsMap) return []
-
-  let tableData = []
+  const tableData: TableDataItem[] = []
   versionsMap.forEach((version, versionName) => {
-    let status = [],
-      tooltip,
-      suffix
+    const status: string[] = []
+    let tooltip: string | undefined
+    let suffix: string | undefined
     if (deletedVersions.includes(versionName)) {
       status.push('error')
       suffix = '(deleted)'
       tooltip = 'Restarting the server will remove it from the list.'
     } else {
-      const bundlesArray = Array.from(version.bundles?.values())
+      const bundlesArray = Array.from(version.bundles.values())
 
-      statuses.forEach((s) => {
-        if (bundlesArray.some((bundle) => bundle[`is${s.charAt(0).toUpperCase() + s.slice(1)}`])) {
+      statuses.forEach(([s, key]) => {
+        if (bundlesArray.some((bundle) => bundle[key])) {
           status.push(s)
         }
       })
@@ -159,42 +159,45 @@ export const transformVersionsTable = (data, addons = [], deletedVersions) => {
     tableData.push({ version: versionName, status, tooltip, suffix })
   })
   tableData.sort(versionSort(-1))
-  return [versionsMap, tableData, versionSort]
+  return [versionsMap, tableData, versionSort] as const
 }
 
 // returns map of unique bundles for addons and versions
-export const getUniqueBundlesForAddonsAndVersions = (data, addons = [], versions = []) => {
-  const result = new Map()
+export const getUniqueBundlesForAddonsAndVersions = (
+  data: AddonsVersionsBundles,
+  addons: string[] = [],
+  versions: string[] = [],
+) => {
+  const result = new Map<string, BundleModel>()
 
   addons.forEach((addonName) => {
-    if (data.has(addonName)) {
-      const versionsMap = data.get(addonName)
-      versionsMap.forEach((version, versionName) => {
-        if (versions.includes(addonName + ' ' + versionName)) {
-          version.bundles?.forEach((bundle, bundleName) => {
-            if (!result.has(bundleName)) {
-              result.set(bundleName, bundle)
-            }
-          })
-        }
-      })
-    }
+    data.get(addonName)?.forEach((version, versionName) => {
+      if (versions.includes(addonName + ' ' + versionName)) {
+        version.bundles.forEach((bundle, bundleName) => {
+          if (!result.has(bundleName)) {
+            result.set(bundleName, bundle)
+          }
+        })
+      }
+    })
   })
 
   return result
 }
 
 // bundles: map of the bundles
-export const transformBundlesTable = (data, addons = [], versions = []) => {
+export const transformBundlesTable = (
+  data: AddonsVersionsBundles,
+  addons: string[] = [],
+  versions: string[] = [],
+) => {
   const bundlesMap = getUniqueBundlesForAddonsAndVersions(data, addons, versions)
 
-  if (!bundlesMap) return []
-
-  let tableData = []
+  const tableData: TableDataItem[] = []
   bundlesMap.forEach((bundle, bundleName) => {
-    const status = []
-    statuses.forEach((s) => {
-      if (bundle[`is${s.charAt(0).toUpperCase() + s.slice(1)}`]) {
+    const status: string[] = []
+    statuses.forEach(([s, key]) => {
+      if (bundle[key]) {
         status.push(s)
       }
     })
