@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { AccessGroupsPage } from '../pages/AccessGroupsPage'
 import { AccountPage } from '../pages/AccountPage'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
+import { TeamsPage } from '../pages/TeamsPage'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { InboxPage } from '../pages/InboxPage'
@@ -114,7 +115,7 @@ test.describe('smoke: projects manager', () => {
     {
       name: 'teams',
       path: manager('teams'),
-      ready: (page) => visible(button(page, 'Add new team'), heading(page, 'Team settings')),
+      ready: (page) => visible(new TeamsPage(page).createButton, heading(page, 'Team settings')),
     },
   ])
 })
