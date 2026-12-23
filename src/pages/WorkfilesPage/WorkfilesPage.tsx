@@ -75,7 +75,11 @@ const WorkfilesPage = () => {
             style={{ width: '100%', height: '100%' }}
           >
             <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
-              <Section wrap direction="row" style={{ height: '100%', alignItems: 'stretch' }}>
+              <Section
+                wrap
+                direction="row"
+                style={{ height: '100%', alignItems: 'stretch', gap: 'var(--base-gap-small)' }}
+              >
                 <TaskList style={{ flex: 0.75, minWidth: 200, maxWidth: 500 }} autoSelect />
                 <WorkfileList style={{ flex: 1, minWidth: 250 }} />
                 <WorkfileDetail style={{ flex: 1.5, overflow: 'hidden', maxWidth: 500 }} />
