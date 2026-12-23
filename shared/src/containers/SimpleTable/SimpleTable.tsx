@@ -447,7 +447,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
             enableNonFolderIndent,
             isRowExpanded: row.getIsExpanded(),
             isTableExpandable: cellMeta?.isExpandable,
-            onExpandClick: (event?: ReactMouseEvent<HTMLElement, MouseEvent>) => {
+            onExpandClick: (event?: { altKey: boolean }) => {
               if (event?.altKey) {
                 toggleRowAndDescendants(row, !row.getIsExpanded())
               } else {

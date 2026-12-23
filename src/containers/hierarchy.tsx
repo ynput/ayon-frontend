@@ -1,16 +1,19 @@
-import { useMemo, useState } from 'react'
-import { useSelector, useDispatch } from 'react-redux'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { useAppDispatch, useAppSelector } from '@state/store'
+import { functionalUpdate } from '@tanstack/react-table'
 import styled from 'styled-components'
 import { Dropdown, Section, Toolbar } from '@ynput/ayon-react-components'
-import { DetailsDialog } from '@shared/components'
+import { DetailsDialog, useVersionUploadContext } from '@shared/components'
 import SearchInput from '@components/SearchInput'
 import NoEntityFound from '@components/NoEntityFound'
 import SimpleTable, {
   Container,
   SimpleTableCellTemplate,
   SimpleTableProvider,
+  type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
 import { filterHierarchyRows } from '@shared/containers/Slicer/util/hierarchyFilter'
+import type { FolderType } from '@shared/api'
 import { useProjectContext, useProjectFoldersContext } from '@shared/context'
 import { useHierarchyTable } from '@shared/hooks'
 import { getRequestErrorString } from '@shared/util'
@@ -31,21 +34,28 @@ const FolderTypeSelect = styled(Dropdown)`
   }
 `
 
-const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
-  const projectName = useSelector((state) => state.project.name)
-  const expandedFolders = useSelector((state) => state.context.expandedFolders)
-  const focusedFolders = useSelector((state) => state.context.focused.folders)
+const NO_FOLDER_TYPES: FolderType[] = []
 
-  const dispatch = useDispatch()
+interface HierarchyProps {
+  style?: CSSProperties
+  onOpenVersionUpload?: ReturnType<typeof useVersionUploadContext>['onOpenVersionUpload']
+}
+
+const Hierarchy = ({ style = {}, onOpenVersionUpload }: HierarchyProps) => {
+  const projectName = useAppSelector((state) => state.project.name)
+  const expandedFolders = useAppSelector((state) => state.context.expandedFolders)
+  const focusedFolders = useAppSelector((state) => state.context.focused.folders)
+
+  const dispatch = useAppDispatch()
   const [query, setQuery] = useState('')
-  const [selectedFolderTypes, setSelectedFolderTypes] = useState([])
+  const [selectedFolderTypes, setSelectedFolderTypes] = useState<string[]>([])
   const [showDetail, setShowDetail] = useState(false)
 
   //
   // Folder types
   //
 
-  const { folderTypes } = useProjectContext()
+  const { folderTypes = NO_FOLDER_TYPES } = useProjectContext()
   const folderTypeList = folderTypes.map(({ name, icon }) => ({ label: name, value: name, icon }))
 
   //
@@ -64,21 +74,21 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
   }, [data, selectedFolderTypes])
 
   // set focused folders and remove any focused tasks
-  const selectFolders = (ids) => {
+  const selectFolders = (ids: string[]) => {
     const subTypes = ids.map((id) => getFolderById(id)?.folderType)
     dispatch(setFocusedFolders({ ids, subTypes }))
   }
 
   // viewer open
-  const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
+  const viewerIsOpen = useAppSelector((state) => state.viewer.isOpen)
 
-  const openInViewer = (id, quickView) => {
+  const openInViewer = (id: string, quickView: boolean) => {
     if (id && !viewerIsOpen) {
       dispatch(openViewer({ folderId: id, projectName: projectName, quickView }))
     }
   }
 
-  const getMenuItems = (_e, { rowId, selectedRows: selected }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, selectedRows: selected }) => {
     // the menu acts on the selected folders
     if (!focusedFolders.includes(rowId)) selectFolders([rowId])
 
@@ -133,7 +143,7 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
             placeholder="Folder types"
             disabled={!projectName || isLoading}
             onChange={(value) => setSelectedFolderTypes(value || [])}
-            onClear={!!selectedFolderTypes.length && (() => setSelectedFolderTypes([]))}
+            onClear={selectedFolderTypes.length ? () => setSelectedFolderTypes([]) : undefined}
             clearTooltip="Clear folder types"
             multiSelect
             checkboxes
@@ -150,7 +160,14 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
               rowSelection={Object.fromEntries(focusedFolders.map((id) => [id, true]))}
               onRowSelectionChange={(selection) => selectFolders(Object.keys(selection))}
               expanded={expandedFolders}
-              setExpanded={(updater) => dispatch(updateExpandedFolders(updater))}
+              setExpanded={(updater) =>
+                dispatch(
+                  updateExpandedFolders(
+                    // never `true` (all open), what is expanded comes from the store
+                    (folders) => functionalUpdate(updater, folders) as Record<string, boolean>,
+                  ),
+                )
+              }
             >
               <SimpleTable
                 data={rows}
@@ -166,7 +183,7 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
                     {...props}
                     pt={{ text: { title: row.original.name } }}
                     onKeyDown={(e) => {
-                      if (e.key !== ' ') return props.onKeyDown(e)
+                      if (e.key !== ' ') return props.onKeyDown?.(e)
                       e.preventDefault()
                       e.stopPropagation()
                       openInViewer(focusedFolders[0] || row.id, true)
@@ -179,7 +196,7 @@ const Hierarchy = ({ style = {}, onOpenVersionUpload }) => {
         </Container>
       </Section>
       <DetailsDialog
-        projectName={projectName}
+        projectName={projectName ?? undefined}
         entityType="folder"
         entityIds={focusedFolders}
         visible={showDetail}

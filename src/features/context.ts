@@ -1,4 +1,4 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type Dispatch, type PayloadAction } from '@reduxjs/toolkit'
 import getInitialStateLocalStorage from './middleware/getInitialStateLocalStorage'
 import { cloneDeep, get, set } from 'lodash'
 
@@ -541,8 +541,10 @@ export const {
 } = contextSlice.actions
 
 // the update gets the folders open by then: opening a folder with all its subfolders is one per folder
-export const updateExpandedFolders = (update) => (dispatch, getState) =>
-  dispatch(setExpandedFolders(update(getState().context.expandedFolders)))
+export const updateExpandedFolders =
+  (update: (expandedFolders: ContextState['expandedFolders']) => ContextState['expandedFolders']) =>
+  (dispatch: Dispatch, getState: () => { context: ContextState }) =>
+    dispatch(setExpandedFolders(update(getState().context.expandedFolders)))
 
 export default contextSlice.reducer
 

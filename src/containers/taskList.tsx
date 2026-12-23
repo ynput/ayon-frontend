@@ -1,5 +1,6 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
-import { useSelector, useDispatch } from 'react-redux'
+import { useState, useMemo, useEffect, useRef, type CSSProperties, type MouseEvent } from 'react'
+import type { ExpandedState, RowSelectionState } from '@tanstack/react-table'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
 
@@ -8,6 +9,8 @@ import SimpleTable, {
   Container,
   SimpleTableCellTemplate,
   SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
 import { useProjectContext } from '@shared/context'
 import { getRequestErrorString } from '@shared/util'
@@ -18,23 +21,46 @@ import { openViewer } from '@/features/viewer'
 import { getPairingColor } from '@/helpers/getPairingColor'
 import { PanelTitle } from './PanelTitle.styled'
 
-const TaskList = ({ style = {}, autoSelect = false }) => {
+// what parseTasksList returns
+interface TaskData {
+  id: string
+  name: string
+  label?: string | null
+  taskType: string
+  active: boolean
+  folderId: string
+  folderName: string
+}
+
+interface TaskNode {
+  key: string
+  data: TaskData
+  // tasks of the same name
+  children?: { key: string; data: TaskData }[]
+}
+
+interface TaskListProps {
+  style?: CSSProperties
+  autoSelect?: boolean
+}
+
+const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
   const { getTaskType } = useProjectContext()
 
-  const dispatch = useDispatch()
+  const dispatch = useAppDispatch()
 
-  const projectName = useSelector((state) => state.project.name)
-  const folderIds = useSelector((state) => state.context.focused.folders)
-  const focusedTasks = useSelector((state) => state.context.focused.tasks)
-  const previousTasksNames = useSelector((state) => state.context.focused.tasksNames)
-  const pairing = useSelector((state) => state.context.pairing)
-  const userName = useSelector((state) => state.user.name)
+  const projectName = useAppSelector((state) => state.project.name)
+  const folderIds = useAppSelector((state) => state.context.focused.folders)
+  const focusedTasks = useAppSelector((state) => state.context.focused.tasks)
+  const previousTasksNames = useAppSelector((state) => state.context.focused.tasksNames)
+  const pairing = useAppSelector((state) => state.context.pairing)
+  const userName = useAppSelector((state) => state.user.name)
 
   const { onOpenVersionUpload } = useVersionUploadContext()
 
   const [showDetail, setShowDetail] = useState(false)
   // groups start open
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState<ExpandedState>(true)
 
   //
   // Hooks
@@ -42,11 +68,13 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
 
   // tasks of the same name (in several folders) come as one group
   const {
-    data: tasksData = [],
+    data = [],
     isFetching,
     isError,
     error,
   } = useGetTasksQuery({ projectName, folderIds, userName }, { skip: !folderIds.length })
+  // the service is js, its groups are inferred without the fields of a task
+  const tasksData = data as unknown as TaskNode[]
 
   const tasks = useMemo(
     () => tasksData.flatMap((node) => node.children || node).map((node) => node.data),
@@ -55,7 +83,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
 
   // when folder selection changes try to keep the same task(name) selected
   // once per selection: a reload of the same folders leaves the tasks the user picked since
-  const matchedFolderIdsRef = useRef()
+  const matchedFolderIdsRef = useRef<string[]>()
   useEffect(() => {
     if (!autoSelect || isFetching || isError || matchedFolderIdsRef.current === folderIds) return
     matchedFolderIdsRef.current = folderIds
@@ -73,7 +101,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   // Handlers
   //
 
-  const selectTasks = (selected) => {
+  const selectTasks = (selected: TaskData[]) => {
     const ids = selected.map((task) => task.id)
     dispatch(setPairing(ids.map((taskId) => ({ taskId }))))
     dispatch(
@@ -85,7 +113,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
     )
   }
 
-  const onRowSelectionChange = (selection) => {
+  const onRowSelectionChange = (selection: RowSelectionState) => {
     const selected = Object.keys(selection).flatMap(
       (id) => tasks.find((task) => task.id === id) || [],
     )
@@ -95,13 +123,15 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   }
 
   // a click below the tasks
-  const handleDeselect = (e) => {
-    if (!e.target.closest('tr')) selectTasks([])
+  const handleDeselect = (e: MouseEvent) => {
+    if (!(e.target as Element).closest('tr')) selectTasks([])
   }
 
-  const handleFilterProductsBySelected = (selected = []) => {
+  const handleFilterProductsBySelected = (selected: string[] = []) => {
     // get taskTypes based on selected tasks
-    const taskTypes = selected.map((taskId) => tasks.find((task) => task.id === taskId)?.taskType)
+    const taskTypes = selected.flatMap(
+      (taskId) => tasks.find((task) => task.id === taskId)?.taskType ?? [],
+    )
 
     // filter out duplicates
     const uniqueTaskTypes = [...new Set(taskTypes)]
@@ -110,16 +140,16 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   }
 
   // viewer open
-  const viewerIsOpen = useSelector((state) => state.viewer.isOpen)
+  const viewerIsOpen = useAppSelector((state) => state.viewer.isOpen)
 
-  const openInViewer = (id, quickView) => {
+  const openInViewer = (id: string, quickView: boolean) => {
     if (id && !viewerIsOpen) {
       dispatch(openViewer({ taskId: id, projectName: projectName, quickView }))
     }
   }
 
   // CONTEXT MENU
-  const getMenuItems = (_e, { rowId, selectedRows: selected }) => {
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, selectedRows: selected }) => {
     const task = tasks.find((task) => task.id === rowId)
     // a group has no menu
     if (!task) return []
@@ -166,8 +196,8 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
   // Rows
   //
 
-  const rows = useMemo(() => {
-    const taskRow = (task) => ({
+  const rows = useMemo<SimpleTableRow[]>(() => {
+    const taskRow = (task: TaskData): SimpleTableRow => ({
       id: task.id,
       name: task.name,
       label: task.label || task.name,
@@ -235,10 +265,10 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
                   // a group opens and closes
                   onClick={row.getCanExpand() ? props.onExpandClick : props.onClick}
                   onKeyDown={(e) => {
-                    if (e.key !== ' ') return props.onKeyDown(e)
+                    if (e.key !== ' ') return props.onKeyDown?.(e)
                     e.preventDefault()
                     e.stopPropagation()
-                    if (row.getCanExpand()) return props.onExpandClick(e)
+                    if (row.getCanExpand()) return props.onExpandClick?.(e)
                     openInViewer(focusedTasks[0] || row.id, true)
                   }}
                 />
@@ -248,7 +278,7 @@ const TaskList = ({ style = {}, autoSelect = false }) => {
         )}
       </Container>
       <DetailsDialog
-        projectName={projectName}
+        projectName={projectName ?? undefined}
         entityType="task"
         entityIds={focusedTasks}
         visible={showDetail}
