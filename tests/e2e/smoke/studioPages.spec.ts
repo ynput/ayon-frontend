@@ -86,7 +86,7 @@ test.describe('smoke: projects manager', () => {
       path: manager('permissions'),
       ready: (page) =>
         visible(
-          column(page, 'Access group'),
+          page.getByRole('grid', { name: 'Access groups' }),
           heading(page, 'Select an access group to see its permissions'),
         ),
     },
