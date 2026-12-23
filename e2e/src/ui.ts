@@ -20,7 +20,7 @@ export const confirmDialog = (page: Page) => page.locator('.p-confirm-dialog')
 
 /**
  * A menu item by its visible label. Covers both menu implementations in the app:
- * - primereact context menus (`role=menuitem`)
+ * - context menus (`role=menuitem`)
  * - the shared `Menu` dropdowns (`<li aria-label>` inside a list)
  * - menu items whose label is a bare text node after the icon (e.g. addons' own menus)
  * FLAG: material icon ligatures are not aria-hidden, so accessible names look like "archive Archive";
