@@ -27,7 +27,6 @@ export interface ContextState {
     tasks: string[]
     tasksNames: string[]
     workfiles: string[]
-    lastFocused: string | null
   }
   // by product id
   selectedVersions: Record<string, { versionId: string; folderId: string }>
