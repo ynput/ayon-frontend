@@ -1,0 +1,10 @@
+query GetLauncherActions($user: String!) {
+  events(last: 50, topics: ["action.launcher"], users: [$user]) {
+    edges {
+      node {
+        hash
+        status
+      }
+    }
+  }
+}

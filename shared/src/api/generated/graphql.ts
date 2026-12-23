@@ -1780,6 +1780,13 @@ export type StatsOperation =
 
 export type ActivityFragmentFragment = { activityId: string, activityType: string, activityData: string, referenceType: string, referenceId: string, entityId: string | null, body: string, createdAt: unknown, updatedAt: unknown, author: { name: string, deleted: boolean, active: boolean, attrib: unknown } | null, files: Array<{ id: string, name: string | null, size: string, mime: string | null, mediaInfo: unknown }>, origin: { id: string, name: string, label: string | null, type: string } | null, reactions: Array<{ fullName: string | null, userName: string, reaction: string, timestamp: unknown }>, version: { thumbnailHash: string, status: string, attrib: unknown } | null };
 
+export type GetLauncherActionsQueryVariables = Exact<{
+  user: string;
+}>;
+
+
+export type GetLauncherActionsQuery = { events: { edges: Array<{ node: { hash: string, status: string } }> } };
+
 export type GetActivitiesByIdQueryVariables = Exact<{
   projectName: string;
   entityIds: Array<string> | string;
@@ -2879,6 +2886,19 @@ export const ProgressTaskFragmentFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"ProgressTaskFragment"});
+export const GetLauncherActionsDocument = new TypedDocumentString(`
+    query GetLauncherActions($user: String!) {
+  events(last: 50, topics: ["action.launcher"], users: [$user]) {
+    edges {
+      node {
+        hash
+        status
+      }
+    }
+  }
+}
+    `);
+
 export const GetActivitiesByIdDocument = new TypedDocumentString(`
     query GetActivitiesById($projectName: String!, $entityIds: [String!]!, $activityIds: [String!]) {
   project(name: $projectName) {
@@ -4772,6 +4792,9 @@ export const GetTasksProgressDocument = new TypedDocumentString(`
 
 const injectedRtkApi = api.injectEndpoints({
   endpoints: (build) => ({
+    GetLauncherActions: build.query<GetLauncherActionsQuery, GetLauncherActionsQueryVariables>({
+      query: (variables) => ({ document: GetLauncherActionsDocument as unknown as string, variables })
+    }),
     GetActivitiesById: build.query<GetActivitiesByIdQuery, GetActivitiesByIdQueryVariables>({
       query: (variables) => ({ document: GetActivitiesByIdDocument as unknown as string, variables })
     }),

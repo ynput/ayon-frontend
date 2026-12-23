@@ -69,7 +69,6 @@
     "axios": "1.20.0",
     "chart.js": "4.5.1",
     "clsx": "2.1.1",
-    "custom-protocol-check": "1.4.0",
     "date-fns": "3.6.0",
     "dotenv": "16.6.1",
     "emojilib": "2.4.0",

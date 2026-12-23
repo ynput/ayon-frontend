@@ -1,7 +1,6 @@
 import { useDispatch } from 'react-redux'
-import customProtocolCheck from 'custom-protocol-check'
 import { api } from '@shared/api'
-
+import { useLauncherLink } from './useLauncherLink'
 
 export type ActionTriggersProps = {
   searchParams: URLSearchParams
@@ -29,17 +28,13 @@ export const useActionTriggers = ({
   onNavigate,
 }: ActionTriggersProps) => {
   const dispatch = useDispatch()
+  const openLauncher = useLauncherLink({ onNavigate })
   const handleActionPayload = (actionType: string, payload: ActionPayload | null): void => {
     if (!payload) return
 
     if (actionType === 'launcher') {
       if (payload?.uri) {
-        customProtocolCheck(
-          payload.uri,
-          () => {},
-          () => {},
-          2000,
-        )
+        openLauncher(payload.uri)
       }
     } else if (actionType === 'query') {
       // Validate it is an object of key:value pairs with value being string
