@@ -27,9 +27,14 @@ export const onPageLeft = (callback: () => void): (() => void) => {
   }
 }
 
-// Navigating the page itself fires beforeunload in Chrome and Firefox, and in Safari it cancels
-// running requests and shows an error for a scheme without an app. A hidden frame does neither.
-const openInHiddenFrame = (uri: string) => {
+// In Chrome and Edge the page stays when it navigates to such a link, and a proxy's
+// Content-Security-Policy can block frames. In Safari that navigation cancels running requests and
+// shows an error page for a scheme without an app; Firefox shows one too. A hidden frame does not.
+const openLink = (uri: string) => {
+  if ('chrome' in window) {
+    window.location.href = uri
+    return
+  }
   const frame = document.createElement('iframe')
   frame.style.display = 'none'
   frame.src = uri
@@ -37,24 +42,47 @@ const openInHiddenFrame = (uri: string) => {
   setTimeout(() => frame.remove(), FRAME_LIFETIME)
 }
 
+// browsers can block a link opened from a tab in the background
+const whenVisible = (callback: () => void) => {
+  if (document.visibilityState !== 'hidden') return callback()
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') return
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    callback()
+  }
+  document.addEventListener('visibilitychange', onVisibilityChange)
+}
+
 /**
  * Opens a link of another application, e.g. `ayon-launcher://`, without leaving the page.
  *
- * Browsers do not tell a page if an application opened. 'opened' means that something took the focus
- * or hid the page: the application, the browser's permission prompt, or the user. 'unknown' means that
- * nothing happened in time, which is also normal for an application that opens in the background.
+ * Browsers do not tell a page if an application opened. 'unknown' means that nothing took the focus
+ * for `wait` ms, counted again each time the focus comes back, e.g. from the browser's permission
+ * prompt. That is also normal for an application that opens in the background. 'opened' means that
+ * the focus stayed away: in the application, or wherever the user went.
  */
 export const openExternalLink = (
   uri: string,
-  { timeout = 10_000, open = openInHiddenFrame } = {},
+  { wait = 10_000, awayLimit = 120_000, open = openLink } = {},
 ): Promise<ExternalLinkResult> =>
   new Promise((resolve) => {
-    const finish = (result: ExternalLinkResult) => {
-      clearTimeout(timer)
-      stopListening()
-      resolve(result)
-    }
-    const stopListening = onPageLeft(() => finish('opened'))
-    const timer = setTimeout(() => finish('unknown'), timeout)
-    open(uri)
+    whenVisible(() => {
+      let waitTimer: ReturnType<typeof setTimeout>
+      const finish = (result: ExternalLinkResult) => {
+        clearTimeout(waitTimer)
+        clearTimeout(awayTimer)
+        stopListening()
+        window.removeEventListener('focus', startWait)
+        resolve(result)
+      }
+      const startWait = () => {
+        clearTimeout(waitTimer)
+        waitTimer = setTimeout(() => finish('unknown'), wait)
+      }
+      const awayTimer = setTimeout(() => finish('opened'), awayLimit)
+      const stopListening = onPageLeft(() => clearTimeout(waitTimer))
+      window.addEventListener('focus', startWait)
+      if (document.hasFocus()) startWait()
+      open(uri)
+    })
   })

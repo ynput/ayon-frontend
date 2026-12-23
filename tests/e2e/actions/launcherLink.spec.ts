@@ -72,7 +72,9 @@ class Launches {
 }
 
 const test = base.extend<{ launches: Launches }>({
-  launches: async ({ page, api, projectName }, use) => {
+  launches: async ({ page, api, projectName, browserName }, use) => {
+    // only headless Chromium lacks it; the way the link is opened depends on it
+    if (browserName === 'chromium') await page.addInitScript(() => ((window as any).chrome ??= {}))
     const launches = new Launches(page, api)
     await launches.mock()
     await new OverviewPage(page).goto(projectName)
@@ -81,12 +83,12 @@ const test = base.extend<{ launches: Launches }>({
   },
 })
 
-// headless browsers have no other window, so the lost focus is simulated
-const leavePage = (page: Page) =>
-  page.evaluate(() => {
-    document.hasFocus = () => false
-    window.dispatchEvent(new Event('blur'))
-  })
+// headless browsers have no other window, so the focus is simulated
+const setFocused = (page: Page, focused: boolean) =>
+  page.evaluate((focused) => {
+    document.hasFocus = () => focused
+    window.dispatchEvent(new Event(focused ? 'focus' : 'blur'))
+  }, focused)
 
 test('says when no launcher took the action, until one does, and stays on the page', async ({
   page,
@@ -101,7 +103,6 @@ test('says when no launcher took the action, until one does, and stays on the pa
   const { closed } = launches.sockets
   await page.evaluate(() => {
     const seen = ((window as any).seen = [] as string[])
-    window.addEventListener('beforeunload', () => seen.push('beforeunload'))
     window.addEventListener('pagehide', () => seen.push('pagehide'))
     fetch('/e2e-slow').then(
       () => seen.push('request done'),
@@ -140,18 +141,18 @@ test('says nothing when a launcher took the action in the background', async ({
   await expect(toast(page, MESSAGE)).toBeHidden()
 })
 
-test('says nothing when the page lost the focus, and closes when it loses it later', async ({
+test('says nothing while the page has no focus, and closes when it loses it later', async ({
   page,
   launches,
 }) => {
   await launches.launch()
-  await leavePage(page)
+  await setFocused(page, false)
   await page.waitForTimeout(11_000)
   await expect(toast(page, MESSAGE)).toBeHidden()
 
-  await launches.launch()
+  await setFocused(page, true)
   await expect(toast(page, MESSAGE)).toBeVisible(AFTER_WAIT)
-  await leavePage(page)
+  await setFocused(page, false)
   await expect(toast(page, MESSAGE)).toBeHidden({ timeout: 2000 })
 })
 

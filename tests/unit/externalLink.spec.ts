@@ -50,6 +50,12 @@ const advance = async (ms: number) => {
 
 const listenerCount = () => win.listeners.length + doc.listeners.length
 
+const returnToPage = async () => {
+  doc.focused = true
+  win.emit('focus')
+  await advance(0)
+}
+
 const leavePage = async () => {
   doc.focused = false
   win.emit('blur')
@@ -87,7 +93,7 @@ const launch = (uri = 'ayon-test:x') => {
   const opened: string[] = []
   const results: string[] = []
   withFakeTimers(() =>
-    openExternalLink(uri, { timeout: 1000, open: (link) => opened.push(link) }),
+    openExternalLink(uri, { wait: 1000, awayLimit: 60_000, open: (link) => opened.push(link) }),
   ).then((result) => results.push(result))
   return { opened, results }
 }
@@ -103,25 +109,35 @@ test('unknown when nothing happens in time, and nothing is left behind', async (
   expect(timers.size).toBe(0)
 })
 
-test('opened when the page loses focus, also when the focus comes back', async () => {
+test('waits again in full when the focus comes back, e.g. from a permission prompt', async () => {
   const { results } = launch()
+  await advance(900)
   await leavePage()
-  doc.focused = true
   await advance(5000)
-  expect(results).toEqual(['opened'])
+  expect(results).toEqual([])
+  await returnToPage()
+  await advance(999)
+  expect(results).toEqual([])
+  await advance(1)
+  expect(results).toEqual(['unknown'])
   expect(listenerCount()).toBe(0)
   expect(timers.size).toBe(0)
 })
 
-test('opened when the page is hidden, not when it is shown', async () => {
-  const { results } = launch()
-  doc.emit('visibilitychange')
-  await advance(0)
-  expect(results).toEqual([])
+test('opened when the focus stays away or the page stays hidden', async () => {
+  const blurred = launch()
+  await leavePage()
+  await advance(60_000)
+  expect(blurred.results).toEqual(['opened'])
+
+  doc.focused = true
+  const hidden = launch()
   doc.visibilityState = 'hidden'
   doc.emit('visibilitychange')
-  await advance(0)
-  expect(results).toEqual(['opened'])
+  await advance(60_000)
+  expect(hidden.results).toEqual(['opened'])
+  expect(listenerCount()).toBe(0)
+  expect(timers.size).toBe(0)
 })
 
 test('focus that moves into an iframe of the page is not opened', async () => {
@@ -131,12 +147,26 @@ test('focus that moves into an iframe of the page is not opened', async () => {
   expect(results).toEqual(['unknown'])
 })
 
-test('a page without focus or already hidden says unknown', async () => {
+test('a page without focus opens the link at once, and waits from when it gets the focus', async () => {
   doc.focused = false
-  doc.visibilityState = 'hidden'
-  const { results } = launch()
+  const { opened, results } = launch()
+  expect(opened).toEqual(['ayon-test:x'])
+  await advance(5000)
+  expect(results).toEqual([])
+  await returnToPage()
   await advance(1000)
   expect(results).toEqual(['unknown'])
+})
+
+test('a page in the background opens the link when it is shown', async () => {
+  doc.visibilityState = 'hidden'
+  const { opened } = launch()
+  await advance(5000)
+  expect(opened).toEqual([])
+  doc.visibilityState = 'visible'
+  doc.emit('visibilitychange')
+  doc.emit('visibilitychange')
+  expect(opened).toEqual(['ayon-test:x'])
 })
 
 test('launches in quick succession each get their own result', async () => {
@@ -145,20 +175,29 @@ test('launches in quick succession each get their own result', async () => {
   const second = launch()
   await advance(400)
   expect([first.results, second.results]).toEqual([['unknown'], []])
-  await leavePage()
-  expect(second.results).toEqual(['opened'])
+  await advance(600)
+  expect(second.results).toEqual(['unknown'])
   expect(listenerCount()).toBe(0)
   expect(timers.size).toBe(0)
 })
 
-test('opens the link in a hidden frame per launch and removes the frames later', async () => {
+test('navigates in Chrome and Edge, where a frame can be blocked', () => {
+  const location = { href: 'http://ayon/' }
+  Object.assign(win, { chrome: {}, location })
+  withFakeTimers(() => openExternalLink('ayon-test:a'))
+  expect(location.href).toBe('ayon-test:a')
+  expect(doc.frames).toEqual([])
+})
+
+test('opens the link in a hidden frame per launch in other browsers, and removes the frames later', async () => {
   withFakeTimers(() => openExternalLink('ayon-test:a'))
   withFakeTimers(() => openExternalLink('ayon-test:b'))
   expect(doc.frames.map((frame) => [frame.src, frame.style.display])).toEqual([
     ['ayon-test:a', 'none'],
     ['ayon-test:b', 'none'],
   ])
-  await advance(60_000)
+  await advance(10_000)
+  await advance(50_000)
   expect(doc.frames).toEqual([])
   expect(listenerCount()).toBe(0)
   expect(timers.size).toBe(0)
