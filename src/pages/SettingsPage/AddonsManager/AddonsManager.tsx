@@ -73,7 +73,7 @@ const AddonsManager = (): JSX.Element => {
 
     // remove bundles that are not in the selected versions
     const newBundles = selectedBundles.filter((b: string) =>
-      selectedVersions.some((v: string) => filteredVersionsMap.get(v)?.has(b)),
+      versions.some((v: string) => filteredVersionsMap.get(v)?.bundles.has(b)),
     )
 
     setSelectedBundles(newBundles)
@@ -196,7 +196,7 @@ const AddonsManager = (): JSX.Element => {
           {/* ADDONS TABLE */}
           <AddonsManagerTable
             title="Addons"
-            value={addonsTableData as any}
+            value={addonsTableData}
             selection={selectedAddons}
             onChange={handleAddonsSelect}
             field={'name'}
@@ -228,7 +228,7 @@ const AddonsManager = (): JSX.Element => {
           {/* VERSIONS TABLE */}
           <AddonsManagerTable
             title="Versions"
-            value={versionsTableData as any}
+            value={versionsTableData}
             selection={selectedVersions}
             onChange={handleVersionSelect}
             field={'version'}
@@ -249,7 +249,7 @@ const AddonsManager = (): JSX.Element => {
           {/* BUNDLES TABLE */}
           <AddonsManagerTable
             title="Bundles"
-            value={bundlesTableData as any}
+            value={bundlesTableData}
             selection={selectedBundles}
             onChange={setSelectedBundles}
             field={'name'}

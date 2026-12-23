@@ -399,7 +399,8 @@ export function ListTable<TData extends RowData>({
         isFocusedRowRendered ? getListTableRowId(tableId, focusedRowIndex) : undefined
       }
       tabIndex={0}
-      onKeyDown={handleKeyDown}
+      // while a row is dragged the arrow keys move it, not the selection
+      onKeyDown={activeRowId ? undefined : handleKeyDown}
       style={
         {
           '--data-row-height': `${rowHeight}px`,

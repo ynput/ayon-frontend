@@ -39,7 +39,7 @@ const BrowserDetailsPanel = () => {
   const updateFocusedVersion = (versionId: string) => {
     // set selected product
     dispatch(setFocusedVersions([versionId]))
-    dispatch(setSelectedVersions([versionId]))
+    dispatch(setSelectedVersions({}))
   }
 
   const handleDetailsPanelClose = () => {
@@ -54,11 +54,11 @@ const BrowserDetailsPanel = () => {
       dispatch(setFocusedVersions([]))
       dispatch(setSelectedVersions({}))
     } else if (entityType === 'workfile') {
-      dispatch(setFocusedWorkfiles({}))
+      dispatch(setFocusedWorkfiles([]))
     } else if (entityType === 'representation') {
       dispatch(setFocusedRepresentations({}))
     }
-    setFocusedType(null)
+    setFocusedType({ type: null })
   }
 
   return (

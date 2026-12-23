@@ -57,6 +57,7 @@ const TagsField = ({ value }) => {
 // Datetime
 
 // seconds by default: this field shows event and session logs
+/** @param {{ value?: string, ddOnly?: boolean, seconds?: boolean }} props */
 const TimestampField = ({ value, ddOnly, seconds = true }) => {
   if (!value) return ''
   return <span>{ddOnly ? formatDate(value) : formatDateTime(value, { seconds })}</span>
