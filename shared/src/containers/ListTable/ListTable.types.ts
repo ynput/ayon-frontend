@@ -110,7 +110,8 @@ export interface ListTableProps<TData> {
   getRowClassName?: (row: TData) => string | undefined
   // 'data': compact, flush rows for read only records such as logs. Columns keep their width and
   // the table scrolls sideways when they don't fit.
-  variant?: 'default' | 'data'
+  // 'grid': 'data' with the look of the project tree table: cell lines, its header and row colours.
+  variant?: 'default' | 'data' | 'grid'
   // Scroll to the selected row when the selection changes from outside the table
   scrollToSelection?: boolean
   // Name of the table for screen readers
