@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { toast } from 'react-toastify'
 import UserImage from '@shared/components/UserImage'
 import * as Styled from './Avatar.styled'
@@ -8,15 +8,19 @@ import { useDeleteAvatarMutation } from '@shared/api'
 import { useDispatch } from 'react-redux'
 import { updateAvatarKey } from '@state/user'
 
-const Avatar = ({ user }) => {
+interface AvatarProps {
+  user: { name: string }
+}
+
+const Avatar = ({ user }: AvatarProps) => {
   const dispatch = useDispatch()
-  const fileInput = useRef(null)
-  const [imageKey, setImageKey] = useState(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const [imageKey, setImageKey] = useState<string>()
   const { setMenuOpen } = useMenuContext()
-  const editButtonRef = useRef(null)
+  const editButtonRef = useRef<HTMLButtonElement>(null)
   const [deleteAvatar, { isLoading: isDeleting }] = useDeleteAvatarMutation()
 
-  const onUpdateAvatar = async (file) => {
+  const onUpdateAvatar = async (file: File) => {
     try {
       const user_name = user.name
       const imageKey = `?${Math.random().toString(36).substring(2, 15)}-${Date.now()}`
@@ -32,14 +36,14 @@ const Avatar = ({ user }) => {
       setImageKey(imageKey)
       // Update global avatar key to refresh all avatar instances
       dispatch(updateAvatarKey())
-    } catch (error) {
+    } catch (error: any) {
       console.log(error)
       toast.error('Unable to update avatar')
       toast.error(error.details)
     }
   }
 
-  const handleInputChange = (e) => {
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     e.preventDefault()
     if (!e.target.files || !e.target.files[0]) return
     onUpdateAvatar(e.target.files[0])
@@ -67,7 +71,7 @@ const Avatar = ({ user }) => {
       id: 'edit',
       label: 'Upload photo...',
       icon: 'edit',
-      onClick: () => fileInput.current.click(),
+      onClick: () => fileInput.current?.click(),
     },
     {
       id: 'delete',

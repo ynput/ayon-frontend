@@ -150,8 +150,9 @@ const NewBundle: React.FC<NewBundleProps> = ({
         // Use latest versions for all available addons
         for (const addon of addons) {
           const versionList = Object.keys(addon.versions || {})
-          if (versionList.length) {
-            initAddons[addon.name] = getLatestSemver(versionList)
+          const latestVersion = getLatestSemver(versionList)
+          if (latestVersion) {
+            initAddons[addon.name] = latestVersion
           }
           if (isDev) {
             if (!initBundle.addonDevelopment?.[addon.name]) {
