@@ -1,18 +1,16 @@
-import { useState, useMemo, useRef, type ComponentType, type MouseEvent } from 'react'
+import { useState, useMemo, useRef, type ComponentType } from 'react'
 import { toast } from 'react-toastify'
 
-import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
-
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import {
   Button,
   Spacer,
   Section,
   Panel,
-  Toolbar,
   ScrollPanel,
   SaveButton,
 } from '@ynput/ayon-react-components'
-import { Splitter, SplitterPanel } from '@shared/components/Splitter'
+import { Splitter, SplitterColumn, SplitterPanel } from '@shared/components/Splitter'
 
 import SettingsAddonList, { type Addon } from '@containers/AddonSettings/SettingsAddonList'
 import SiteList from '@containers/SiteList'
@@ -72,10 +70,11 @@ import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
  * key is {addonName}|{addonVersion}|{variant}|{siteId}|{projectKey}
  * if project name or siteid is N/a, use _ instead
  */
+import * as Styled from './AddonSettingsSlots.styled'
 
 const StyledScrollPanel = styled(ScrollPanel)`
   > div {
-    padding-right: 8px;
+    padding: 4px;
   }
 `
 
@@ -834,11 +833,9 @@ const AddonSettings = ({
 
   // Addon list context menu
 
-  const [addonListContextMenu] = useCreateContextMenu([])
-  const showAddonListContextMenu = (e: { originalEvent: MouseEvent; data: Addon }) => {
-    if (!e.data?.name) return
-    const isSelected = selectedAddons.some((addon) => addon.name === e.data.name)
-    const targetAddons = isSelected ? selectedAddons : [e.data]
+  const getAddonMenuItems = (clickedAddon: Addon): ContextMenuItemType[] => {
+    const isSelected = selectedAddons.some((addon) => addon.name === clickedAddon.name)
+    const targetAddons = isSelected ? selectedAddons : [clickedAddon]
     // the dialogs act on the selected addons, so an action selects a right-clicked addon first
     const withSelection = (open: () => void) => () => {
       if (!isSelected) onSelectAddon(targetAddons)
@@ -857,7 +854,7 @@ const AddonSettings = ({
         disabled: targetAddons.length !== 1,
       })
     }
-    addonListContextMenu(e.originalEvent, menuItems)
+    return menuItems
   }
 
   //
@@ -939,7 +936,7 @@ const AddonSettings = ({
 
     return (
       <>
-        <Toolbar>
+        <Styled.Toolbar>
           <VariantSelector
             variant={selectedBundle.variant}
             setVariant={(v) => setSelectedBundle({ variant: v, bundleName: null })}
@@ -970,7 +967,7 @@ const AddonSettings = ({
             siteId={undefined}
             pt={undefined}
           />
-        </Toolbar>
+        </Styled.Toolbar>
         {projectName ? (
           <BundlesSelector
             selected={{ projectBundleName: loadedBundleName ?? undefined }}
@@ -1070,8 +1067,7 @@ const AddonSettings = ({
     >
       <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
         {/* the variant buttons shorten their labels by its width (VariantSelector) */}
-        <Section
-          className="standard-rows"
+        <SplitterColumn
           style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
         >
           {addonListHeader}
@@ -1115,7 +1111,7 @@ const AddonSettings = ({
             changedAddonKeys={Object.keys(changedKeys || {})}
             projectName={projectName}
             siteSettings={showSites}
-            onContextMenu={showAddonListContextMenu}
+            getMenuItems={getAddonMenuItems}
           />
 
           {showSites && (
@@ -1126,10 +1122,10 @@ const AddonSettings = ({
               multiselect={true}
             />
           )}
-        </Section>
+        </SplitterColumn>
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
-        <Section className={showHelp ? 'settings-help-visible' : undefined}>
+        <SplitterColumn className={showHelp ? 'settings-help-visible' : undefined}>
           {!!selectedAddons.length && (
             <SettingsListHeader
               addonsData={selectedAddons}
@@ -1256,7 +1252,7 @@ const AddonSettings = ({
               <Spacer />
             </StyledScrollPanel>
           </Section>
-        </Section>
+        </SplitterColumn>
       </SplitterPanel>
       <SplitterPanel size={20} style={{ minWidth: 240 }}>
         <Section wrap>

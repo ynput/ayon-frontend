@@ -12,10 +12,12 @@ import { button, column, defineRouteTests, expect, heading, test, visible } from
 const manager = (tab: string) => (d: { projectName: string }) =>
   `/manageProjects/${tab}?project=${d.projectName}`
 
-// the addon and site lists show a placeholder instead of the table when they are empty
+const listRow = (page: Page, list: string) =>
+  page.getByRole('grid', { name: list }).getByRole('row').first()
+// the addon and site lists show a placeholder when they are empty
 const addonList = (page: Page) =>
-  column(page, 'Addon').or(page.getByText(/^(No addons found|No bundle set to)/))
-const siteList = (page: Page) => column(page, 'Site ID').or(page.getByText('No sites found'))
+  listRow(page, 'Addons').or(page.getByText(/^(No addons found|No bundle set to)/))
+const siteList = (page: Page) => listRow(page, 'Sites').or(page.getByText('No sites found'))
 
 test.describe('smoke: dashboard', () => {
   defineRouteTests([
