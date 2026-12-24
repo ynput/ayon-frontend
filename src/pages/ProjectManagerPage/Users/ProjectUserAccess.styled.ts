@@ -1,6 +1,5 @@
 import { Button } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
-import { Container } from '@shared/containers/SimpleTable'
 
 export const DataColumn = styled.div`
   display: flex;
@@ -66,15 +65,17 @@ export const CompactPlaceholder = styled.div`
   }
 `
 
-// grows with its groups: the pane around it scrolls
-export const AccessGroupsPanel = styled(Container)`
-  height: auto;
-  flex: 1 0 auto;
+export const FilterRow = styled.div`
+  padding: 4px;
 `
 
+// scrolls below the header
 export const AccessGroupsWrapper = styled.div`
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   gap: var(--base-gap-small);
   padding: var(--padding-s);
 `

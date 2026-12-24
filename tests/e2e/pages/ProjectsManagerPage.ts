@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test'
 import { confirmDialog, dialog, menuItem, runPrefix, toast } from '@ynput/ayon-e2e'
 import { ProjectsList } from './ProjectsList'
+import { SearchFilterBar } from './SearchFilterBar'
 import { SettingsEditor } from './SettingsEditor'
 
 /** /manageProjects — project list on the left, anatomy/settings/permissions tabs on the right */
@@ -87,11 +88,41 @@ export class ProjectsManagerPage {
   async gotoProjectAccess(project: string) {
     await this.goto('projectAccess', project)
     await expect(this.accessUsersTable).toBeVisible()
-    const search = this.page.locator('.search-filter').getByRole('textbox')
-    await search.fill(runPrefix())
-    // Enter keeps the text as a filter and closes the list of options over the table
-    await search.press('Enter')
+    await this.searchAccess('All users', runPrefix())
     await expect(this.accessUserRow(runPrefix()).first()).toBeVisible()
+  }
+
+  /** One of the two tables of the access tab: its header with search, filter and menu */
+  private accessPane(title: 'All users' | 'Access groups') {
+    return this.page
+      .locator('.table-list-header')
+      .filter({ has: this.page.getByText(title, { exact: true }) })
+      .locator('xpath=..')
+  }
+
+  /** An empty text closes the search */
+  async searchAccess(title: 'All users' | 'Access groups', text: string) {
+    const pane = this.accessPane(title)
+    const input = pane.getByPlaceholder('Search', { exact: true })
+    if (!(await input.isVisible()) || !text) await pane.locator('[data-pin-id="search"]').click()
+    if (text) await input.fill(text)
+    else await expect(input).toBeHidden()
+  }
+
+  /** The filter bar of a table, which shows while it filters or after its button is clicked */
+  accessFilter(title: 'All users' | 'Access groups') {
+    return new SearchFilterBar(this.page, this.accessPane(title).locator('.search-filter'))
+  }
+
+  async openAccessFilter(title: 'All users' | 'Access groups') {
+    const filter = this.accessFilter(title)
+    await this.accessPane(title).locator('[data-pin-id$="-filter"]').click()
+    await expect(filter.root).toBeVisible()
+    return filter
+  }
+
+  accessGroupPanel(accessGroup: string) {
+    return this.accessPane('Access groups').getByText(accessGroup, { exact: true })
   }
 
   get accessUsersTable() {

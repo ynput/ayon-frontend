@@ -1,7 +1,6 @@
 import { $Any } from '@types'
 import { RecordsTable, type RecordsTableProps } from '@shared/containers'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
-import { CompactPlaceholder } from './ProjectUserAccess.styled'
 import UserCell from './UserCell'
 import AccessGroupsCell from './AccessGroupsCell'
 
@@ -32,14 +31,6 @@ const ProjectUserAccessUserList = ({
   const selection: string[] = tableList
     .map((user) => user.name)
     .filter((name) => selectedUsers.includes(name))
-
-  if (tableList.length === 0) {
-    return (
-      <CompactPlaceholder>
-        <p>All users assigned</p>
-      </CompactPlaceholder>
-    )
-  }
 
   const columns: RecordsTableProps<$Any>['columns'] = [
     {
@@ -75,6 +66,7 @@ const ProjectUserAccessUserList = ({
       columns={columns}
       getRowId={(user) => user.name}
       isLoading={isLoading}
+      emptyMessage="No users found"
       enableSorting
       defaultSorting={DEFAULT_SORTING}
       multiSelection

@@ -98,7 +98,7 @@ test.describe('smoke: projects manager', () => {
         visible(
           page.getByText('All users', { exact: true }).first(),
           page.getByText('Access groups', { exact: true }).first(),
-          button(page, 'Add access'),
+          page.locator('button[data-tooltip="Add access"]').first(),
         ),
     },
     {

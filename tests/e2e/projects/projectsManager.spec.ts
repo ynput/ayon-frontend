@@ -1,9 +1,9 @@
 import { expect, test } from '../fixtures'
 import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { LoginPage } from '../pages/LoginPage'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
-import { SearchFilterBar } from '../pages/SearchFilterBar'
 
 test.describe('projects manager', () => {
   test('create a new project from the dialog', async ({ page, api }) => {
@@ -234,26 +234,6 @@ test.describe('projects manager', () => {
       .toEqual([accessGroup])
   })
 
-  test('the user filter lists full names', async ({ page, projectName, createUser }) => {
-    const fullName = `Nora ${uniqueName('Quill')}`
-    const nora = await createUser({ fullName })
-    const other = await createUser()
-    const manager = new ProjectsManagerPage(page)
-    await manager.goto('projectAccess', projectName)
-    await expect(manager.accessUsersTable).toBeVisible()
-
-    const filter = new SearchFilterBar(page)
-    await filter.add('User')
-    // the user name finds the user too
-    await page.locator('.search-filter input:focus').fill(nora.name)
-    await page.locator('.search-filter').getByRole('listitem').filter({ hasText: fullName }).click()
-    await filter.close()
-
-    await expect(filter.chip('User')).toContainText(fullName)
-    await expect(manager.accessUserRow(fullName)).toBeVisible()
-    await expect(manager.accessUserRow(other.name)).toBeHidden()
-  })
-
   test('give access to a user that is not selected from its context menu', async ({
     page,
     api,
@@ -354,5 +334,83 @@ test.describe('projects manager', () => {
       await page.goto('about:blank')
       await api.deleteProject(other)
     }
+  })
+})
+
+// the view of the page is per user, so these filters are the ones of a user of their own
+test.describe('project access filters', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('each table has its own search and filter, and the view keeps the filters', async ({
+    page,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    const accessGroups = { [projectName]: [accessGroup] }
+    const fullName = `Nora ${uniqueName('Quill')}`
+    const nora = await createUser({ fullName, accessGroups })
+    const member = await createUser({ accessGroups })
+    const other = await createUser()
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName)
+    const noraInGroup = access.accessGroupUserRow(accessGroup, fullName)
+    const memberInGroup = access.accessGroupUserRow(accessGroup, member.name)
+
+    // a search is only for its own table
+    await access.searchAccess('All users', other.name)
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await access.searchAccess('Access groups', nora.name)
+    await expect(noraInGroup).toBeVisible()
+    await expect(memberInGroup).toBeHidden()
+    await access.searchAccess('Access groups', '')
+    await expect(memberInGroup).toBeVisible()
+
+    // the user name finds the user too, the value is the full name
+    await access.searchAccess('All users', '')
+    const usersFilter = await access.openAccessFilter('All users')
+    await usersFilter.add('User')
+    await usersFilter.root.locator('input:focus').fill(nora.name)
+    await usersFilter.root.getByRole('listitem').filter({ hasText: fullName }).click()
+    await usersFilter.close()
+    await expect(usersFilter.chip('User')).toContainText(fullName)
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+
+    // from the menu of a row, for the table of the row
+    await memberInGroup.click({ button: 'right' })
+    await menuItem(page, 'Filter by user').click()
+    await expect(noraInGroup).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+
+    await page.reload()
+    await expect(access.accessFilter('All users').chip('User')).toContainText(fullName)
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await expect(noraInGroup).toBeHidden()
+
+    // the views menu resets the view, and the filters with it
+    await page
+      .locator('.icon', { hasText: /^view_quilt$/ })
+      .first()
+      .click()
+    await page
+      .locator('li', { hasText: 'Working' })
+      .getByRole('button', { name: 'restart_alt', exact: true })
+      .click()
+    await expect(toast(page, 'View reset to default settings')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(access.accessFilter('All users').root).toBeHidden()
+    await expect(noraInGroup).toBeVisible()
   })
 })
