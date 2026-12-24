@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures'
 import { TeamsPage } from '../pages/TeamsPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { confirmDialog, dialog, expectRowSelection, menuItem, toast } from '@ynput/ayon-e2e'
 
 test.describe('project teams', () => {
@@ -34,6 +35,47 @@ test.describe('project teams', () => {
     await expect
       .poll(async () => (await api.listTeams(projectName)).map((t) => t.name))
       .toEqual(['keep_team'])
+  })
+
+  test('deleting several teams asks once and deletes only those', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (const name of ['anim_team', 'comp_team', 'keep_team']) {
+      await api.createTeam(projectName, name)
+    }
+    const names = async () => (await api.listTeams(projectName)).map((t) => t.name).sort()
+    const teams = new TeamsPage(page)
+    await teams.goto(projectName)
+    await teams.selectTeam('anim_team')
+    await teams.teamRow('comp_team').click({ modifiers: ['ControlOrMeta'] })
+    const selected = [teams.teamRow('anim_team'), teams.teamRow('comp_team')]
+    await expectRowSelection(selected, [teams.teamRow('keep_team')])
+    const changes = recordChanges(page, /\/teams/)
+
+    await teams.openTeamMenu('comp_team')
+    await menuItem(page, 'Delete teams').click()
+    await expectConfirm(page, {
+      header: 'Delete 2 team(s)',
+      message: 'This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expectRowSelection(selected, [teams.teamRow('keep_team')])
+    expect(await names()).toEqual(['anim_team', 'comp_team', 'keep_team'])
+    expect(changes).toEqual([])
+
+    await teams.openTeamMenu('comp_team')
+    await menuItem(page, 'Delete teams').click()
+    await answerConfirm(page, 'Delete')
+
+    await expect(teams.teamRow('anim_team')).toBeHidden()
+    await expect(teams.teamRow('comp_team')).toBeHidden()
+    await expect(teams.teamRow('keep_team')).toBeVisible()
+    await expect.poll(names).toEqual(['keep_team'])
+    expect(changes).toHaveLength(2)
   })
 
   test('delete a team that is not selected from its context menu', async ({

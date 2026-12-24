@@ -14,6 +14,7 @@ import { useDeleteAddonVersionsMutation } from '@shared/api'
 import { useRestart } from '@context'
 import { Link } from 'react-router-dom'
 import AddonDialog from '@components/AddonDialog/AddonDialog'
+import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
 import Shortcuts from '@containers/Shortcuts'
 
 // Types
@@ -35,7 +36,7 @@ const AddonsManager = (): JSX.Element => {
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
 
   // addon upload dialog
-  const [uploadOpen, setUploadOpen] = useState('')
+  const [uploadOpen, setUploadOpen] = useState<AddonUploadType | false>(false)
 
   // addonsVersionsBundles = Map<addon, Map<version, Map<bundle, bundle>>>
   const addonsVersionsBundles = useMemo(
@@ -191,7 +192,7 @@ const AddonsManager = (): JSX.Element => {
             uploadOpen={uploadOpen}
             setUploadOpen={setUploadOpen}
             uploadHeader={null}
-            manager={true}
+            manager="addon"
           />
           {/* ADDONS TABLE */}
           <AddonsManagerTable

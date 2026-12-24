@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { upperFirst } from 'lodash'
-import { confirmDialog, ConfirmDialog, ConfirmDialogOptions } from 'primereact/confirmdialog'
+import { confirmDialog, ConfirmDialog, ConfirmDialogOptions } from '../components/ConfirmDialog'
 import { toast } from 'react-toastify'
 
 export interface ConfirmDeleteOptions extends Omit<ConfirmDialogOptions, 'accept'> {
   label?: string
-  message?: string | React.ReactNode
+  message?: ReactNode
   deleteLabel?: string
   accept?: () => Promise<any>
   showToasts?: boolean
@@ -33,7 +34,7 @@ export const confirmDelete = ({
   const deleteLabelPast = isArchive ? 'archived' : 'deleted'
 
   return confirmDialog({
-    header: props.header || `${deleteLabel} ${label}`,
+    header: (props.header as ReactNode) || `${deleteLabel} ${label}`,
     message,
     accept: async () => {
       const toastId = showToasts
