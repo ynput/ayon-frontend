@@ -89,6 +89,11 @@ export class DetailsPanel {
     return this.root.getByRole('listitem').filter({ hasText: label })
   }
 
+  /** the button with the dates of a subtask, that opens a calendar */
+  subtaskDates(label: string) {
+    return this.subtask(label).getByRole('button', { name: /^(Set dates|Dates: )/ })
+  }
+
   async searchSubtasks(text: string) {
     await this.search(this.root, text)
   }
