@@ -1,7 +1,8 @@
-import { useCallback, useMemo, MouseEvent, RefObject } from 'react'
+import { useCallback, useContext, useMemo, MouseEvent, RefObject } from 'react'
 import ContextMenuItem, { ContextMenuItemProps } from './ContextMenuItem'
 import { useContextMenu } from './context/context-menu'
 import type { PowerpackContextType, PowerpackFeature } from '@shared/context'
+import { PowerpackContext } from '@shared/context/powerpack/PowerpackContextInstance'
 import { isMenuDivider, tidyMenuSections } from '@shared/components/Menu/menuSections'
 
 // Extend the item type based on the ContextMenuItemProps
@@ -54,7 +55,9 @@ export const useCreateContextMenu = (
   powerConfig?: Pick<PowerpackContextType, 'powerLicense' | 'setPowerpackDialog'>,
 ): UseCreateContextReturn => {
   const { openContext, ref, isContextOpen, closeContext } = useContextMenu()
-  const { powerLicense, setPowerpackDialog } = powerConfig || {}
+  // without it every menu would show its power features as locked
+  const powerpack = useContext(PowerpackContext)
+  const { powerLicense, setPowerpackDialog } = powerConfig ?? powerpack ?? {}
 
   const getModel = useCallback(
     (
