@@ -158,7 +158,8 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
   // the teams of the selected projects
   const { data: projectsTeams } = useGetProjectsTeamsQuery(
     { projects: selectedProjects },
-    { skip: !selectedProjects.length },
+    // the Teams tab saves without invalidating the teams
+    { skip: !selectedProjects.length, refetchOnMountOrArgChange: true },
   )
   const userTeams = useMemo(() => getUserTeams(projectsTeams), [projectsTeams])
   const { attributes } = useGlobalContext()

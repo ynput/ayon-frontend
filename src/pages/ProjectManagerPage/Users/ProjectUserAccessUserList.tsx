@@ -66,7 +66,7 @@ const ProjectUserAccessUserList = ({
       columns={columns}
       getRowId={(user) => user.name}
       isLoading={isLoading}
-      emptyMessage="No users found"
+      emptyMessage="No users found. Admins and managers are not listed: they can access every project."
       enableSorting
       defaultSorting={DEFAULT_SORTING}
       multiSelection
