@@ -1,69 +1,98 @@
-// sizes come from the shared menu tokens (Menu/MenuStyles.ts), so this looks like the dropdown menus
-.p-contextmenu.p-component,
-.p-contextmenu.p-component .p-submenu-list {
+// The right-click menu. Sizes come from the shared menu tokens (Menu/MenuStyles.ts), so this looks
+// like the dropdown menus, and it opens like them.
+@keyframes context-menu-open {
+  from {
+    scale: 0.95;
+    opacity: 0.6;
+  }
+}
+
+.context-menu,
+.context-menu .submenu {
+  position: absolute;
   min-width: 12.5rem;
-  width: unset;
-  padding: 0;
   border: var(--menu-border-width) solid var(--menu-border-color);
   border-radius: var(--menu-radius);
   box-shadow: var(--menu-shadow);
-  z-index: 4000 !important;
   // an overlay, like dropdown lists and dialogs (raised above the rows on dark too)
   background-color: var(--md-sys-color-surface-overlay);
+}
+
+.context-menu {
+  z-index: 4000;
+  animation: context-menu-open 0.03s ease-in;
 
   // the lists are inset so the hovered item shows as a pill inside the menu
-  & > ul,
-  .p-submenu-list {
+  .context-menu-list {
     display: flex;
     flex-direction: column;
     gap: var(--menu-gap);
+    margin: 0;
     padding: var(--menu-padding);
+    list-style: none;
   }
 
   // a sub-menu opens over the parent's padding, with its first item level with the hovered item
-  .p-submenu-list {
+  .submenu {
+    z-index: 1;
     margin-top: calc(-1 * (var(--menu-padding) + var(--menu-border-width)));
   }
 
-  .p-menuitem {
-    padding: 0;
+  .context-menu-item {
+    position: relative;
   }
 
-  // the line between sections, in the menu's border colour (the theme's is too close to the background)
-  .p-menu-separator {
+  // the line between sections, in the menu's border colour
+  .context-menu-separator {
     margin: var(--menu-divider-margin) 0;
     border-top: 1px solid var(--md-sys-color-outline-variant);
   }
 
-  .p-menuitem.p-menuitem-active > .p-menuitem-link {
-    &.p-menuitem-icon,
-    &.p-menuitem-text {
-      color: inherit;
+  .context-menu-label {
+    line-height: 1;
+  }
+
+  .context-menu-arrow {
+    margin-left: auto;
+  }
+
+  .context-menu-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--menu-item-gap);
+    min-height: var(--menu-item-height);
+    padding: var(--menu-item-padding);
+    border-radius: var(--menu-item-radius);
+    overflow: hidden;
+    text-decoration: none;
+    cursor: pointer;
+    user-select: none;
+
+    &,
+    .icon {
+      color: var(--md-sys-color-on-surface);
     }
-  }
 
-  .p-menuitem-link:not(.p-disabled):hover {
-    .p-menuitem-icon,
-    .p-menuitem-text {
-      color: inherit;
+    &:focus {
+      outline: none;
     }
-  }
 
-  // remove some hover
-  .p-menuitem-link:not(.p-disabled):hover {
-    background: inherit;
-  }
+    &:focus-visible {
+      outline: 1px solid var(--md-sys-color-primary);
+      outline-offset: -1px;
+    }
 
-  .p-menuitem {
-    // when hovering
-    &.p-menuitem-active > .p-menuitem-link {
-      background-color: var(--md-sys-color-surface-overlay-hover);
-
-      &.p-disabled:not(.danger) {
-        background-color: var(--md-sys-color-surface-overlay);
+    // red text, tinted only while hovered or focused, so it doesn't look hovered all the time
+    &.danger {
+      &,
+      .icon,
+      span {
+        color: var(--md-sys-color-error);
       }
 
-      &.danger:not(.p-disabled) {
+      &:hover,
+      &:focus-visible {
         background-color: var(--md-sys-color-error-container);
         &,
         .icon,
@@ -71,76 +100,58 @@
           color: var(--md-sys-color-on-error-container);
         }
       }
-
-      &.save {
-        background-color: var(--md-sys-color-primary-hover);
-        span {
-          color: var(--md-sys-color-on-primary);
-        }
+      &:active {
+        background-color: var(--md-sys-color-error-container-active);
       }
     }
 
-    & > .p-menuitem-link {
-      min-height: var(--menu-item-height);
-      padding: var(--menu-item-padding);
-      gap: var(--menu-item-gap);
-      border-radius: var(--menu-item-radius);
-
-      .p-menuitem-icon {
-        margin-right: 0;
+    &.developer {
+      background-color: var(--color-hl-developer-container);
+      span {
+        color: var(--color-hl-developer);
       }
 
+      &:hover {
+        background-color: var(--color-hl-developer-container-hover);
+      }
+    }
+
+    &.save {
+      background-color: var(--md-sys-color-primary);
       &,
-      .icon {
-        color: var(--md-sys-color-on-surface);
-      }
-
-      &.p-disabled {
-        opacity: 0.4;
-        color: var(--md-sys-color-on-surface-variant);
-      }
-
-      // red text, tinted only while hovered or focused, so it doesn't look hovered all the time
-      &.danger {
-        &,
-        .icon,
-        span {
-          color: var(--md-sys-color-error);
-        }
-
-        &:hover,
-        &:focus-visible {
-          background-color: var(--md-sys-color-error-container);
-          &,
-          .icon,
-          span {
-            color: var(--md-sys-color-on-error-container);
-          }
-        }
-        &:active {
-          background-color: var(--md-sys-color-error-container-active);
-        }
-      }
-
-      &.developer {
-        background-color: var(--color-hl-developer-container);
-        span {
-          color: var(--color-hl-developer);
-        }
-
-        &:hover {
-          background-color: var(--color-hl-developer-container-hover);
-        }
-      }
-
-      &.save {
-        background-color: var(--md-sys-color-primary);
-        &,
-        span {
-          color: var(--md-sys-color-on-primary);
-        }
+      span {
+        color: var(--md-sys-color-on-primary);
       }
     }
   }
 
+  .context-menu-link.disabled {
+    pointer-events: none;
+    background-color: unset;
+    &,
+    .icon,
+    span {
+      color: var(--md-sys-color-outline);
+    }
+  }
+
+  // the hovered item, and the parent of an open sub-menu
+  .context-menu-item.active > .context-menu-link {
+    &:not(.disabled, .danger, .developer, .save) {
+      background-color: var(--md-sys-color-surface-overlay-hover);
+    }
+
+    &.danger:not(.disabled) {
+      background-color: var(--md-sys-color-error-container);
+      &,
+      .icon,
+      span {
+        color: var(--md-sys-color-on-error-container);
+      }
+    }
+
+    &.save:not(.disabled) {
+      background-color: var(--md-sys-color-primary-hover);
+    }
+  }
 }

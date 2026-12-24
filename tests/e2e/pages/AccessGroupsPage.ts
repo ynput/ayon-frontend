@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test'
-import { switchBody, toast } from '@ynput/ayon-e2e'
+import { menuItem, switchBody, toast } from '@ynput/ayon-e2e'
 import { SettingsEditor } from './SettingsEditor'
 
 export class AccessGroupsPage {
@@ -52,6 +52,12 @@ export class AccessGroupsPage {
     await expect(checkbox).toBeChecked({ checked: !enabled })
     await switchBody(this.editor.sectionHeader(title)).click()
     await expect(checkbox).toBeChecked({ checked: enabled })
+  }
+
+  /** Delete access group in the list header's menu */
+  async openDelete() {
+    await this.page.locator('.table-list-header-more').click()
+    return menuItem(this.page, 'Delete access group')
   }
 
   async save() {

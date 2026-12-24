@@ -12,7 +12,7 @@ import { confirmDelete } from '@shared/util'
 import styled from 'styled-components'
 import { useListServicesQuery } from '@queries/services/getServices'
 import { useDeleteServiceMutation, usePatchServiceMutation } from '@queries/services/updateServices'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 
 // the size of the status pills in the project tables

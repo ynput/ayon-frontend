@@ -34,4 +34,4 @@ export * from './watchers'
 export * from './uris'
 
 // re-export
-export { confirmDialog } from 'primereact/confirmdialog'
+export { confirmDialog } from '../../components/ConfirmDialog/confirmDialogStore'
