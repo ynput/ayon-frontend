@@ -118,3 +118,14 @@ export const getUiTypeLabel = (
   const uiType = backendToUiType(type, enumValues, enumResolver)
   return UI_TYPE_OPTIONS.find((o) => o.value === uiType)?.label ?? type
 }
+
+/** the icon the form shows for the type, so one label always has one icon */
+export const getUiTypeIcon = (
+  type: AttributeData['type'] | undefined,
+  enumValues?: AttributeData['enum'],
+  enumResolver?: AttributeData['enumResolver'],
+): string => {
+  if (!type || !UI_MAPPED_BACKEND_TYPES.includes(type)) return getAttributeIcon('', type)
+  const uiType = backendToUiType(type, enumValues, enumResolver)
+  return UI_TYPE_OPTIONS.find((o) => o.value === uiType)?.icon ?? getAttributeIcon('', type)
+}
