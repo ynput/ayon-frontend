@@ -41,6 +41,12 @@ export class AccessGroupsPage {
     await expect(checkbox).toBeChecked({ checked: enabled })
   }
 
+  /** Projects manager > Project permissions: the overrides of one project */
+  async gotoProject(projectName: string) {
+    await this.page.goto(`/manageProjects/permissions?project=${projectName}`)
+    await expect(this.page.getByRole('columnheader', { name: 'Access group' })).toBeVisible()
+  }
+
   async save() {
     await this.page.getByRole('button', { name: 'Save Changes' }).click()
     await expect(toast(this.page, 'Project access group settings saved')).toBeVisible()

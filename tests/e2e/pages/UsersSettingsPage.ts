@@ -154,6 +154,16 @@ export class UsersSettingsPage {
     await expect(setPassword).toBeHidden()
   }
 
+  // FLAG: the details of a service user have no labels, so the field is found by its value
+  /** A service user's API key: its preview, or "Generate new key..." without one */
+  apiKeyField(value: string) {
+    return this.page.locator(`input[value="${value}"]`)
+  }
+
+  async askDeleteApiKey() {
+    await this.page.getByRole('button', { name: 'delete', exact: true }).click()
+  }
+
   get activeRow() {
     return formRow(this.page, 'User active')
   }

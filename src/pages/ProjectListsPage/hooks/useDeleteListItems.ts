@@ -4,7 +4,7 @@ import { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable/
 import { UseHistoryReturn } from '@shared/containers/ProjectTreeTable/hooks/useHistory'
 import { parseCellId } from '@shared/containers/ProjectTreeTable/utils/cellUtils'
 import { confirmDelete, getPlatformShortcutKey, getRequestErrorString, KeyMode } from '@shared/util'
-import { ConfirmDialogReturn } from 'primereact/confirmdialog'
+import { ConfirmDialogReturn } from '@shared/components/ConfirmDialog'
 import { toast } from 'react-toastify'
 import type { ListItemsDataContextValue } from '../context/list-items-data'
 import { isEntityRestricted } from '@shared/containers/ProjectTreeTable/utils/restrictedEntity'
