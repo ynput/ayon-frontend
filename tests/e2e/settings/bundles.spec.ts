@@ -213,7 +213,7 @@ test.describe('bundles', () => {
     await expect(page.getByText('core: Requires a newer launcher')).toBeVisible()
   })
 
-  test('search the bundles, and hide the archived ones from the menu', async ({ page }) => {
+  test('search the bundles, and hide the archived ones', async ({ page }) => {
     await withMadeUpBundles(page, { e2e_find_me: '1.0.0', e2e_other: '1.0.0', e2e_old: '1.0.0' }, [
       'e2e_old',
     ])
@@ -230,8 +230,7 @@ test.describe('bundles', () => {
     await panel.locator('[data-pin-id="search"]').click()
     await expect(bundleRow(page, 'e2e_other')).toBeVisible()
 
-    await panel.locator('.table-list-header-more').click()
-    await menuItem(page, 'Show archived').click()
+    await panel.locator('[data-pin-id="archived"]').click()
     await expect(old).toBeHidden()
     await expect(bundleRow(page, 'e2e_other')).toBeVisible()
   })
