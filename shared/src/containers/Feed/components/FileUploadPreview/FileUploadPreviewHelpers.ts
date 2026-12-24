@@ -1,8 +1,11 @@
 import { getFileURL } from './fileUtils'
 import ImageMime from './Mimes/ImageMime'
-import TextMime from './Mimes/TextMime'
 import VideoMime from './Mimes/VideoMime'
+import { lazyComponent } from '@shared/util/lazyComponent'
 import type { MimeTypeDefinition } from './FileUploadPreview'
+
+// the code editor and markdown
+const TextMime = lazyComponent(() => import('./Mimes/TextMime').then((m) => m.default))
 
 // define expandable mime types and their components
 export const expandableMimeTypes: { [key: string]: MimeTypeDefinition } = {

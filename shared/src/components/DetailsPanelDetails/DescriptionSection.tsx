@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { Button, BorderedSection } from '@ynput/ayon-react-components'
 import clsx from 'clsx'
-import { MarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
+import { LazyMarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
 import {
   StyledContent,
   StyledEditor,
@@ -101,7 +101,7 @@ export const DescriptionSection: React.FC<DescriptionSectionProps> = ({
       <StyledContent className={clsx({ editing: isEditing })} onClick={handleContentClick}>
         <StyledEditor className="block-shortcuts">
           {/* remount between viewing and editing: view shows the saved value, edit the draft */}
-          <MarkdownEditor
+          <LazyMarkdownEditor
             key={isEditing ? 'edit' : 'view'}
             className="description-editor"
             value={isEditing ? editorValue : description || ''}

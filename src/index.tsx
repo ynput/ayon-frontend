@@ -1,22 +1,17 @@
 import ReactDOM from 'react-dom/client'
-import { init } from '@module-federation/enhanced/runtime'
-import { shareHostModules } from './remote/hostSharedModules'
 import { provideAddonHost } from './remote/addonHost'
 
-// Initialize Module Federation runtime
-// Use dynamic origin based on current window.location for production deployments
-init({
-  name: 'host',
-  remotes: [],
-})
-// addons get the host's @shared modules (one store, api cache and set of contexts)
-shareHostModules()
+// module federation loads next to the app, with what addons get from it (one store, api cache and
+// set of contexts)
+provideRemoteRuntime(() => import('./remote/federationHost'))
 // what @ynput/ayon-addon gets from the app (user, layout components)
 provideAddonHost()
 // keep this entry free of components so hot updates never re-run it (see AppRoot.tsx)
 import AppRoot from './AppRoot'
 import { afterStartup } from '@shared/util'
+import { provideRemoteRuntime } from '@shared/util/remoteRuntime'
 import { setAxiosUnauthorizedHandler } from '@shared/util/axiosSession'
+import { loadIconFont } from './lazy/loadIconFont'
 import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 
 // styles
@@ -40,6 +35,8 @@ declare global {
 
 window.senderId = uuid()
 
+// the icons that are not in the small font the page starts with
+afterStartup(() => void loadIconFont().catch(console.error), 0)
 // ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
 afterStartup(() => void loadOverlayScrollbars())
 // the app draws no primeicons (primereact 9.6 uses svg icons), but addons may use `pi pi-*` classes:

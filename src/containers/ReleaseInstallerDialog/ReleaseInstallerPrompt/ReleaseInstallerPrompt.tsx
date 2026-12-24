@@ -1,4 +1,4 @@
-import { useAfterStartup, useSessionStorage } from '@shared/hooks'
+import { useSessionStorage } from '@shared/hooks'
 import * as Styled from './ReleaseInstallerPrompt.styled'
 import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@state/store'
@@ -6,41 +6,26 @@ import { toggleReleaseInstaller } from '@state/releaseInstaller'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
 import { useListDependencyPackagesQuery } from '@queries/dependencyPackages/getDependencyPackages'
 
-type Props = {
-  isAdmin: boolean
-}
-
-const ReleaseInstallerPrompt = ({ isAdmin }: Props) => {
+const ReleaseInstallerPrompt = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
 
   const [showPrompt, setShowPrompt] = useSessionStorage<boolean>('releaseInstallPrompt', true)
-  // a prompt, not worth slowing down the page load for
-  const isAfterStartup = useAfterStartup()
-  const notAdminOrDismissed = !showPrompt || !isAdmin || !isAfterStartup
 
   // get installers and dep packages and show if there are no installers or no dep packages
   const { data: { installers } = {}, isSuccess: isInstallersSuccess } = useListInstallersQuery(
     {},
-    { skip: notAdminOrDismissed },
+    { skip: !showPrompt },
   )
   const { data: { packages } = {}, isSuccess: isPackagesSuccess } = useListDependencyPackagesQuery(
     undefined,
-    {
-      skip: notAdminOrDismissed,
-    },
+    { skip: !showPrompt },
   )
 
   const hasInstallersAndPackages =
     installers && !!installers?.length && packages && !!packages?.length
 
-  if (
-    !showPrompt ||
-    !isAdmin ||
-    hasInstallersAndPackages ||
-    !isInstallersSuccess ||
-    !isPackagesSuccess
-  )
+  if (!showPrompt || hasInstallersAndPackages || !isInstallersSuccess || !isPackagesSuccess)
     return null
 
   const handleOpen = () => {

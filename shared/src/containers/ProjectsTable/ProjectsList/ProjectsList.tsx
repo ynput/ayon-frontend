@@ -9,7 +9,7 @@ import useProjectMenuController from './hooks/useProjectMenuController'
 import type { Hidden } from './hooks/useProjectsListMenuItems'
 import { useMenuContext } from '@shared/context'
 import { useLocalStorage } from '@shared/hooks'
-import { ProjectFolderFormDialog } from './ProjectFolderFormDialog'
+import { ProjectFolderFormDialog } from './LazyProjectFolderFormDialog'
 import { useGlobalContext, usePowerpack } from '@shared/context'
 import ProjectsShortcuts from './ProjectsShortcuts'
 

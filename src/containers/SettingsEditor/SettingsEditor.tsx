@@ -1,7 +1,7 @@
-import Form from '@rjsf/core'
-import validator from '@rjsf/validator-ajv8'
+import Form, { type FormProps } from '@rjsf/core'
+import type { RegistryWidgetsType, RJSFSchema, UiSchema } from '@rjsf/utils'
 
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react'
 
 import { CheckboxWidget } from './Widgets/CheckboxWidget'
 import FieldTemplate from './FormTemplates/FieldTemplate'
@@ -12,19 +12,19 @@ import { TextWidget } from './Widgets/TextWidget'
 import { SelectWidget } from './Widgets/SelectWidget'
 import { DateTimeWidget } from './Widgets/DateTimeWidget'
 import { FormWrapper } from './SettingsEditor.styled'
+import { useSchemaValidator } from './schemaValidator'
 
 // in `root`: with several addons shown, their forms have the same field ids
-const waitForElm = (selector, root = document, timeout = 3000) => {
-  return new Promise((resolve, reject) => {
-    if (root.querySelector(selector)) {
-      return resolve(root.querySelector(selector))
-    }
+const waitForElm = (selector: string, root: Document | HTMLElement = document, timeout = 3000) => {
+  return new Promise<Element>((resolve, reject) => {
+    const existing = root.querySelector(selector)
+    if (existing) return resolve(existing)
 
     const observer = new MutationObserver(() => {
-      if (root.querySelector(selector)) {
-        observer.disconnect()
-        resolve(root.querySelector(selector))
-      }
+      const element = root.querySelector(selector)
+      if (!element) return
+      observer.disconnect()
+      resolve(element)
     })
 
     observer.observe(root === document ? document.body : root, {
@@ -46,15 +46,32 @@ const widgets = {
   DateTimeWidget,
 }
 
+const templates = {
+  FieldTemplate,
+  ArrayFieldTemplate,
+  ObjectFieldTemplate,
+} as unknown as FormProps['templates']
+
 // Just close the top-level object to a simple div
-const uiSchema = {
-  'ui:FieldTemplate': (props) => <div className="form-root-field">{props.children}</div>,
+const uiSchema: UiSchema = {
+  'ui:FieldTemplate': (props: { children?: ReactNode }) => (
+    <div className="form-root-field">{props.children}</div>
+  ),
 }
 
-const buildOverrides = (formData, saveOriginalValue = false) => {
-  let result = {}
+interface Override {
+  path?: string[]
+  type?: 'array' | 'branch' | 'leaf'
+  level?: string
+  inGroup?: any
+  value?: any
+  originalValue?: any
+}
 
-  const crawl = (obj, path = []) => {
+const buildOverrides = (formData: any, saveOriginalValue = false) => {
+  const result: Record<string, Override> = {}
+
+  const crawl = (obj: any, path: string[] = []) => {
     for (const key in obj) {
       const value = obj[key]
       const newPath = path.concat(key)
@@ -86,23 +103,22 @@ const buildOverrides = (formData, saveOriginalValue = false) => {
 
 const noop = () => {}
 
-/**
- * @typedef {object} SettingsEditorProps
- * @property {any} schema JSON schema of the form
- * @property {any} formData
- * @property {(formData: any) => void} onChange
- * @property {any} [originalData]
- * @property {Record<string, any>} [overrides]
- * @property {string[]} [breadcrumbs]
- * @property {any} [scrollRequest]
- * @property {(breadcrumbs: string[]) => void} [onSetBreadcrumbs]
- * @property {(...args: any[]) => void} [onSetChangedKeys]
- * @property {string} [level]
- * @property {(string | number)[][]} [changedKeys]
- * @property {Record<string, any>} [context]
- */
+interface SettingsEditorProps {
+  /** JSON schema of the form */
+  schema: any
+  formData: any
+  onChange: (formData: any) => void
+  originalData?: any
+  overrides?: Record<string, any>
+  breadcrumbs?: string[]
+  scrollRequest?: any
+  onSetBreadcrumbs?: (breadcrumbs: string[]) => void
+  onSetChangedKeys?: (...args: any[]) => void
+  level?: string
+  changedKeys?: (string | number)[][]
+  context?: Record<string, any>
+}
 
-/** @param {SettingsEditorProps} props */
 const SettingsEditor = ({
   schema,
   originalData,
@@ -116,9 +132,10 @@ const SettingsEditor = ({
   level,
   changedKeys,
   context,
-}) => {
-  const [localBreadcrumbs, setLocalBreadcrumbs] = useState([])
-  const formWrapperRef = useRef()
+}: SettingsEditorProps) => {
+  const [localBreadcrumbs, setLocalBreadcrumbs] = useState<string[]>([])
+  const formWrapperRef = useRef<HTMLDivElement>(null)
+  const validator = useSchemaValidator(schema)
 
   const originalOverrides = useMemo(() => {
     const result = buildOverrides(originalData, true)
@@ -135,7 +152,7 @@ const SettingsEditor = ({
     const formOverrides = buildOverrides(formData)
 
     for (const key in formOverrides) {
-      if (key in (overrides || {})) {
+      if (overrides && key in overrides) {
         if (!formOverrides[key]) formOverrides[key] = {}
         formOverrides[key].level = overrides[key]?.level || 'default'
         formOverrides[key].inGroup = overrides[key]?.inGroup || false
@@ -156,7 +173,7 @@ const SettingsEditor = ({
   // otherwise it breaks memoized overrides
   //
 
-  const setBc = (bc) => {
+  const setBc = (bc: string[]) => {
     if (breadcrumbs === undefined) {
       //console.log('setlocalBreadcrumbs', bc)
       setLocalBreadcrumbs(bc)
@@ -165,7 +182,7 @@ const SettingsEditor = ({
   }
 
   const totallyRealBreadcrumbs = breadcrumbs === undefined ? localBreadcrumbs : breadcrumbs
-  const currentId = totallyRealBreadcrumbs?.length && `root_${totallyRealBreadcrumbs.join('_')}`
+  const currentId = totallyRealBreadcrumbs?.length ? `root_${totallyRealBreadcrumbs.join('_')}` : ''
 
   useEffect(() => {
     if (!currentId) return
@@ -180,7 +197,7 @@ const SettingsEditor = ({
     })
   }, [currentId, scrollRequest])
 
-  if (!schema) {
+  if (!schema || !validator) {
     // TODO: maybe a spinner or something?
     return <div></div>
   }
@@ -200,17 +217,13 @@ const SettingsEditor = ({
   return (
     <FormWrapper $currentSelection={currentId} ref={formWrapperRef}>
       <Form
-        schema={schema}
+        schema={schema as RJSFSchema}
         uiSchema={uiSchema}
         formData={formData}
         formContext={fullContext}
-        widgets={widgets}
+        widgets={widgets as unknown as RegistryWidgetsType}
         onChange={(evt) => onChange(evt.formData)}
-        templates={{
-          FieldTemplate,
-          ArrayFieldTemplate,
-          ObjectFieldTemplate,
-        }}
+        templates={templates}
         onError={(evt) => console.log('Form contains errors:', evt)}
         validator={validator}
       >

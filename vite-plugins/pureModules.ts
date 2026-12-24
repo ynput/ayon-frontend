@@ -1,6 +1,7 @@
 import path from 'path'
 import { appendFileSync, writeFileSync } from 'fs'
 import type { Plugin } from 'vite'
+import { PART, splitModule } from './splitModules'
 
 /**
  * Lets the production build drop our own modules that nothing uses.
@@ -41,7 +42,23 @@ const PURE_CALL_ROOTS = new Set([
   'createEntityAdapter',
   'createAsyncThunk',
   'createApi',
+  // other libraries
+  'createColumnHelper',
+  'createCommand',
+  'createLinkMatcherWithRegExp',
+  'PropTypes',
+  // ours: they only work out a value
+  'buildScopes',
+  'generateDatePresetOptions',
+  'getAttributeIcon',
+  'getColumnLabel',
+  'getDefaultShadow',
+  'getEntityTypeIcon',
+  'getPlatformShortcutKey',
+  'lazyComponent',
+  'wrapMode',
   // builtins
+  'Intl',
   'Object',
   'Array',
   'Math',
@@ -92,6 +109,7 @@ const PURE_METHODS = new Set([
   'toFixed',
   'startsWith',
   'endsWith',
+  'test',
   'charAt',
   'substring',
   'repeat',
@@ -108,6 +126,10 @@ const PURE_CONSTRUCTORS = new Set([
   'RegExp',
   'Error',
   'URLSearchParams',
+  'AbortController',
+  'TextEncoder',
+  // generated GraphQL documents
+  'TypedDocumentString',
 ])
 const STYLE_IMPORT = /\.(css|scss|sass|less)(\?.*)?$/
 
@@ -127,7 +149,7 @@ const rootName = (node: Node | null | undefined): string | null => {
 const hasPureAnnotation = (code: string, node: Node) =>
   /\/\*\s*[@#]__PURE__\s*\*\/\s*\(?\s*$/.test(code.slice(Math.max(0, node.start - 40), node.start))
 
-const makeChecker = (code: string) => {
+const makeChecker = (code: string, isGeneratedApi = false) => {
   const isPure = (node: Node | null | undefined): boolean => {
     if (!node) return true
     switch (node.type) {
@@ -168,9 +190,9 @@ const makeChecker = (code: string) => {
         return node.expressions.every(isPure)
       case 'NewExpression':
         return (
-          node.callee.type === 'Identifier' &&
-          PURE_CONSTRUCTORS.has(node.callee.name) &&
-          node.arguments.every(isPure)
+          (node.callee.type === 'Identifier'
+            ? PURE_CONSTRUCTORS.has(node.callee.name)
+            : rootName(node.callee) === 'Intl') && node.arguments.every(isPure)
         )
       case 'CallExpression':
       case 'TaggedTemplateExpression': {
@@ -179,6 +201,9 @@ const makeChecker = (code: string) => {
         if (hasPureAnnotation(code, node)) return true
         const callee = node.type === 'CallExpression' ? node.callee : node.tag
         const root = rootName(callee)
+        // the endpoints of a generated API are only reached through what the file exports
+        if (isGeneratedApi && root === 'api' && callee.property?.name === 'injectEndpoints')
+          return true
         if (root && PURE_CALL_ROOTS.has(root)) return isPureCallee(callee)
         // value.map(...), Object.keys(x).filter(...)
         if (
@@ -218,8 +243,8 @@ const makeChecker = (code: string) => {
 }
 
 /** why a module has to keep its top level side effects, or null when it has none we care about */
-export const findSideEffect = (code: string, ast: Node): string | null => {
-  const isPure = makeChecker(code)
+export const findSideEffect = (code: string, ast: Node, id = ''): string | null => {
+  const isPure = makeChecker(code, id.includes('/api/generated/'))
   const declared = new Set<string>()
   for (const stmt of ast.body as Node[]) {
     const decl = stmt.type.startsWith('Export') && stmt.declaration ? stmt.declaration : stmt
@@ -284,15 +309,26 @@ export const pureModules = (sourceDirs: string[]): Plugin => {
   const dirs = sourceDirs.map((dir) => path.resolve(dir) + path.sep)
   const debugFile = process.env.BUNDLE_DIET_DEBUG
   if (debugFile) writeFileSync(debugFile, '')
+  const parts = new Map<string, { code: string; effect: boolean }>()
   return {
     name: 'ayon:pure-modules',
     apply: 'build',
     enforce: 'post',
+    resolveId(source) {
+      const part = parts.get(source)
+      return part ? { id: source, moduleSideEffects: part.effect } : null
+    },
+    load(id) {
+      const part = parts.get(id)
+      return part ? { code: part.code, moduleSideEffects: part.effect, map: null } : null
+    },
     transform(code, id) {
       if (!/\.[jt]sx?$/.test(id) || !dirs.some((dir) => id.startsWith(dir))) return null
       let reason: string | null
+      let ast: Node
       try {
-        reason = findSideEffect(code, this.parse(code) as unknown as Node)
+        ast = this.parse(code) as unknown as Node
+        reason = findSideEffect(code, ast, id)
       } catch (e) {
         reason = `parse error: ${(e as Error).message}`
       }
@@ -300,7 +336,12 @@ export const pureModules = (sourceDirs: string[]): Plugin => {
         if (debugFile) appendFileSync(debugFile, `${path.relative(process.cwd(), id)}\t${reason}\n`)
         return null
       }
-      return { moduleSideEffects: false }
+      const split = splitModule(code, ast!, id)
+      if (!split) return { moduleSideEffects: false }
+      split.parts.forEach((part, k) =>
+        parts.set(`${id}${PART}${k}`, { code: part, effect: k === split.effects }),
+      )
+      return { code: split.facade, map: null, moduleSideEffects: false }
     },
   }
 }

@@ -1,4 +1,5 @@
 export * from './getOverview'
+export * from './parseJSONField'
 export * from './updateOverview'
 export * from './patchVersions'
 export * from './patchProducts'

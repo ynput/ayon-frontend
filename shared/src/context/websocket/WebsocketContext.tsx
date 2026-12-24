@@ -3,7 +3,7 @@ import type { Options } from 'react-use-websocket'
 import { toast } from 'react-toastify'
 import { PubSub } from '@shared/util'
 import useWebSocket, { ReadyState } from 'react-use-websocket'
-import { debounce, isEqual } from 'lodash'
+import { debounce } from 'lodash'
 import api from '@shared/api'
 import { RefreshToast } from '@shared/components/RefreshToast/RefreshToast'
 import { useLazyGetSiteInfoQuery } from '@shared/api'
@@ -51,7 +51,7 @@ export const SocketProvider = ({
 }: SocketProviderProps) => {
   // get user logged in
   const [serverRestartingVisible, setServerRestartingVisible] = useState(false)
-  const [topics, setTopics] = useState([])
+  const [topics, setTopics] = useState<string[]>([])
   const [getInfo] = useLazyGetSiteInfoQuery()
 
   const isServerRestarting = useRef(false)
@@ -103,8 +103,8 @@ export const SocketProvider = ({
 
   const updateTopicsDebounce = useMemo(
     () =>
-      debounce((newTopics) => {
-        if (isEqual(topicsRef.current, newTopics)) return
+      debounce((newTopics: string[]) => {
+        if (String(topicsRef.current) === String(newTopics)) return
         console.log('WS: Subscriptions changed')
         setTopics(newTopics)
       }, 200),

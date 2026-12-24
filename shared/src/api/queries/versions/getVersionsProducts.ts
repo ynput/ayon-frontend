@@ -42,7 +42,7 @@ import {
 } from './getVersionsProductsUtils'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { getCachedGroupItems } from '../actions/getCachedGroupItems'
-import { parseJSONField } from '../overview'
+import { parseJSONField } from '../overview/parseJSONField'
 import {
   getSupportedEntityPatch,
   createRealtimeBatcher,
@@ -1239,7 +1239,12 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
 
           // read the cache again: reused groups may have been patched while fetching
           const latestGroups = cachedGroups.size
-            ? getCachedGroupItems<VersionNode>(api.getState(), 'getGroupedVersionsList', args, (data) => data?.versions)
+            ? getCachedGroupItems<VersionNode>(
+                api.getState(),
+                'getGroupedVersionsList',
+                args,
+                (data) => data?.versions,
+              )
             : cachedGroups
           const versions = groups.flatMap(
             ({ value }) =>

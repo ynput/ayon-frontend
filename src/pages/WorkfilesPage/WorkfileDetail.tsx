@@ -3,7 +3,12 @@ import NoEntityFound from '@components/NoEntityFound'
 import { useAppSelector } from '@state/store'
 import { useProjectContext } from '@shared/context'
 import { useFocusedTasksWorkfiles } from './useFocusedTasksWorkfiles'
-import WorkfileDetailsPanel from './WorkfileDetailsPanel'
+import { lazyComponent } from '@shared/util'
+
+// with the first workfile picked: it brings the description editor
+const WorkfileDetailsPanel = lazyComponent(() =>
+  import('./WorkfileDetailsPanel').then((m) => m.default),
+)
 
 const WorkfileDetail = () => {
   const { projectName } = useProjectContext()

@@ -1,6 +1,5 @@
-import { createRealtimeBatcher, PubSub } from '@shared/util'
 import { gqlApi } from '@shared/api'
-import type { GetInboxHasUnreadQuery, GetInboxUnreadCountQuery } from '@shared/api'
+import type { GetInboxUnreadCountQuery } from '@shared/api'
 import { TagTypesFromApi } from '@reduxjs/toolkit/query'
 import {
   EMPTY_INBOX_PAGE,
@@ -21,61 +20,12 @@ export interface InboxInfiniteArgs {
 type Definitions = DefinitionsFromApi<typeof gqlApi>
 type TagTypes = TagTypesFromApi<typeof gqlApi>
 
-type UpdatedDefinitions = Omit<Definitions, 'GetInboxUnreadCount' | 'GetInboxHasUnread'> & {
+type UpdatedDefinitions = Omit<Definitions, 'GetInboxUnreadCount'> & {
   GetInboxUnreadCount: OverrideResultType<Definitions['GetInboxUnreadCount'], number>
-  GetInboxHasUnread: OverrideResultType<Definitions['GetInboxHasUnread'], boolean>
 }
 
 export const enhancedInboxGraphql = gqlApi.enhanceEndpoints<TagTypes, UpdatedDefinitions>({
   endpoints: {
-    GetInboxHasUnread: {
-      transformResponse: (res: GetInboxHasUnreadQuery) => !!res.inbox.edges.length,
-      serializeQueryArgs: () => ({}),
-      providesTags: () => [{ type: 'inbox', id: 'hasUnread' }],
-      async onCacheEntryAdded(
-        _args,
-        { updateCachedData, cacheDataLoaded, cacheEntryRemoved, dispatch },
-      ) {
-        let token
-        const batcher = createRealtimeBatcher(
-          (messages: { isImportant?: boolean }[]) => {
-            if (messages.some(({ isImportant }) => isImportant)) {
-              updateCachedData(() => true)
-            }
-
-            const importanceValues = [...new Set(messages.map(({ isImportant }) => isImportant))]
-            dispatch(
-              gqlApi.util.invalidateTags(
-                importanceValues.flatMap((isImportant) => [
-                  { type: 'inbox', id: `important=${isImportant}` },
-                  { type: 'inbox', id: `count-${isImportant}` },
-                ]),
-              ),
-            )
-          },
-          ({ isImportant }) => String(isImportant),
-        )
-        try {
-          // wait for the initial query to resolve before proceeding
-          await cacheDataLoaded
-
-          const handlePubSub = (_topic: string, message: any) => {
-            batcher.add({ isImportant: message?.summary?.isImportant })
-          }
-
-          // sub to websocket topic
-          token = PubSub.subscribe('inbox.message', handlePubSub)
-        } catch {
-          // no-op in case `cacheEntryRemoved` resolves before `cacheDataLoaded`,
-          // in which case `cacheDataLoaded` will throw
-        }
-        // cacheEntryRemoved will resolve when the cache subscription is no longer active
-        await cacheEntryRemoved
-        // perform cleanup steps once the `cacheEntryRemoved` promise resolves
-        PubSub.unsubscribe(token)
-        batcher.clear()
-      },
-    },
     GetInboxUnreadCount: {
       transformResponse: (res: GetInboxUnreadCountQuery): number => res.inbox.edges.length,
       providesTags: (_res, _error, { important } = {}) => [
@@ -136,5 +86,5 @@ export const inboxInfiniteApi = gqlApi.injectEndpoints({
   }),
 })
 
-export const { useGetInboxUnreadCountQuery, useGetInboxHasUnreadQuery } = enhancedInboxGraphql
+export const { useGetInboxUnreadCountQuery } = enhancedInboxGraphql
 export const { useGetInboxInfiniteInfiniteQuery } = inboxInfiniteApi

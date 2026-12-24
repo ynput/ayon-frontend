@@ -1,6 +1,7 @@
 import { projectFoldersApi } from '@shared/api/generated'
 import type { ProjectFoldersResponseModel } from '@shared/api/generated'
-import enhancedProject, { getProjectsGraphql } from '../project/getProject'
+import enhancedProject from '../project/getProject'
+import { getProjectsGraphql } from '../project/getProjects'
 
 const PROJECT_FOLDER_LIST_TAG = { type: 'projectFolder' as const, id: 'LIST' }
 
