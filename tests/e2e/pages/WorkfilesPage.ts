@@ -92,12 +92,21 @@ export class WorkfilesPage {
     return detail
   }
 
-  /** The workfile details' "Path" value, after picking `siteId` in "Path for site" */
+  /** The details panel of the picked workfile */
+  get details() {
+    return this.page.locator('.tabbed-panel').filter({ hasText: 'Workfile ·' })
+  }
+
+  /** A row of the workfile details, by its label */
+  detailsRow(label: string): Locator {
+    return this.details.getByText(label, { exact: true }).locator('xpath=../..').first()
+  }
+
+  /** The workfile details' "Path" row, after picking `siteId` in "Path for site" */
   async pathForSite(siteId: string): Promise<Locator> {
-    const label = this.page.getByText('Path for site', { exact: true })
-    await label.locator('..').locator('.dropdown').click()
+    await this.details.locator('.dropdown').filter({ hasText: 'Select a site' }).click()
     await this.page.locator('.options').getByText(siteId, { exact: true }).click()
-    return this.page.getByText('Path', { exact: true }).locator('..')
+    return this.detailsRow('Path')
   }
 
   async deleteWorkfile(name: string) {

@@ -1,8 +1,7 @@
 // Various components for formatting fields in the UI
 import styled from 'styled-components'
 import { useSelector } from 'react-redux'
-import { OverflowField } from '@ynput/ayon-react-components'
-import { copyToClipboard, formatDate, formatDateTime } from '@shared/util'
+import { formatDate, formatDateTime } from '@shared/util'
 import { ValuePill } from '@shared/components'
 
 // Attributes
@@ -63,9 +62,4 @@ const TimestampField = ({ value, ddOnly, seconds = true }) => {
   return <span>{ddOnly ? formatDate(value) : formatDateTime(value, { seconds })}</span>
 }
 
-const PathField = ({ value }) => {
-  if (!value) return '\u00A0'
-  return <OverflowField value={value} onClick={copyToClipboard} />
-}
-
-export { AttributeField, TagsField, TimestampField, PathField }
+export { AttributeField, TagsField, TimestampField }

@@ -16,15 +16,17 @@ interface SegmentProviderProps extends React.HTMLAttributes<HTMLDivElement> {
 const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
   ({ children, segment, isOpen, scope, projectName, ...props }, ref) => {
     const { openSlideOut } = useDetailsPanelContext()
-    // is the segment NOT a product || project?
-    const isLinkable = segment?.type !== 'product' && segment?.type !== 'project'
+    // products, projects and workfiles have no details panel to open
+    const isLinkable =
+      segment?.type !== 'product' && segment?.type !== 'project' && segment?.type !== 'workfile'
 
     const handleClick = () => {
       if (!isLinkable) return
 
       const { type: entityType, id: entityId } = segment || {}
 
-      if (!entityType || entityType === 'project' || entityType === 'product' || !entityId) return
+      if (!entityType || !entityId) return
+      if (entityType === 'project' || entityType === 'product' || entityType === 'workfile') return
 
       openSlideOut({
         entityType,

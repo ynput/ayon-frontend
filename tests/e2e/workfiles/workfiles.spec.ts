@@ -1,4 +1,4 @@
-import { menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { confirmDialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
 import { apiAs } from '../support/api'
@@ -430,5 +430,76 @@ test.describe('workfiles', () => {
     await page.keyboard.press('Escape')
     await expect(tasks.row('comp')).toBeVisible()
     await expect(workfiles.row('_v002')).toBeVisible()
+  })
+
+  test('the details of a workfile: header, status, sections, search, delete and close', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    // the default statuses are not for workfiles
+    await api.updateProjectAnatomy(projectName, (anatomy) => ({
+      ...anatomy,
+      statuses: anatomy.statuses.map((status: { name: string; scope: string[] }) =>
+        ['Approved', 'In progress'].includes(status.name)
+          ? { ...status, scope: [...status.scope, 'workfile'] }
+          : status,
+      ),
+    }))
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, { folderId: folder.id, name: 'layout' })
+    const longName = 'showname_sq010_sh010_character_layout_blocking_with_crowd_simulation'
+    const [first, second] = await Promise.all(
+      ['v001', 'v002'].map((version) =>
+        api.createWorkfile(projectName, {
+          taskId: task.id,
+          path: `{root[work]}/sh010/layout/${longName}_${version}.ma`,
+          status: 'In progress',
+          tags: ['crowd'],
+          attrib: { extension: '.ma', description: `Notes of ${version}` },
+          data: { host_name: 'maya', version: Number(version.slice(1)) },
+        }),
+      ),
+    )
+    const workfilesPage = new WorkfilesPage(page)
+    const { details, workfiles } = workfilesPage
+    await workfilesPage.goto(projectName)
+    await workfilesPage.openTask('sh010', 'layout')
+    await workfiles.row('v001').click()
+
+    await expect(details.getByRole('heading', { name: `${longName}_v001.ma` })).toBeVisible()
+    await expect(details.getByText('crowd', { exact: true })).toBeVisible()
+    await expect(details).toContainText('Notes of v001')
+    await expect(workfilesPage.detailsRow('Application')).toContainText('maya')
+    await expect(workfilesPage.detailsRow('File extension')).toContainText('.ma')
+    await expect(workfilesPage.detailsRow('ID')).toContainText(first)
+
+    await details.locator('.status-field').click()
+    await page.locator('.options').getByText('Approved', { exact: true }).click()
+    await expect(details.locator('.status-field')).toContainText('Approved')
+    await page.reload()
+    await workfilesPage.tasks.row('layout').click()
+    await workfiles.row('v001').click()
+    await expect(details.locator('.status-field')).toContainText('Approved')
+
+    // the search leaves the rows that match
+    await details.getByTestId('panel-tab-search-toggle').click()
+    await details.getByPlaceholder('Search attributes and details...').fill('maya')
+    await expect(workfilesPage.detailsRow('Application')).toBeVisible()
+    await expect(details.getByText('Task ID', { exact: true })).toBeHidden()
+
+    // delete the second one from the menu
+    await workfiles.row('v002').click()
+    await expect(details.getByRole('heading', { name: `${longName}_v002.ma` })).toBeVisible()
+    await details.getByRole('button', { name: 'More actions' }).click()
+    await menuItem(page, 'Delete file').click()
+    await confirmDialog(page).getByRole('button', { name: 'Delete' }).click()
+    await expect(workfiles.row('v002')).toBeHidden()
+    await expect(page.getByText('Select a workfile to see its details')).toBeVisible()
+    expect(await api.workfileExists(projectName, second)).toBe(false)
+
+    await workfiles.row('v001').click()
+    await details.getByRole('button', { name: 'close', exact: true }).click()
+    await expect(page.getByText('Select a workfile to see its details')).toBeVisible()
   })
 })

@@ -68,7 +68,7 @@ const WorkfilesPage = () => {
                     onFilterChange={(filter) => setWorkfileFilter(filter ?? NO_FILTER)}
                   />
                 </SplitterPanel>
-                <SplitterPanel size={35} style={{ display: 'flex', minWidth: 250 }}>
+                <SplitterPanel size={35} style={{ display: 'flex', minWidth: 320 }}>
                   <WorkfileDetail />
                 </SplitterPanel>
               </Splitter>

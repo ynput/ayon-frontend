@@ -1,10 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@state/store'
-import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
 import { useGetWorkfileListQuery, type Workfile } from '@queries/getWorkfiles'
 import { useGetTasksQuery } from '@queries/getTasks'
-import { useDeleteWorkfileMutation } from '@queries/workfiles/deleteWorkfile'
 import { useGetAllProjectUsersAsAssigneeQuery, type Assignees } from '@shared/api'
 import { DetailsDialog } from '@shared/components'
 import { useProjectContext } from '@shared/context'
@@ -14,7 +12,7 @@ import SimpleTable, {
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
-import { confirmDelete, getRequestErrorString } from '@shared/util'
+import { getRequestErrorString } from '@shared/util'
 import NoEntityFound from '@components/NoEntityFound'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import {
@@ -25,6 +23,7 @@ import {
 import ListPane, { type ListFilterProps } from '@containers/ListPane'
 import { setFocusedWorkfiles } from '@state/context'
 import { getPairingColor } from '@/helpers/getPairingColor'
+import { useDeleteWorkfile } from './useDeleteWorkfile'
 import { WorkfileUsers } from './WorkfileUsers'
 
 const NOT_EXPANDED = {}
@@ -89,8 +88,6 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
     { skip: !projectName },
   )
 
-  const [deleteWorkfile] = useDeleteWorkfileMutation()
-
   const rows = useMemo<SimpleTableRow[]>(
     () =>
       data.map((workfile) => ({
@@ -118,22 +115,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
 
   const selectWorkfiles = (ids: string[]) => dispatch(setFocusedWorkfiles(ids))
 
-  const handleDeleteWorkfile = (workfile: SimpleTableRow) => {
-    confirmDelete({
-      label: workfile.name,
-      accept: async () => {
-        try {
-          await deleteWorkfile({
-            projectName,
-            workfileId: workfile.id,
-          }).unwrap()
-          selectWorkfiles([])
-        } catch {
-          toast.error('Error deleting workfile')
-        }
-      },
-    })
-  }
+  const deleteWorkfile = useDeleteWorkfile(projectName)
 
   const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, row }) => {
     // the menu acts on the selected workfile
@@ -148,7 +130,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
       {
         label: 'Delete file',
         icon: 'delete',
-        command: () => handleDeleteWorkfile(row.original),
+        command: () => deleteWorkfile(row.original),
         danger: true,
       },
     ]
