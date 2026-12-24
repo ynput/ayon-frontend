@@ -217,6 +217,11 @@ export const Cell = styled.div`
   }
 
   /* a mark in front of rows with changes: unsaved, or made in the studio or the project */
+  /* a long name is cut before the avatar gets narrower */
+  .user-image {
+    flex-shrink: 0;
+  }
+
   &.changed-studio {
     --row-mark-color: var(--color-hl-studio);
   }

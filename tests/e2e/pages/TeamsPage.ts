@@ -6,31 +6,76 @@ export class TeamsPage {
 
   async goto(project: string) {
     await this.page.goto(`/manageProjects/teams?project=${project}`)
-    await expect(this.page.getByRole('button', { name: 'Add new team' })).toBeVisible()
+    await expect(this.createButton).toBeVisible()
+  }
+
+  // icon-only buttons in the headers of the lists
+  get createButton() {
+    return this.page.locator('button[data-tooltip="Create team"]')
+  }
+
+  async toggleMembersOnly() {
+    await this.page.locator('button[data-pin-id="members-only"]').click()
+  }
+
+  async searchUsers(text: string) {
+    await this.page.locator('button[data-tooltip="Search users"]').click()
+    await this.page.getByPlaceholder('Search', { exact: true }).fill(text)
   }
 
   teamRow(name: string) {
-    return this.page.getByRole('row', { name, exact: true })
+    return this.page.getByRole('grid', { name: 'Teams' }).getByRole('row', { name, exact: true })
+  }
+
+  // without the row of column headers
+  get userRows() {
+    return this.page
+      .getByRole('grid', { name: 'Users' })
+      .getByRole('row')
+      .filter({ has: this.page.getByRole('gridcell') })
   }
 
   userRow(name: string) {
-    return this.page.getByRole('row').filter({ hasText: name })
+    return this.userRows.filter({ hasText: name })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
+  /** The sort button in a column title of the users, which shows on hover */
+  async sortUsers(column: string, direction: 'ascending' | 'descending') {
+    const header = this.page
+      .getByRole('grid', { name: 'Users' })
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(column, { exact: true }) })
+    await header.hover()
+    await header.getByRole('button', { name: 'sort' }).click()
+    await expect(header).toHaveAttribute('aria-sort', direction)
+  }
+
   async selectTeam(name: string) {
     await this.teamRow(name).click()
-    await expect(this.teamRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.teamRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   async selectUser(name: string) {
     await this.userRow(name).click()
-    await expect(this.userRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
   }
 
   async addUserToSelection(name: string) {
     await this.userRow(name).click({ modifiers: ['ControlOrMeta'] })
-    await expect(this.userRow(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
+  }
+
+  async selectUsersUpTo(name: string) {
+    await this.userRow(name).click({ modifiers: ['Shift'] })
+    await expect(this.userRow(name)).toHaveAttribute('aria-selected', 'true')
+  }
+
+  /** Give the selected users a role that a member of the team already has */
+  async addRole(role: string) {
+    await formRow(this.page, 'Roles').locator('.dropdown').click()
+    await this.page.locator(`.options [data-value="${role}"]`).click()
+    await this.page.keyboard.press('Escape')
+    await expect(this.page.locator('.options')).toBeHidden()
   }
 
   async openUserMenu(user: string) {
