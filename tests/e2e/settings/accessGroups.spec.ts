@@ -24,6 +24,26 @@ test.describe('access groups', () => {
     }
   })
 
+  test('search the access groups', async ({ page, api, accessGroup }) => {
+    const name = uniqueName('find')
+    await api.createAccessGroup(name)
+    try {
+      const groups = new AccessGroupsPage(page)
+      await groups.goto()
+      await groups.select(accessGroup)
+
+      await groups.search(name.toUpperCase())
+      await expect(groups.row(name)).toBeVisible()
+      await expect(groups.row(accessGroup)).toBeHidden()
+
+      await groups.search('')
+      await expect(groups.row(accessGroup)).toBeVisible()
+      await groups.expectSelected(accessGroup)
+    } finally {
+      await api.deleteAccessGroup(name)
+    }
+  })
+
   test('delete an access group that is not selected', async ({ page, api, accessGroup }) => {
     const name = uniqueName('ag')
     await api.createAccessGroup(name)
@@ -126,6 +146,8 @@ test.describe('access groups', () => {
       await groups.gotoProject(projectName)
       await groups.row(accessGroup).click()
       await groups.expectSelected(accessGroup)
+      await groups.expectProjectMark(accessGroup)
+      await groups.expectProjectMark(other)
       const changes = recordChanges(page, /^DELETE /)
       const clear = page.getByRole('button', { name: 'Clear project overrides' })
       const question = {
@@ -147,6 +169,8 @@ test.describe('access groups', () => {
       await clear.click()
       await answerConfirm(page, 'Clear')
       await expect(clear).toBeDisabled()
+      await groups.expectProjectMark(accessGroup, false)
+      await groups.expectProjectMark(other)
       expect(await isOverridden(accessGroup)).toBe(false)
       expect(await isOverridden(other)).toBe(true)
 

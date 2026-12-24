@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
 
 /** The addon list, once it has loaded */
 const addonList = async (page: Page) => {
@@ -60,6 +60,72 @@ test.describe('addon settings', () => {
     await copySettings.getByRole('button', { name: 'close', exact: true }).click()
     await expect(copySettings).toBeHidden()
     await expectRowSelection([other], [selected])
+  })
+
+  test('search the addons, and select more of them with ctrl and the arrow keys', async ({
+    page,
+    api,
+  }) => {
+    await page.goto('/settings/studio')
+    const list = await addonList(page)
+    const titles = await list
+      .locator('tbody tr .value')
+      .evaluateAll((cells) => cells.map((cell) => cell.textContent!.trim()))
+    test.skip(titles.length < 2, 'the production bundle needs two addons with settings')
+    const { addons } = await api.get('/api/addons')
+    const [first, second] = titles.map((title) => ({
+      row: addonRow(list, title),
+      settings: page.locator(
+        `[data-addon-settings="${addons.find((a: any) => a.title === title).name}"]`,
+      ),
+    }))
+
+    await first.row.click()
+    await expect(first.settings).toBeVisible()
+    await expect(second.settings).toBeHidden()
+
+    await second.row.click({ modifiers: ['ControlOrMeta'] })
+    await expectRowSelection([first.row, second.row])
+    await expect(first.settings).toBeVisible()
+    await expect(second.settings).toBeVisible()
+
+    await first.row.click()
+    await page.keyboard.press('ArrowDown')
+    await expectRowSelection([second.row], [first.row])
+    await expect(second.settings).toBeVisible()
+    await expect(first.settings).toBeHidden()
+
+    const header = page.locator('.table-list-header').filter({ hasText: 'Addons' })
+    await header.locator('[data-pin-id="search"]').click()
+    await header.getByPlaceholder('Search').fill(titles[0].toUpperCase())
+    await expect(first.row).toBeVisible()
+    await expect(second.row).toBeHidden()
+    // the settings of an addon the search hides stay open
+    await expect(second.settings).toBeVisible()
+    await header.getByPlaceholder('Search').fill('no such addon')
+    await expect(page.getByText('No addons found')).toBeVisible()
+  })
+
+  test('an addon is marked in the list while it has unsaved changes', async ({ page }) => {
+    await page.goto('/settings/studio')
+    const list = await addonList(page)
+    const core = addonRow(list, 'Core')
+    test.skip(!(await core.count()), 'the production bundle needs the core addon')
+    await core.click()
+    // FLAG: the mark is a colour only, so it is checked by its class
+    const marked = list.locator('.changed')
+    await expect(page.locator('[data-fieldid="root_studio_name"] input')).toBeVisible()
+    await expect(marked).toHaveCount(0)
+
+    // the change is never saved
+    await page.locator('[data-fieldid="root_studio_name"] input').fill('E2E studio')
+    await page.keyboard.press('Tab')
+    await expect(marked).toHaveCount(1)
+    await expect(core.locator('.changed')).toBeVisible()
+
+    await page.getByRole('button', { name: /Clear all$/ }).click()
+    await confirmDialog(page).getByRole('button', { name: 'Yes', exact: true }).click()
+    await expect(marked).toHaveCount(0)
   })
 
   test('selecting addons does not break the hooks of the settings search header', async ({

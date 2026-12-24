@@ -28,6 +28,14 @@ export class AnatomyPresetsPage {
     await expect(this.row(name)).toHaveAttribute('aria-selected', 'true')
   }
 
+  /** Types in the search of the list, which the search button in its header opens */
+  async search(text: string) {
+    const header = this.page.locator('.table-list-header')
+    const field = header.getByPlaceholder('Search')
+    if (!(await field.isVisible())) await header.locator('[data-pin-id="search"]').click()
+    await field.fill(text)
+  }
+
   get setAsPrimaryButton() {
     return this.page.getByRole('button', { name: 'Set as primary' })
   }
