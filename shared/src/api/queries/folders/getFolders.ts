@@ -17,7 +17,7 @@ import {
 } from '@shared/util'
 
 import { DefinitionsFromApi, OverrideResultType, TagTypesFromApi } from '@reduxjs/toolkit/query'
-import { parseJSONField } from '../overview'
+import { parseJSONField } from '../overview/parseJSONField'
 
 type GetUpdatedAndNewFoldersResult = FolderListItem[]
 

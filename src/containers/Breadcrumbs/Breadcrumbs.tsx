@@ -2,12 +2,13 @@ import { useEffect, useState, useRef } from 'react'
 import { Button, InputText } from '@ynput/ayon-react-components'
 import * as Styled from './Breadcrumbs.styled'
 
-import { upperFirst } from 'lodash'
 import { toast } from 'react-toastify'
 import { copyToClipboard, parseUri } from '@shared/util'
 import { URL_PARAM_ID, useURIContext } from '@shared/context'
 import { Module, ModulePath } from '@pages/ProjectManagerPage/mappers'
 import clsx from 'clsx'
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 const parseQueryParams = (query: string): Record<string, string> => {
   if (!query) return {}

@@ -9,7 +9,7 @@ import {
   VersionNode,
   VersionNodeRAW,
 } from './getVersionsProducts'
-import { parseJSONField } from '../overview'
+import { parseJSONField } from '../overview/parseJSONField'
 
 // TAGS
 const VERSION_TYPE = 'version' as const

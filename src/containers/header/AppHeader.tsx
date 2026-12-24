@@ -1,28 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
+import { useContributions } from '@ynput/ayon-addon'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { UserImage } from '@shared/components'
 
 import Breadcrumbs from '../Breadcrumbs/Breadcrumbs'
 import { HeaderButton } from '@shared/components'
-import AppMenu from '@components/Menu/Menus/AppMenu'
 import { lazyComponent } from '@shared/util'
-import { useAppDispatch, useAppSelector } from '@state/store'
-import InstallerDownloadPrompt from '@components/InstallerDownload/InstallerDownloadPrompt'
+import { useAfterStartup } from '@shared/hooks'
+import { useAppSelector } from '@state/store'
 import { useMenuContext } from '@shared/context'
-import { HelpMenu, UserMenu } from '@components/Menu'
-import { MenuContainer } from '@shared/components'
 import styled from 'styled-components'
 import { useRestart } from '@context'
 import clsx from 'clsx'
 import InboxNotificationIcon from './InboxNotification'
-import ReleaseInstallerPrompt from '@containers/ReleaseInstallerDialog/ReleaseInstallerPrompt/ReleaseInstallerPrompt'
 import ChatBubbleButton from './ChatBubbleButton'
-import BundleModeSelector from './BundleMode/BundleMode'
-import AddonHeaderItems from './AddonHeaderItems'
 
 // the project menu (projects table) loads when it first opens
 const ProjectMenu = lazyComponent(() => import('../ProjectMenu/projectMenu').then((m) => m.default))
+// the help, app and user menus load soon after start up, or when one opens before that
+const HeaderMenus = lazyComponent(() => import('./HeaderMenus').then((m) => m.default))
+// only when an addon adds something to the header
+const AddonHeaderItems = lazyComponent(() => import('./AddonHeaderItems').then((m) => m.default))
+// not worth slowing down the page load for
+const HeaderPrompts = lazyComponent(() => import('./HeaderPrompts').then((m) => m.default))
+// only for users who can switch to a staging or dev bundle
+const BundleModeSelector = lazyComponent(() =>
+  import('./BundleMode/BundleMode').then((m) => m.default),
+)
 
 const FlexWrapper = styled.div`
   display: flex;
@@ -46,19 +51,28 @@ const UserButton = styled(HeaderButton)`
 `
 
 const Header: React.FC = () => {
-  const dispatch = useAppDispatch()
   const { menuOpen, toggleMenuOpen, setMenuOpen } = useMenuContext()
 
   // the project menu loads on its first open, then stays mounted so it keeps its expanded folders
   const [projectMenuLoaded, setProjectMenuLoaded] = useState(false)
   if (menuOpen === 'project' && !projectMenuLoaded) setProjectMenuLoaded(true)
+  const isAfterStartup = useAfterStartup()
+  useEffect(() => {
+    if (isAfterStartup) HeaderMenus.preload().catch(() => {})
+  }, [isAfterStartup])
   const handleToggleMenu = (menu: string | false) => toggleMenuOpen(menu)
   const handleSetMenu = (menu: string | false) => setMenuOpen(menu)
   const location = useLocation()
   const navigate = useNavigate()
   // get user from redux store
   const user = useAppSelector((state) => state.user)
+  const hasAddonItems = useContributions('header.item').contributions.length > 0
+  const showAddonItems = hasAddonItems && !user.data.isGuest
   const avatarKey = useAppSelector((state) => state.user.avatarKey)
+
+  const { isDeveloper, isStagingEnabled }: { isDeveloper?: boolean; isStagingEnabled?: boolean } =
+    user.data
+  const canSwitchBundle = isDeveloper || isStagingEnabled
 
   // restart server notification
   const { isSnoozing } = useRestart()
@@ -120,7 +134,7 @@ const Header: React.FC = () => {
           />
         </Link>
 
-        {!user.data.isGuest && <AddonHeaderItems placement="left" />}
+        {showAddonItems && <AddonHeaderItems placement="left" />}
 
         {projectMenuLoaded && (
           <ProjectMenu isOpen={menuOpen === 'project'} onHide={() => handleSetMenu(false)} />
@@ -129,16 +143,14 @@ const Header: React.FC = () => {
 
       <Breadcrumbs />
       <FlexWrapperEnd id="header-menu-right">
-        <InstallerDownloadPrompt />
-        <ReleaseInstallerPrompt isAdmin={user.data.isAdmin} />
-        <BundleModeSelector />
+        {isAfterStartup && <HeaderPrompts isAdmin={user.data.isAdmin} />}
+        {canSwitchBundle && <BundleModeSelector />}
 
         {!user.data.isGuest && (
           <>
-            <AddonHeaderItems placement="right" />
+            {hasAddonItems && <AddonHeaderItems placement="right" />}
             <ChatBubbleButton />
 
-            {/* help icon and menu vvv */}
             <HeaderButton
               icon="help"
               ref={helpButtonRef}
@@ -146,15 +158,10 @@ const Header: React.FC = () => {
               className={clsx({ active: menuOpen === 'help' })}
               variant="nav"
             />
-            <MenuContainer id="help" target={helpButtonRef.current} size="large">
-              <HelpMenu user={user} />
-            </MenuContainer>
-            {/* help icon and menu ^^^ */}
 
             {/* Inbox icon */}
             <InboxNotificationIcon />
 
-            {/* App icon and menu vvv */}
             <HeaderButton
               icon="apps"
               onClick={() => handleToggleMenu('app')}
@@ -162,15 +169,9 @@ const Header: React.FC = () => {
               variant="nav"
               className={clsx({ active: menuOpen === 'app', notification: isSnoozing })}
             />
-
-            <MenuContainer id="app" target={appButtonRef.current} size="large">
-              <AppMenu user={user} />
-            </MenuContainer>
           </>
         )}
-        {/* App icon and menu ^^^ */}
 
-        {/* User icon and menu vvv */}
         <UserButton
           className={clsx({ active: menuOpen === 'user' })}
           onClick={() => handleToggleMenu('user')}
@@ -180,10 +181,14 @@ const Header: React.FC = () => {
         >
           <UserImage size={25} name={user?.name} imageKey={avatarKey} />
         </UserButton>
-        <MenuContainer id="user" target={userButtonRef.current} size="large">
-          <UserMenu user={user} />
-        </MenuContainer>
-        {/* User icon and menu ^^^ */}
+        {['help', 'app', 'user'].includes(String(menuOpen)) && (
+          <HeaderMenus
+            user={user}
+            helpButton={helpButtonRef.current}
+            appButton={appButtonRef.current}
+            userButton={userButtonRef.current}
+          />
+        )}
       </FlexWrapperEnd>
     </nav>
   )

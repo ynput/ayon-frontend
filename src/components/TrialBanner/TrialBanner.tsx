@@ -2,6 +2,7 @@ import { FC } from 'react'
 import * as Styled from './TrialBanner.styled'
 import clsx from 'clsx'
 import getTrialDates from './helpers/getTrialDates'
+import getTrialEnd from './helpers/getTrialEnd'
 import getSubscribeLink from './helpers/getSubscribeLink'
 import { useAppSelector } from '@state/store'
 import { Button, Icon } from '@ynput/ayon-react-components'
@@ -18,26 +19,22 @@ const TrialBanner: FC<TrialBannerProps> = ({}) => {
   const [snooze, setSnooze] = useLocalStorage<number | null>('trialBannerSnooze', null)
 
   const { data: connect } = useGetYnputCloudInfoQuery(undefined, { skip: !user.name })
-  const { isTrialing, left } = getTrialDates(connect?.subscriptions)
-  const { formatted, oneDay, oneHour } = left || {}
-
-  const getIsSnoozing = () => {
-    // snooze is in the future and not oneDay or oneHour left
-    return snooze && snooze > new Date().getTime() && !oneDay && !oneHour
-  }
-
-  const isSnoozing = getIsSnoozing()
+  const trialEnd = getTrialEnd(connect?.subscriptions)
 
   // get the number of users currently active
   const { data: activeUsersCount = 10 } = useGetActiveUsersCountQuery(
     {},
-    { skip: !isTrialing || !canManage },
+    { skip: !trialEnd || !canManage },
   )
 
   //   check if there is a sub
   if (!connect?.instanceId) return null
 
-  if (!isTrialing || !left) return null
+  if (!trialEnd) return null
+
+  const { formatted, oneDay, oneHour } = getTrialDates(trialEnd)
+  // snooze is in the future and not oneDay or oneHour left
+  const isSnoozing = snooze && snooze > new Date().getTime() && !oneDay && !oneHour
 
   const handleHideBanner = () => {
     const snoozeTimeHours = 1

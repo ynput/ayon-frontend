@@ -8,13 +8,10 @@ import { useListInstallersQuery } from '@queries/installers/getInstallers'
 
 type InstallerSources = NonNullable<Installer['sources']>
 
-const useGetInstallerDownload = ({ skip = false } = {}) => {
-  const { data: { installers = [] } = {} } = useListInstallersQuery({}, { skip })
+const useGetInstallerDownload = () => {
+  const { data: { installers = [] } = {} } = useListInstallersQuery({})
 
-  const { data: { bundles: bundleList = [] } = {} } = useListBundlesQuery(
-    { archived: true },
-    { skip },
-  )
+  const { data: { bundles: bundleList = [] } = {} } = useListBundlesQuery({ archived: true })
   const production = useMemo(() => {
     return bundleList.find((bundle) => bundle.isProduction)
   }, [bundleList])
