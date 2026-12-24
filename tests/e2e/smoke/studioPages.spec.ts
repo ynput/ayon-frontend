@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import { AccountPage } from '../pages/AccountPage'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
+import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { InboxPage } from '../pages/InboxPage'
 import { adminCredentials, signInAs } from '@ynput/ayon-e2e'
@@ -165,7 +166,7 @@ test.describe('smoke: studio settings', () => {
       ready: (page) =>
         visible(
           page.getByPlaceholder('Filter users'),
-          page.getByRole('cell', { name: adminCredentials().name, exact: true }).first(),
+          new UsersSettingsPage(page).row(adminCredentials().name).first(),
         ),
     },
     {

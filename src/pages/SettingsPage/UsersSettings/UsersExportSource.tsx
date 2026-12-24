@@ -8,19 +8,19 @@ import type { TableExportOptions, TableExportScope, TableExportSource } from '@s
 import { isForImport, NOT_IMPORTABLE } from '@shared/containers/TableExport'
 import { getUsersTableState, sortUsers } from './tableSorting'
 
-// The export columns of the table's columns (by field), in the table's default order.
+// The export columns of the table's columns (by column id), in the table's default order.
 // Projects access isn't a table column, it follows the default access.
-const USER_COLUMNS: { field: string; key: string; label: string }[] = [
-  { field: 'name', key: 'name', label: 'Username' },
-  { field: 'attrib.fullName', key: 'attrib.fullName', label: 'Full name' },
-  { field: 'attrib.email', key: 'attrib.email', label: 'Email' },
-  { field: 'userPool', key: 'user_pool', label: 'License' },
-  { field: 'accessLevel', key: 'access_level', label: 'Access level' },
-  { field: 'defaultAccessGroups', key: 'default_access_groups', label: 'Default projects access' },
-  { field: 'defaultAccessGroups', key: 'access_groups', label: 'Projects access' },
-  { field: 'hasPassword', key: 'has_password', label: 'Has password' },
-  { field: 'active', key: 'active', label: 'Active' },
-  { field: 'inviteSentAt', key: 'invitation', label: 'Invitation' },
+const USER_COLUMNS: { id: string; key: string; label: string }[] = [
+  { id: 'name', key: 'name', label: 'Username' },
+  { id: 'fullName', key: 'attrib.fullName', label: 'Full name' },
+  { id: 'email', key: 'attrib.email', label: 'Email' },
+  { id: 'userPool', key: 'user_pool', label: 'License' },
+  { id: 'accessLevel', key: 'access_level', label: 'Access level' },
+  { id: 'defaultAccessGroups', key: 'default_access_groups', label: 'Default projects access' },
+  { id: 'defaultAccessGroups', key: 'access_groups', label: 'Projects access' },
+  { id: 'hasPassword', key: 'has_password', label: 'Has password' },
+  { id: 'active', key: 'active', label: 'Active' },
+  { id: 'invitation', key: 'invitation', label: 'Invitation' },
 ]
 
 // what Import CSV needs besides the name to restore the access level it can set
@@ -60,12 +60,11 @@ const UsersExportSource: FC<UsersExportSourceProps> = ({ users, tableUsers, sele
 
     // the table's columns in its order, read when exporting: the table saves its state itself
     const getColumns = () => {
-      const { columnOrder = [] } = getUsersTableState()
-      const position = (field: string) =>
-        columnOrder.includes(field) ? columnOrder.indexOf(field) : columnOrder.length
+      const { order = [] } = getUsersTableState()
+      const position = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
       // sort is stable: columns the table doesn't list keep the default order
       return USER_COLUMNS.filter(({ key }) => key !== 'user_pool' || userPools.length).sort(
-        (a, b) => position(a.field) - position(b.field),
+        (a, b) => position(a.id) - position(b.id),
       )
     }
 

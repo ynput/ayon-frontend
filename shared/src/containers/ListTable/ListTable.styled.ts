@@ -569,9 +569,6 @@ export const DraggedColumnHeader = styled.th`
 `
 
 export const THContent = styled.span.attrs({ className: 'th-content' })`
-  display: flex;
-  align-items: center;
-  gap: 4px;
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
