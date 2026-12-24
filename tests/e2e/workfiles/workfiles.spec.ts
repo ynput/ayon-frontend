@@ -557,6 +557,8 @@ test.describe('workfiles', () => {
     await expect(tasks.row('comp')).toBeVisible()
     await expect(workfiles.row('.mb')).toBeVisible()
 
+    // a reset closes the menu
+    await views.open()
     await views.item('Animation scenes').click()
     await page.keyboard.press('Escape')
     await expect(tasks.row('comp')).toBeHidden()
