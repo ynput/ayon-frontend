@@ -109,6 +109,7 @@ export type {
   QueryFilter,
   ProjectScope,
   SlicerScope,
+  SlicerPanel,
   SlicerSelection,
   TableFilterEntity,
   TableGroupBy,
