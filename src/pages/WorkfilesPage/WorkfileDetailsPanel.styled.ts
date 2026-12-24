@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { Content } from '@shared/containers/DetailsPanel/components/DetailsPanelHeader/DetailsPanelHeader.styled'
 import { Panel as DetailsPanel } from '@shared/containers/DetailsPanel/DetailsPanel.styled'
 
 // the frame of the other details panels, without tabs: a workfile has only its details
@@ -27,6 +28,11 @@ export const Name = styled.h2`
   font-size: 16px;
   font-weight: 500;
   overflow-wrap: anywhere;
+`
+
+// next to the thumbnail: the type and tags, then the author
+export const HeaderLines = styled(Content)`
+  gap: var(--base-gap-small);
 `
 
 export const Tags = styled.div`

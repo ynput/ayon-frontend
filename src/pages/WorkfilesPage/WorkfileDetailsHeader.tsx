@@ -11,7 +11,7 @@ import * as Header from '@shared/containers/DetailsPanel/components/DetailsPanel
 import { useDetailsPanelContext, useProjectContext } from '@shared/context'
 import { getEntityTypeIcon, getRequestErrorString } from '@shared/util'
 import { useUpdateWorkfileMutation } from '@queries/workfiles/updateWorkfile'
-import { Name, StatusSlot, Tags } from './WorkfileDetailsPanel.styled'
+import { HeaderLines, Name, StatusSlot, Tags } from './WorkfileDetailsPanel.styled'
 
 interface WorkfileDetailsHeaderProps {
   projectName: string
@@ -71,32 +71,34 @@ const WorkfileDetailsHeader = ({
             },
           ]}
         />
-        <Header.Content className={clsx({ loading: isLoading })}>
+        <HeaderLines className={clsx({ loading: isLoading })}>
           <div className="sub-title">
-            <span className="entity-type">Workfile{workfile?.createdBy && ' ·'}</span>
-            {workfile?.createdBy && (
+            <span className="entity-type">Workfile{!!workfile?.tags?.length && ' ·'}</span>
+            {!!workfile?.tags?.length && (
+              <Tags>
+                {workfile.tags.map((tag) => (
+                  <ValuePill
+                    key={tag}
+                    variant="tinted"
+                    label={tag}
+                    color={projectTags.find(({ name }) => name === tag)?.color}
+                  />
+                ))}
+              </Tags>
+            )}
+          </div>
+          {workfile?.createdBy && (
+            <div className="sub-title">
               <UserImage
                 name={workfile.createdBy}
                 fullName={author?.fullName || undefined}
                 imageKey={author?.updatedAt as string | undefined}
                 size={20}
               />
-            )}
-            <h3>{author?.fullName || workfile?.createdBy}</h3>
-          </div>
-          {!!workfile?.tags?.length && (
-            <Tags>
-              {workfile.tags.map((tag) => (
-                <ValuePill
-                  key={tag}
-                  variant="tinted"
-                  label={tag}
-                  color={projectTags.find(({ name }) => name === tag)?.color}
-                />
-              ))}
-            </Tags>
+              <h3>{author?.fullName || workfile.createdBy}</h3>
+            </div>
           )}
-        </Header.Content>
+        </HeaderLines>
       </Header.Header>
       <Actions
         entities={workfile ? [{ id: workfileId, projectName }] : []}

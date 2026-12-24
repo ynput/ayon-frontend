@@ -94,7 +94,9 @@ export class WorkfilesPage {
 
   /** The details panel of the picked workfile */
   get details() {
-    return this.page.locator('.tabbed-panel').filter({ hasText: 'Workfile ·' })
+    return this.page
+      .locator('.tabbed-panel')
+      .filter({ has: this.page.getByText(/^Workfile( ·)?$/) })
   }
 
   /** A row of the workfile details, by its label */
