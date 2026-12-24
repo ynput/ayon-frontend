@@ -230,18 +230,13 @@ export function ListTable<TData extends RowData>({
   // --- Virtualization ---
   // 'grid' is the 'data' layout with the tree table's colours, so it keeps the 'data' class too
   const isDataVariant = variant === 'data' || variant === 'grid'
-  const isGridVariant = variant === 'grid'
-  const rowHeight = isGridVariant ? Styled.GRID_ROW_HEIGHT : isDataVariant ? dataRowHeight : 44
+  const rowHeight = isDataVariant ? dataRowHeight : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: !isDataVariant
-      ? 0
-      : isGridVariant
-      ? Styled.GRID_HEADER_HEIGHT
-      : Styled.DATA_HEADER_HEIGHT,
+    scrollPaddingEnd: !isDataVariant ? 0 : Styled.DATA_HEADER_HEIGHT,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -384,7 +379,7 @@ export function ListTable<TData extends RowData>({
   return (
     <Styled.TableContainer
       ref={tableContainerRef}
-      className={clsx(isDataVariant && 'data', isGridVariant && 'grid')}
+      className={clsx(isDataVariant && 'data', variant === 'grid' && 'grid')}
       role="grid"
       aria-label={ariaLabel}
       aria-multiselectable={multiSelection || undefined}
