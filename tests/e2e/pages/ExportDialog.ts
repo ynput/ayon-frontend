@@ -50,7 +50,11 @@ export class ExportDialog {
   /** "Export" in the context menu of a selected cell */
   async openFromContextMenu(cell: Locator) {
     await cell.click({ button: 'right' })
-    await menuItem(this.page, 'Export').click()
+    const item = menuItem(this.page, 'Export')
+    await expect(item).toBeVisible()
+    // the mark of a power feature without a licence
+    await expect(item.getByText('bolt', { exact: true })).toHaveCount(0)
+    await item.click()
     await this.expectOpen('selection')
   }
 
