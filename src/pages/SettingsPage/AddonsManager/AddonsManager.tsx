@@ -7,7 +7,6 @@ import { transformAddonsWithBundles } from './helpers'
 import AddonsManagerTable from './AddonsManagerTable'
 import { BundleStatusLegend } from './BundleStatus/BundleStatus'
 import useGetTableData from './useGetTableData'
-import type { TableDataItem } from './useGetTableData'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { onSelectedAddons, onSelectedBundles, onSelectedVersions } from '@state/addonsManager'
 import { useNavigate } from 'react-router-dom'
@@ -66,7 +65,7 @@ const AddonsManager = (): JSX.Element => {
   const [docsAddonName, docsAddonVersion] = (docsVersion || '').split(' ')
 
   // different functions to transform the data for each table
-  let { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
+  const { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
     useGetTableData(addonsVersionsBundles, selectedAddons, selectedVersions, deletedVersions)
 
   // SELECTION HANDLERS vvv
@@ -184,21 +183,6 @@ const AddonsManager = (): JSX.Element => {
     },
   ]
 
-  const loadingData: TableDataItem[] = useMemo(() => {
-    return Array.from({ length: 5 }, (_, i) => ({
-      key: i,
-      data: {},
-      status: [], // Required property for TableDataItem
-    }))
-  }, [])
-
-  // LOADING DUMMY DATA - cast to any[] to work with the table component
-  if (isLoading) {
-    addonsTableData = loadingData as any[]
-    versionsTableData = loadingData as any[]
-    bundlesTableData = loadingData as any[]
-  }
-
   return (
     <Section style={{ overflow: 'hidden' }}>
       <Shortcuts shortcuts={shortcuts as any} />
@@ -213,7 +197,7 @@ const AddonsManager = (): JSX.Element => {
           {/* ADDONS TABLE */}
           <AddonsManagerTable
             title="Addons"
-            value={addonsTableData as any}
+            value={addonsTableData}
             selection={selectedAddons}
             onChange={handleAddonsSelect}
             field={'name'}
@@ -245,7 +229,7 @@ const AddonsManager = (): JSX.Element => {
           {/* VERSIONS TABLE */}
           <AddonsManagerTable
             title="Versions"
-            value={versionsTableData as any}
+            value={versionsTableData}
             selection={selectedVersions}
             onChange={handleVersionSelect}
             field={'version'}
@@ -266,7 +250,7 @@ const AddonsManager = (): JSX.Element => {
           {/* BUNDLES TABLE */}
           <AddonsManagerTable
             title="Bundles"
-            value={bundlesTableData as any}
+            value={bundlesTableData}
             selection={selectedBundles}
             onChange={setSelectedBundles}
             field={'name'}
