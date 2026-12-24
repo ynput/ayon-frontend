@@ -73,7 +73,7 @@ const WorkfileDetailsHeader = ({
         />
         <Header.Content className={clsx({ loading: isLoading })}>
           <div className="sub-title">
-            <span className="entity-type">Workfile ·</span>
+            <span className="entity-type">Workfile{workfile?.createdBy && ' ·'}</span>
             {workfile?.createdBy && (
               <UserImage
                 name={workfile.createdBy}
