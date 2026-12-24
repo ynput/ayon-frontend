@@ -1,6 +1,6 @@
 import { Icon } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
-import { ProfileRow } from '@pages/SettingsPage/UsersSettings/UserList'
+import UserCell from '@components/UserCell'
 
 const StyledMemberRow = styled.div`
   display: flex;
@@ -18,11 +18,11 @@ const StyledMemberRow = styled.div`
 // a member that is not listed for the project (deleted, or without access to it) keeps the normal
 // name colour, with a warning icon that says why
 const TeamMemberRow = ({ rowData }) => {
-  if (!rowData.isMissing) return <ProfileRow rowData={rowData} />
+  if (!rowData.isMissing) return <UserCell name={rowData.name} self={rowData.self} />
 
   return (
     <StyledMemberRow>
-      <ProfileRow rowData={{ ...rowData, isMissing: false, missingReason: undefined }} />
+      <UserCell name={rowData.name} self={rowData.self} />
       <Icon icon="warning" className="missing" data-tooltip={rowData.missingReason} />
     </StyledMemberRow>
   )
