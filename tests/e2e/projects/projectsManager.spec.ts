@@ -3,6 +3,7 @@ import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('projects manager', () => {
   test('create a new project from the dialog', async ({ page, api }) => {
@@ -99,7 +100,21 @@ test.describe('projects manager', () => {
     await manager.showArchived()
     await expect(manager.projectRow(projectName)).toBeVisible()
 
+    const changes = recordChanges(page, /^DELETE /)
+    await manager.askDeleteProject(projectName)
+    await expectConfirm(page, {
+      header: `Delete Project: ${projectName}`,
+      message: 'This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expect(manager.projectRow(projectName)).toBeVisible()
+    expect(await api.projectExists(projectName)).toBe(true)
+    expect(changes).toEqual([])
+
     await manager.deleteProject(projectName)
+    expect(changes).toEqual([`DELETE /api/projects/${projectName}`])
     await expect.poll(() => api.projectExists(projectName)).toBe(false)
     await expect(manager.projectRow(projectName)).toBeHidden()
   })
@@ -163,6 +178,58 @@ test.describe('projects manager', () => {
       for (const folder of folders.filter((f: any) => f.label === label)) {
         await api.delete(`/api/projectFolders/${folder.id}`)
       }
+    }
+  })
+
+  test('deleting a project folder asks first and keeps its projects', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    const label = uniqueName('folder')
+    const { id: folderId } = await api.post('/api/projectFolders', { label })
+    const folderExists = async () =>
+      (await api.get('/api/projectFolders')).folders.some((f: any) => f.id === folderId)
+    try {
+      await api.post('/api/projectFolders/assign', { folderId, projectNames: [projectName] })
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto()
+      const folder = manager.projects.row(label)
+      await expect(folder).toBeVisible()
+      const changes = recordChanges(page, /^DELETE /)
+
+      const askDelete = async () => {
+        // the menu only offers folders once the powerpack license check is done
+        await expect(async () => {
+          await folder.click({ button: 'right' })
+          await expect(menuItem(page, 'Delete (only folder)')).toBeVisible({ timeout: 1_000 })
+        }).toPass()
+        await menuItem(page, 'Delete (only folder)').click()
+        await expectConfirm(page, {
+          header: `Delete ${label}`,
+          message: 'Only the folder(s) will be deleted. Projects inside the folder will remain.',
+          cancel: 'Cancel',
+          confirm: 'Delete',
+        })
+      }
+      await askDelete()
+      await answerConfirm(page, 'close')
+      await expect(folder).toBeVisible()
+      expect(await folderExists()).toBe(true)
+      expect(changes).toEqual([])
+
+      await askDelete()
+      await answerConfirm(page, 'Delete')
+
+      await expect(folder).toBeHidden()
+      await manager.projects.search(projectName)
+      await expect(manager.projectRow(projectName)).toBeVisible()
+      await expect.poll(folderExists).toBe(false)
+      expect(changes).toEqual([`DELETE /api/projectFolders/${folderId}`])
+      expect(await api.projectExists(projectName)).toBe(true)
+    } finally {
+      if (await folderExists()) await api.delete(`/api/projectFolders/${folderId}`)
     }
   })
 

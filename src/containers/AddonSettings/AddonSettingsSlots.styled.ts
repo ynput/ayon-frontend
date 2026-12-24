@@ -1,12 +1,21 @@
 import styled from 'styled-components'
-import { Panel as ARCPanel } from '@ynput/ayon-react-components'
+import { Panel as ARCPanel, Section, Toolbar as ARCToolbar } from '@ynput/ayon-react-components'
+
+// a column of the settings page and its toolbar: the same gap as the splitter's between the columns
+export const Column = styled(Section)`
+  gap: var(--base-gap-small);
+`
+
+export const Toolbar = styled(ARCToolbar)`
+  gap: var(--base-gap-small);
+`
 
 // the addons' sections above the settings
 export const Sections = styled.div`
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: var(--base-gap-large);
+  gap: var(--base-gap-small);
   width: 100%;
   min-width: 0;
 `
