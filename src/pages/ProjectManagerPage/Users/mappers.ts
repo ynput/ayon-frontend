@@ -226,11 +226,11 @@ const getUserAccessGroups = (
   return filteredUsersWithAccessGroups
 }
 
-// a user as a value of the User filter, also found by the user name
+// a user as a value of the User filter, also found by the user name and the email
 const getUserFilterValue = ({ name, attrib }: $Any) => ({
   id: name,
   label: attrib?.fullName || name,
-  searchTerms: [name],
+  searchTerms: [name, attrib?.email].filter(Boolean),
   img: `/api/users/${name}/avatar`,
 })
 
@@ -318,7 +318,10 @@ const withUsers = (filter: QueryFilter | undefined, users: string[]): QueryFilte
 })
 
 const matchesUserSearch = ({ name, attrib }: $Any, search: string | undefined) =>
-  matchSearchQuery(`${attrib?.fullName ?? ''} ${name}`, parseSearchQuery(search ?? '')).passed
+  matchSearchQuery(
+    [attrib?.fullName, name, attrib?.email].filter(Boolean).join(' '),
+    parseSearchQuery(search ?? ''),
+  ).passed
 
 export {
   canAllEditUsers,

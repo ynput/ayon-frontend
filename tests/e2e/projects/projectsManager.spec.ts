@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { dialog, menuItem, runPrefix, toast, uniqueName } from '@ynput/ayon-e2e'
 import { LoginPage } from '../pages/LoginPage'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
@@ -497,7 +497,7 @@ test.describe('project access filters', () => {
     const manager = await createUser({ isManager: true })
     const accessGroups = { [projectName]: [accessGroup] }
     const email = `${uniqueName('mail')}@e2e.test`
-    const teamMember = await createUser({ email })
+    const teamMember = await createUser({ email, developerMode: true })
     const groupMember = await createUser({ accessGroups })
     const team = uniqueName('team')
     await api.createTeam(projectName, team, [{ name: teamMember.name }])
@@ -514,15 +514,22 @@ test.describe('project access filters', () => {
     const viewLoaded = page.waitForResponse(
       (response) => response.url().includes('/api/views/projectAccess/working') && response.ok(),
     )
-    for (const [field, value, shown, hidden] of [
+    // the email finds the user, in the search and in the filter
+    await access.searchAccess('All users', email)
+    await expect(access.accessUserRow(teamMember.name)).toBeVisible()
+    await expect(access.accessUserRow(groupMember.name)).toBeHidden()
+    await access.searchAccess('All users', runPrefix())
+
+    for (const [field, value, shown, hidden, typed = value] of [
       ['Team', team, teamMember.name, groupMember.name],
       ['Access group', accessGroup, groupMember.name, teamMember.name],
-      ['E-Mail', email, teamMember.name, groupMember.name],
+      ['User', teamMember.name, teamMember.name, groupMember.name, email],
+      ['Developer mode', 'Yes', teamMember.name, groupMember.name],
     ]) {
       await expect(access.accessUserRow(hidden)).toBeVisible()
       const filter = await access.openAccessFilter('All users')
       await filter.pick(field)
-      await filter.root.locator('input:focus').fill(value)
+      await filter.root.locator('input:focus').fill(typed)
       await filter.pick(value)
       await filter.close()
       await expect(access.accessUserRow(shown)).toBeVisible()

@@ -64,6 +64,8 @@ interface ProjectAccessViewSettings {
 const NO_FILTER: QueryFilter = { conditions: [] }
 
 const USER_FILTER_TYPES: FilterFieldType[] = ['attributes']
+// the User filter is about these: it finds a user by name, full name and email
+const USER_IDENTITY_ATTRIBUTES = ['fullName', 'email', 'avatarUrl']
 const NONE: never[] = []
 
 interface ProjectUserAccessProps {
@@ -161,7 +163,10 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
   const userTeams = useMemo(() => getUserTeams(projectsTeams), [projectsTeams])
   const { attributes } = useGlobalContext()
   const userAttributes = useMemo(
-    () => attributes.filter(({ name, scope }) => scope?.includes('user') && name !== 'avatarUrl'),
+    () =>
+      attributes.filter(
+        ({ name, scope }) => scope?.includes('user') && !USER_IDENTITY_ATTRIBUTES.includes(name),
+      ),
     [attributes],
   )
   // the filter suggests the attribute values of every user
