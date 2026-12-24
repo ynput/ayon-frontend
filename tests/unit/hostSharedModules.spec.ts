@@ -7,13 +7,28 @@ const read = (file: string) => readFileSync(path.join(__dirname, '../..', file),
 // An entry the host doesn't provide falls back to the addon's own copy, which brings its own
 // api and contexts with it, so every published entry has to be provided.
 test('the host provides every published @ynput/ayon-frontend-shared entry', () => {
-  const libEntries = [...read('shared/vite.config.ts').matchAll(
-    /(\w+): resolve\(__dirname, 'src\/([\w/]+)\.ts'\)/g,
-  )].map(([, name, file]) => [name, file])
+  const libEntries = [
+    ...read('shared/vite.config.ts').matchAll(/(\w+): resolve\(__dirname, 'src\/([\w/]+)\.ts'\)/g),
+  ].map(([, name, file]) => [name, file])
 
-  const hostEntries = [...read('src/remote/hostSharedEntries.ts').matchAll(
-    /import \* as (\w+) from '@shared\/([\w/]+)'/g,
-  )].map(([, name, file]) => [name, file])
+  // straight from @shared, or through src/remote/shared/ with its heavy components replaced
+  const hostEntries = [
+    ...read('src/remote/hostSharedEntries.ts').matchAll(
+      /import \* as (\w+) from '(@shared|\.\/shared)\/([\w/]+)'/g,
+    ),
+  ].map(([, name, source, file]) => [
+    name,
+    source === '@shared'
+      ? file
+      : read(`src/remote/shared/${file}.ts`).match(/export \* from '@shared\/([\w/]+)'/)?.[1],
+  ])
+
+  // the markdown editor's parts load on their own (loadEntry in hostSharedModules.ts)
+  const [, ownEntry, ownFile] =
+    read('src/remote/hostSharedModules.ts').match(
+      /entry === '(\w+)'\s*\? import\('@shared\/([\w/]+)'\)/,
+    ) ?? []
+  hostEntries.push([ownEntry, ownFile])
 
   const listBlock = read('src/remote/hostSharedModules.ts').match(/ENTRY_NAMES = \[([^\]]*)\]/)
   const registeredNames = [...(listBlock?.[1] ?? '').matchAll(/'(\w+)'/g)].map(([, name]) => name)
