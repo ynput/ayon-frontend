@@ -74,9 +74,12 @@ export type SimpleTableRowContextMenuBuilder = (
 ) => ContextMenuItemType | ContextMenuItemType[] | undefined
 
 export interface SimpleTableProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children'> {
+  ariaLabel?: string // name of the table for screen readers, which makes it a grid
   data: SimpleTableRow[]
   isLoading: boolean
   error?: string
+  emptyMessage?: string // shown when there are no rows, or none match the search
+  emptyIcon?: string
   isExpandable?: boolean // show expand/collapse icons
   isMultiSelect?: boolean // enable multi-select with shift+click and ctrl/cmd+click
   enableClickToDeselect?: boolean // allow deselecting a single selected row by clicking it again & clicking outside clears selection

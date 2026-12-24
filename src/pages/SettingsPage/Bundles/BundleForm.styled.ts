@@ -55,6 +55,8 @@ export const AddonsTitle = styled.span`
 export const AddonsList = styled.div`
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 `
 
 // like the lists and review details: the panel is the card, its groups are plain, with a title,

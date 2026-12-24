@@ -1,7 +1,8 @@
-import { useState, useMemo, useEffect, type ComponentProps } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
 import BundleList from './BundleList'
 import BundleDetail from './BundleDetail'
-import { Button, InputSwitch, Section } from '@ynput/ayon-react-components'
+import { Button } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
 import { useListBundlesQuery, type BundleModel } from '@shared/api'
 import { useUpdateBundleMutation, bundlesQueries } from '@shared/api'
@@ -12,12 +13,15 @@ import { useListAddonsQuery } from '@shared/api'
 import { upperFirst } from 'lodash'
 import { toast } from 'react-toastify'
 import AddonDialog from '@components/AddonDialog/AddonDialog'
-import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
 import { useGetAddonSettingsQuery } from '@queries/addonSettings'
 import getLatestSemver from './getLatestSemver'
 import { useAppDispatch, useAppSelector } from '@state/store'
+import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
+import type { Addon, BundleStatus } from './types'
+import withPatch from './withPatch'
 import { useLocalStorage } from '@shared/hooks'
-import { Splitter, SplitterPanel } from '@shared/components/Splitter'
+import { getRequestErrorString } from '@shared/util'
+import { Splitter, SplitterColumn, SplitterPanel } from '@shared/components/Splitter'
 import { useSearchParams } from 'react-router-dom'
 import Shortcuts from '@containers/Shortcuts'
 import CopyBundleSettingsDialog from './CopyBundleSettingsDialog/CopyBundleSettingsDialog'
@@ -25,27 +29,26 @@ import BundleFormLoading from './BundleFormLoading'
 import { AddonSearchProvider } from '@pages/SettingsPage/Bundles/context/addon-search'
 import { BundlesSections, useBundlesSections } from './BundlesSections'
 
-type StatusKey = 'isProduction' | 'isStaging' | 'isDev'
-type NewBundleData = NonNullable<ComponentProps<typeof NewBundle>['initBundle']>
+type BundleStatusKey = 'isProduction' | 'isStaging' | 'isDev'
 
-// the bundle the "copy settings" dialog is open for
-interface CopySettingsBundle {
-  bundle: BundleModel | null
-  // the bundle that has the tag now
-  previous?: BundleModel | null
-  env: string | null
-  // the tag to set once the dialog is confirmed
-  pendingChange?: {
-    name: string
-    statusKey: StatusKey
-    patch: BundleModel
-    oldBundle?: BundleModel
-    settingDev: boolean
-  } | null
+// a bundle that takes a status, once the copy settings dialog is confirmed
+interface PendingStatusChange {
+  name: string
+  statusKey: BundleStatusKey
+  patch: BundleModel
+  oldBundle?: BundleModel
+  settingDev: boolean
 }
 
-const getErrorTraceback = (error?: object) =>
-  (error as { data?: { traceback?: string } } | undefined)?.data?.traceback
+interface CopySettingsState {
+  env: BundleStatus | null
+  bundle: BundleModel | null
+  previous?: BundleModel | null
+  pendingChange?: PendingStatusChange | null
+}
+
+// what the new bundle form starts with
+type NewBundleData = Partial<BundleModel> & { name: string }
 
 const Bundles = () => {
   const userName = useAppSelector((state) => state.user.name)
@@ -63,9 +66,14 @@ const Bundles = () => {
   const [newBundleOpen, setNewBundleOpen] = useState<NewBundleData | null>(null)
 
   // show copy settings dialog
-  const initCopySettingsBundle = { env: null, bundle: null, previous: null, pendingChange: null }
+  const initCopySettingsBundle: CopySettingsState = {
+    env: null,
+    bundle: null,
+    previous: null,
+    pendingChange: null,
+  }
   const [copySettingsBundle, setCopySettingsBundle] =
-    useState<CopySettingsBundle>(initCopySettingsBundle)
+    useState<CopySettingsState>(initCopySettingsBundle)
 
   const closeCopySettings = () => {
     setCopySettingsBundle(initCopySettingsBundle)
@@ -94,7 +102,7 @@ const Bundles = () => {
     if (!showArchived) {
       return [...bundles]
         .filter((bundle) => !bundle.isArchived)
-        .sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''))
+        .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())
     }
     return bundles
   }, [bundles, showArchived])
@@ -292,17 +300,8 @@ const Bundles = () => {
     setSelectedBundles([])
   }
 
-  // sets or unsets a tag. `patch` shows it in the list right away (updateBundles.ts), it is not sent
-  const updateStatus = (name: string, statusKey: StatusKey, isSet: boolean, patch: BundleModel) => {
-    const args = { bundleName: name, bundlePatchModel: { [statusKey]: isSet }, patch }
-    return updateBundle(args).unwrap()
-  }
-
-  const toggleBundleStatus = async (
-    status: 'production' | 'staging' | 'dev',
-    activeBundle: string,
-  ) => {
-    const statusKey = `is${upperFirst(status)}` as StatusKey
+  const toggleBundleStatus = async (status: BundleStatus, activeBundle: string) => {
+    const statusKey = `is${upperFirst(status)}` as BundleStatusKey
     const bundle = bundleList.find((b) => b.name === activeBundle)
     if (!bundle) return
 
@@ -331,7 +330,9 @@ const Bundles = () => {
       } else {
         // No source bundles to copy from — set tag directly
         try {
-          await updateStatus(name, statusKey, true, patch)
+          await updateBundle(
+            withPatch({ bundleName: name, bundlePatchModel: { [statusKey]: true } }, patch),
+          ).unwrap()
         } catch {
           toast.error(`Error setting bundle ${name} as ${status}`)
         }
@@ -339,7 +340,9 @@ const Bundles = () => {
     } else {
       // Unsetting tag - still immediate
       try {
-        await updateStatus(name, statusKey, newActive, patch)
+        await updateBundle(
+          withPatch({ bundleName: name, bundlePatchModel: { [statusKey]: newActive } }, patch),
+        ).unwrap()
       } catch {
         toast.error(`Error unsetting ${status} on bundle ${name}`)
       }
@@ -351,29 +354,26 @@ const Bundles = () => {
     if (!pendingChange) return
 
     const { name, statusKey, patch, oldBundle, settingDev } = pendingChange
-    let patchResult: { undo: () => void } | undefined
+    let undoOldBundle: (() => void) | undefined
 
     try {
       // Optimistically update old bundle to remove status
       if (!settingDev && oldBundle) {
-        try {
-          const patchOld = { ...oldBundle, [statusKey]: false }
-          patchResult = dispatch(
-            bundlesQueries.util.updateQueryData('listBundles', { archived: true }, (draft) => {
-              const list = draft.bundles || []
-              const bundleIndex = list.findIndex((bundle) => bundle.name === oldBundle.name)
-              if (bundleIndex > -1) list[bundleIndex] = patchOld
-            }),
-          )
-        } catch {
-          // without the optimistic update the list changes once it is fetched again
-        }
+        const patchOld = { ...oldBundle, [statusKey]: false }
+        undoOldBundle = dispatch(
+          bundlesQueries.util.updateQueryData('listBundles', { archived: true }, (draft) => {
+            const index = draft.bundles?.findIndex((bundle) => bundle.name === oldBundle.name) ?? -1
+            if (draft.bundles && index >= 0) draft.bundles[index] = patchOld
+          }),
+        ).undo
       }
 
-      await updateStatus(name, statusKey, true, patch)
+      await updateBundle(
+        withPatch({ bundleName: name, bundlePatchModel: { [statusKey]: true } }, patch),
+      ).unwrap()
     } catch (error) {
       toast.error(`Error setting bundle ${name} as ${copySettingsBundle.env}`)
-      patchResult?.undo()
+      undoOldBundle?.()
       throw error
     }
   }
@@ -400,6 +400,29 @@ const Bundles = () => {
     default:
       break
   }
+
+  const listMenuItems: TableListHeaderItem[] = [
+    {
+      id: 'archived',
+      label: 'Show archived',
+      icon: 'inventory_2',
+      onClick: () => setShowArchived(!showArchived),
+      selected: showArchived,
+      active: showArchived,
+      isPinned: true,
+      buttonProps: { tooltip: showArchived ? 'Hide archived' : 'Show archived' },
+    },
+    {
+      id: 'project',
+      label: 'Show project bundles',
+      icon: 'deployed_code',
+      onClick: () => setShowProject(!showProject),
+      selected: showProject,
+      active: showProject,
+      isPinned: true,
+      buttonProps: { tooltip: showProject ? 'Hide project bundles' : 'Show project bundles' },
+    },
+  ]
 
   // SHORTCUTS
   const shortcuts = [
@@ -462,7 +485,7 @@ const Bundles = () => {
       <main>
         <Splitter style={{ width: '100%' }} stateStorage="local" stateKey="bundles-splitter">
           <SplitterPanel style={{ minWidth: 200, width: 400, maxWidth: 800, zIndex: 10 }} size={30}>
-            <Section style={{ height: '100%' }}>
+            <SplitterColumn>
               <Styled.MainToolbar>
                 <Button
                   icon="add"
@@ -499,24 +522,6 @@ const Bundles = () => {
                   <span className="large">Upload dependency package</span>
                   <span className="small">Package</span>
                 </Button>
-                <span style={{ whiteSpace: 'nowrap' }} className="large">
-                  Archived
-                </span>
-                <InputSwitch
-                  checked={showArchived}
-                  onChange={(e) => setShowArchived(e.currentTarget.checked)}
-                />
-                <span
-                  style={{ whiteSpace: 'nowrap' }}
-                  className="large"
-                  data-tooltip={'Show per-project bundles'}
-                >
-                  Project bundles
-                </span>
-                <InputSwitch
-                  checked={showProject}
-                  onChange={(e) => setShowProject(e.currentTarget.checked)}
-                />
               </Styled.MainToolbar>
               <BundleList
                 selectedBundles={selectedBundles}
@@ -525,15 +530,20 @@ const Bundles = () => {
                 isLoading={isLoading}
                 onDuplicate={handleDuplicateBundle}
                 toggleBundleStatus={toggleBundleStatus}
-                errorMessage={!isFetching && isError && getErrorTraceback(error)}
+                errorMessage={
+                  !isFetching &&
+                  isError &&
+                  (getRequestErrorString(error) || 'Unable to load bundles')
+                }
                 developerMode={isDeveloper}
                 onCopySettings={handleCopySettingsFrom}
+                menuItems={listMenuItems}
               />
-            </Section>
+            </SplitterColumn>
           </SplitterPanel>
           <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
-            <AddonSearchProvider addons={addons}>
-              <Section style={{ height: '100%' }}>
+            <AddonSearchProvider addons={addons as Addon[]}>
+              <SplitterColumn>
                 {isLoadingAddons || isLoadingInstallers ? (
                   <BundleFormLoading />
                 ) : newBundleOpen ? (
@@ -541,7 +551,6 @@ const Bundles = () => {
                     initBundle={newBundleOpen}
                     onSave={handleNewBundleEnd}
                     installers={installerVersions}
-                    isDev={false}
                     developerMode={developerMode}
                     isDeveloper={isDeveloper}
                   />
@@ -550,7 +559,6 @@ const Bundles = () => {
                   (bundlesData.length === 1 && bundlesData[0].isDev ? (
                     <NewBundle
                       initBundle={bundlesData[0]}
-                      onSave={handleNewBundleEnd}
                       installers={installerVersions}
                       isDev
                       sections={sections}
@@ -565,7 +573,7 @@ const Bundles = () => {
                     />
                   ))
                 )}
-              </Section>
+              </SplitterColumn>
             </AddonSearchProvider>
           </SplitterPanel>
         </Splitter>

@@ -39,7 +39,6 @@ type BundleFormProps = {
     payload: { value: any; key: 'enabled' | 'path' },
   ) => void
   developerMode?: boolean
-  addonListRef?: any
   onAddonAutoUpdate?: (addonNames: string[], version: string | null) => void
   createdAt?: string
   updatedAt?: string
@@ -66,7 +65,6 @@ const BundleForm: React.FC<BundleFormProps> = ({
   setSelectedAddons,
   onAddonDevChange,
   developerMode,
-  addonListRef,
   onAddonAutoUpdate,
   createdAt,
   updatedAt,
@@ -211,7 +209,6 @@ const BundleForm: React.FC<BundleFormProps> = ({
               selected={selectedAddons}
               isDev={isDev || formData.isDev}
               onDevChange={onAddonDevChange}
-              ref={addonListRef}
               onAddonAutoUpdate={onAddonAutoUpdate}
             />
           </Styled.AddonsList>

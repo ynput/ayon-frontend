@@ -1,5 +1,7 @@
 // Shared types for Bundles pages
 
+export type BundleStatus = 'production' | 'staging' | 'dev'
+
 export type AddonVersionMeta = {
   hasSettings?: boolean
   hasSiteSettings?: boolean

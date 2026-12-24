@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
 import { BorderedSection, Button, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
@@ -17,6 +17,7 @@ import {
 } from '@shared/api'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 import type { Addon } from './types'
+import withPatch from './withPatch'
 import { useAddonSearchContext } from '@pages/SettingsPage/Bundles/context/addon-search'
 
 type Installer = { version: string; platforms?: string[] }
@@ -111,13 +112,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
   ]
 
   // Select addon if query search has addon=addonName
-  const addonListRef = useRef<any>()
-  const { selectAndScrollToAddon } = useAddonSelection<Addon>(
-    filteredAddons,
-    setSelectedAddons,
-    addonListRef,
-    [formData],
-  )
+  useAddonSelection<Addon>(filteredAddons, setSelectedAddons, [formData])
 
   // switching a server addon version on a saved bundle can break it, so it is checked like a new one.
   // Every change is saved right away, so the check runs on the saved bundle (the server refuses a
@@ -145,7 +140,7 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
 
   const handleIssueClick = (addonName: string) => {
     const addon = addons.find((a) => a.name === addonName)
-    if (addon) selectAndScrollToAddon(addon)
+    if (addon) setSelectedAddons([addon])
   }
 
   // every time we select a new bundle, update the form data
@@ -165,14 +160,9 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
   const handleDescriptionSave = async (value: string) => {
     const description = value.trim() ? value : null
     if (description === (bundle.description || null)) return
-    // patch is not part of the api args, it feeds the optimistic update
-    const args = {
-      bundleName: bundle.name,
-      bundlePatchModel: { description },
-      patch: { ...bundle, description },
-    }
+    const args = { bundleName: bundle.name, bundlePatchModel: { description } }
     try {
-      await updateBundle(args).unwrap()
+      await updateBundle(withPatch(args, { ...bundle, description })).unwrap()
       toast.success('Bundle description saved')
     } catch (error) {
       toast.error(getRequestErrorString(error) || 'Failed to save bundle description')
@@ -229,7 +219,6 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
       ) : (
         <BundleForm
           isNew={false}
-          addonListRef={addonListRef}
           {...{ selectedAddons, setSelectedAddons, formData, setFormData, installers }}
           onAddonAutoUpdate={handleAddonAutoSave}
           createdAt={(bundle ?? selectedBundles[0])?.createdAt}

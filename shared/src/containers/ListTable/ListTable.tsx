@@ -99,6 +99,7 @@ export function ListTable<TData extends RowData>({
   getIsRowInactive,
   getRowClassName,
   variant = 'default',
+  rowHeight: dataRowHeight = Styled.DATA_ROW_HEIGHT,
   hideHeader = false,
   scrollToSelection = false,
   ariaLabel,
@@ -228,25 +229,14 @@ export function ListTable<TData extends RowData>({
   const { rows } = table.getRowModel()
 
   // --- Virtualization ---
-  // 'grid' is the 'data' layout with the tree table's colours, so it keeps the 'data' class too
-  const isDataVariant = variant === 'data' || variant === 'grid'
-  const isGridVariant = variant === 'grid'
-  const rowHeight = isGridVariant
-    ? Styled.GRID_ROW_HEIGHT
-    : isDataVariant
-    ? Styled.DATA_ROW_HEIGHT
-    : 44
+  const isDataVariant = variant === 'data'
+  const rowHeight = isDataVariant ? dataRowHeight : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd:
-      !isDataVariant || hideHeader
-        ? 0
-        : isGridVariant
-        ? Styled.GRID_HEADER_HEIGHT
-        : Styled.DATA_HEADER_HEIGHT,
+    scrollPaddingEnd: !isDataVariant || hideHeader ? 0 : Styled.DATA_HEADER_HEIGHT,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -389,7 +379,7 @@ export function ListTable<TData extends RowData>({
   return (
     <Styled.TableContainer
       ref={tableContainerRef}
-      className={clsx(isDataVariant && 'data', isGridVariant && 'grid')}
+      className={clsx({ data: isDataVariant })}
       role="grid"
       aria-label={ariaLabel}
       aria-multiselectable={multiSelection || undefined}
@@ -400,7 +390,12 @@ export function ListTable<TData extends RowData>({
       tabIndex={0}
       // while a row is dragged the arrow keys move it, not the selection
       onKeyDown={activeRowId ? undefined : handleKeyDown}
-      style={isResizingColumn ? { cursor: 'col-resize' } : undefined}
+      style={
+        {
+          '--data-row-height': `${rowHeight}px`,
+          cursor: isResizingColumn ? 'col-resize' : undefined,
+        } as React.CSSProperties
+      }
     >
       <Styled.Table role="presentation" style={columnSizeVars as React.CSSProperties}>
         {/* Column DndContext — isolated so row useSortable hooks are unaffected during column drag */}

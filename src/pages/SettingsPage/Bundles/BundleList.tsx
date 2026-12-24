@@ -1,19 +1,47 @@
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
-
 import { Badge, BadgeWrapper } from '@shared/components'
-import { TablePanel } from '@ynput/ayon-react-components'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { useDeleteBundleMutation, useUpdateBundleMutation } from '@shared/api'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
+import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
+import { useDeleteBundleMutation, useUpdateBundleMutation, type BundleModel } from '@shared/api'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
+import SearchableList from '@containers/SearchableList'
 import { useMemo } from 'react'
 import { confirmDelete } from '@shared/util'
 import { toast } from 'react-toastify'
-import clsx from 'clsx'
-import useTableLoadingData from '@hooks/useTableLoadingData'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
+import withPatch from './withPatch'
+import type { BundleStatus } from './types'
+
+const formatStatus = (bundle: BundleModel) => (
+  <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
+    {bundle.isProduction && <Badge data-testid={`${bundle.name}-production`} label="Production" />}
+    {bundle.isStaging && <Badge data-testid={`${bundle.name}-staging`} label="Staging" />}
+    {bundle.isDev && (
+      <Badge
+        color="developer"
+        data-testid={`${bundle.name}-dev`}
+        label={`Dev${bundle.activeUser ? ` (${bundle.activeUser})` : ''}`}
+      />
+    )}
+    {bundle.isProject && <Badge data-testid={`${bundle.name}-prj`} label="Project" />}
+  </BadgeWrapper>
+)
+
+interface BundleListProps {
+  selectedBundles?: string[]
+  onBundleSelect: (bundleNames: string[]) => void
+  bundleList: BundleModel[]
+  isLoading?: boolean
+  onDuplicate: (bundleName: string) => void
+  onCopySettings: (bundle: BundleModel) => void
+  toggleBundleStatus: (status: BundleStatus, bundleName: string) => void
+  errorMessage?: string | false
+  // the actions in the header of the list
+  menuItems?: TableListHeaderItem[]
+  developerMode?: boolean
+}
 
 const BundleList = ({
-  selectedBundles = /** @type {string[]} */ ([]),
+  selectedBundles = [],
   onBundleSelect,
   bundleList,
   isLoading,
@@ -21,8 +49,9 @@ const BundleList = ({
   onCopySettings,
   toggleBundleStatus,
   errorMessage,
+  menuItems,
   developerMode,
-}) => {
+}: BundleListProps) => {
   const prodBundleName = useMemo(() => bundleList.find((b) => b.isProduction)?.name, [bundleList])
   const stagingBundleName = useMemo(() => bundleList.find((b) => b.isStaging)?.name, [bundleList])
   const hasDevBundles = useMemo(() => bundleList.some((b) => b.isDev), [bundleList])
@@ -37,26 +66,22 @@ const BundleList = ({
     return [...notArchived, ...archived].filter((b) => b !== undefined)
   }, [bundleList])
 
-  const onArchive = async (bundles = [], isArchived = true) => {
+  const onArchive = async (bundles: BundleModel[] = [], isArchived = true) => {
     try {
       await Promise.all(
         bundles.map((bundle) => {
-          const patch = { ...bundle, isArchived }
-          return updateBundle({
-            bundleName: bundle.name,
-            bundlePatchModel: { isArchived },
-            patch,
-          }).unwrap()
+          const args = { bundleName: bundle.name, bundlePatchModel: { isArchived } }
+          return updateBundle(withPatch(args, { ...bundle, isArchived })).unwrap()
         }),
       )
 
       toast.success(`Bundles ${isArchived ? 'archived' : 'un-archived'}`)
-    } catch (error) {
+    } catch {
       toast.error('Error archiving bundles')
     }
   }
 
-  const onDelete = async (selected = []) =>
+  const onDelete = async (selected: string[] = []) =>
     confirmDelete({
       label: `${selected.length} bundles`,
       accept: async () => {
@@ -66,17 +91,26 @@ const BundleList = ({
 
           // drop the deleted bundles from the selection
           onBundleSelect(selectedBundles.filter((name) => !selected.includes(name)))
-        } catch (error) {
+        } catch {
           toast.error('Error deleting bundles')
         }
       },
     })
 
-  const getBundleStatusItem = (status, bundle, disabledExtra, multipleSelected) => {
-    const key = 'is' + status.charAt(0).toUpperCase() + status.slice(1)
+  const getBundleStatusItem = (
+    status: BundleStatus,
+    bundle: BundleModel,
+    disabledExtra: boolean | undefined,
+    multipleSelected: boolean,
+  ): ContextMenuItemType => {
+    const statusValues = {
+      production: bundle.isProduction,
+      staging: bundle.isStaging,
+      dev: bundle.isDev,
+    }
     const setLabel = 'Set ' + status
     const unsetLabel = 'Unset ' + status
-    const isStatus = bundle[key]
+    const isStatus = statusValues[status]
     const label = isStatus ? unsetLabel : setLabel
     const icon = isStatus ? 'remove' : 'add'
     const command = () => toggleBundleStatus(status, bundle.name)
@@ -84,30 +118,19 @@ const BundleList = ({
     return { label, icon, command, disabled }
   }
 
-  const [ctxMenuShow] = useCreateContextMenu([])
-
-  const onContextMenu = (e) => {
-    // a right-clicked bundle outside the selection is acted on alone, without selecting it
-    const newSelection =
-      e?.data?.name && !selectedBundles?.includes(e.data.name) ? [e.data.name] : selectedBundles
+  // a right-clicked bundle outside the selection is acted on alone, without selecting it
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (
+    e,
+    { row, selectedRows: newSelection },
+  ) => {
     const multipleSelected = newSelection.length > 1
 
-    const ctxMenuItems = []
+    const ctxMenuItems: ContextMenuItemType[] = []
     // active bundle is the bundle that is right clicked on
     // you can only set production, staging, dev status on one bundle at a time
-    const activeBundle = e?.data
-    if (!activeBundle) return
-    const {
-      name: activeBundleName,
-      isArchived,
-      isProduction,
-      isStaging,
-      isDev,
-      isProject,
-    } = e?.data || {}
-    if (!activeBundleName) {
-      return
-    }
+    const activeBundle = bundleList.find((bundle) => bundle.name === row.id)
+    if (!activeBundle) return []
+    const { name: activeBundleName, isArchived, isProduction, isStaging, isDev } = activeBundle
     if (!isArchived) {
       // production
       ctxMenuItems.push(getBundleStatusItem('production', activeBundle, isDev, multipleSelected))
@@ -168,7 +191,7 @@ const BundleList = ({
       disabled: isStaging || isProduction,
     })
 
-    const metaKey = e.originalEvent.metaKey || e.originalEvent.ctrlKey
+    const metaKey = e.metaKey || e.ctrlKey
 
     // check all are archived
     const allArchived = newSelectedBundles.every((b) => b.isArchived)
@@ -184,60 +207,40 @@ const BundleList = ({
       })
     }
 
-    ctxMenuShow(e.originalEvent, ctxMenuItems)
+    return ctxMenuItems
   }
 
-  const formatStatus = (rowData) => {
-    return (
-      <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
-        {rowData.isProduction && (
-          <Badge data-testid={`${rowData.name}-production`} label="Production" />
-        )}
-        {rowData.isStaging && <Badge data-testid={`${rowData.name}-staging`} label="Staging" />}
-        {rowData.isDev && (
-          <Badge
-            color="developer"
-            data-testid={`${rowData.name}-dev`}
-            label={`Dev${rowData.activeUser ? ` (${rowData.activeUser})` : ''}`}
-          />
-        )}
-        {rowData.isProject && <Badge data-testid={`${rowData.name}-prj`} label="Project" />}
-      </BadgeWrapper>
-    )
-  }
+  const rows = useMemo(
+    () =>
+      sortedBundleList.map((bundle) => ({
+        id: bundle.name,
+        label: bundle.isArchived ? `${bundle.name} (archived)` : bundle.name,
+        endContent: formatStatus(bundle),
+        inactive: bundle.isArchived,
+      })),
+    [sortedBundleList],
+  )
 
-  const handleSelect = (e) => {
-    const selected = e.value.map((b) => b.name)
-    onBundleSelect(selected)
+  const handleSelectionChange = (names: string[]) => {
+    // the last selected bundle stays selected
+    if (names.length) onBundleSelect(names)
   }
-
-  const tableData = useTableLoadingData(sortedBundleList, isLoading, 10, 'name')
 
   return (
-    <TablePanel>
-      <DataTable
-        value={tableData}
-        scrollable
-        scrollHeight="flex"
-        selectionMode="multiple"
-        responsive="true"
-        dataKey="name"
-        onContextMenu={onContextMenu}
-        selection={selectedBundles.map((name) => ({ name }))}
-        onSelectionChange={handleSelect}
-        className={clsx('bundles-table', 'standard-rows', { loading: isLoading })}
-        rowClassName={(rowData) => ({ archived: rowData?.isArchived, loading: isLoading })}
-        resizableColumns
-        emptyMessage={errorMessage ? 'Error: ' + errorMessage : 'No bundles found'}
-      >
-        <Column
-          field="name"
-          header="Name"
-          body={(b) => `${b.name} ${b?.isArchived ? '(archived)' : ''}`}
-        />
-        <Column header="Status" body={formatStatus} style={{ maxWidth: 130 }} />
-      </DataTable>
-    </TablePanel>
+    <SearchableList
+      title="Bundles"
+      searchLabel="Search bundles"
+      menuItems={menuItems}
+      rows={rows}
+      isLoading={isLoading}
+      error={errorMessage || undefined}
+      selection={selectedBundles}
+      onSelectionChange={handleSelectionChange}
+      enableClickToDeselect={false}
+      emptyMessage="No bundles found"
+      emptyIcon="deployed_code"
+      rowContextMenuBuilders={[getMenuItems]}
+    />
   )
 }
 

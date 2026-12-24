@@ -172,6 +172,16 @@ test.describe('project anatomy: attributes and roots', () => {
 })
 
 test.describe('attribute library', () => {
+  test('the header and the rows are as high as in the other tables', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    const box = async (row: number) => (await library.rows.nth(row).boundingBox())!
+    // the first row is the header, with the line below it
+    await expect.poll(async () => (await box(1)).y - (await box(0)).y).toBe(32)
+    await expect.poll(async () => (await box(1)).height).toBe(32)
+    await expect.poll(async () => (await box(2)).y - (await box(1)).y).toBe(32)
+  })
+
   test('the context menu keeps the selection, the panel closes without changes', async ({
     page,
     api,
@@ -285,7 +295,7 @@ test.describe('attribute library', () => {
     const library = new AttributesPage(page)
     await library.goto()
     // the first row is the header
-    await expect(library.rows.nth(1)).toContainText(first)
+    await expect(library.row(first)).toHaveAttribute('aria-rowindex', '2')
 
     await library.moveDownWithKeys(first, [second, third])
 
@@ -294,9 +304,7 @@ test.describe('attribute library', () => {
     await expect(library.editor).toBeHidden()
 
     for (const [i, name] of [second, third, first, fourth].entries()) {
-      await expect(
-        library.rows.nth(i + 1).getByRole('gridcell', { name, exact: true }),
-      ).toBeVisible()
+      await expect(library.row(name)).toHaveAttribute('aria-rowindex', String(i + 2))
     }
     await expect(page.getByText('Unsaved changes')).toBeVisible()
 
@@ -305,19 +313,65 @@ test.describe('attribute library', () => {
     await expect(library.editor).toBeVisible()
   })
 
+  test('the tooltip of a title shows the name of the attribute', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await expect(library.column('Title')).toBeVisible()
+    await expect(library.column('Name')).toHaveCount(0)
+    await expect(library.row('fps').getByTitle('FPS (fps)', { exact: true })).toBeVisible()
+    // the search still finds it by its name
+    await library.filter('frameStart')
+    await expect(library.row('frameStart')).toBeVisible()
+  })
+
+  test('the type has its icon before the label', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    for (const [name, icon, label] of [
+      // a whole and a decimal number are both a Number
+      ['resolutionWidth', 'pin', 'Number'],
+      ['fps', 'pin', 'Number'],
+      ['fullName', 'title', 'Text'],
+      ['developerMode', 'check_box', 'Checkbox'],
+    ])
+      await expect(library.cell(name, 'Type')).toHaveText(`${icon}${label}`)
+  })
+
   test('rows of a sorted list can not be moved', async ({ page }) => {
     const library = new AttributesPage(page)
     await library.goto()
     await library.filter('resolution')
     await expect(library.handle('resolutionWidth')).toBeVisible()
 
-    await library.sort('Name')
+    await library.sort('Title')
     await expect(library.handle('resolutionWidth')).toBeHidden()
     await expect(library.row('resolutionWidth')).toBeVisible()
 
     // the third click clears the sort
-    await library.sort('Name')
-    await library.sort('Name')
+    await library.sort('Title')
+    await library.sort('Title')
+    await expect(library.handle('resolutionWidth')).toBeVisible()
+  })
+
+  test('sorting leaves the columns in place, and a resized column keeps its width', async ({
+    page,
+  }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    const box = async (header: string) => (await library.column(header).boundingBox())!
+    const title = await box('Title')
+    // sorted rows have no handles, the column of the handles stays
+    await library.sort('Title')
+    await expect(library.handle('resolutionWidth')).toBeHidden()
+    expect((await box('Title')).x).toBe(title.x)
+
+    await library.widenColumn('Title', 80)
+    await expect.poll(async () => (await box('Title')).width).toBeGreaterThan(title.width + 60)
+    const { width } = await box('Title')
+    await page.reload()
+    await expect(library.row('resolutionWidth')).toBeVisible()
+    expect((await box('Title')).width).toBe(width)
+    // the sort is not kept, so the rows can be moved again
     await expect(library.handle('resolutionWidth')).toBeVisible()
   })
 

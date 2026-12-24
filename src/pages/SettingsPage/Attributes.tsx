@@ -25,7 +25,6 @@ import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 
 const TABLE_COLUMNS: AttributesTableColumn[] = [
   'title',
-  'name',
   'type',
   'scope',
   'origin',

@@ -1,12 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
-import {
-  BorderedSection,
-  Button,
-  SaveButton,
-  Spacer,
-  Toolbar,
-} from '@ynput/ayon-react-components'
+import { BorderedSection, Button, SaveButton, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import {
   useCreateBundleMutation,
   useUpdateBundleMutation,
@@ -68,9 +62,10 @@ interface LocalBundleFormData {
 
 type NewBundleProps = {
   initBundle: LocalBundleFormData | null
-  onSave: (name: string) => void
+  /** after a new bundle is created */
+  onSave?: (name: string) => void
   installers: Installer[]
-  isDev: boolean
+  isDev?: boolean
   developerMode?: boolean
   isDeveloper?: boolean
   /** below the toolbar */
@@ -175,13 +170,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
   }, [initBundle]) //, currentProductionAddons])
 
   // Select addon if query search has addon=addonName
-  const addonListRef = useRef<any>()
-  const { selectAndScrollToAddon } = useAddonSelection(
-    filteredAddons,
-    setSelectedAddons,
-    addonListRef,
-    [formData],
-  )
+  useAddonSelection(filteredAddons, setSelectedAddons, [formData])
 
   // if there's a version param of {[addonName]: version}, select that addon
   const [searchParams, setSearchParams] = useSearchParams()
@@ -234,7 +223,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
     try {
       await createBundle({ data: data, force: data.isDev }).unwrap()
       toast.success('Bundle created')
-      onSave(data.name)
+      onSave?.(data.name)
     } catch (error) {
       console.log(error)
       toast.error('Error: ' + (error as any)?.data?.detail)
@@ -332,8 +321,8 @@ const NewBundle: React.FC<NewBundleProps> = ({
     const addon = addons.find((a) => a.name === addonName)
     if (!addon) return
 
-    // select and scroll into view
-    selectAndScrollToAddon(addon)
+    // the list scrolls to it
+    setSelectedAddons([addon])
   }
 
   const allAddonsSelected =
@@ -395,7 +384,6 @@ const NewBundle: React.FC<NewBundleProps> = ({
         formData={formData}
         onAddonDevChange={handleAddonDevChange}
         developerMode={isDeveloper}
-        addonListRef={addonListRef}
         createdAt={isDev ? initBundle?.createdAt : undefined}
         updatedAt={isDev ? initBundle?.updatedAt : undefined}
         addonTools={
