@@ -1,6 +1,11 @@
-import { confirmDialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
+import { MEDIA } from '../media'
+import { Splitter } from '../pages/Splitter'
+import { ViewerPage } from '../pages/ViewerPage'
+import { ViewsMenu } from '../pages/ViewsMenu'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
+import { requireAddon } from '../support/addons'
 import { apiAs } from '../support/api'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
@@ -125,7 +130,12 @@ test.describe('workfiles', () => {
     await expect(page.getByRole('heading', { name: /^Something went wrong/ })).toBeHidden()
   })
 
-  test('the path for a Windows site uses backslashes', async ({ page, api, projectName }) => {
+  test('the path for a Windows site uses backslashes, also when copied', async ({
+    page,
+    context,
+    api,
+    projectName,
+  }) => {
     const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     const task = await api.createTask(projectName, {
       folderId: folder.id,
@@ -158,6 +168,12 @@ test.describe('workfiles', () => {
 
       const path = await workfiles.pathForSite(site)
       await expect(path).toContainText('P:\\projects\\sh010\\lighting\\scene_v001.ma')
+
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+      await workfiles.details.getByRole('button', { name: 'Copy path' }).click()
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe('P:\\projects\\sh010\\lighting\\scene_v001.ma')
     } finally {
       await api.deleteSite(site)
     }
@@ -348,6 +364,34 @@ test.describe('workfiles', () => {
     await expect(taskDetail).toContainText(task.id)
   })
 
+  test('the menu of a task that is not selected opens its version in the viewer', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+    const product = await api.createProduct(projectName, { folderId: folder.id, name: 'renderA' })
+    for (const [i, name] of ['layout', 'comp'].entries()) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name })
+      const version = await api.createVersion(projectName, {
+        productId: product.id,
+        version: i + 1,
+        taskId: task.id,
+      })
+      await api.uploadReviewable(projectName, version.id, MEDIA.navyVideo.path)
+    }
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.openTask('sh020', 'layout')
+
+    await workfiles.tasks.row('comp').click({ button: 'right' })
+    await menuItem(page, 'Open in viewer').click()
+
+    const viewer = new ViewerPage(page)
+    await viewer.expectOpen()
+    await viewer.expectVersion('v002')
+  })
+
   test('the folders picked on another page stay picked, and Show details opens the panel', async ({
     page,
     api,
@@ -450,18 +494,83 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('_v002')).toBeHidden()
 
     // the views menu resets the view, and the filters with it
-    await page
-      .locator('.icon', { hasText: /^view_quilt$/ })
-      .first()
-      .click()
-    await page
-      .locator('li', { hasText: 'Working' })
-      .getByRole('button', { name: 'restart_alt', exact: true })
-      .click()
-    await expect(toast(page, 'View reset to default settings')).toBeVisible()
+    const views = new ViewsMenu(page)
+    await views.open()
+    await views.resetWorkingView()
     await page.keyboard.press('Escape')
     await expect(tasks.row('comp')).toBeVisible()
     await expect(workfiles.row('_v002')).toBeVisible()
+  })
+
+  test('a saved view brings back the filters after the working view is reset', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'powerpack', { license: true })
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, taskType] of [
+      ['anim', 'Animation'],
+      ['comp', 'Compositing'],
+    ]) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name, taskType })
+      for (const extension of ['.ma', '.mb']) {
+        await api.createWorkfile(projectName, {
+          taskId: task.id,
+          path: `{root[work]}/sh010/${name}/scene_${name}${extension}`,
+          attrib: { extension },
+        })
+      }
+    }
+    const workfilesPage = new WorkfilesPage(page)
+    const { tasks, workfiles } = workfilesPage
+    await workfilesPage.goto(projectName)
+    await workfilesPage.openTask('sh010', 'anim')
+    await tasks.filter('Task Type', 'Animation')
+    await expect(tasks.row('comp')).toBeHidden()
+    await workfiles.filter('File extension', '.ma')
+    await expect(workfiles.row('.mb')).toBeHidden()
+
+    const views = new ViewsMenu(page)
+    await views.open()
+    await page.getByText('Create new view', { exact: true }).click()
+    const form = dialog(page, 'Create new view')
+    await form.getByLabel('View name').fill('Animation scenes')
+    await form.getByRole('button', { name: 'Create' }).click()
+    await expect(views.item('Animation scenes')).toBeVisible()
+    await views.resetWorkingView()
+    await expect(tasks.row('comp')).toBeVisible()
+    await expect(workfiles.row('.mb')).toBeVisible()
+
+    await views.item('Animation scenes').click()
+    await page.keyboard.press('Escape')
+    await expect(tasks.row('comp')).toBeHidden()
+    await expect(tasks.row('anim')).toBeVisible()
+    await expect(workfiles.row('.mb')).toBeHidden()
+    await expect(workfiles.row('.ma')).toBeVisible()
+  })
+
+  test('the widths of the lists are kept after a reload', async ({ page, api, projectName }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const workfilesPage = new WorkfilesPage(page)
+    await workfilesPage.goto(projectName)
+    const splitters = [workfilesPage.tasks, workfilesPage.workfiles].map(
+      (list) => new Splitter(page, list.root),
+    )
+    const widths = async () => {
+      const [tasks, workfiles] = await Promise.all(splitters.map((splitter) => splitter.widths()))
+      return [tasks.first, workfiles.first, workfiles.second].map(Math.round)
+    }
+    const [tasks, workfiles] = await widths()
+
+    await splitters[0].drag(80)
+    await expect.poll(async () => (await widths())[0]).toBeGreaterThan(tasks + 40)
+    await splitters[1].drag(-120)
+    await expect.poll(async () => (await widths())[1]).toBeLessThan(workfiles - 120)
+    const dragged = await widths()
+
+    await page.reload()
+    await expect.poll(widths).toEqual(dragged)
   })
 
   test('the details of a workfile: header, status, sections, search, delete and close', async ({
