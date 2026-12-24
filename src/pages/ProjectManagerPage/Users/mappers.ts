@@ -1,10 +1,14 @@
 import type { AccessGroupUsers, ListingError, SelectedAccessGroupUsers } from './types'
 import { SelectionStatus } from './types'
-import { Filter, FilterValue, Option } from '@ynput/ayon-react-components'
-import { ProjectNode, UserNode } from '@shared/api'
+import type { Option } from '@ynput/ayon-react-components'
+import type { ListProjectsItemModel, TeamListItemModel, UserNode } from '@shared/api'
 import { UserPermissions, UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
 import { $Any } from '@types'
-import { matchSorter } from 'match-sorter'
+import type {
+  QueryCondition,
+  QueryFilter,
+} from '@shared/containers/ProjectTreeTable/types/operations'
+import { matchSearchQuery, parseSearchQuery } from '@shared/util/searchTerms'
 import type { GetProjectsUsersApiResponse, ProjectUserData } from '@shared/api'
 
 // Safe Set helpers – avoid relying on nonstandard Set.prototype methods
@@ -57,23 +61,6 @@ const mapUsersByAccessGroups = (
   return groupedUsers
 }
 
-const getSelectedUsers = (
-  selectedAccessGroupUsers: SelectedAccessGroupUsers | undefined,
-  filteredUsers: UserNode[],
-  skipFiltering = false,
-): string[] => {
-  if (!selectedAccessGroupUsers) {
-    return []
-  }
-
-  if (skipFiltering) {
-    return selectedAccessGroupUsers.users
-  }
-
-  const filteredUserNames = filteredUsers.map((user: UserNode) => user.name)
-  return selectedAccessGroupUsers!.users.filter((user: string) => filteredUserNames.includes(user))
-}
-
 const getAccessGroupUsers = (
   selectedAccessGroupUsers: SelectedAccessGroupUsers,
   accessGroup?: string,
@@ -82,89 +69,6 @@ const getAccessGroupUsers = (
     return []
   }
   return selectedAccessGroupUsers.accessGroup === accessGroup ? selectedAccessGroupUsers.users : []
-}
-
-const getFilteredSelectedProjects = (projects: string[], filteredProjects: ProjectNode[]) => {
-  if (!filteredProjects) {
-    return projects
-  }
-
-  const filteredProjectNames = filteredProjects.map((project) => project.name)
-  return projects.filter((project) => filteredProjectNames.includes(project))
-}
-
-const exactFilter = <T extends { name: string }>(
-  entities: T[],
-  filterValues: FilterValue[],
-  inverted: boolean = false,
-): T[] => {
-  let matches: string[] = []
-  if (filterValues) {
-    matches.push(...filterValues.map((value: FilterValue) => value.id))
-  }
-
-  if (inverted) {
-    return entities.filter((entity: T) => !matches.includes(entity.name))
-  }
-
-  return entities.filter((entity: T) => matches.includes(entity.name))
-}
-
-const fuzzyFilter = <T extends { name: string }>(
-  entities: T[],
-  filterValue: FilterValue,
-  inverted: boolean = false,
-): T[] => {
-  const filterString = filterValue.id
-
-  const matches = matchSorter(entities, filterString, { keys: ['name'] })
-  if (inverted) {
-    return entities.filter((entity: T) => !matches.includes(entity))
-  }
-
-  return entities.filter((entity: T) => matches.includes(entity))
-}
-
-const getFilteredEntities = <T extends { name: string }>(
-  entities: T[],
-  filters: Filter[] = [],
-): T[] => {
-  if (filters.length == 0) {
-    return entities
-  }
-
-  let intersection: Set<T> | null = null
-  for (const filter of filters) {
-    let matches: T[] = []
-    let matchesSet: Set<T>
-    if (!filter.values) {
-      continue
-    }
-
-    for (const filterItem of filter.values.filter(
-      (filterValue: FilterValue) => filterValue.isCustom,
-    )) {
-      matches.push(...fuzzyFilter(entities, filterItem))
-    }
-    const exactMatches = exactFilter(
-      entities,
-      filter.values.filter((filterValue: FilterValue) => !filterValue.isCustom),
-    )
-    matches.push(...exactMatches)
-
-    matchesSet = filter.inverted
-      ? setDifference(new Set(entities), new Set(matches))
-      : new Set(matches)
-
-    if (intersection === null) {
-      intersection = matchesSet
-      continue
-    }
-
-    intersection = setIntersection(intersection, matchesSet)
-  }
-
-  return Array.from(intersection || [])
 }
 
 const canAllEditUsers = (projects: string[], userPermissions?: UserPermissions) => {
@@ -224,8 +128,8 @@ const mapInitialAccessGroupStates = (
 
 const getErrorInfo = (
   usersFetchError: boolean,
-  filteredProjects: ProjectNode[],
-  filteredSelectedProjects: string[],
+  projects: ListProjectsItemModel[],
+  selectedProjects: string[],
   userPermissions?: UserPermissions,
 ): ListingError | null => {
   if (usersFetchError) {
@@ -236,20 +140,15 @@ const getErrorInfo = (
         'Project user permissions are missing. Ensure "List all users" permission is enabled on the studio level access group.',
     }
   }
-  if (filteredSelectedProjects.length == 0) {
+  if (selectedProjects.length == 0) {
     return {
       icon: 'list',
       message: 'Select an active project to manage users its access groups',
     }
   }
 
-  const nameMappedProjects = filteredProjects.reduce<{ [key: string]: ProjectNode }>(
-    (acc, curr) => ({ ...acc, [curr.name]: curr }),
-    {},
-  )
-
-  for (const project of filteredSelectedProjects) {
-    if (!nameMappedProjects[project].active) {
+  for (const project of selectedProjects) {
+    if (!projects.find(({ name }) => name === project)?.active) {
       return {
         icon: 'list',
         message: 'Project disabled',
@@ -327,52 +226,114 @@ const getUserAccessGroups = (
   return filteredUsersWithAccessGroups
 }
 
-const getProjectAccessSearchFilterBuilder = ({
-  projects,
+// a user as a value of the User filter, also found by the user name and the email
+const getUserFilterValue = ({ name, attrib }: $Any) => ({
+  id: name,
+  label: attrib?.fullName || name,
+  searchTerms: [name, attrib?.email].filter(Boolean),
+  img: `/api/users/${name}/avatar`,
+})
+
+/** The teams of each user in the projects */
+const getUserTeams = (projectsTeams: Record<string, TeamListItemModel[]> = {}) => {
+  const userTeams = new Map<string, Set<string>>()
+  for (const { name, members } of Object.values(projectsTeams).flat()) {
+    for (const member of members ?? []) {
+      userTeams.set(member.name, (userTeams.get(member.name) ?? new Set()).add(name))
+    }
+  }
+  return userTeams
+}
+
+const toNameValues = (names: string[]) => names.map((name) => ({ id: name, label: name }))
+
+/** The page's own filters: `matchesFolderFilter` compares them with the rows */
+const getAccessFilterOptions = ({
   users,
   accessGroups,
+  teams,
+  power,
 }: {
-  [key: string]: FilterValue[]
+  users: UserNode[]
+  accessGroups: string[]
+  teams: string[]
+  // excluding values and matching all of them need a license, like in the other filters
+  power: boolean
 }) => {
-  const options: Option[] = [
-    {
-      id: 'text',
-      label: 'Text',
-      icon: 'manage_search',
-      inverted: false,
-      allowsCustomValues: true,
-      values: [],
-    },
-    {
-      id: 'project',
-      label: 'Project',
-      icon: 'deployed_code',
-      values: projects,
-      allowsCustomValues: true,
-    },
-    { id: 'user', label: 'User', icon: 'person', values: users, allowsCustomValues: true },
-    {
-      id: 'accessGroup',
-      label: 'Access Group',
-      icon: 'key',
-      values: accessGroups,
-      allowsCustomValues: true,
-    },
-  ]
+  const user: Option = {
+    id: 'user',
+    type: 'string',
+    label: 'User',
+    icon: 'person',
+    values: users.map(getUserFilterValue),
+    allowExcludes: power,
+  }
+  const accessGroup: Option = {
+    id: 'accessGroup',
+    type: 'string',
+    label: 'Access group',
+    icon: 'key',
+    values: toNameValues(accessGroups),
+    allowExcludes: power,
+  }
+  // a user can have several, or none
+  const list = {
+    type: 'list_of_strings' as const,
+    allowNoValue: true,
+    operatorChangeable: power,
+  }
 
-  return options
+  return {
+    users: [
+      user,
+      { ...accessGroup, ...list },
+      {
+        id: 'team',
+        label: 'Team',
+        icon: 'groups',
+        values: toNameValues(teams),
+        allowExcludes: power,
+        ...list,
+      } as Option,
+    ],
+    accessGroups: [accessGroup, user],
+  }
 }
+
+const isCondition = (node: QueryCondition | QueryFilter): node is QueryCondition => 'key' in node
+
+/** The part of the filter about one field */
+const pickFilter = (filter: QueryFilter | undefined, key: string): QueryFilter => ({
+  operator: 'and',
+  conditions: filter?.conditions?.filter((node) => isCondition(node) && node.key === key) ?? [],
+})
+
+/** The filter with its user filter replaced by one on these users */
+const withUsers = (filter: QueryFilter | undefined, users: string[]): QueryFilter => ({
+  operator: 'and',
+  conditions: [
+    ...(filter?.conditions?.filter((node) => !isCondition(node) || node.key !== 'user') ?? []),
+    { key: 'user', operator: 'in', value: users },
+  ],
+})
+
+const matchesUserSearch = ({ name, attrib }: $Any, search: string | undefined) =>
+  matchSearchQuery(
+    [attrib?.fullName, name, attrib?.email].filter(Boolean).join(' '),
+    parseSearchQuery(search ?? ''),
+  ).passed
 
 export {
   canAllEditUsers,
   mapUsersByAccessGroups,
   getAllProjectUsers,
-  getSelectedUsers,
   getAccessGroupUsers,
-  getFilteredSelectedProjects,
-  getFilteredEntities,
   mapInitialAccessGroupStates,
   getErrorInfo,
   getUserAccessGroups,
-  getProjectAccessSearchFilterBuilder,
+  getUserTeams,
+  getAccessFilterOptions,
+  pickFilter,
+  withUsers,
+  matchesUserSearch,
 }

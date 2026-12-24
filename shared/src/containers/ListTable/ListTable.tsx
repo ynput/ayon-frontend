@@ -100,7 +100,6 @@ export function ListTable<TData extends RowData>({
   getRowClassName,
   variant = 'default',
   rowHeight: dataRowHeight = Styled.DATA_ROW_HEIGHT,
-  hideHeader = false,
   scrollToSelection = false,
   ariaLabel,
 }: ListTableProps<TData>) {
@@ -236,7 +235,7 @@ export function ListTable<TData extends RowData>({
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: !isDataVariant || hideHeader ? 0 : Styled.DATA_HEADER_HEIGHT,
+    scrollPaddingEnd: !isDataVariant ? 0 : Styled.DATA_HEADER_HEIGHT,
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -407,7 +406,7 @@ export function ListTable<TData extends RowData>({
           onDragCancel={handleColumnDragCancel}
           modifiers={[restrictToHorizontalAxis]}
         >
-          <Styled.THead role="rowgroup" className={clsx({ hidden: hideHeader })}>
+          <Styled.THead role="rowgroup">
             {table.getHeaderGroups().map((headerGroup) => (
               <Styled.HeaderTR key={headerGroup.id} role="row" aria-rowindex={1}>
                 <SortableContext

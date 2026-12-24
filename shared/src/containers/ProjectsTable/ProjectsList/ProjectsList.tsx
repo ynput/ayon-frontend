@@ -1,4 +1,4 @@
-import { useGetProjectFoldersQuery } from '@shared/api'
+import { useGetProjectFoldersQuery, useListProjectsQuery } from '@shared/api'
 import { getProjectDisplayName } from '@shared/util'
 import { ExpandedState, RowSelectionState } from '@tanstack/react-table'
 import { FC, useCallback, useEffect, useMemo, useState } from 'react'
@@ -20,6 +20,8 @@ export interface ProjectsListProps {
   allowEmptySelection?: boolean
   /** an "All projects" row at the top; it is selected when no project is */
   allProjects?: boolean
+  /** lists the planning projects too, which the global projects leave out */
+  showPlanning?: boolean
   onNewProject?: () => void
   onNoProjectSelected?: (projectName: string) => void
   hidden?: Hidden
@@ -43,6 +45,7 @@ const ProjectsList: FC<ProjectsListProps> = ({
   multiSelect,
   allowEmptySelection: allowEmptySelectionProp,
   allProjects,
+  showPlanning,
   onNewProject,
   onNoProjectSelected,
   hidden,
@@ -62,12 +65,22 @@ const ProjectsList: FC<ProjectsListProps> = ({
     isLoading: globalIsLoading,
     error: globalError,
   } = useGlobalContext()
-  const [expanded, setExpanded] = useState<ExpandedState>({})
+  // open folders stay open on every page with this list, like the selection
+  const [expanded, setExpanded] = useLocalStorage<ExpandedState>('projects-list-expanded', {})
   // Show archived state (stored in local storage)
   const [showArchived, setShowArchived] = useLocalStorage<boolean>('projects-show-archived', false)
 
-  const data = showArchived ? globalProjects.all : globalProjects.active
-  const isLoading = globalIsLoading.projects
+  const { data: withPlanning, isLoading: isLoadingPlanning } = useListProjectsQuery(
+    { skeleton: true },
+    { skip: !showPlanning },
+  )
+  const data = useMemo(() => {
+    if (!showPlanning || !withPlanning) {
+      return showArchived ? globalProjects.all : globalProjects.active
+    }
+    return showArchived ? withPlanning : withPlanning.filter((p) => p.active)
+  }, [showPlanning, withPlanning, showArchived, globalProjects.all, globalProjects.active])
+  const isLoading = globalIsLoading.projects || isLoadingPlanning
   const error = globalError.projects
   const { data: folders } = useGetProjectFoldersQuery()
 

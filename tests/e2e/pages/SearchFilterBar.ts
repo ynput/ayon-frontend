@@ -1,11 +1,8 @@
 import { expect, Locator, Page } from '@playwright/test'
 
 export class SearchFilterBar {
-  readonly root: Locator
-
-  constructor(readonly page: Page) {
-    this.root = page.locator('.search-filter')
-  }
+  /** `root`: the bar, on a page with more than one */
+  constructor(readonly page: Page, readonly root: Locator = page.locator('.search-filter')) {}
 
   // FLAG: the "Search and filter" dropdown is a plain list without menu roles, so items are found by label
   private option(label: string): Locator {
@@ -26,6 +23,11 @@ export class SearchFilterBar {
     for (const label of labels) {
       await this.option(label).click()
     }
+  }
+
+  /** picks an option of the open list */
+  async pick(label: string) {
+    await this.option(label).click()
   }
 
   async addText(scope: string, field: string, text: string) {

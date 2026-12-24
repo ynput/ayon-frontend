@@ -34,6 +34,7 @@ interface ModuleProps {
   projectList: ReactNode
   projectManager: boolean
   isUser: boolean
+  onNewProject?: () => void
 }
 
 const fromContainer = {} as ModuleProps
@@ -154,6 +155,7 @@ const ProjectManagerPage = () => {
         path: ModulePath[Module.projectAccess],
         module: Module.projectAccess,
         accessLevels: [],
+        viewType: 'projectAccess',
       })
     }
   }
@@ -243,7 +245,7 @@ const ProjectManagerPage = () => {
             {module === Module.anatomy && <ProjectAnatomy {...fromContainer} />}
             {module === Module.projectSettings && <ProjectSettings {...fromContainer} />}
             {module === Module.siteSettings && <SiteSettings {...fromContainer} />}
-            {module === Module.projectAccess && <ProjectUserAccess />}
+            {module === Module.projectAccess && <ProjectUserAccess {...fromContainer} />}
             {module === Module.roots && (
               <ProjectRoots {...fromContainer} userPermissions={userPermissions} />
             )}
