@@ -12,7 +12,7 @@ const Totals = styled.div`
   overflow: hidden;
 
   /* where the toolbar doesn't fit in one row, the totals go below it instead of the last button */
-  @media (max-width: 1750px) {
+  @media (max-width: 1680px) {
     order: 1;
   }
 `

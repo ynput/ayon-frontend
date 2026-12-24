@@ -6,13 +6,13 @@ import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder'
 import { useLocalStorage } from '@shared/hooks'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
-import { ToolbarViews } from '@containers/ToolbarViews'
 import { ViewsProvider } from '@shared/containers'
 import { useAppDispatch } from '@state/store'
 import { useEventsViewState, countActiveFilters } from './hooks/useEventsViewState'
 import { useEventsData } from './hooks/useEventsData'
 import { EventsFilters } from './components/EventsFilters/EventsFilters'
 import { EventsSearchFilter } from './components/EventsSearchFilter/EventsSearchFilter'
+import { EventsViews } from './components/EventsViews'
 import { EVENTS_VIEW_TYPE } from './constants'
 import {
   EventsTimeline,
@@ -197,11 +197,9 @@ const EventsPageContent = () => {
                       aria-label={filtersOpen ? 'Hide filters' : 'Show filters'}
                       data-tooltip={filtersOpen ? 'Hide filters' : 'Show filters'}
                     >
-                      {!filtersOpen && activeCount > 0 && (
-                        <Styled.Badge>{activeCount}</Styled.Badge>
-                      )}
+                      {!filtersOpen && activeCount > 0 && <Styled.Badge>{activeCount}</Styled.Badge>}
                     </Button>
-                    <ToolbarViews />
+                    <EventsViews />
                     <EventsSearchFilter
                       filters={filters}
                       onChange={setFilters}

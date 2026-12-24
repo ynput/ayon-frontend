@@ -29,8 +29,7 @@ import { TableExportButton } from '@shared/containers/TableExport'
 import UsersExportSource from './UsersExportSource'
 import UsersSearchFilter from './UsersSearchFilter'
 import UsersTableSettings from './UsersTableSettings'
-import { ToolbarViews } from '@containers/ToolbarViews'
-import { ViewsProvider } from '@shared/containers'
+import { Views, ViewsProvider } from '@shared/containers'
 import { buildQueryFilters } from '@shared/containers/ProjectTreeTable/hooks/useQueryFilters'
 import { serializeViewSorting } from '@shared/util'
 import { SettingsPanelProvider, useSettingsPanel } from '@shared/context'
@@ -203,6 +202,8 @@ const UsersSettingsContent = () => {
 
   return (
     <>
+      {/* the button goes to the page's tab */}
+      <Views />
       <Shortcuts shortcuts={shortcuts} deps={[showNewUser]} />
 
       <NewUser
@@ -234,7 +235,6 @@ const UsersSettingsContent = () => {
               data-shortcut="n"
             />
             <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
-            <ToolbarViews />
             <UsersSearchFilter filter={filter} onChange={setFilter} />
             <UsersOverview />
             <Button

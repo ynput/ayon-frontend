@@ -78,8 +78,13 @@ export class UsersSettingsPage {
     await expect(column).toHaveCount(0)
   }
 
+  // FLAG: the views button is an icon in the page tab, not a button
+  private get viewsButton() {
+    return this.page.locator('#users-views-portal > *')
+  }
+
   private async openViews() {
-    await this.page.locator('#users-views-portal').getByRole('button').click()
+    await this.viewsButton.click()
   }
 
   /** Saves the current filter, sort and columns as a new view, which is then the selected one */
@@ -95,7 +100,7 @@ export class UsersSettingsPage {
       await create.click({ timeout: 1000 })
     }).toPass()
     await expect(form).toBeHidden()
-    await expect(this.page.locator('#users-views-portal')).toContainText(name)
+    await expect(this.viewsButton).toHaveAttribute('data-tooltip', new RegExp(name))
     await this.page.keyboard.press('Escape')
     await expect(this.page.getByText('Create new view', { exact: true })).toHaveCount(0)
   }
