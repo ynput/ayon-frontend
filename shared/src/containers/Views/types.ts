@@ -16,6 +16,7 @@ export const viewTypes = [
   'reports',
   'events',
   'workfiles',
+  'projectAccess',
 ] as const
 export type ViewType = (typeof viewTypes)[number] | string
 

@@ -1,243 +1,219 @@
 import { toast } from 'react-toastify'
-import styled from 'styled-components'
 import { useSelector } from 'react-redux'
-import { useEffect, useMemo, useState } from 'react'
-import { matchSorter } from 'match-sorter'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { StringParam, useQueryParam } from 'use-query-params'
 import { $Any } from '@types'
-import { Button, Filter, Toolbar } from '@ynput/ayon-react-components'
+import { Button } from '@ynput/ayon-react-components'
 import Shortcuts from '@containers/Shortcuts'
+import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { useShortcutsContext } from '@context'
 import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
-import { useGetUsersQuery, useGetStudioAccessGroupsQuery, useListProjectsQuery } from '@shared/api'
-
-import ProjectManagerPageLayout from '../ProjectManagerPageLayout'
 import {
-  canAllEditUsers,
-  getAccessGroupUsers,
-  getErrorInfo,
-  getFilteredEntities,
-  getFilteredSelectedProjects,
-  getSelectedUsers,
-  getUserAccessGroups,
-  mapUsersByAccessGroups,
-} from './mappers'
-import { SelectedAccessGroupUsers, SelectionStatus } from './types'
-import { useUserPreferencesExpandedPanels, useProjectAccessGroupData } from './hooks'
-import ProjectUserAccessUserList from './ProjectUserAccessUserList'
-import ProjectUserAccessGroupUserList from './ProjectUserAccessGroupUserList'
-import ProjectUserAccessAssignDialog from './ProjectUserAccessAssignDialog'
-import ProjectUserAccessSearchFilterWrapper from './ProjectUserAccessSearchFilterWrapper'
-import ProjectUserAccessProjectList from './ProjectUserAccessProjectList'
-import { AccessGroupsPanel, AccessGroupsWrapper } from './ProjectUserAccess.styled'
-import { PanelTitle } from '@containers/PanelTitle.styled'
-import { Container } from '@shared/containers/SimpleTable'
-import SplitterContainerThreePanes from './SplitterThreePanes'
-import SplitterContainerTwoPanes from './SplitterTwoPanes'
-import { ProjectNode, UserNode } from '@shared/api'
-import LoadingPage from '@pages/LoadingPage'
-import { useQueryParam } from 'use-query-params'
-import { v4 as uuid } from 'uuid'
-import ProjectUserAccessAccessGroupPanel from './ProjectUserAccessAccessGroupPanel'
+  useGetUsersQuery,
+  useGetStudioAccessGroupsQuery,
+  useListProjectsQuery,
+  type UserNode,
+} from '@shared/api'
+import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
 import EmptyPlaceholder, {
   EmptyPlaceholderFlex,
   EmptyPlaceholderFlexWrapper,
 } from '@shared/components/EmptyPlaceholder'
-import { useSessionStorage } from '@shared/hooks'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
+import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
+import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
+import { useRowsFilter } from '@shared/containers/RowsFilter/useRowsFilter'
+import { Container } from '@shared/containers/SimpleTable'
+import {
+  hasFolderFilter,
+  matchesFolderFilter,
+} from '@shared/containers/Slicer/util/hierarchyFilter'
+import { useViewsContext, useViewsState } from '@shared/containers/Views'
+import { WithViews } from '@/hoc/WithViews'
 
-const StyledButton = styled(Button)`
-  .shortcut {
-    padding: 4px;
-    background-color: var(--md-sys-color-primary-container-dark);
-    border-radius: var(--border-radius-m);
-  }
-`
+import ProjectManagerPageLayout from '../ProjectManagerPageLayout'
+import {
+  canAllEditUsers,
+  getAccessFilterOptions,
+  getAccessGroupUsers,
+  getErrorInfo,
+  getUserAccessGroups,
+  mapUsersByAccessGroups,
+  matchesUserSearch,
+  pickFilter,
+  withUsers,
+} from './mappers'
+import { SelectedAccessGroupUsers, SelectionStatus } from './types'
+import { useUserPreferencesExpandedPanels, useProjectAccessGroupData } from './hooks'
+import AccessTableFilter from './AccessTableFilter'
+import ProjectUserAccessUserList from './ProjectUserAccessUserList'
+import ProjectUserAccessGroupUserList from './ProjectUserAccessGroupUserList'
+import ProjectUserAccessAssignDialog from './ProjectUserAccessAssignDialog'
+import ProjectUserAccessAccessGroupPanel from './ProjectUserAccessAccessGroupPanel'
+import { AccessGroupsWrapper } from './ProjectUserAccess.styled'
 
-const ProjectUserAccess = () => {
+interface ProjectAccessViewSettings {
+  usersFilter?: QueryFilter
+  accessGroupsFilter?: QueryFilter
+}
+
+const NO_FILTER: QueryFilter = { conditions: [] }
+
+interface ProjectUserAccessProps {
+  // the project of the url
+  projectName?: string
+  onNewProject?: () => void
+}
+
+const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps) => {
   const { data: accessGroupList = [], error } = useGetStudioAccessGroupsQuery()
 
-  const [selectedProject] = useQueryParam('project')
+  // PROJECTS
+  // the selected rows of the projects list, which can have project folders
+  const [selectedRows, setSelectedRows] = useState<string[]>(projectName ? [projectName] : [])
+  const [, setProjectParam] = useQueryParam('project', StringParam)
 
-  const {
-    isLoading: isLoadingAccessGroupsData,
-    users: projectUsers,
-    selectedProjects,
-    setSelectedProjects,
-    removeUserAccessGroup,
-    updateUserAccessGroups,
-  } = useProjectAccessGroupData(selectedProject as string)
+  // a project picked elsewhere: a project that was just created
+  useEffect(() => {
+    if (projectName) {
+      setSelectedRows((rows) => (rows.includes(projectName) ? rows : [projectName]))
+    }
+  }, [projectName])
 
-  const [filters, setFilters] = useSessionStorage<Filter[]>('projectUserAccessFilters', [])
-
-  const [expandedAccessGroups, setExpandedAccessGroups] = useUserPreferencesExpandedPanels()
-  const handleToggleExpandedAccessGroup = (accessGroupName: string, value: boolean) =>
-    setExpandedAccessGroups({ ...expandedAccessGroups, [accessGroupName]: value })
-
-  const selfName = useSelector((state: $Any) => state.user.name)
-  let {
-    data: userList = [],
-    isLoading: isLoadingUsers,
-    isError: usersFetchError,
-  } = useGetUsersQuery({ selfName })
-
-  const users = userList.filter(
-    (user: UserNode) => !user.isAdmin && !user.isManager && user.active && !user.isService,
-  )
-  const mappedUsers = mapUsersByAccessGroups(projectUsers)
-
-  const [searchText, setSearchText] = useState<string>('')
-  const [actionedUsers, setActionedUsers] = useState<string[]>([])
-  const [showDialog, setShowDialog] = useState<boolean>(false)
-  const [selectedAccessGroupUsers, setSelectedAccessGroupUsers] = useState<
-    SelectedAccessGroupUsers | undefined
-  >()
+  const handleSelectProjects = (rows: string[]) => {
+    setSelectedRows(rows)
+    // the other tabs show one project
+    const names = rows.filter((id) => !parseProjectFolderRowId(id))
+    if (names.length && !names.includes(projectName ?? '')) setProjectParam(names[0])
+  }
 
   // include skeleton (planning) projects, the global project list leaves them out
   const { data: projects = [], isLoading: isLoadingProjects } = useListProjectsQuery({
     skeleton: true,
   })
+  const selectedProjects = useMemo(
+    () => selectedRows.filter((id) => projects.some(({ name }) => name === id)),
+    [selectedRows, projects],
+  )
+
+  const {
+    isLoading: isLoadingAccessGroupsData,
+    users: projectUsers,
+    removeUserAccessGroup,
+    updateUserAccessGroups,
+  } = useProjectAccessGroupData(selectedProjects)
+
+  const [expandedAccessGroups, setExpandedAccessGroups] = useUserPreferencesExpandedPanels()
+  const handleToggleExpandedAccessGroup = (accessGroupName: string, value: boolean) =>
+    setExpandedAccessGroups({ ...expandedAccessGroups, [accessGroupName]: value })
+
+  // USERS
+  const selfName = useSelector((state: $Any) => state.user.name)
+  const {
+    data: userList = [],
+    isLoading: isLoadingUsers,
+    isError: usersFetchError,
+  } = useGetUsersQuery({ selfName })
+
+  const users = useMemo(
+    () =>
+      (userList as UserNode[]).filter(
+        (user) => !user.isAdmin && !user.isManager && user.active && !user.isService,
+      ),
+    [userList],
+  )
+  const mappedUsers = mapUsersByAccessGroups(projectUsers)
+
+  const [actionedUsers, setActionedUsers] = useState<string[]>([])
+  const [showDialog, setShowDialog] = useState<boolean>(false)
+  const [selectedAccessGroupUsers, setSelectedAccessGroupUsers] =
+    useState<SelectedAccessGroupUsers>({ users: [] })
 
   const { setDisabled } = useShortcutsContext()
   const isUser = useSelector((state: $Any) => state.user.data.isUser)
   const { isLoading: permissionsLoading, permissions: userPermissions } =
     useUserProjectPermissions(isUser)
 
-  const filteredProjects = useMemo(() => {
-    const projectFilters = (filters || []).filter((filter: Filter) => filter.label === 'Project')
-    return getFilteredEntities<ProjectNode>(
-      // @ts-ignore Weird one, the response type seems to be mismatched?
-      Array.from(projects || []),
-      projectFilters,
-    )
-  }, [projects, filters])
-  const filteredSelectedProjects = getFilteredSelectedProjects(selectedProjects, filteredProjects)
+  // SEARCH AND FILTERS: each table has its own, the view keeps the filters
+  const { isLoadingViews } = useViewsContext()
+  const [usersSearch, setUsersSearch] = useState<string>()
+  const [groupsSearch, setGroupsSearch] = useState<string>()
+  const [usersFilter, setUsersFilter] = useViewsState<ProjectAccessViewSettings, 'usersFilter'>(
+    'usersFilter',
+  )
+  const [groupsFilter, setGroupsFilter] = useViewsState<
+    ProjectAccessViewSettings,
+    'accessGroupsFilter'
+  >('accessGroupsFilter')
 
-  const userFilter = filters?.filter((el: Filter) => el.label === 'User')
-  const filteredNonManagerUsers = getFilteredEntities<UserNode>(users, userFilter)
-  const filterAndSearchUsers = (baseUsers: UserNode[]) => {
-    const byFilter = getFilteredEntities<UserNode>(baseUsers, userFilter)
-    if (!searchText) return byFilter
-    return matchSorter(byFilter, searchText, { keys: ['name', 'attrib.fullName'] })
-  }
-  const filteredUsers = filterAndSearchUsers(users)
-  const filteredUsersWithAccessGroups = getUserAccessGroups(
-    filteredUsers,
-    filteredSelectedProjects,
+  const filterOptions = useMemo(
+    () => getAccessFilterOptions(users, accessGroupList),
+    [users, accessGroupList],
+  )
+  const usersFilterBar = useRowsFilter({
+    id: 'users-filter',
+    label: 'Filter users',
+    filter: usersFilter,
+    onChange: (filter) => setUsersFilter(filter ?? NO_FILTER),
+  })
+  const groupsFilterBar = useRowsFilter({
+    id: 'access-groups-filter',
+    label: 'Filter access groups',
+    filter: groupsFilter,
+    onChange: (filter) => setGroupsFilter(filter ?? NO_FILTER),
+  })
+
+  const shownUsers = getUserAccessGroups(
+    users.filter((user) => matchesUserSearch(user, usersSearch)),
+    selectedProjects,
     //@ts-ignore
     projectUsers,
+  ).filter(({ name, assignedAccessGroups }) =>
+    matchesFolderFilter(usersFilter ?? NO_FILTER, {
+      user: name,
+      accessGroup: assignedAccessGroups.map(({ accessGroup }) => accessGroup),
+    }),
   )
 
-  const selectedUsers = getSelectedUsers(selectedAccessGroupUsers, filteredUsersWithAccessGroups)
+  // the groups that the filter leaves are the ones access can be given to
+  const filteredAccessGroups = accessGroupList.filter(({ name }: { name: string }) =>
+    matchesFolderFilter(pickFilter(groupsFilter, 'accessGroup'), { accessGroup: name }),
+  )
+  const membersFilter = pickFilter(groupsFilter, 'user')
+  const shownAccessGroups = filteredAccessGroups.flatMap(({ name }: { name: string }) => {
+    const members = users.filter(
+      (user) =>
+        mappedUsers[name]?.includes(user.name) &&
+        matchesFolderFilter(membersFilter, { user: user.name }),
+    )
+    // the search finds a group by its name, or by the people in it
+    const isGroupFound =
+      !groupsSearch || name.toLowerCase().includes(groupsSearch.trim().toLowerCase())
+    const shownMembers = isGroupFound
+      ? members
+      : members.filter((user) => matchesUserSearch(user, groupsSearch))
+    const needsMembers = !isGroupFound || hasFolderFilter(membersFilter)
+    if (needsMembers && !shownMembers.length) return []
+    return [{ name, members: shownMembers, isFoundByMember: !isGroupFound }]
+  })
+
+  // the actions leave out the selected users that a search or filter hides
+  const { accessGroup: selectedAccessGroup } = selectedAccessGroupUsers
+  const visibleUsers: { name: string }[] =
+    selectedAccessGroup === undefined
+      ? shownUsers
+      : shownAccessGroups.find(({ name }) => name === selectedAccessGroup)?.members ?? []
+  const selectedUsers = selectedAccessGroupUsers.users.filter((name) =>
+    visibleUsers.some((user) => user.name === name),
+  )
 
   const hasEditRightsOnProject =
     permissionsLoading ||
-    (filteredSelectedProjects.length > 0 &&
-      canAllEditUsers(filteredSelectedProjects, userPermissions))
-  const addActionEnabled = hasEditRightsOnProject && selectedUsers.length > 0
-  const removeActionEnabled =
-    hasEditRightsOnProject &&
-    getSelectedUsers(selectedAccessGroupUsers, [], true).length > 0 &&
-    selectedAccessGroupUsers?.accessGroup != undefined
+    (selectedProjects.length > 0 && canAllEditUsers(selectedProjects, userPermissions))
+  const canActOnSelection = hasEditRightsOnProject && selectedUsers.length > 0
+  const canRemoveSelection = canActOnSelection && selectedAccessGroup !== undefined
 
-  const filteredAccessGroups = getFilteredEntities(
-    accessGroupList,
-    filters.filter((filter: Filter) => filter.label === 'Access Group'),
-  )
-
-  const handleUserFilterUpdate = (actionedUsers: string[]) => {
-    const otherFilters = filters.filter((filter: Filter) => filter.label !== 'User')
-    const newFilterValues = (userFilter.values = users
-      .filter((user: UserNode) => actionedUsers.includes(user.name))
-      .map((user: $Any) => ({
-        id: user.name,
-        label: user.name,
-        img: `/api/users/${user.name}/avatar`,
-      })))
-    let userFilters = filters.filter((filter) => filter.label === 'User')[0]
-    setFilters([
-      ...otherFilters,
-      { icon: 'person', label: 'User', id: userFilters?.id || uuid(), values: newFilterValues },
-    ])
-  }
-
-  const handleAddButton = () => {
-    const { actionedUsers } = decideActionedUsers({
-      interactionType: InteractionType.bulkButton,
-    })
-
-    handleAdd({ users: actionedUsers })
-  }
-
-  const handleRemoveButton = () => {
-    const { accessGroup: actionedAccessGroup, actionedUsers } = decideActionedUsers({
-      interactionType: InteractionType.bulkButton,
-    })
-
-    onRemove(actionedAccessGroup)(actionedUsers)
-  }
-
-  const handleRowAddButton = (data: { accessGroup?: string; users: string[] }) => {
-    const { actionedUsers } = decideActionedUsers({
-      accessGroup: data.accessGroup,
-      users: data.users,
-      interactionType: InteractionType.button,
-    })
-
-    handleAdd({ users: actionedUsers })
-  }
-
-  const getMenuItems = (user: string, accessGroup?: string) => {
-    // a right-clicked user outside the selection is acted on alone, without selecting it
-    const isSelected =
-      accessGroup === selectedAccessGroupUsers?.accessGroup &&
-      !!selectedAccessGroupUsers?.users.includes(user)
-    const actionedUsers = isSelected ? selectedAccessGroupUsers!.users : [user]
-
-    const items = [
-      {
-        id: 'add',
-        icon: 'add',
-        label: 'Add access',
-        command: () => {
-          setActionedUsers(actionedUsers)
-          handleAdd({ users: actionedUsers })
-        },
-      },
-      {
-        id: 'remove',
-        icon: 'remove',
-        label: 'Remove access',
-        command: () => onRemove(accessGroup)(actionedUsers),
-      },
-      {
-        id: 'remove_all',
-        icon: 'remove_moderator',
-        label: 'Remove all access',
-        command: () => onRemove()(actionedUsers),
-      },
-      {
-        id: 'filter_by_user',
-        icon: 'person',
-        label: 'Filter by user',
-        command: () => handleUserFilterUpdate(actionedUsers),
-      },
-    ]
-    return accessGroup === undefined ? items.filter((item) => item.id !== 'remove') : items
-  }
-
-  const handleAdd = ({ users }: { users: string[] }) => {
-    if (filteredAccessGroups.length == 1) {
-      onSave(users, [{ name: filteredAccessGroups[0].name, status: SelectionStatus.All }])
-
-      return
-    }
-
-    setShowDialog(true)
-  }
-
-  const updateSelectedAccessGroupUsers = (accessGroup: string, selectedUsers: string[]) => {
-    setSelectedAccessGroupUsers({ accessGroup, users: selectedUsers })
-  }
-
+  // ACTIONS
   const resetSelectedUsers = () => setSelectedAccessGroupUsers({ users: [] })
 
   const onSave = async (users: string[], changes: $Any) => {
@@ -250,43 +226,66 @@ const ProjectUserAccess = () => {
     resetSelectedUsers()
   }
 
-  enum InteractionType {
-    button = 'button',
-    bulkButton = 'bulk',
-    keyDown = 'keydown',
-  }
-  const decideActionedUsers = ({
-    accessGroup,
-    users,
-    interactionType,
-  }: {
-    accessGroup?: string
-    users?: string[]
-    interactionType: InteractionType
-  }): {
-    accessGroup?: string
-    actionedUsers: string[]
-  } => {
-    let actionedUsers = selectedAccessGroupUsers?.users || []
-    let actionedAccessGroup = selectedAccessGroupUsers?.accessGroup
+  const handleAdd = (users: string[]) => {
+    setActionedUsers(users)
+    if (filteredAccessGroups.length == 1) {
+      onSave(users, [{ name: filteredAccessGroups[0].name, status: SelectionStatus.All }])
 
-    if (interactionType == InteractionType.button) {
-      if (!actionedUsers.includes(users![0]) || accessGroup !== actionedAccessGroup) {
-        actionedUsers = users!
-        actionedAccessGroup = accessGroup
-        setSelectedAccessGroupUsers({ accessGroup: actionedAccessGroup, users: users! })
-      }
+      return
     }
 
-    setActionedUsers(actionedUsers)
-    return { accessGroup: actionedAccessGroup, actionedUsers }
+    setShowDialog(true)
   }
 
-  const onRemove = (accessGroup?: string) => async (users?: string[]) => {
-    const userList = users ? users : selectedAccessGroupUsers!.users
-    await removeUserAccessGroup(userList, accessGroup)
+  const handleRemove = async (users: string[], accessGroup?: string) => {
+    await removeUserAccessGroup(users, accessGroup)
     toast.success('Access removed')
     resetSelectedUsers()
+  }
+
+  // a row's own button acts on the selection when the row is in it
+  const handleRowAdd = (user: string, accessGroup?: string) => {
+    const isSelected = accessGroup === selectedAccessGroup && selectedUsers.includes(user)
+    if (!isSelected) setSelectedAccessGroupUsers({ accessGroup, users: [user] })
+    handleAdd(isSelected ? selectedUsers : [user])
+  }
+
+  const getMenuItems = (user: string, accessGroup?: string) => {
+    // a right-clicked user outside the selection is acted on alone, without selecting it
+    const isSelected = accessGroup === selectedAccessGroup && selectedUsers.includes(user)
+    const users = isSelected ? selectedUsers : [user]
+
+    const items = [
+      {
+        id: 'add',
+        icon: 'add',
+        label: 'Add access',
+        command: () => handleAdd(users),
+      },
+      {
+        id: 'remove',
+        icon: 'remove',
+        label: 'Remove access',
+        command: () => handleRemove(users, accessGroup),
+      },
+      {
+        id: 'remove_all',
+        icon: 'remove_moderator',
+        label: 'Remove all access',
+        command: () => handleRemove(users),
+      },
+      {
+        id: 'filter_by_user',
+        icon: 'person',
+        label: 'Filter by user',
+        // filters the table that the menu is in
+        command: () =>
+          accessGroup === undefined
+            ? setUsersFilter(withUsers(usersFilter, users))
+            : setGroupsFilter(withUsers(groupsFilter, users)),
+      },
+    ]
+    return accessGroup === undefined ? items.filter((item) => item.id !== 'remove') : items
   }
 
   useEffect(() => {
@@ -296,175 +295,190 @@ const ProjectUserAccess = () => {
     }
   }, [])
 
+  // the shortcuts are registered once, their actions are the ones of the last render
+  const shortcutActions = useRef({ add: () => {}, remove: () => {} })
+  shortcutActions.current = {
+    add: () => canActOnSelection && handleAdd(selectedUsers),
+    remove: () => canRemoveSelection && handleRemove(selectedUsers, selectedAccessGroup),
+  }
   const shortcuts = useMemo(
     () => [
-      {
-        key: 'a',
-        action: () => {
-          if (!selectedAccessGroupUsers?.users || selectedAccessGroupUsers!.users.length == 0) {
-            return
-          }
-
-          handleAddButton()
-        },
-      },
-      {
-        key: 'r',
-        action: () => {
-          if (!selectedAccessGroupUsers?.accessGroup) {
-            return
-          }
-
-          handleRemoveButton()
-        },
-      },
+      { key: 'a', action: () => shortcutActions.current.add() },
+      { key: 'r', action: () => shortcutActions.current.remove() },
     ],
-    [selectedAccessGroupUsers],
+    [],
   )
 
-  const errorInfo = getErrorInfo(
-    usersFetchError,
-    filteredProjects,
-    filteredSelectedProjects,
-    userPermissions,
-  )
+  // the header buttons of each table act on the users selected in it
+  const getAddItem = (enabled: boolean): TableListHeaderItem => ({
+    id: 'add-access',
+    label: 'Add access',
+    icon: 'add',
+    shortcut: 'A',
+    isPinned: true,
+    disabled: !enabled,
+    onClick: () => handleAdd(selectedUsers),
+  })
+  const usersMenuItems: TableListHeaderItem[] = [
+    { ...usersFilterBar.menuItem, isPinned: true },
+    getAddItem(canActOnSelection && selectedAccessGroup === undefined),
+  ]
+  const groupsMenuItems: TableListHeaderItem[] = [
+    { ...groupsFilterBar.menuItem, isPinned: true },
+    getAddItem(canRemoveSelection),
+    {
+      id: 'remove-access',
+      label: 'Remove access',
+      icon: 'remove',
+      shortcut: 'R',
+      isPinned: true,
+      disabled: !canRemoveSelection,
+      onClick: () => handleRemove(selectedUsers, selectedAccessGroup),
+    },
+  ]
 
-  const projectsContent = (
-    <ProjectUserAccessProjectList
-      selection={filteredSelectedProjects}
-      projects={filteredProjects}
-      isLoading={isLoadingProjects}
-      // @ts-ignore
-      userPermissions={userPermissions}
-      onSelectionChange={setSelectedProjects}
-    />
-  )
+  const isLoading =
+    permissionsLoading ||
+    isLoadingUsers ||
+    isLoadingProjects ||
+    isLoadingAccessGroupsData ||
+    isLoadingViews
+  const errorInfo = isLoading
+    ? null
+    : getErrorInfo(usersFetchError, projects, selectedProjects, userPermissions)
 
   const usersContent = (
     <Container>
-      <PanelTitle>All users</PanelTitle>
+      <TableListHeader
+        title="All users"
+        searchLabel="Search users"
+        search={usersSearch}
+        onSearch={setUsersSearch}
+        searchPasteList
+        menuItems={usersMenuItems}
+      />
+      {usersFilterBar.showFilter && (
+        <AccessTableFilter
+          ref={usersFilterBar.filterRef}
+          options={filterOptions.users}
+          filter={usersFilter}
+          onChange={usersFilterBar.onFilterChange}
+        />
+      )}
       <ProjectUserAccessUserList
-        selectedUsers={selectedAccessGroupUsers?.accessGroup ? [] : selectedUsers}
-        tableList={filteredUsersWithAccessGroups}
-        isLoading={isLoadingUsers || isLoadingAccessGroupsData}
+        selectedUsers={selectedAccessGroup === undefined ? selectedUsers : []}
+        tableList={shownUsers}
+        isLoading={isLoading}
         readOnly={!hasEditRightsOnProject}
-        addButtonDisabled={!filteredSelectedProjects.length}
+        addButtonDisabled={!selectedProjects.length}
         getMenuItems={(user) => getMenuItems(user)}
-        onAdd={(user) => handleRowAddButton({ users: [user] })}
-        onSelectUsers={(selection) => setSelectedAccessGroupUsers({ users: selection })}
+        onAdd={(user) => handleRowAdd(user)}
+        onSelectUsers={(users) => setSelectedAccessGroupUsers({ users })}
       />
     </Container>
   )
 
   const accessGroupsContent = (
-    <AccessGroupsPanel>
-      <PanelTitle>Access groups</PanelTitle>
+    <Container>
+      <TableListHeader
+        title="Access groups"
+        searchLabel="Search access groups"
+        search={groupsSearch}
+        onSearch={setGroupsSearch}
+        menuItems={groupsMenuItems}
+      />
+      {groupsFilterBar.showFilter && (
+        <AccessTableFilter
+          ref={groupsFilterBar.filterRef}
+          compact
+          options={filterOptions.accessGroups}
+          filter={groupsFilter}
+          onChange={groupsFilterBar.onFilterChange}
+        />
+      )}
       <AccessGroupsWrapper>
-        {filteredAccessGroups
-          .map((item: { name: string }) => item.name)
-          .map((accessGroup) => {
-            const members = filteredNonManagerUsers.filter(
-              (user: UserNode) =>
-                mappedUsers[accessGroup] && mappedUsers[accessGroup].includes(user.name),
-            )
-            return (
-              <ProjectUserAccessAccessGroupPanel
-                key={`panel-${accessGroup}`}
-                header={accessGroup}
-                count={members.length}
-                // a group nobody is in starts collapsed, so the groups with people stay in view
-                isExpanded={expandedAccessGroups[accessGroup] ?? members.length > 0}
-                onToggleExpand={(value: boolean) => {
-                  handleToggleExpandedAccessGroup(accessGroup, value)
-                }}
-              >
-                <ProjectUserAccessGroupUserList
-                  accessGroup={accessGroup}
-                  users={members}
-                  selectedUsers={getAccessGroupUsers(selectedAccessGroupUsers!, accessGroup)}
-                  readOnly={!hasEditRightsOnProject}
-                  showAddMoreButton={filteredAccessGroups.length > 1}
-                  addButtonDisabled={!filteredSelectedProjects.length}
-                  getMenuItems={(user) => getMenuItems(user, accessGroup)}
-                  onSelectUsers={(selection) =>
-                    updateSelectedAccessGroupUsers(accessGroup, selection)
-                  }
-                  onAdd={(user) => handleRowAddButton({ accessGroup, users: [user] })}
-                  onRemove={(user) => onRemove(accessGroup)([user])}
-                />
-              </ProjectUserAccessAccessGroupPanel>
-            )
-          })}
+        {!isLoading &&
+          shownAccessGroups.map(({ name: accessGroup, members, isFoundByMember }) => (
+            <ProjectUserAccessAccessGroupPanel
+              key={`panel-${accessGroup}`}
+              header={accessGroup}
+              count={members.length}
+              // a group nobody is in starts collapsed, so the groups with people stay in view
+              isExpanded={
+                isFoundByMember || (expandedAccessGroups[accessGroup] ?? members.length > 0)
+              }
+              onToggleExpand={(value: boolean) => {
+                handleToggleExpandedAccessGroup(accessGroup, value)
+              }}
+            >
+              <ProjectUserAccessGroupUserList
+                accessGroup={accessGroup}
+                users={members}
+                selectedUsers={getAccessGroupUsers(selectedAccessGroupUsers, accessGroup)}
+                readOnly={!hasEditRightsOnProject}
+                showAddMoreButton={filteredAccessGroups.length > 1}
+                addButtonDisabled={!selectedProjects.length}
+                getMenuItems={(user) => getMenuItems(user, accessGroup)}
+                onSelectUsers={(users) => setSelectedAccessGroupUsers({ accessGroup, users })}
+                onAdd={(user) => handleRowAdd(user, accessGroup)}
+                onRemove={(user) => handleRemove([user], accessGroup)}
+              />
+            </ProjectUserAccessAccessGroupPanel>
+          ))}
+        {!isLoading && !!accessGroupList.length && !shownAccessGroups.length && (
+          <EmptyPlaceholder
+            className="compact"
+            icon="filter_alt_off"
+            message="No access groups found"
+          >
+            {hasFolderFilter(groupsFilter) && (
+              <Button
+                label="Clear filter"
+                onClick={() => groupsFilterBar.onFilterChange(undefined)}
+              />
+            )}
+          </EmptyPlaceholder>
+        )}
       </AccessGroupsWrapper>
       {error && <EmptyPlaceholder error={error} />}
-    </AccessGroupsPanel>
+    </Container>
   )
 
-  if (permissionsLoading || isLoadingUsers || isLoadingProjects) {
-    return <LoadingPage message={''} children={''} />
-  }
-
   return (
-    // @ts-ignore
-    <ProjectManagerPageLayout style={{ height: '100%' }}>
+    <ProjectManagerPageLayout
+      projectList={
+        <ProjectsList
+          selection={selectedRows}
+          onSelect={handleSelectProjects}
+          onNewProject={onNewProject}
+          multiSelect
+          showPlanning
+        />
+      }
+    >
       <Shortcuts
         // @ts-ignore
         shortcuts={shortcuts}
-        // @ts-ignore
-        deps={[selectedProjects, selectedAccessGroupUsers]}
       />
-      <Toolbar style={{ display: 'flex', margin: '0' }}>
-        {/* @ts-ignore */}
-        <ProjectUserAccessSearchFilterWrapper
-          filters={filters}
-          projects={filteredProjects}
-          users={users}
-          onChange={(results: $Any) => setFilters(results)}
-          onSearchChange={setSearchText}
-        />
-        <StyledButton
-          className="action"
-          disabled={!addActionEnabled}
-          data-tooltip={false ? 'No project selected' : undefined}
-          icon={'add'}
-          onClick={() => handleAddButton()}
-        >
-          Add access
-        </StyledButton>
-
-        <StyledButton
-          className="action"
-          icon={'remove'}
-          disabled={!removeActionEnabled}
-          onClick={(e) => {
-            e.stopPropagation()
-            setActionedUsers(selectedUsers)
-            onRemove(selectedAccessGroupUsers!.accessGroup!)()
-          }}
-        >
-          Remove access
-        </StyledButton>
-      </Toolbar>
-
-      {!errorInfo ? (
-        <SplitterContainerThreePanes
-          leftContent={projectsContent}
-          mainContent={usersContent}
-          rightContent={accessGroupsContent}
-        />
+      {errorInfo ? (
+        <EmptyPlaceholderFlexWrapper>
+          <EmptyPlaceholderFlex message={errorInfo.message} icon={errorInfo.icon}>
+            {errorInfo.details && <span style={{ textAlign: 'center' }}>{errorInfo.details}</span>}
+          </EmptyPlaceholderFlex>
+        </EmptyPlaceholderFlexWrapper>
       ) : (
-        <SplitterContainerTwoPanes
-          leftContent={projectsContent}
-          mainContent={
-            <EmptyPlaceholderFlexWrapper>
-              <EmptyPlaceholderFlex message={errorInfo!.message} icon={errorInfo!.icon}>
-                {errorInfo!.details && (
-                  <span style={{ textAlign: 'center' }}>{errorInfo!.details!}</span>
-                )}
-              </EmptyPlaceholderFlex>
-            </EmptyPlaceholderFlexWrapper>
-          }
-        />
+        <Splitter
+          style={{ width: '100%', height: '100%', overflow: 'hidden' }}
+          stateKey="project-access-splitter"
+          stateStorage="local"
+        >
+          <SplitterPanel size={60} style={{ display: 'flex', minWidth: 250 }}>
+            {usersContent}
+          </SplitterPanel>
+          <SplitterPanel size={40} style={{ display: 'flex', minWidth: 250 }}>
+            {accessGroupsContent}
+          </SplitterPanel>
+        </Splitter>
       )}
 
       {showDialog && (
@@ -475,12 +489,18 @@ const ProjectUserAccess = () => {
           userAccessGroups={mappedUsers}
           accessGroups={filteredAccessGroups.map((item) => ({ ...item, selected: false }))}
           onSave={onSave}
-          onClose={function (): void {
-            setShowDialog(false)
-          }}
+          onClose={() => setShowDialog(false)}
         />
       )}
     </ProjectManagerPageLayout>
   )
 }
-export default ProjectUserAccess
+
+// studio wide views: the page can show several projects at once
+const ProjectUserAccessWithViews = (props: ProjectUserAccessProps) => (
+  <WithViews viewType="projectAccess">
+    <ProjectUserAccess {...props} />
+  </WithViews>
+)
+
+export default ProjectUserAccessWithViews
