@@ -327,6 +327,14 @@ const getUserAccessGroups = (
   return filteredUsersWithAccessGroups
 }
 
+// a user as a value of the User filter, also found by the user name
+const getUserFilterValue = ({ name, attrib }: $Any) => ({
+  id: name,
+  label: attrib?.fullName || name,
+  searchTerms: [name],
+  img: `/api/users/${name}/avatar`,
+})
+
 const getProjectAccessSearchFilterBuilder = ({
   projects,
   users,
@@ -374,5 +382,6 @@ export {
   mapInitialAccessGroupStates,
   getErrorInfo,
   getUserAccessGroups,
+  getUserFilterValue,
   getProjectAccessSearchFilterBuilder,
 }

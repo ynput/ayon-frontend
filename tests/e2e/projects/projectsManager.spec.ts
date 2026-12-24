@@ -3,6 +3,7 @@ import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
+import { SearchFilterBar } from '../pages/SearchFilterBar'
 
 test.describe('projects manager', () => {
   test('create a new project from the dialog', async ({ page, api }) => {
@@ -231,6 +232,26 @@ test.describe('projects manager', () => {
     await expect
       .poll(async () => (await api.getUser(user.name)).data.accessGroups?.[projectName])
       .toEqual([accessGroup])
+  })
+
+  test('the user filter lists full names', async ({ page, projectName, createUser }) => {
+    const fullName = `Nora ${uniqueName('Quill')}`
+    const nora = await createUser({ fullName })
+    const other = await createUser()
+    const manager = new ProjectsManagerPage(page)
+    await manager.goto('projectAccess', projectName)
+    await expect(manager.accessUsersTable).toBeVisible()
+
+    const filter = new SearchFilterBar(page)
+    await filter.add('User')
+    // the user name finds the user too
+    await page.locator('.search-filter input:focus').fill(nora.name)
+    await page.locator('.search-filter').getByRole('listitem').filter({ hasText: fullName }).click()
+    await filter.close()
+
+    await expect(filter.chip('User')).toContainText(fullName)
+    await expect(manager.accessUserRow(fullName)).toBeVisible()
+    await expect(manager.accessUserRow(other.name)).toBeHidden()
   })
 
   test('give access to a user that is not selected from its context menu', async ({

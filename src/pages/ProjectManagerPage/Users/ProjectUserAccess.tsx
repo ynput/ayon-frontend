@@ -17,6 +17,7 @@ import {
   getErrorInfo,
   getFilteredEntities,
   getFilteredSelectedProjects,
+  getUserFilterValue,
   getSelectedUsers,
   getUserAccessGroups,
   mapUsersByAccessGroups,
@@ -147,11 +148,7 @@ const ProjectUserAccess = () => {
     const otherFilters = filters.filter((filter: Filter) => filter.label !== 'User')
     const newFilterValues = (userFilter.values = users
       .filter((user: UserNode) => actionedUsers.includes(user.name))
-      .map((user: $Any) => ({
-        id: user.name,
-        label: user.name,
-        img: `/api/users/${user.name}/avatar`,
-      })))
+      .map(getUserFilterValue))
     let userFilters = filters.filter((filter) => filter.label === 'User')[0]
     setFilters([
       ...otherFilters,

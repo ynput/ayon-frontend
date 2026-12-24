@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { useGetStudioAccessGroupsQuery } from '@shared/api'
 import { $Any } from '@types'
-import { getProjectAccessSearchFilterBuilder } from './mappers'
+import { getProjectAccessSearchFilterBuilder, getUserFilterValue } from './mappers'
 import { Filter, SearchFilter, SEARCH_FILTER_ID } from '@ynput/ayon-react-components'
 import { getProjectDisplayName } from '@shared/util'
 
@@ -29,11 +29,7 @@ const ProjectUserAccessSearchFilterWrapper = ({
       id: project.name,
       label: getProjectDisplayName(project),
     })),
-    users: users.map((user: $Any) => ({
-      id: user.name,
-      label: user.name,
-      img: `/api/users/${user.name}/avatar`,
-    })),
+    users: users.map(getUserFilterValue),
     accessGroups: isAccessGroupsLoading
       ? []
       : accessGroups!.map((accessGroup: $Any) => ({
