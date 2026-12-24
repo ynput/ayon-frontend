@@ -8,7 +8,7 @@ import { Button, BorderedSection } from '@ynput/ayon-react-components'
 import { FieldLabel } from './FieldLabel'
 import { UserImage } from '../UserImage/UserImage'
 
-const StyledRow = styled.div`
+export const DetailsRow = styled.div`
   display: grid;
   grid-template-columns: minmax(200px, 1fr) 1fr 32px;
   row-gap: 2px;
@@ -72,6 +72,9 @@ const StyledShimmer = styled.div`
 type DetailsField = Pick<AttributeField, 'name' | 'data' | 'hidden'>
 
 interface DetailsSectionProps {
+  title?: string
+  /** rows of its own before the fields, on the section's columns (DetailsRow) */
+  children?: React.ReactNode
   fields: DetailsField[]
   form: Record<string, any>
   mixedFields?: string[]
@@ -82,6 +85,8 @@ interface DetailsSectionProps {
 }
 
 export const DetailsSection: React.FC<DetailsSectionProps> = ({
+  title = 'Details',
+  children,
   fields,
   form,
   mixedFields = [],
@@ -103,13 +108,13 @@ export const DetailsSection: React.FC<DetailsSectionProps> = ({
 
   if (isLoading) {
     return (
-      <BorderedSection title="Details" withPadding>
+      <BorderedSection title={title} withPadding>
         {Array.from({ length: 6 }).map((_, index) => (
-          <StyledRow key={index}>
+          <DetailsRow key={index}>
             <StyledShimmer style={{ width: '80px' }} />
             <StyledShimmer style={{ width: '120px', justifySelf: 'end' }} />
             <div style={{ width: '24px' }} />
-          </StyledRow>
+          </DetailsRow>
         ))}
       </BorderedSection>
     )
@@ -132,13 +137,15 @@ export const DetailsSection: React.FC<DetailsSectionProps> = ({
     )
 
   return (
-    <BorderedSection title="Details" autoHeight showHeader withPadding>
+    <BorderedSection title={title} autoHeight showHeader withPadding>
+      {children}
       {!rows.length && search && <NoMatches>No matching details</NoMatches>}
       {rows.map(({ field, fieldValue, isMixed, displayValue, author }) => {
         return (
-          <StyledRow key={field.name}>
+          <DetailsRow key={field.name}>
             <FieldLabel name={field.name} data={field.data} showDetailedTooltip={true} />
             <StyledValue
+              title={displayValue}
               style={{
                 color: isMixed
                   ? 'var(--md-sys-color-on-surface-variant)'
@@ -162,7 +169,7 @@ export const DetailsSection: React.FC<DetailsSectionProps> = ({
                 copyToClipboard(valueToDisplay.toString(), true)
               }}
             />
-          </StyledRow>
+          </DetailsRow>
         )
       })}
     </BorderedSection>

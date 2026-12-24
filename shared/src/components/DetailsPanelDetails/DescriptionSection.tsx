@@ -93,8 +93,8 @@ export const DescriptionSection: React.FC<DescriptionSectionProps> = ({
     <BorderedSection
       title="Description"
       showHeader={!isEditing}
-      enableHover={!isEditing}
-      onClick={!isEditing ? handleStartEditing : undefined}
+      enableHover={!isEditing && enableEditing}
+      onClick={!isEditing && enableEditing ? handleStartEditing : undefined}
       // the large layout only once there is text: an empty one stays a one line prompt
       description={isLarge && (!!description || isEditing)}
     >
@@ -109,7 +109,9 @@ export const DescriptionSection: React.FC<DescriptionSectionProps> = ({
             placeholder={
               isEditing
                 ? 'Describe it, or type / to add headings, lists, mentions, code and more...'
-                : 'Add a description...'
+                : enableEditing
+                ? 'Add a description...'
+                : 'No description'
             }
             mentions={isEditing ? mentions : undefined}
             onMentionClick={onMentionClick}

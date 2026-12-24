@@ -44,6 +44,7 @@ export type SimpleTableRow = {
   name: string
   label: string
   parents?: string[]
+  searchText?: string // more text the search matches, not shown as the label (an author)
   icon?: string | null
   iconColor?: string
   iconFilled?: boolean
