@@ -4,7 +4,7 @@ import BundleList from './BundleList'
 import BundleDetail from './BundleDetail'
 import { Button } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
-import { useListBundlesQuery, type BundleModel, type UpdateBundleApiArg } from '@shared/api'
+import { useListBundlesQuery, type BundleModel } from '@shared/api'
 import { useUpdateBundleMutation, bundlesQueries } from '@shared/api'
 import getNewBundleName from './getNewBundleName'
 import NewBundle from './NewBundle'
@@ -17,10 +17,11 @@ import { useGetAddonSettingsQuery } from '@queries/addonSettings'
 import getLatestSemver from './getLatestSemver'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
-import type { Addon } from './types'
+import type { Addon, BundleStatus } from './types'
+import withPatch from './withPatch'
 import { useLocalStorage } from '@shared/hooks'
 import { getRequestErrorString } from '@shared/util'
-import { Splitter, SplitterPanel } from '@shared/components/Splitter'
+import { Splitter, SplitterColumn, SplitterPanel } from '@shared/components/Splitter'
 import { useSearchParams } from 'react-router-dom'
 import Shortcuts from '@containers/Shortcuts'
 import CopyBundleSettingsDialog from './CopyBundleSettingsDialog/CopyBundleSettingsDialog'
@@ -28,7 +29,6 @@ import BundleFormLoading from './BundleFormLoading'
 import { AddonSearchProvider } from '@pages/SettingsPage/Bundles/context/addon-search'
 import { BundlesSections, useBundlesSections } from './BundlesSections'
 
-type BundleStatus = 'production' | 'staging' | 'dev'
 type BundleStatusKey = 'isProduction' | 'isStaging' | 'isDev'
 
 // a bundle that takes a status, once the copy settings dialog is confirmed
@@ -46,9 +46,6 @@ interface CopySettingsState {
   previous?: BundleModel | null
   pendingChange?: PendingStatusChange | null
 }
-
-// `patch` shows the change in the list right away (updateBundles.ts), it is not sent
-const withPatch = (args: UpdateBundleApiArg, patch: BundleModel) => ({ ...args, patch })
 
 // what the new bundle form starts with
 type NewBundleData = Partial<BundleModel> & { name: string }
@@ -488,7 +485,7 @@ const Bundles = () => {
       <main>
         <Splitter style={{ width: '100%' }} stateStorage="local" stateKey="bundles-splitter">
           <SplitterPanel style={{ minWidth: 200, width: 400, maxWidth: 800, zIndex: 10 }} size={30}>
-            <Styled.Column>
+            <SplitterColumn>
               <Styled.MainToolbar>
                 <Button
                   icon="add"
@@ -542,11 +539,11 @@ const Bundles = () => {
                 onCopySettings={handleCopySettingsFrom}
                 menuItems={listMenuItems}
               />
-            </Styled.Column>
+            </SplitterColumn>
           </SplitterPanel>
           <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
             <AddonSearchProvider addons={addons as Addon[]}>
-              <Styled.Column>
+              <SplitterColumn>
                 {isLoadingAddons || isLoadingInstallers ? (
                   <BundleFormLoading />
                 ) : newBundleOpen ? (
@@ -576,7 +573,7 @@ const Bundles = () => {
                     />
                   ))
                 )}
-              </Styled.Column>
+              </SplitterColumn>
             </AddonSearchProvider>
           </SplitterPanel>
         </Splitter>

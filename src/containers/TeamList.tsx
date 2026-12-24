@@ -1,12 +1,8 @@
-import { useMemo, useState } from 'react'
-import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
+import { useMemo } from 'react'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import SimpleTable, {
-  Container,
-  SimpleTableProvider,
-  type SimpleTableRow,
-  type SimpleTableRowContextMenuBuilder,
-} from '@shared/containers/SimpleTable'
+import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
+import SearchableList from './SearchableList'
 
 interface TeamListProps {
   teams: { name: string }[]
@@ -22,7 +18,7 @@ interface TeamListProps {
 
 const TeamList = ({
   teams,
-  isLoading = false,
+  isLoading,
   readOnly,
   selection,
   onSelect,
@@ -30,21 +26,9 @@ const TeamList = ({
   onNewTeam,
   onDuplicate,
 }: TeamListProps) => {
-  const [search, setSearch] = useState<string>()
-
-  const tableData = useMemo(
+  const rows = useMemo(
     () =>
-      teams
-        .map(
-          ({ name }): SimpleTableRow => ({
-            id: name,
-            name,
-            label: name,
-            subRows: [],
-            data: { id: name },
-          }),
-        )
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      teams.map(({ name }) => ({ id: name, label: name })).sort((a, b) => a.id.localeCompare(b.id)),
     [teams],
   )
 
@@ -94,31 +78,20 @@ const TeamList = ({
   const [showContextMenu] = useCreateContextMenu(getActions([]).filter(({ id }) => id === 'create'))
 
   return (
-    <SimpleTableProvider
-      rowSelection={Object.fromEntries(selection.map((name) => [name, true]))}
-      onRowSelectionChange={(rows) => onSelect(Object.keys(rows))}
-    >
-      <Container>
-        <TableListHeader
-          title="Teams"
-          menuItems={headerItems}
-          searchLabel="Search teams"
-          search={search}
-          onSearch={setSearch}
-        />
-        <SimpleTable
-          ariaLabel="Teams"
-          data={tableData}
-          isLoading={isLoading}
-          globalFilter={search}
-          emptyMessage="No teams found"
-          emptyIcon="groups"
-          rowIdPrefix="team"
-          rowContextMenuBuilders={[getRowMenu]}
-          onContextMenu={readOnly ? undefined : showContextMenu}
-        />
-      </Container>
-    </SimpleTableProvider>
+    <SearchableList
+      title="Teams"
+      searchLabel="Search teams"
+      menuItems={headerItems}
+      rows={rows}
+      isLoading={isLoading}
+      selection={selection}
+      onSelectionChange={onSelect}
+      emptyMessage="No teams found"
+      emptyIcon="groups"
+      rowIdPrefix="team"
+      rowContextMenuBuilders={[getRowMenu]}
+      onContextMenu={readOnly ? undefined : showContextMenu}
+    />
   )
 }
 

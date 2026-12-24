@@ -3,7 +3,8 @@ import clsx from 'clsx'
 import { useGetTeamsQuery } from '@queries/team/getTeams'
 import TeamList from '@containers/TeamList'
 import { ArrayParam, useQueryParam } from 'use-query-params'
-import { InputText, SaveButton, Section, Dialog } from '@ynput/ayon-react-components'
+import { InputText, SaveButton, Dialog } from '@ynput/ayon-react-components'
+import { Settings } from './TeamsPage.styled'
 import ProjectManagerPageLayout from '../ProjectManagerPage/ProjectManagerPageLayout'
 import UserListTeams from './UserListTeams'
 import { useGetUsersQuery } from '@shared/api'
@@ -484,7 +485,7 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
             style={{ display: 'flex', minWidth: 320 }}
           >
             {!isUser && (
-              <Section style={{ alignItems: 'start' }}>
+              <Settings>
                 <TeamUsersDetails
                   users={selectedUsersArray}
                   teams={teams}
@@ -500,7 +501,7 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
                   roles={selectedTeamsRoles}
                   onRenameTeam={(v: string) => handleRenameTeam(selectedTeams[0], v)}
                 />
-              </Section>
+              </Settings>
             )}
           </SplitterPanel>
         </Splitter>
