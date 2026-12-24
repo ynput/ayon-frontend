@@ -445,7 +445,7 @@ test.describe('users settings', () => {
         return route.fulfill({ contentType: 'text/csv', body: 'Username' })
       })
       const users = new UsersSettingsPage(page)
-      await users.goto({ filter: 'bulk_1' })
+      await users.goto({ filter: 'bulk_' })
       await users.sort('Username', 'ascending')
       await users.sort('Username', 'descending')
 
@@ -453,8 +453,8 @@ test.describe('users settings', () => {
       await exporter.openFromToolbar()
       await exporter.root.getByRole('button', { name: /^download Export/ }).click()
 
-      await expect.poll(() => exported.length).toBe(1000)
-      expect([exported[0], exported[999]]).toEqual([bulkName(1999), bulkName(1000)])
+      await expect.poll(() => exported.length).toBe(COUNT)
+      expect(exported).toEqual(Array.from({ length: COUNT }, (_, i) => bulkName(COUNT - 1 - i)))
     })
 
     test('filter, scroll and shift select', async ({ page }) => {

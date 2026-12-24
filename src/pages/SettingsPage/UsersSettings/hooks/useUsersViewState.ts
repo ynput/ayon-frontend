@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useViewsContext, useViewsState, useViewUpdateHelper } from '@shared/containers'
+import {
+  generateWorkingView,
+  useViewsContext,
+  useViewsState,
+  useViewUpdateHelper,
+} from '@shared/containers'
 import type { RecordsTableState } from '@shared/containers'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import {
@@ -10,7 +15,7 @@ import {
 } from '@shared/util'
 import { readLocalStorage } from '@shared/hooks/useLocalStorage'
 import type { UsersViewSettings } from '../UsersSettings.types'
-import { USER_COLUMN_IDS } from '../usersColumns'
+import { USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
 
 const NO_FILTER: QueryFilter = { conditions: [] }
 
@@ -35,8 +40,8 @@ const toViewColumns = ({ order = [], sizing = {}, visibility = {} }: RecordsTabl
 
 /** The filter, sort and table layout of the users page, saved in the selected view */
 export const useUsersViewState = () => {
-  const { isLoadingViews, selectedView, isViewWorking } = useViewsContext()
-  const { updateViewSettings } = useViewUpdateHelper()
+  const { isLoadingViews, workingView, setSelectedView } = useViewsContext()
+  const { onCreateView } = useViewUpdateHelper()
   const [filter = NO_FILTER, setFilter] = useViewsState<UsersViewSettings, 'filter'>('filter')
   const [columns, setColumns] = useViewsState<UsersViewSettings, 'columns'>('columns')
   const [sortBy, setSortBy] = useViewsState<UsersViewSettings, 'sortBy'>('sortBy')
@@ -68,30 +73,34 @@ export const useUsersViewState = () => {
     [setColumns, setSortBy],
   )
 
-  // the layout this browser saved goes to the working view once, unless that has its own by now
-  const hasLayout = !!columns?.length || !!sortBy?.length
+  // the layout this browser saved goes to the working view once, except for what that already has
+  const settings = workingView?.settings as UsersViewSettings | undefined
   const isMigrating = useRef(false)
   useEffect(() => {
-    if (isLoadingViews || (selectedView && !isViewWorking)) return
+    if (isLoadingViews || isMigrating.current) return
+    isMigrating.current = true
     const { order, sizing, sorting } = readLocalStorage<RecordsTableState>(LEGACY_TABLE_KEY, {})
     const hasColumns = !!order?.length || !!Object.keys(sizing ?? {}).length
-    if (hasLayout || (!hasColumns && !sorting?.length))
-      return localStorage.removeItem(LEGACY_TABLE_KEY)
-    if (isMigrating.current) return
-    isMigrating.current = true
-    // in one update: without a view yet, each would create its own
-    void updateViewSettings(
-      {
-        ...(hasColumns
-          ? { columns: toViewColumns({ order: order?.filter((id) => isKnown({ id })), sizing }) }
-          : {}),
-        sortBy: serializeViewSorting(sorting?.filter(isKnown)),
-      },
-      () => {},
-      null,
-      {},
-    )
-  }, [isLoadingViews, selectedView, isViewWorking, hasLayout, updateViewSettings])
+    const migrated: UsersViewSettings = {
+      ...(hasColumns && !settings?.columns?.length
+        ? { columns: toViewColumns({ order: order?.filter((id) => isKnown({ id })), sizing }) }
+        : {}),
+      ...(sorting?.length && !settings?.sortBy?.length
+        ? { sortBy: serializeViewSorting(sorting.filter(isKnown)) }
+        : {}),
+    }
+    const migrate = async () => {
+      if (Object.keys(migrated).length) {
+        const view = generateWorkingView({ ...settings, ...migrated })
+        const payload = workingView ? { settings: view.settings } : view
+        await onCreateView({ payload, viewType: USERS_VIEW_TYPE }, workingView?.id)
+        if (!workingView) setSelectedView(view.id as string)
+      }
+      // only now: a failed save is tried again the next time
+      localStorage.removeItem(LEGACY_TABLE_KEY)
+    }
+    migrate().catch((error) => console.error('Unable to save the users table layout', error))
+  }, [isLoadingViews, workingView, settings, onCreateView, setSelectedView])
 
   return { filter, setFilter, tableState, setTableState, isLoadingViews }
 }

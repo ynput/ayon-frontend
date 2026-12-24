@@ -18,7 +18,7 @@ export const useSelectedUsers = (
     () => selectedNames.filter((name) => !loaded.has(name)).sort(),
     [selectedNames, loaded],
   )
-  const { currentData, isFetching, isError } = useGetUsersByNamesQuery(
+  const { currentData, isFetching } = useGetUsersByNamesQuery(
     missing.length ? { names: missing, selfName } : skipToken,
   )
 
@@ -28,14 +28,13 @@ export const useSelectedUsers = (
   const users = useMemo(() => {
     const fetched = new Map(currentData?.map((user) => [user.name, user]))
     // a user the filter has just taken out of the table stays as it was until it is fetched
-    const isPending = !currentData && !isError
-    const last = new Map(isPending ? lastRef.current.map((user) => [user.name, user]) : [])
+    const last = new Map(currentData ? [] : lastRef.current.map((user) => [user.name, user]))
     const next = selectedNames.flatMap(
       (name) => loaded.get(name) ?? fetched.get(name) ?? last.get(name) ?? [],
     )
     if (!isEqual(next, lastRef.current)) lastRef.current = next
     return lastRef.current
-  }, [selectedNames, loaded, currentData, isError])
+  }, [selectedNames, loaded, currentData])
 
   return { selectedUserList: users, isFetchingSelected: isFetching }
 }

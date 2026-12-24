@@ -22,13 +22,14 @@ export const useUsersData = (args: UsersPageArgs, selfName: string, skip: boolea
   } = useGetUsersPagesInfiniteQuery(skip ? skipToken : { ...args, selfName })
 
   const users = useMemo(() => {
-    if (!data) return NO_USERS
+    // the users of another filter must not pass for the result of one that failed
+    if (!data || (error && !currentData)) return NO_USERS
     // a user can move to a later page while the pages load
     const byName = new Map(
       data.pages.flatMap((page) => page.users).map((user) => [user.name, user]),
     )
     return [...byName.values()]
-  }, [data])
+  }, [data, currentData, error])
 
   return {
     users,
