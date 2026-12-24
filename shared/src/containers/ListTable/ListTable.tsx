@@ -229,8 +229,7 @@ export function ListTable<TData extends RowData>({
   const { rows } = table.getRowModel()
 
   // --- Virtualization ---
-  // 'grid' is the 'data' layout with the tree table's colours, so it keeps the 'data' class too
-  const isDataVariant = variant === 'data' || variant === 'grid'
+  const isDataVariant = variant === 'data'
   const rowHeight = isDataVariant ? dataRowHeight : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
@@ -380,7 +379,7 @@ export function ListTable<TData extends RowData>({
   return (
     <Styled.TableContainer
       ref={tableContainerRef}
-      className={clsx(isDataVariant && 'data', variant === 'grid' && 'grid')}
+      className={clsx({ data: isDataVariant })}
       role="grid"
       aria-label={ariaLabel}
       aria-multiselectable={multiSelection || undefined}

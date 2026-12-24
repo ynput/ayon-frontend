@@ -62,12 +62,27 @@ export class AttributesPage {
     await announced(`${name} was dropped over droppable area ${targets.at(-1)}`)
   }
 
-  /** Clicks the sort button of a column: ascending, descending, then not sorted */
-  async sort(header: string) {
-    const column = this.page
+  column(header: string) {
+    return this.page
       .getByRole('grid', { name: 'Attributes' })
       .getByRole('columnheader')
       .filter({ has: this.page.getByText(header, { exact: true }) })
+  }
+
+  /** Drags the right border of a column */
+  async widenColumn(header: string, by: number) {
+    const handle = (await this.column(header).locator('.resize-handle').boundingBox())!
+    const x = handle.x + handle.width / 2
+    const y = handle.y + handle.height / 2
+    await this.page.mouse.move(x, y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(x + by, y, { steps: 5 })
+    await this.page.mouse.up()
+  }
+
+  /** Clicks the sort button of a column: ascending, descending, then not sorted */
+  async sort(header: string) {
+    const column = this.column(header)
     // the button shows on hover
     await column.hover()
     await column.getByRole('button', { name: 'sort' }).click()
