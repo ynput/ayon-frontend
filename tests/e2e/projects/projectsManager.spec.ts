@@ -590,10 +590,19 @@ test.describe('project access filters', () => {
 
     // from the menu of a row, for the table of the row
     await memberInGroup.click({ button: 'right' })
+    // a reload before the view is saved would cancel the save
+    const viewSaved = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/views/projectAccess') &&
+        response.request().method() !== 'GET' &&
+        !!response.request().postData()?.includes(member.name) &&
+        response.ok(),
+    )
     await menuItem(page, 'Filter by user').click()
     await expect(noraInGroup).toBeHidden()
     await expect(memberInGroup).toBeVisible()
     await expect(access.accessUserRow(fullName)).toBeVisible()
+    await viewSaved
 
     await page.reload()
     await expect(access.accessFilter('All users').chip('User')).toContainText(fullName)
