@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { Section } from '@ynput/ayon-react-components'
-import { useGetWorkfileListQuery, type Workfile } from '@queries/getWorkfiles'
-import { useGetTasksQuery } from '@queries/getTasks'
+import type { Workfile } from '@queries/getWorkfiles'
+import useFocusedFoldersTasks from '@hooks/useFocusedFoldersTasks'
 import { useGetAllProjectUsersAsAssigneeQuery, type Assignees } from '@shared/api'
 import { DetailsDialog } from '@shared/components'
 import { useProjectContext } from '@shared/context'
@@ -20,9 +20,10 @@ import {
   hasFolderFilter,
   matchesFolderFilter,
 } from '@shared/containers/Slicer/util/hierarchyFilter'
-import ListPane, { type ListFilterProps } from '@containers/ListPane'
+import { FilterPane, useScopeAttributes, type ListFilterProps } from '@shared/containers/RowsFilter'
 import { setFocusedWorkfiles } from '@state/context'
 import { getPairingColor } from '@/helpers/getPairingColor'
+import { useFocusedTasksWorkfiles } from './useFocusedTasksWorkfiles'
 import { useDeleteWorkfile } from './useDeleteWorkfile'
 import { WorkfileUsers } from './WorkfileUsers'
 
@@ -51,19 +52,13 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
   const pairing = useAppSelector((state) => state.context.pairing)
   const projectName = useAppSelector((state) => state.project.name)
   const focusedWorkfiles = useAppSelector((state) => state.context.focused.workfiles)
-  const userName = useAppSelector((state) => state.user.name)
   // the default statuses are not for workfiles
   const { statuses = [] } = useProjectContext()
   const hasStatuses = statuses.some((status) => status.scope?.includes('workfile'))
   const [showDetail, setShowDetail] = useState(false)
   const [search, setSearch] = useState<string>()
 
-  const {
-    data: workfiles = NO_WORKFILES,
-    isLoading,
-    isError,
-    error,
-  } = useGetWorkfileListQuery({ projectName, taskIds }, { skip: !taskIds.length })
+  const { data: workfiles = NO_WORKFILES, isLoading, isError, error } = useFocusedTasksWorkfiles()
   const data = useMemo(
     () =>
       hasFolderFilter(filter)
@@ -73,14 +68,11 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
         : workfiles,
     [workfiles, filter],
   )
+  const attributes = useScopeAttributes('workfile')
   const filterRows = useMemo(() => workfiles.map((workfile) => ({ data: workfile })), [workfiles])
 
-  // the task list's query with the same args, so it comes from the cache:
   // the prompt stays muted while there is no task to pick
-  const { data: folderTasks = [], isFetching: isFetchingTasks } = useGetTasksQuery(
-    { projectName, folderIds, userName },
-    { skip: !folderIds.length },
-  )
+  const { data: folderTasks = [], isFetching: isFetchingTasks } = useFocusedFoldersTasks()
   const noTasksToPick = !folderIds.length || (!isFetchingTasks && !folderTasks.length)
 
   const { data: users = [] } = useGetAllProjectUsersAsAssigneeQuery(
@@ -140,18 +132,22 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
 
   return (
     <Section>
-      <ListPane
+      <FilterPane
         title="Workfiles"
         subject="workfiles"
-        projectName={projectName}
+        projectName={projectName ?? ''}
         search={search}
         onSearch={setSearch}
+        searchPasteList
         scope="workfile"
         filterTypes={hasStatuses ? FILTER_TYPES_WITH_STATUS : FILTER_TYPES}
         filterRows={filterRows}
+        attributes={attributes}
         filter={filter}
         onFilterChange={onFilterChange}
-        noMatches={!isEmpty && !isLoading && !isError && !data.length}
+        noMatches={
+          !isEmpty && !isLoading && !isError && !data.length && 'No workfiles match the filter'
+        }
       >
         {isEmpty ? (
           <NoEntityFound
@@ -185,7 +181,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
             </SimpleTable>
           </SimpleTableProvider>
         )}
-      </ListPane>
+      </FilterPane>
       <DetailsDialog
         projectName={projectName ?? undefined}
         entityType={'workfile'}

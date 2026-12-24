@@ -11,6 +11,7 @@ import SimpleTable, {
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
+import { FilterPane, useScopeAttributes, type ListFilterProps } from '@shared/containers/RowsFilter'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import {
   getAttribFilterValues,
@@ -20,12 +21,11 @@ import {
 import { useProjectContext } from '@shared/context'
 import { getRequestErrorString } from '@shared/util'
 import { setFocusedTasks, setPairing, updateBrowserFilters } from '@state/context'
-import { useGetTasksQuery } from '@queries/getTasks'
+import useFocusedFoldersTasks from '@hooks/useFocusedFoldersTasks'
 import type { TaskData, TaskGroup } from '@/helpers/parseTasksList'
 import NoEntityFound from '@components/NoEntityFound'
 import { openViewer } from '@/features/viewer'
 import { getPairingColor } from '@/helpers/getPairingColor'
-import ListPane, { type ListFilterProps } from './ListPane'
 
 const FILTER_TYPES: FilterFieldType[] = ['taskType', 'status', 'assignees', 'tags', 'attributes']
 
@@ -54,7 +54,6 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
   const focusedTasks = useAppSelector((state) => state.context.focused.tasks)
   const previousTasksNames = useAppSelector((state) => state.context.focused.tasksNames)
   const pairing = useAppSelector((state) => state.context.pairing)
-  const userName = useAppSelector((state) => state.user.name)
 
   const { onOpenVersionUpload } = useVersionUploadContext()
 
@@ -68,12 +67,7 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
   //
 
   // tasks of the same name (in several folders) come as one group
-  const {
-    data = [],
-    isFetching,
-    isError,
-    error,
-  } = useGetTasksQuery({ projectName, folderIds, userName }, { skip: !folderIds.length })
+  const { data = [], isFetching, isError, error } = useFocusedFoldersTasks()
   // without a folder the skipped query still has the tasks of the last one
   const allTasksData = folderIds.length ? data : NO_TASKS
 
@@ -93,6 +87,7 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
     () => tasksData.flatMap((node) => node.children || node).map((node) => node.data),
     [tasksData],
   )
+  const attributes = useScopeAttributes('task')
   const filterRows = useMemo(
     () => allTasksData.flatMap((node) => node.children || node),
     [allTasksData],
@@ -255,18 +250,22 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
 
   return (
     <Section style={style}>
-      <ListPane
+      <FilterPane
         title="Tasks"
         subject="tasks"
-        projectName={projectName}
+        projectName={projectName ?? ''}
         search={search}
         onSearch={setSearch}
+        searchPasteList
         scope="task"
         filterTypes={FILTER_TYPES}
         filterRows={filterRows}
+        attributes={attributes}
         filter={filter}
         onFilterChange={onFilterChange}
-        noMatches={!isFetching && !noTasks && !isError && !rows.length}
+        noMatches={
+          !isFetching && !noTasks && !isError && !rows.length && 'No tasks match the filter'
+        }
       >
         {noTasks ? (
           <NoEntityFound
@@ -309,7 +308,7 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
             </SimpleTable>
           </SimpleTableProvider>
         )}
-      </ListPane>
+      </FilterPane>
       <DetailsDialog
         projectName={projectName ?? undefined}
         entityType="task"
