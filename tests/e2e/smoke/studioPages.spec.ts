@@ -3,7 +3,6 @@ import { AccessGroupsPage } from '../pages/AccessGroupsPage'
 import { AccountPage } from '../pages/AccountPage'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
 import { TeamsPage } from '../pages/TeamsPage'
-import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { InboxPage } from '../pages/InboxPage'
 import { adminCredentials, signInAs } from '@ynput/ayon-e2e'
@@ -169,8 +168,9 @@ test.describe('smoke: studio settings', () => {
       path: () => '/settings/users',
       ready: (page) =>
         visible(
-          page.getByPlaceholder('Filter users'),
-          new UsersSettingsPage(page).row(adminCredentials().name).first(),
+          page.getByText('Total users'),
+          // the page keeps the last filter, which can hide any user
+          page.locator('.records-table:not([aria-busy])'),
         ),
     },
     {

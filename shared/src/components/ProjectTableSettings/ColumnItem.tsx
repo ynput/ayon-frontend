@@ -89,12 +89,16 @@ const ColumnItem: FC<ColumnItemProps> = ({
 }) => {
   const itemActions = useMemo(
     () => [
-      {
-        icon: 'push_pin',
-        onClick: () => onTogglePinning?.(column.value),
-        active: isPinned,
-        className: 'pin-action',
-      },
+      ...(onTogglePinning
+        ? [
+            {
+              icon: 'push_pin',
+              onClick: () => onTogglePinning(column.value),
+              active: isPinned,
+              className: 'pin-action',
+            },
+          ]
+        : []),
       {
         icon: isHidden ? 'visibility_off' : 'visibility',
         onClick: () => onToggleVisibility?.(column.value),

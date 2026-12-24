@@ -10,6 +10,7 @@ import type { EnumItem, UserSessionModel } from '@shared/api/generated'
 import { parseJSONField } from '../overview'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { enumOptionsQueries, USERS_ENUM_TAGS } from '../enums'
+import { CLOUD_USER, transformUserNode, USER_LIST_FIELDS } from './usersHelpers'
 
 const USER_BY_NAME_QUERY = `
   query UserList($name:String!) {
@@ -37,29 +38,7 @@ const USER_BY_NAME_QUERY = `
 const USERS_QUERY = `
   query UserList {
     users(last: 5000, isSupport: false) {
-      edges {
-        node {
-          name
-          isAdmin
-          isManager
-          isService
-          isDeveloper
-          isStagingAllowed
-          isGuest
-          active
-          userPool
-          accessGroups
-          defaultAccessGroups
-          hasPassword
-          disablePasswordLogin
-          inviteSentAt
-          inviteAcceptedAt
-          createdAt
-          updatedAt
-          apiKeyPreview
-          allAttrib
-        }
-      }
+      edges { node { ${USER_LIST_FIELDS} } }
     }
   }
 `
@@ -152,14 +131,8 @@ const injectedApi = gqlApi.injectEndpoints({
         }
 
         return res?.data?.users.edges
-          .filter((e: any) => e.node.name !== 'CloudServiceWorker')
-          .map((e: any) => ({
-            ...e.node,
-            self: e.node.name === selfName,
-            avatarUrl: `/api/users/${e.node.name}/avatar`,
-            accessGroups: e.node.accessGroups ? JSON.parse(e.node.accessGroups) : {},
-            attrib: parseJSONField(e.node.allAttrib),
-          }))
+          .filter((e: any) => e.node.name !== CLOUD_USER)
+          .map((e: any) => transformUserNode(e.node, selfName))
       },
       providesTags: (users) =>
         users

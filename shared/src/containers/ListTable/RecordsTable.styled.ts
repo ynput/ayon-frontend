@@ -21,6 +21,10 @@ export const Wrapper = styled.div`
     --data-row-divider: 0;
   }
 
+  &.stale tbody {
+    opacity: 0.6;
+  }
+
   .inner-td {
     white-space: nowrap;
   }

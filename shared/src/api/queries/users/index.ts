@@ -1,3 +1,5 @@
 export * from './getUsers'
 export * from './updateUsers'
 export * from './guests'
+export * from './getUsersPages'
+export type { UserListItem } from './usersHelpers'
