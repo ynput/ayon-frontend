@@ -4,7 +4,7 @@ import { useContextMenu } from './context/context-menu'
 import { MenuStyles } from '../../components/Menu/MenuStyles'
 import { afterStartup } from '../../util/afterStartup'
 
-// the menu's code (primereact) loads after start up, or with the first right-click before that
+// the menu's code loads after start up, or with the first right-click before that
 const loadPopup = () => import('./GlobalContextMenuPopup')
 const GlobalContextMenuPopup = lazy(loadPopup)
 
