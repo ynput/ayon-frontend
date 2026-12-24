@@ -65,7 +65,8 @@ const ProjectsList: FC<ProjectsListProps> = ({
     isLoading: globalIsLoading,
     error: globalError,
   } = useGlobalContext()
-  const [expanded, setExpanded] = useState<ExpandedState>({})
+  // open folders stay open on every page with this list, like the selection
+  const [expanded, setExpanded] = useLocalStorage<ExpandedState>('projects-list-expanded', {})
   // Show archived state (stored in local storage)
   const [showArchived, setShowArchived] = useLocalStorage<boolean>('projects-show-archived', false)
 
