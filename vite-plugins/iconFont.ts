@@ -15,30 +15,41 @@ const ARC = path.dirname(
 const FULL_FONT = path.join(ARC, 'fonts/material-symbols-outlined.woff2')
 const SMALL_FONT = '/src/assets/iconFont/icons.woff2'
 
-export const iconFont = (): Plugin => ({
-  name: 'ayon:icon-font',
-  apply: 'build',
-  enforce: 'pre',
-  resolveId: (id) => (id === 'virtual:full-icon-font' ? `${FULL_FONT}?url&no-inline` : null),
-  transform(code, id) {
-    if (!id.startsWith(ARC) || !/\.css(\?|$)/.test(id) || !code.includes(path.basename(FULL_FONT)))
-      return null
-    return { code: code.replace(`./fonts/${path.basename(FULL_FONT)}`, SMALL_FONT), map: null }
+export const iconFont = (): Plugin[] => [
+  {
+    // the dev server needs this too: it resolves the import, though it never runs it
+    name: 'ayon:full-icon-font',
+    enforce: 'pre',
+    resolveId: (id) => (id === 'virtual:full-icon-font' ? `${FULL_FONT}?url&no-inline` : null),
   },
-  transformIndexHtml: {
-    order: 'pre',
-    handler: () => [
-      {
-        tag: 'link',
-        injectTo: 'head',
-        attrs: {
-          rel: 'preload',
-          href: SMALL_FONT,
-          as: 'font',
-          type: 'font/woff2',
-          crossorigin: '',
+  {
+    name: 'ayon:icon-font',
+    apply: 'build',
+    enforce: 'pre',
+    transform(code, id) {
+      if (
+        !id.startsWith(ARC) ||
+        !/\.css(\?|$)/.test(id) ||
+        !code.includes(path.basename(FULL_FONT))
+      )
+        return null
+      return { code: code.replace(`./fonts/${path.basename(FULL_FONT)}`, SMALL_FONT), map: null }
+    },
+    transformIndexHtml: {
+      order: 'pre',
+      handler: () => [
+        {
+          tag: 'link',
+          injectTo: 'head',
+          attrs: {
+            rel: 'preload',
+            href: SMALL_FONT,
+            as: 'font',
+            type: 'font/woff2',
+            crossorigin: '',
+          },
         },
-      },
-    ],
+      ],
+    },
   },
-})
+]
