@@ -384,4 +384,23 @@ test.describe('project teams', () => {
         [lead]: ['lead', 'review'],
       })
   })
+  test('the settings of a team stay inside a narrow window', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const { name } = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+    await page.setViewportSize({ width: 1300, height: 800 })
+    await api.createTeam(projectName, 'comp_team', [{ name, roles: ['lead'] }])
+    const teams = new TeamsPage(page)
+    await teams.goto(projectName)
+    await teams.selectTeam('comp_team')
+
+    await expect(page.getByRole('heading', { name: 'Team settings' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'delete', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
+  })
 })
