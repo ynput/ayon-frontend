@@ -321,6 +321,28 @@ test.describe('attribute library', () => {
     await expect(library.handle('resolutionWidth')).toBeVisible()
   })
 
+  test('sorting leaves the columns in place, and a resized column keeps its width', async ({
+    page,
+  }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    const box = async (header: string) => (await library.column(header).boundingBox())!
+    const title = await box('Title')
+    // sorted rows have no handles, the column of the handles stays
+    await library.sort('Name')
+    await expect(library.handle('resolutionWidth')).toBeHidden()
+    expect((await box('Title')).x).toBe(title.x)
+
+    await library.widenColumn('Title', 80)
+    await expect.poll(async () => (await box('Title')).width).toBeGreaterThan(title.width + 60)
+    const { width } = await box('Title')
+    await page.reload()
+    await expect(library.row('resolutionWidth')).toBeVisible()
+    expect((await box('Title')).width).toBe(width)
+    // the sort is not kept, so the rows can be moved again
+    await expect(library.handle('resolutionWidth')).toBeVisible()
+  })
+
   test('a new attribute saves only the settings of its final type', async ({ page }) => {
     const saved = new Promise<any[]>((resolve) =>
       page.route('**/api/attributes', async (route) => {
