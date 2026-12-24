@@ -1,9 +1,9 @@
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'url'
-import type { ModuleInfo } from 'rollup'
 import path from 'path'
 import { existsSync, realpathSync } from 'fs'
+import { groupPageChunks, type PageVisit } from './vite-plugins/groupChunks'
 import { iconFont } from './vite-plugins/iconFont'
 import { lodashEs } from './vite-plugins/lodashEs'
 import { minifyTemplates } from './vite-plugins/minifyTemplates'
@@ -23,17 +23,25 @@ if (existsSync(fileURLToPath(new URL('./shared/node_modules', import.meta.url)))
   )
 }
 
-// Big data files (icon keywords, the emoji list) stay chunks of their own: rollup would merge small
-// shared chunks into them, and every page that needs one of those would download the data too.
-const keepDataApart = (
-  id: string,
-  { getModuleInfo }: { getModuleInfo: (id: string) => ModuleInfo | null },
-) => {
-  const info = getModuleInfo(id)
-  if (!info?.code || info.code.length < 20_000 || info.importedIds.length) return
-  const isData = id.endsWith('.json') || (info.dynamicImporters.length && !info.importers.length)
-  if (isData) return path.parse(id.split('?')[0]).name
-}
+const PROJECT_PAGE = 'src/pages/ProjectPage/ProjectPage'
+const DASHBOARD_PAGE = 'src/pages/UserDashboardPage/index'
+
+// what decides which chunks go together: the pages people open most, with the parts they load
+const PAGE_VISITS: PageVisit[] = [
+  { weight: 10, modules: [DASHBOARD_PAGE, 'UserDashboardTasks/UserTasksContainer'] },
+  { weight: 5, modules: [DASHBOARD_PAGE, 'src/pages/ProjectsPage/ProjectsPage'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectOverviewPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/VersionsProductsPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectListsPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/WorkfilesPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/TasksProgressPage/index'] },
+  { weight: 5, modules: ['src/pages/InboxPage/index'] },
+  // what every page loads next, when the server has addons
+  {
+    weight: 10,
+    modules: ['src/remote/federationHost', 'src/remote/hostSharedEntries', 'src/remote/shared/arc'],
+  },
+]
 
 export default ({ mode }) => {
   Object.assign(process?.env, loadEnv(mode, process?.cwd(), ''))
@@ -44,6 +52,13 @@ export default ({ mode }) => {
   if (process?.env?.SERVER_URL) {
     SERVER_URL = process.env.SERVER_URL
   }
+
+  const pageChunks = groupPageChunks({
+    pages: PAGE_VISITS,
+    startWeight: 60,
+    partWeight: 1,
+    requestCost: 10_000,
+  })
 
   // https://vitejs.dev/config/
   return defineConfig({
@@ -149,6 +164,7 @@ export default ({ mode }) => {
         })),
       ]),
       react(),
+      pageChunks.plugin,
     ],
     experimental: {
       // URLs in js (module preload lists, imported assets) resolve against import.meta.url
@@ -165,13 +181,7 @@ export default ({ mode }) => {
       // Use hash for better cache invalidation
       rollupOptions: {
         treeshake: { propertyReadSideEffects: false, unknownGlobalSideEffects: false },
-        output: {
-          // Ensure chunks don't have hardcoded base URLs
-          manualChunks: keepDataApart,
-          // merge chunks under 10 KB into the chunks they load with, where that adds no code that
-          // runs: lazy loading otherwise makes pages load twice as many chunks
-          experimentalMinChunkSize: 10_000,
-        },
+        output: pageChunks.output,
       },
     },
     resolve: {

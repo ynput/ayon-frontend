@@ -32,6 +32,7 @@ Every page load waits on `/api/info`, then the route's own queries. Keep anythin
 - Load heavy libraries that are only used in some places (code editors, markdown/HTML parsers, dialogs) with `lazy()` / `import()`, so they stay out of the main bundle.
 - `lazyComponent` (`@shared/util`) is `lazy()` with its own Suspense boundary, a ref and `preload()`. Use it for dialogs, menus and pickers.
 - The build drops code nobody uses per statement, not per file (`vite-plugins/splitModules.ts`, `pureModules.ts`), so importing one small thing from a barrel is fine. A module with a top level call the build doesn't know stays whole; if the call only works out a value, add it to `PURE_CALL_ROOTS`.
+- Rollup's many small chunks are put together by what the pages load (`vite-plugins/groupChunks.ts`). A new page or tab that people open often goes into `PAGE_VISITS` in `vite.config.ts`. The build stops when a listed file is gone.
 - The first page shows with a small icon font (`src/assets/iconFont`), the full one loads after it. New icon names in the code: run `yarn icon-font` now and then, until then they show a moment later.
 - `index.html` starts `/api/info?full=true` before the bundle loads (`src/helpers/earlySiteInfo.ts`). Keep its request in sync with the `getSiteInfo` call in `src/app.tsx`.
 
