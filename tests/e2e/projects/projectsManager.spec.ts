@@ -183,6 +183,50 @@ test.describe('projects manager', () => {
     }
   })
 
+  test('an open project folder stays open on the other tabs and after a reload', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    const label = uniqueName('folder')
+    const { id: folderId } = await api.post('/api/projectFolders', { label })
+    try {
+      await api.post('/api/projectFolders/assign', { folderId, projectNames: [projectName] })
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto()
+      const folder = manager.projects.row(label)
+      const project = manager.projects.row(projectName, { exact: true })
+      await expect(folder).toBeVisible()
+      await expect(project).toBeHidden()
+      await folder.locator('.expander').click()
+      await expect(project).toBeVisible()
+
+      for (const [name, url] of [
+        ['Teams', /teams/],
+        ['Project access', /projectAccess/],
+      ] as const) {
+        await page.getByRole('link', { name, exact: true }).click()
+        await expect(page).toHaveURL(url)
+        await expect(folder).toBeVisible()
+        await expect(project).toBeVisible()
+      }
+      await page.reload()
+      // the folders show once the license check is done, before it all projects do
+      await expect(folder).toBeVisible()
+      await expect(project).toBeVisible()
+
+      await folder.locator('.expander').click()
+      await expect(project).toBeHidden()
+      await page.getByRole('link', { name: 'Teams', exact: true }).click()
+      await expect(page).toHaveURL(/teams/)
+      await expect(folder).toBeVisible()
+      await expect(project).toBeHidden()
+    } finally {
+      await api.delete(`/api/projectFolders/${folderId}`)
+    }
+  })
+
   test('deleting a project folder asks first and keeps its projects', async ({
     page,
     api,
