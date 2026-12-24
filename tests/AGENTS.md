@@ -116,16 +116,20 @@ Fixed in the same change:
 - The lists panel hid the primary "Create list" button at its default width but kept the secondary "Create folder" button.
 - Form labels were not linked to their inputs in the new project dialog (`LabelWithNameField`) and in the new folder/task dialog (`NewEntityForm`).
 
-Fixed in separate PRs. The covering tests are `test.fixme` until these are merged:
+Fixed in separate PRs. All of them are merged, except ynput/ayon-frontend#2420, which was closed. The covering tests that are still `test.fixme` can be switched back to `test()`, two need a change first:
+- `studioPages.spec.ts` (unknown URL): the 404 page now shows "404" and "Page not found", the test looks for "ERROR 404".
+- `overviewExport.spec.ts` (raw CSV export into another project): it expects the folders in a fixed order, but the server returns them in any order.
+
+The fixes:
 - ynput/ayon-frontend#2396: "Items count" in the list details was always 0 (`lists.spec.ts`).
-- ynput/ayon-frontend#2397: the anatomy preset rename dialog did not show the current name (`anatomyPresets.spec.ts`).
+- ynput/ayon-frontend#2397: the anatomy preset rename dialog did not show the current name (`anatomyPresets.spec.ts`, the test is on).
 - ynput/ayon-frontend#2398: just viewing project anatomy marked it as changed (`projectsManager.spec.ts`).
 - ynput/ayon-frontend#2399: the first column change in a project reordered the other columns (`tableView.spec.ts`).
 - ynput/ayon-frontend#2400: the secrets page showed a "0" when there were no stored secrets (`secrets.spec.ts`).
-- ynput/ayon-frontend#2401: "Set as primary" stayed enabled for the built-in anatomy preset while it was primary (`anatomyPresets.spec.ts`).
+- ynput/ayon-frontend#2401: "Set as primary" stayed enabled for the built-in anatomy preset while it was primary (`anatomyPresets.spec.ts`, the test is on).
 - ynput/ayon-backend#1190: the products resolver had no representation filter, so "Show products" could not narrow product rows by representation (`representationFilter.spec.ts`). Until a server has it, the products query is rejected and "Show products" lists nothing.
 
-Found in round 2, also fixed in separate PRs (the tests are `test.fixme` with a note naming the PR):
+Found in round 2, also fixed in separate PRs (a test that is still `test.fixme` has a note naming the PR):
 - Permissions: the details panel ignored attribute read/write permissions (ynput/ayon-frontend#2403); the overview treated "no field may be written" as unrestricted (#2404); opening a project without access could end on a blank page (#2405); custom read-only attributes lost their lock on product and version lists (#2411).
 - Viewer: Shift+A/Shift+D also switched the version (#2406); "Approved" was always "None" (#2407); a version with nothing playable showed a blank viewer (#2408); pausing right after a video loaded kept the play button on "pause" (#2409).
 - Overview and lists: arrow keys and Tab landed on hidden columns (#2415); CSV imports showed only after a reload (#2416).

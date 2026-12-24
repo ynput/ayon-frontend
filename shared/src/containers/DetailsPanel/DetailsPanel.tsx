@@ -54,12 +54,12 @@ type User = { avatarUrl: string; name: string; fullName?: string }
 export type DetailsPanelProps = {
   entityType: DetailsPanelEntityType
   entitySubTypes?: string[] // used to get actions before the entity has loaded
-  entitiesData?: { id: string; label: string; type: DetailsPanelEntityType }[]
+  entitiesData?: { id: string; projectName: string }[]
   entities?: { id: string; projectName: string }[]
   tagsOptions?: Tag[]
   disabledStatuses?: string[]
   projectUsers?: User[]
-  disabledProjectUsers?: string[]
+  disabledProjectUsers?: (string | User)[]
   activeProjectUsers?: User[]
   projectsInfo?: Record<string, ProjectModelWithProducts>
   projectNames?: string[]
@@ -219,8 +219,7 @@ DetailsPanelProps) => {
   // now we get the full details data for selected entities
   let entitiesToQuery = activeEntities.length
     ? activeEntities.map((entity) => ({ id: entity.id, projectName: entity.projectName }))
-    : // @ts-expect-error = not sure what's going on with activeEntitiesData, we should try and remove it
-      activeEntitiesData.map((entity) => ({ id: entity.id, projectName: entity.projectName }))
+    : activeEntitiesData.map((entity) => ({ id: entity.id, projectName: entity.projectName }))
 
   entitiesToQuery = entitiesToQuery.filter((entity) => entity.id)
 
