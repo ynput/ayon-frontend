@@ -440,7 +440,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
               handleRowKeyDown(e, row)
             },
             depth: row.depth,
-            tabIndex: 0,
+            tabIndex: cellMeta?.isLoading ? undefined : 0,
             value: getValue<string>(),
             parents: row.original.parents,
             icon: row.original.icon || undefined,
@@ -601,7 +601,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
 
   const handleRowContextMenu = useCallback(
     (rowId: string, rowIndex: number, e: ReactMouseEvent<HTMLTableRowElement>) => {
-      if (!tableRef.current) return
+      if (!tableRef.current || isLoading) return
       const row = rows[rowIndex]
       if (!row || row.original === undefined) return
 
@@ -631,7 +631,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
         showRowContextMenu(e as any, menuItems)
       }
     },
-    [rowContextMenuBuilders, rows, rowSelection, showRowContextMenu],
+    [rowContextMenuBuilders, rows, rowSelection, showRowContextMenu, isLoading],
   )
 
   //The virtualizer needs to know the scrollable container element

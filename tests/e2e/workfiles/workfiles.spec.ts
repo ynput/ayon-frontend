@@ -168,4 +168,49 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('hero')).toBeVisible()
     await expect(workfiles.row('sq010')).toBeVisible()
   })
+
+  test('two tasks list the workfiles of both, and a workfile opens its detail', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const workfileIds: Record<string, string> = {}
+    for (const name of ['layout', 'comp']) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name })
+      workfileIds[name] = await api.createWorkfile(projectName, {
+        taskId: task.id,
+        path: `{root[work]}/sh010/${name}/scene_${name}.ma`,
+      })
+    }
+    const workfiles = new WorkfilesPage(page)
+    await workfiles.goto(projectName)
+    await workfiles.openTask('sh010', 'layout')
+    await expect(workfiles.row('scene_layout.ma')).toBeVisible()
+    await expect(workfiles.row('scene_comp.ma')).toBeHidden()
+
+    await workfiles.row('comp').click({ modifiers: ['ControlOrMeta'] })
+
+    await expect(workfiles.row('scene_layout.ma')).toBeVisible()
+    await expect(workfiles.row('scene_comp.ma')).toBeVisible()
+
+    // each workfile has the colour of its task
+    const iconColor = (row: ReturnType<typeof workfiles.row>) =>
+      row
+        .locator('.icon')
+        .first()
+        .evaluate((icon) => getComputedStyle(icon).color)
+    const [layoutColor, compColor] = await Promise.all(
+      ['layout', 'comp'].map(async (task) => {
+        const color = await iconColor(workfiles.row(task).filter({ hasNotText: 'scene_' }))
+        await expect.poll(() => iconColor(workfiles.row(`scene_${task}.ma`))).toBe(color)
+        return color
+      }),
+    )
+    expect(layoutColor).not.toBe(compColor)
+
+    await workfiles.row('scene_layout.ma').click()
+    const detail = await workfiles.openDetail(workfiles.row('scene_comp.ma'), 'workfile')
+    await expect(detail).toContainText(workfileIds.comp)
+  })
 })
