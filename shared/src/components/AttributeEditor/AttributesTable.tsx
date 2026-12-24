@@ -1,14 +1,9 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import styled from 'styled-components'
 import { DRAG_HANDLE_COLUMN_ID } from '@shared/containers/ProjectTreeTable/constants'
-import {
-  ListTable,
-  ListTableRowDragHandle,
-  type ListTableRowContextMenuBuilder,
-} from '@shared/containers/ListTable'
+import { ListTableRowDragHandle, RecordsTable } from '@shared/containers/ListTable'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu/useCreateContextMenu'
-import { useLocalStorage } from '@shared/hooks/useLocalStorage'
 import { formatDateTime } from '@shared/util/formatDate'
 import { BooleanValue } from '../DoneCheckbox'
 import { getUiTypeLabel } from './attributeTypeMap'
@@ -71,14 +66,6 @@ const Text = styled.span`
 const SecondaryText = styled(Text)`
   color: var(--md-sys-color-on-surface-variant);
 `
-
-const PLACEHOLDER_ID = '__attributes_table_placeholder__'
-type Placeholder = { __listTablePlaceholder: true; label: string }
-const isPlaceholder = (row: unknown): row is Placeholder =>
-  !!row && typeof row === 'object' && '__listTablePlaceholder' in row
-
-const EMPTY_ATTRIBUTE: AttributeForm = { name: '', builtin: false, data: { type: 'string' } }
-const noUpdate = () => {}
 
 const textCell = (secondary?: boolean) =>
   function TextCell({ getValue }: { getValue: () => unknown }) {
@@ -167,17 +154,9 @@ const builtInColumn = <T,>(
   }
 }
 
-const dragColumn = <T,>(): ColumnDef<T, any> => ({
-  id: DRAG_HANDLE_COLUMN_ID,
-  header: '',
-  size: 36,
-  enableResizing: false,
-  enableSorting: false,
-  cell: () => <ListTableRowDragHandle />,
-})
-
 /** The table of attribute definitions in core settings and in addons (Planner, Time Tracker).
- * Read only: rows are edited in the attribute editor next to it. */
+ * Read only: rows are edited in the attribute editor next to it. It is a RecordsTable, like the
+ * other tables of records in AYON. */
 export const AttributesTable = <T,>({
   data,
   getAttribute,
@@ -199,102 +178,66 @@ export const AttributesTable = <T,>({
   ariaLabel = 'Attributes',
 }: AttributesTableProps<T>) => {
   const [sorting, setSorting] = useState<SortingState>([])
-  const [columnSizing, setColumnSizing] = useLocalStorage(sizingKey, {})
-
-  // the placeholder row (loading, empty) has no definition behind it
-  const get = useCallback(
-    (row: T) => (isPlaceholder(row) ? EMPTY_ATTRIBUTE : getAttribute(row)),
-    [getAttribute],
-  )
-  const getRowId = useCallback(
-    (row: T) => (isPlaceholder(row) ? PLACEHOLDER_ID : get(row).name),
-    [get],
-  )
-
   // rows move only in stored order: sorted by a column, a drop has no place to land
   const canReorder = !!onReorder && !sorting.length && !isLoading && data.length > 1
 
   const tableColumns = useMemo(
     () => [
-      ...(canReorder ? [dragColumn<T>()] : []),
-      ...columns.map((id) => builtInColumn<T>(id, get)),
-      ...(extraColumns ?? []),
+      // stays while there is nothing to drag, so the columns don't move when the table is sorted
+      ...(onReorder
+        ? [
+            {
+              id: DRAG_HANDLE_COLUMN_ID,
+              header: '',
+              size: 36,
+              enableResizing: false,
+              enableSorting: false,
+              cell: () => (canReorder ? <ListTableRowDragHandle /> : null),
+            } satisfies ColumnDef<T, any>,
+          ]
+        : []),
+      ...columns.map((id) => builtInColumn<T>(id, getAttribute)),
+      ...(extraColumns ?? []).map((column) => ({
+        ...column,
+        id: column.id ?? String((column as { accessorKey?: unknown }).accessorKey),
+      })),
     ],
-    [canReorder, columns, extraColumns, get],
+    [!onReorder, canReorder, columns, extraColumns, getAttribute],
   )
 
-  // ListTable shows only the columns it is told to, in the order it was first given: a column
-  // added later (the drag handle once the rows load) would go last
-  const columnIds = useMemo(
-    () => tableColumns.map((c) => (c.id ?? (c as { accessorKey?: string }).accessorKey) as string),
-    [tableColumns],
-  )
-  const columnVisibility = useMemo(
-    () => Object.fromEntries(columnIds.map((id) => [id, true])),
-    [columnIds],
-  )
-
-  const rows = useMemo(() => {
-    if (isLoading && !data.length) {
-      return [{ __listTablePlaceholder: true, label: 'Loading attributes...' } as unknown as T]
-    }
-    if (!data.length) return [{ __listTablePlaceholder: true, label: emptyMessage } as unknown as T]
-    return data
-  }, [data, isLoading, emptyMessage])
-
-  const handleReorder = useCallback(
-    (from: number, to: number) => {
-      const name = data[from] && getRowId(data[from])
-      const target = data[to] && getRowId(data[to])
-      if (name && target && name !== target) onReorder?.(name, target)
-    },
-    [data, getRowId, onReorder],
-  )
-
-  const contextMenuBuilders = useMemo<ListTableRowContextMenuBuilder<T>[]>(() => {
-    if (!getContextMenu) return []
-    return [
-      (_e, { row, rowId, isSelected, selectedRows }) => {
-        if (isPlaceholder(row.original)) return undefined
-        // outside the selection the menu is for the clicked row alone, the selection stays
-        return getContextMenu(isSelected ? selectedRows : [rowId])
-      },
-    ]
-  }, [getContextMenu])
-
-  const handleSelectedRowsChange = useCallback(
-    (ids: string[]) => onSelectionChange?.(ids.filter((id) => id !== PLACEHOLDER_ID)),
-    [onSelectionChange],
-  )
+  const handleReorder = (from: number, to: number) => {
+    const name = data[from] && getAttribute(data[from]).name
+    const target = data[to] && getAttribute(data[to]).name
+    if (name && target && name !== target) onReorder?.(name, target)
+  }
 
   return (
-    <ListTable<T>
-      variant="grid"
+    <RecordsTable<T>
       ariaLabel={ariaLabel}
-      data={rows}
+      data={data}
       columns={tableColumns}
-      getRowId={getRowId}
-      defaultColumnVisibility={columnVisibility}
-      columnOrder={columnIds}
-      editable={false}
-      onUpdateRow={noUpdate}
-      cellWrapper={null}
-      enableExpanding={false}
+      getRowId={(row) => getAttribute(row).name}
+      stateKey={sizingKey}
       enableSorting
+      // not remembered: rows can't be dragged while the table is sorted
       sorting={sorting}
       onSortingChange={setSorting}
-      enableColumnResizing
-      columnSizing={columnSizing}
-      onColumnSizingChange={setColumnSizing}
+      isLoading={isLoading && !data.length}
+      emptyMessage={emptyMessage}
       selectedRows={selection}
-      onSelectedRowsChange={handleSelectedRowsChange}
+      onSelectedRowsChange={onSelectionChange}
       multiSelection={multiSelection}
+      toggleOnClick
+      selectOnContextMenu={false}
       onReorderRows={canReorder ? handleReorder : undefined}
-      rowContextMenuBuilders={contextMenuBuilders}
-      getIsRowInactive={getIsRowInactive}
-      getRowClassName={(row) =>
-        !isPlaceholder(row) && getIsRowChanged?.(row) ? 'changed' : undefined
+      rowContextMenuBuilders={
+        getContextMenu && [
+          // outside the selection the menu is for the clicked row alone, the selection stays
+          (_e, { selectedRows }) => getContextMenu(selectedRows),
+        ]
       }
+      getIsRowInactive={getIsRowInactive}
+      getRowClassName={(row) => (getIsRowChanged?.(row) ? 'changed' : undefined)}
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       fetchNextPage={fetchNextPage}
