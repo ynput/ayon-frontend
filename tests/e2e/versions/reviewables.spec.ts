@@ -5,7 +5,8 @@ import { ProductsPage } from '../pages/ProductsPage'
 import { ReviewablesTab } from '../pages/ReviewablesTab'
 import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from '../review/seed'
-import { confirmDialog, menuItem } from '@ynput/ayon-e2e'
+import { menuItem, toast } from '@ynput/ayon-e2e'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('version reviewables', () => {
   test('upload a video to a version from the viewer', async ({ page, api, projectName }) => {
@@ -77,9 +78,34 @@ test.describe('version reviewables', () => {
     await files.open()
     await expect(files.card(still.fileId)).toBeVisible()
 
-    await files.card(still.fileId).click({ button: 'right' })
-    await menuItem(page, 'Delete').click()
-    await confirmDialog(page).getByRole('button', { name: 'Delete' }).click()
+    const changes = recordChanges(page, /\/activities\//)
+    const askDelete = async () => {
+      await files.card(still.fileId).click({ button: 'right' })
+      await menuItem(page, 'Delete').click()
+      await expectConfirm(page, {
+        header: 'Delete still',
+        message: 'Are you sure you want to delete this reviewable?',
+        cancel: 'Cancel',
+        confirm: 'Delete',
+      })
+    }
+    await askDelete()
+    await answerConfirm(page, 'close')
+    await expect(files.card(still.fileId)).toBeVisible()
+    expect(await api.listReviewables(projectName, v1.id)).toHaveLength(2)
+    expect(changes).toEqual([])
+
+    // a refused delete keeps the file and says so
+    const activity = `**/api/projects/${projectName}/activities/${still.activityId}`
+    await page.route(activity, (route) => route.fulfill({ status: 500, json: { detail: 'No' } }))
+    await askDelete()
+    await answerConfirm(page, 'Delete')
+    await expect(toast(page, 'Failed to delete reviewable')).toBeVisible()
+    await expect(files.card(still.fileId)).toBeVisible()
+    await page.unroute(activity)
+
+    await askDelete()
+    await answerConfirm(page, 'Delete')
 
     await expect(files.card(still.fileId)).toBeHidden()
     await expect(files.card(video.fileId)).toBeVisible()

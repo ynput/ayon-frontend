@@ -81,8 +81,8 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
 
   return (
     <a
-      className={clsx('p-menuitem-link', {
-        'p-disabled': disabled || noItems,
+      className={clsx('context-menu-link', {
+        disabled: disabled || noItems,
         danger,
         developer,
         save: isSave,
@@ -95,10 +95,10 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
       }}
       {...props}
     >
-      {icon && <Icon className="p-menuitem-icon" icon={icon as any} filled={iconFilled} />}
+      {icon && <Icon icon={icon as any} filled={iconFilled} />}
       {label && (
         <span
-          className="p-menuitem-text"
+          className="context-menu-label"
           style={{
             whiteSpace: 'nowrap',
           }}
@@ -108,7 +108,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
       )}
       {children}
       {shortcut && (
-        <div className="p-menuitem-shortcut menu-shortcut">
+        <div className="menu-shortcut">
           <ShortcutTag>{shortcut}</ShortcutTag>
         </div>
       )}
