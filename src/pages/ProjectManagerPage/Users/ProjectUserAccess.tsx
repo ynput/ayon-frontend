@@ -11,10 +11,12 @@ import useUserProjectPermissions from '@hooks/useUserProjectPermissions'
 import {
   useGetUsersQuery,
   useGetStudioAccessGroupsQuery,
+  useGetProjectsTeamsQuery,
   useListProjectsQuery,
   type UserNode,
 } from '@shared/api'
 import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
+import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import EmptyPlaceholder, {
   EmptyPlaceholderFlex,
   EmptyPlaceholderFlexWrapper,
@@ -22,13 +24,15 @@ import EmptyPlaceholder, {
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
-import { useRowsFilter } from '@shared/containers/RowsFilter/useRowsFilter'
+import { RowsFilter, useRowsFilter } from '@shared/containers/RowsFilter'
 import { Container } from '@shared/containers/SimpleTable'
 import {
+  getAttribFilterValues,
   hasFolderFilter,
   matchesFolderFilter,
 } from '@shared/containers/Slicer/util/hierarchyFilter'
 import { useViewsContext, useViewsState } from '@shared/containers/Views'
+import { useGlobalContext, usePowerpack } from '@shared/context'
 import { WithViews } from '@/hoc/WithViews'
 
 import ProjectManagerPageLayout from '../ProjectManagerPageLayout'
@@ -38,6 +42,7 @@ import {
   getAccessGroupUsers,
   getErrorInfo,
   getUserAccessGroups,
+  getUserTeams,
   mapUsersByAccessGroups,
   matchesUserSearch,
   pickFilter,
@@ -45,7 +50,6 @@ import {
 } from './mappers'
 import { SelectedAccessGroupUsers, SelectionStatus } from './types'
 import { useUserPreferencesExpandedPanels, useProjectAccessGroupData } from './hooks'
-import AccessTableFilter from './AccessTableFilter'
 import ProjectUserAccessUserList from './ProjectUserAccessUserList'
 import ProjectUserAccessGroupUserList from './ProjectUserAccessGroupUserList'
 import ProjectUserAccessAssignDialog from './ProjectUserAccessAssignDialog'
@@ -58,6 +62,9 @@ interface ProjectAccessViewSettings {
 }
 
 const NO_FILTER: QueryFilter = { conditions: [] }
+
+const USER_FILTER_TYPES: FilterFieldType[] = ['attributes']
+const NONE: never[] = []
 
 interface ProjectUserAccessProps {
   // the project of the url
@@ -146,10 +153,33 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     'accessGroupsFilter'
   >('accessGroupsFilter')
 
-  const filterOptions = useMemo(
-    () => getAccessFilterOptions(users, accessGroupList),
-    [users, accessGroupList],
+  // the teams of the selected projects
+  const { data: projectsTeams } = useGetProjectsTeamsQuery(
+    { projects: selectedProjects },
+    { skip: !selectedProjects.length },
   )
+  const userTeams = useMemo(() => getUserTeams(projectsTeams), [projectsTeams])
+  const { attributes } = useGlobalContext()
+  const userAttributes = useMemo(
+    () => attributes.filter(({ name, scope }) => scope?.includes('user') && name !== 'avatarUrl'),
+    [attributes],
+  )
+  // the filter suggests the attribute values of every user
+  const userFilterRows = useMemo(
+    () => users.map(({ attrib }) => ({ data: { attrib: attrib as Record<string, unknown> } })),
+    [users],
+  )
+
+  const { powerLicense } = usePowerpack()
+  const filterOptions = useMemo(() => {
+    const teams = Object.values(projectsTeams ?? {}).flat()
+    return getAccessFilterOptions({
+      users,
+      accessGroups: accessGroupList.map(({ name }) => name),
+      teams: [...new Set(teams.map(({ name }) => name))].sort((a, b) => a.localeCompare(b)),
+      power: powerLicense,
+    })
+  }, [users, accessGroupList, projectsTeams, powerLicense])
   const usersFilterBar = useRowsFilter({
     id: 'users-filter',
     label: 'Filter users',
@@ -168,9 +198,11 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     selectedProjects,
     //@ts-ignore
     projectUsers,
-  ).filter(({ name, assignedAccessGroups }) =>
+  ).filter(({ name, attrib, assignedAccessGroups }) =>
     matchesFolderFilter(usersFilter ?? NO_FILTER, {
+      ...getAttribFilterValues(attrib as Record<string, unknown>),
       user: name,
+      team: [...(userTeams.get(name) ?? [])],
       accessGroup: assignedAccessGroups.map(({ accessGroup }) => accessGroup),
     }),
   )
@@ -309,13 +341,21 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     [],
   )
 
-  // the header buttons of each table act on the users selected in it
+  // a group nobody is in starts collapsed, so the groups with people stay in view
+  const isGroupExpanded = ({ name, members }: { name: string; members: unknown[] }) =>
+    expandedAccessGroups[name] ?? members.length > 0
+  // only the groups with people count, unless there are none
+  const groupsWithMembers = shownAccessGroups.filter(({ members }) => members.length)
+  const allExpanded = (groupsWithMembers.length ? groupsWithMembers : shownAccessGroups).every(
+    isGroupExpanded,
+  )
+
+  // the menu items of each table act on the users selected in it
   const getAddItem = (enabled: boolean): TableListHeaderItem => ({
     id: 'add-access',
     label: 'Add access',
     icon: 'add',
     shortcut: 'A',
-    isPinned: true,
     disabled: !enabled,
     onClick: () => handleAdd(selectedUsers),
   })
@@ -325,13 +365,24 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
   ]
   const groupsMenuItems: TableListHeaderItem[] = [
     { ...groupsFilterBar.menuItem, isPinned: true },
+    {
+      id: 'toggle-expand-all',
+      label: allExpanded ? 'Collapse all' : 'Expand all',
+      icon: allExpanded ? 'collapse_all' : 'expand_all',
+      isPinned: true,
+      disabled: !shownAccessGroups.length,
+      onClick: () =>
+        setExpandedAccessGroups({
+          ...expandedAccessGroups,
+          ...Object.fromEntries(shownAccessGroups.map(({ name }) => [name, !allExpanded])),
+        }),
+    },
     getAddItem(canRemoveSelection),
     {
       id: 'remove-access',
       label: 'Remove access',
       icon: 'remove',
       shortcut: 'R',
-      isPinned: true,
       disabled: !canRemoveSelection,
       onClick: () => handleRemove(selectedUsers, selectedAccessGroup),
     },
@@ -358,9 +409,15 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
         menuItems={usersMenuItems}
       />
       {usersFilterBar.showFilter && (
-        <AccessTableFilter
+        <RowsFilter
           ref={usersFilterBar.filterRef}
-          options={filterOptions.users}
+          compact={false}
+          projectName={selectedProjects[0] ?? ''}
+          scope="user"
+          filterTypes={USER_FILTER_TYPES}
+          rows={userFilterRows}
+          attributes={userAttributes}
+          extraOptions={filterOptions.users}
           filter={usersFilter}
           onChange={usersFilterBar.onFilterChange}
         />
@@ -388,10 +445,14 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
         menuItems={groupsMenuItems}
       />
       {groupsFilterBar.showFilter && (
-        <AccessTableFilter
+        <RowsFilter
           ref={groupsFilterBar.filterRef}
-          compact
-          options={filterOptions.accessGroups}
+          projectName=""
+          scope="user"
+          filterTypes={NONE}
+          rows={NONE}
+          attributes={NONE}
+          extraOptions={filterOptions.accessGroups}
           filter={groupsFilter}
           onChange={groupsFilterBar.onFilterChange}
         />
@@ -403,10 +464,7 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
               key={`panel-${accessGroup}`}
               header={accessGroup}
               count={members.length}
-              // a group nobody is in starts collapsed, so the groups with people stay in view
-              isExpanded={
-                isFoundByMember || (expandedAccessGroups[accessGroup] ?? members.length > 0)
-              }
+              isExpanded={isFoundByMember || isGroupExpanded({ name: accessGroup, members })}
               onToggleExpand={(value: boolean) => {
                 handleToggleExpandedAccessGroup(accessGroup, value)
               }}
