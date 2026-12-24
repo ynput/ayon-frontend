@@ -1,22 +1,21 @@
 import { Badge, BadgeWrapper } from '@shared/components'
-import { TablePanel } from '@ynput/ayon-react-components'
-import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
+import SimpleTable, {
+  Container,
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
+} from '@shared/containers/SimpleTable'
 import { useDeleteBundleMutation, useUpdateBundleMutation, type BundleModel } from '@shared/api'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
-import type { ColumnDef } from '@tanstack/react-table'
-import { useMemo } from 'react'
+import clsx from 'clsx'
+import { useMemo, useState } from 'react'
 import { confirmDelete } from '@shared/util'
 import { toast } from 'react-toastify'
-import styled from 'styled-components'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 
 type BundleStatus = 'production' | 'staging' | 'dev'
-
-const StyledTable = styled(RecordsTable<BundleModel>)`
-  .table-list-row.archived {
-    opacity: 0.5;
-  }
-` as typeof RecordsTable<BundleModel>
 
 const formatStatus = (bundle: BundleModel) => (
   <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
@@ -33,27 +32,6 @@ const formatStatus = (bundle: BundleModel) => (
   </BadgeWrapper>
 )
 
-const COLUMNS: ColumnDef<BundleModel, any>[] = [
-  {
-    id: 'name',
-    header: 'Name',
-    size: 200,
-    meta: { listTableGrow: true },
-    accessorFn: (b) => (b.isArchived ? `${b.name} (archived)` : b.name),
-  },
-  {
-    id: 'status',
-    header: 'Status',
-    size: 170,
-    minSize: 100,
-    cell: ({ row }) => formatStatus(row.original),
-  },
-]
-
-const getBundleId = (bundle: BundleModel) => bundle.name
-
-const getBundleClassName = (bundle: BundleModel) => (bundle.isArchived ? 'archived' : undefined)
-
 interface BundleListProps {
   selectedBundles?: string[]
   onBundleSelect: (bundleNames: string[]) => void
@@ -63,6 +41,8 @@ interface BundleListProps {
   onCopySettings: (bundle: BundleModel) => void
   toggleBundleStatus: (status: BundleStatus, bundleName: string) => void
   errorMessage?: string | false
+  // the actions in the header of the list
+  menuItems?: TableListHeaderItem[]
   developerMode?: boolean
 }
 
@@ -75,8 +55,11 @@ const BundleList = ({
   onCopySettings,
   toggleBundleStatus,
   errorMessage,
+  menuItems,
   developerMode,
 }: BundleListProps) => {
+  const [search, setSearch] = useState<string>()
+
   const prodBundleName = useMemo(() => bundleList.find((b) => b.isProduction)?.name, [bundleList])
   const stagingBundleName = useMemo(() => bundleList.find((b) => b.isStaging)?.name, [bundleList])
   const hasDevBundles = useMemo(() => bundleList.some((b) => b.isDev), [bundleList])
@@ -146,7 +129,7 @@ const BundleList = ({
   }
 
   // a right-clicked bundle outside the selection is acted on alone, without selecting it
-  const getMenuItems: ListTableRowContextMenuBuilder<BundleModel> = (
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (
     e,
     { row, selectedRows: newSelection },
   ) => {
@@ -155,7 +138,8 @@ const BundleList = ({
     const ctxMenuItems: ContextMenuItemType[] = []
     // active bundle is the bundle that is right clicked on
     // you can only set production, staging, dev status on one bundle at a time
-    const activeBundle = row.original
+    const activeBundle = bundleList.find((bundle) => bundle.name === row.id)
+    if (!activeBundle) return []
     const { name: activeBundleName, isArchived, isProduction, isStaging, isDev } = activeBundle
     if (!isArchived) {
       // production
@@ -236,23 +220,59 @@ const BundleList = ({
     return ctxMenuItems
   }
 
+  const tableData = useMemo(
+    () =>
+      sortedBundleList.map(
+        (bundle): SimpleTableRow => ({
+          id: bundle.name,
+          name: bundle.name,
+          label: bundle.isArchived ? `${bundle.name} (archived)` : bundle.name,
+          endContent: formatStatus(bundle),
+          subRows: [],
+          data: { id: bundle.name, isArchived: bundle.isArchived },
+        }),
+      ),
+    [sortedBundleList],
+  )
+
+  const handleSelectionChange = (names: string[]) => {
+    // the last selected bundle stays selected
+    if (names.length) onBundleSelect(names)
+  }
+
   return (
-    <TablePanel>
-      <StyledTable
-        ariaLabel="Bundles"
-        data={sortedBundleList}
-        columns={COLUMNS}
-        getRowId={getBundleId}
-        getRowClassName={getBundleClassName}
-        isLoading={isLoading}
-        emptyMessage={errorMessage ? 'Error: ' + errorMessage : 'No bundles found'}
-        multiSelection
-        selectedRows={selectedBundles}
-        onSelectedRowsChange={onBundleSelect}
-        selectOnContextMenu={false}
-        rowContextMenuBuilders={[getMenuItems]}
-      />
-    </TablePanel>
+    <SimpleTableProvider
+      rowSelection={Object.fromEntries(selectedBundles.map((name) => [name, true]))}
+      onRowSelectionChange={(rows) => handleSelectionChange(Object.keys(rows))}
+    >
+      <Container>
+        <TableListHeader
+          title="Bundles"
+          menuItems={menuItems}
+          searchLabel="Search bundles"
+          search={search}
+          onSearch={setSearch}
+        />
+        <SimpleTable
+          ariaLabel="Bundles"
+          data={tableData}
+          isLoading={!!isLoading}
+          error={errorMessage || undefined}
+          globalFilter={search}
+          enableClickToDeselect={false}
+          emptyMessage="No bundles found"
+          emptyIcon="deployed_code"
+          rowContextMenuBuilders={[getMenuItems]}
+        >
+          {(props, row) => (
+            <SimpleTableCellTemplate
+              {...props}
+              className={clsx(props.className, { inactive: row.original.data.isArchived })}
+            />
+          )}
+        </SimpleTable>
+      </Container>
+    </SimpleTableProvider>
   )
 }
 

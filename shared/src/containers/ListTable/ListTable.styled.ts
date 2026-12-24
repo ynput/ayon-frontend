@@ -3,9 +3,6 @@ import { Button } from '@ynput/ayon-react-components'
 
 export const DATA_ROW_HEIGHT = 32
 export const DATA_HEADER_HEIGHT = 32
-// the project tree table's default row height, and its header height (--size-header)
-export const GRID_ROW_HEIGHT = 34
-export const GRID_HEADER_HEIGHT = 34
 
 export const TR = styled.tr`
   display: flex;
@@ -320,12 +317,12 @@ export const TableContainer = styled.div`
     --list-header-bg: var(--color-table-header);
 
     thead {
-      min-height: var(--size-header);
+      min-height: ${DATA_HEADER_HEIGHT}px;
       border-bottom: 0;
     }
 
     th {
-      height: var(--size-header);
+      height: ${DATA_HEADER_HEIGHT}px;
       background-color: var(--color-table-header);
       box-shadow: inset 1px 0 1px 0 var(--md-sys-color-outline-variant);
 
@@ -336,8 +333,6 @@ export const TableContainer = styled.div`
     }
 
     .table-list-row {
-      height: ${GRID_ROW_HEIGHT}px;
-
       td {
         background-color: var(--color-table-row);
         box-shadow: inset 1px -1px 0 0 var(--md-sys-color-surface-container);
