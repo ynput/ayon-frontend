@@ -16,16 +16,7 @@ import { isEqual, omit } from 'lodash'
 import { JsonParam, useQueryParam } from 'use-query-params'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 
-const TABLE_COLUMNS = [
-  'title',
-  'name',
-  'type',
-  'scope',
-  'origin',
-  'example',
-  'description',
-  'inherit',
-]
+const TABLE_COLUMNS = ['title', 'type', 'scope', 'origin', 'example', 'description', 'inherit']
 const getAttribute = (attribute) => attribute
 const FILTER_FIELDS = ['scope', 'type', 'origin', 'inherit']
 const FILTER_SOURCE = { getAttribute }
