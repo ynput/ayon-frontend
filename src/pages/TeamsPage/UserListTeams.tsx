@@ -1,14 +1,12 @@
-import { useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useMemo, useState } from 'react'
+import type { ColumnDef } from '@tanstack/react-table'
 import clsx from 'clsx'
 import { Icon } from '@ynput/ayon-react-components'
-import UserImage from '@shared/components/UserImage'
 import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
-import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
-import SimpleTable, {
-  Container,
-  SimpleTableProvider,
-  type SimpleTableRow,
-} from '@shared/containers/SimpleTable'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
+import { RecordsTable } from '@shared/containers'
+import { Container } from '@shared/containers/SimpleTable'
+import { ProfileRow } from '@pages/SettingsPage/UsersSettings/UserList'
 import addRemoveMembers from './addRemoveMembers'
 import * as Styled from './UserListTeams.styled'
 import type { Team, TeamUser } from './TeamsPage.types'
@@ -30,7 +28,6 @@ interface UserListTeamsProps {
   onUpdateTeams?: (teams: Team[]) => void
   // the users alone, without the teams they are on
   hideTeams?: boolean
-  style?: CSSProperties
 }
 
 interface UserTeamsProps {
@@ -38,7 +35,7 @@ interface UserTeamsProps {
   selectedTeams: string[]
 }
 
-// the user's teams with their roles: the selected ones first, then the ones they lead
+// the selected teams first, then the ones the user leads
 const UserTeams = ({ teams, selectedTeams }: UserTeamsProps) => {
   const names = Object.keys(teams).sort(
     (a, b) =>
@@ -47,23 +44,51 @@ const UserTeams = ({ teams, selectedTeams }: UserTeamsProps) => {
   )
 
   return (
-    <Styled.Teams>
-      {names.map((name) => {
-        const { leader, roles } = teams[name]
-        return (
-          <Styled.Team
-            key={name}
-            className={clsx({ leader, selected: selectedTeams.includes(name) })}
-            data-tooltip={leader ? 'Team leader' : undefined}
-          >
-            <span className="team">{name}</span>
-            {!!roles.length && <span className="roles"> · {roles.join(', ')}</span>}
-          </Styled.Team>
-        )
-      })}
-    </Styled.Teams>
+    <Styled.Names className="ellipsis">
+      {names.map((name, i) => (
+        <span
+          key={name}
+          className={clsx('name', {
+            leader: teams[name].leader,
+            selected: selectedTeams.includes(name),
+          })}
+          data-tooltip={teams[name].leader ? 'Team leader' : undefined}
+        >
+          {name}
+          {i < names.length - 1 && ', '}
+        </span>
+      ))}
+    </Styled.Names>
   )
 }
+
+const UserRoles = ({ teams, selectedTeams }: UserTeamsProps) => {
+  const rolesOf = (names: string[]) => [...new Set(names.flatMap((name) => teams[name].roles))]
+  const names = Object.keys(teams)
+  const selectedRoles = rolesOf(names.filter((name) => selectedTeams.includes(name)))
+  const roles = [...new Set([...selectedRoles, ...rolesOf(names)])]
+
+  return (
+    <Styled.Names className="ellipsis">
+      {roles.map((role, i) => (
+        <span key={role} className={clsx('name', { selected: selectedRoles.includes(role) })}>
+          {role}
+          {i < roles.length - 1 && ', '}
+        </span>
+      ))}
+    </Styled.Names>
+  )
+}
+
+const getUserId = (user: TeamUser) => user.name
+
+// empty values first, like the users table of the settings
+const sortByText =
+  (getText: (user: TeamUser) => string | undefined): ColumnDef<TeamUser>['sortingFn'] =>
+  (a, b) =>
+    (getText(a.original) || '').localeCompare(getText(b.original) || '', undefined, {
+      numeric: true,
+    })
 
 const UserListTeams = ({
   selectedUsers = [],
@@ -79,7 +104,6 @@ const UserListTeams = ({
   teams = [],
   onUpdateTeams,
   hideTeams,
-  style,
 }: UserListTeamsProps) => {
   // the search row closes with its button, but a search from the url opens it
   const [searchOpen, setSearchOpen] = useState(false)
@@ -139,13 +163,6 @@ const UserListTeams = ({
     return items.filter((item) => item !== false)
   }
 
-  // a right-click on the empty space around the rows
-  const [showContextMenu] = useCreateContextMenu([])
-  const handleContextMenu = (e: MouseEvent) => {
-    const items = getMenuItems(selectedUsers)
-    if (items.length) showContextMenu(e, items)
-  }
-
   const headerItems: TableListHeaderItem[] = onToggleTeamUsersOnly
     ? [
         {
@@ -158,62 +175,80 @@ const UserListTeams = ({
       ]
     : []
 
-  const tableData = useMemo(
-    () =>
-      userList.map((user): SimpleTableRow => {
-        const { name, attrib, isMissing, missingReason } = user
-        const fullName = attrib?.fullName
-        return {
-          id: name,
-          name,
-          label: fullName || name,
-          startContent: <UserImage name={name} size={24} />,
-          endContent: (
-            <Styled.Details>
-              {fullName && <span className="username">{name}</span>}
-              {isMissing && (
-                <Icon icon="warning" className="missing" data-tooltip={missingReason} />
-              )}
-              {!hideTeams && <UserTeams teams={user.teams} selectedTeams={selectedTeams} />}
-            </Styled.Details>
-          ),
-          subRows: [],
-          data: { id: name },
-        }
-      }),
-    [userList, selectedTeams, hideTeams],
-  )
+  const columns = useMemo(() => {
+    const columns: (ColumnDef<TeamUser, any> | false)[] = [
+      {
+        id: 'name',
+        header: 'Username',
+        size: 200,
+        accessorFn: getUserId,
+        sortingFn: sortByText(getUserId),
+        cell: ({ row: { original: user } }) => (
+          <Styled.Username>
+            {/* the icon says that the user is missing, the name keeps its colour */}
+            <ProfileRow rowData={{ name: user.name }} />
+            {user.isMissing && (
+              <Icon icon="warning" className="missing" data-tooltip={user.missingReason} />
+            )}
+          </Styled.Username>
+        ),
+      },
+      {
+        id: 'fullName',
+        header: 'Full name',
+        size: 180,
+        accessorFn: (user) => user.attrib?.fullName,
+        sortingFn: sortByText((user) => user.attrib?.fullName),
+      },
+      !hideTeams && {
+        id: 'teams',
+        header: 'Teams',
+        size: 180,
+        accessorFn: getUserId,
+        sortingFn: sortByText((user) => user.teamsList.join(', ')),
+        cell: ({ row }) => <UserTeams teams={row.original.teams} selectedTeams={selectedTeams} />,
+      },
+      !hideTeams && {
+        id: 'roles',
+        header: 'Roles',
+        size: 200,
+        accessorFn: getUserId,
+        sortingFn: sortByText((user) => user.rolesList.join(', ')),
+        cell: ({ row }) => <UserRoles teams={row.original.teams} selectedTeams={selectedTeams} />,
+      },
+    ]
+    return columns
+      .filter((column) => column !== false)
+      .map((column): ColumnDef<TeamUser, any> => ({ sortUndefined: false, ...column }))
+  }, [selectedTeams, hideTeams])
 
   return (
-    <SimpleTableProvider
-      rowSelection={Object.fromEntries(
-        userList.filter(({ name }) => selectedUsers.includes(name)).map(({ name }) => [name, true]),
-      )}
-      onRowSelectionChange={(rows) => onSelectUsers(Object.keys(rows))}
-    >
-      <Container style={style}>
-        <TableListHeader
-          title="Users"
-          menuItems={headerItems}
-          searchLabel="Search users"
-          search={searchOpen || search ? search : undefined}
-          onSearch={handleSearch}
-        />
-        <SimpleTable
-          ariaLabel="Users"
-          data={tableData}
-          isLoading={isLoading}
-          emptyMessage="No users found"
-          emptyIcon="person"
-          rowIdPrefix="user"
-          // a right-clicked user that is not selected is acted on alone
-          rowContextMenuBuilders={[(_e, { selectedRows }) => getMenuItems(selectedRows)]}
-          onContextMenu={handleContextMenu}
-        >
-          {(props) => <Styled.UserCell {...props} />}
-        </SimpleTable>
-      </Container>
-    </SimpleTableProvider>
+    <Container>
+      <TableListHeader
+        title="Users"
+        menuItems={headerItems}
+        searchLabel="Search users"
+        search={searchOpen || search ? search : undefined}
+        onSearch={handleSearch}
+      />
+      <RecordsTable
+        ariaLabel="Users"
+        stateKey={hideTeams ? undefined : 'team-users-table'}
+        data={userList}
+        columns={columns}
+        getRowId={getUserId}
+        isLoading={isLoading}
+        emptyMessage="No users found"
+        enableSorting
+        enableColumnReordering
+        multiSelection
+        selectedRows={userList.map(getUserId).filter((name) => selectedUsers.includes(name))}
+        onSelectedRowsChange={onSelectUsers}
+        // a right-clicked user that is not selected is acted on alone
+        selectOnContextMenu={false}
+        rowContextMenuBuilders={[(_e, { selectedRows }) => getMenuItems(selectedRows)]}
+      />
+    </Container>
   )
 }
 
