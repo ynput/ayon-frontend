@@ -9,13 +9,19 @@ import type { Plugin } from 'vite'
 type Node = { type: string; start: number; end: number; [key: string]: any }
 
 const minifyCss = (css: string) => {
-  const withoutComments = css.replace(/\/\*[^]*?\*\//g, '')
+  // strings first, so what looks like a comment in one stays
+  const withoutComments = css.replace(
+    /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|\/\*[^]*?\*\//g,
+    (match) => (match.startsWith('/*') ? '' : match),
+  )
   // a `// comment` ends with its line
   if (/(^|[^:])\/\//.test(withoutComments)) return withoutComments.replace(/\s*\n\s*/g, '\n')
   return withoutComments.replace(/\s*\n\s*/g, '\n').replace(/([;{}])\n/g, '$1')
 }
 
-const minifyGraphql = (document: string) => document.replace(/\s*\n\s*/g, '\n')
+// the indentation inside a block string is part of its value
+const minifyGraphql = (document: string) =>
+  document.includes('"""') ? document : document.replace(/\s*\n\s*/g, '\n')
 
 const rootName = (node: Node): string | undefined => {
   while (node.type !== 'Identifier') {

@@ -18,7 +18,8 @@ import type { Plugin } from 'vite'
  * - Declarations that need each other (also from inside their functions) stay in one module, in
  *   their original order. The modules therefore never import each other in a circle, and a
  *   declaration's dependencies always run before it.
- * - A variable and the code that assigns it stay together: an import can't be assigned.
+ * - A variable and the code that assigns it stay together: an import can't be assigned. When a top
+ *   level statement assigns it again, so does all code that reads it, which may need the old value.
  * - `X.displayName = ...`, `X.prototype.y = ...` stay with X. Other top level statements run
  *   before any export of the file is used, as before.
  *
@@ -203,8 +204,10 @@ export const splitModule = (code: string, ast: Node, id: string): SplitResult | 
         const d = stmt.declaration
         if (d.id) exported.set('default', addDeclaration(d)[0])
         else {
-          add(d, `const ayonDefaultExport = ${text(d)};`, ['ayonDefaultExport'])
-          exported.set('default', 'ayonDefaultExport')
+          let name = 'ayonDefaultExport'
+          while (moduleScope.set.has(name)) name += '_'
+          add(d, `const ${name} = ${text(d)};`, [name])
+          exported.set('default', name)
         }
         break
       }
@@ -264,12 +267,16 @@ export const splitModule = (code: string, ast: Node, id: string): SplitResult | 
     u.names = u.names.filter((n) => n[0] !== '\0')
   })
   for (const variable of moduleScope.variables) {
+    const isReassigned = variable.references.some(
+      (ref) => ref.isWrite() && !ref.init && ref.from.variableScope === moduleScope,
+    )
     for (const ref of variable.references) {
       const unit = unitAt((ref.identifier as any).start)
       if (!unit || !(declaredIn.has(variable.name) || imports.has(variable.name))) continue
       unit.uses.add(variable.name)
       const declaration = declaredIn.get(variable.name)
-      if (ref.isWrite() && declaration !== undefined) union(units.indexOf(unit), declaration)
+      if ((isReassigned || ref.isWrite()) && declaration !== undefined)
+        union(units.indexOf(unit), declaration)
     }
   }
   const effectUnits = units.flatMap((u, i) => (u.effect ? [i] : []))
@@ -374,15 +381,16 @@ export const splitModule = (code: string, ast: Node, id: string): SplitResult | 
     return lines.join('\n')
   })
 
+  const importsExportedAgain = new Set<string>()
   for (const [name, local] of exported) {
     const p = partOfName.get(local)
     if (p !== undefined) facade.push(`export { ${local} as ${name} } from ${partId(p)};`)
     else {
-      // an import that is exported again
-      const statement = imports.get(local)!
-      facade.push(`${statement}\nexport { ${local} as ${name} };`)
+      importsExportedAgain.add(imports.get(local)!)
+      facade.push(`export { ${local} as ${name} };`)
     }
   }
+  facade.unshift(...importsExportedAgain)
   if (effects !== null) facade.unshift(`import ${partId(effects)};`)
   return { facade: facade.join('\n'), parts, effects }
 }
