@@ -130,8 +130,7 @@ export class ListsPage {
 
   async selectListRow(label: string, { add = false } = {}) {
     await this.listRow(label).click({ modifiers: add ? ['ControlOrMeta'] : [] })
-    // FLAG: SimpleTable rows have no aria-selected; being selected is a class of the cell content
-    await expect(this.listRow(label).locator('.selected')).toBeVisible()
+    await expect(this.listRow(label)).toHaveAttribute('aria-selected', 'true')
   }
 
   async rowMenu(label: string, item: string) {

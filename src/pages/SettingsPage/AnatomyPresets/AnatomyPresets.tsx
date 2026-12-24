@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { copyToClipboard } from '@shared/util'
 import type { Anatomy, AnatomyPresetListItem } from '@shared/api'
 import { usePaste } from '@context'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 
 import { toast } from 'react-toastify'
 
@@ -214,69 +215,79 @@ const AnatomyPresets = () => {
         onClose={closeDialog}
       />
 
-      <Section style={{ maxWidth: 400, minWidth: 300 }}>
-        <PresetList
-          selectedPreset={selectedPreset}
-          setSelectedPreset={setSelectedPreset}
-          onSetPrimary={setPrimaryPreset}
-          onDelete={handleDeletePreset}
-          onRename={(name: string) => openRenamePresetDialog(name)}
-          isLoading={isLoading}
-          presetList={presetList}
-        />
-      </Section>
+      <Splitter
+        layout="horizontal"
+        style={{ width: '100%', height: '100%' }}
+        stateKey="anatomy-presets-splitter"
+        stateStorage="local"
+      >
+        <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
+          <Section>
+            <PresetList
+              selectedPreset={selectedPreset}
+              setSelectedPreset={setSelectedPreset}
+              onSetPrimary={setPrimaryPreset}
+              onDelete={handleDeletePreset}
+              onRename={(name: string) => openRenamePresetDialog(name)}
+              isLoading={isLoading}
+              presetList={presetList}
+            />
+          </Section>
+        </SplitterPanel>
+        <SplitterPanel size={78} style={{ display: 'flex', minWidth: 400 }}>
+          <Section>
+            <Toolbar>
+              <Button
+                label="Copy anatomy"
+                icon="content_copy"
+                onClick={() => {
+                  copyToClipboard(JSON.stringify(formData, null, 2))
+                }}
+              />
+              <Button label="Paste anatomy" icon="content_paste" onClick={onPasteAnatomy} />
 
-      <Section>
-        <Toolbar>
-          <Button
-            label="Copy anatomy"
-            icon="content_copy"
-            onClick={() => {
-              copyToClipboard(JSON.stringify(formData, null, 2))
-            }}
-          />
-          <Button label="Paste anatomy" icon="content_paste" onClick={onPasteAnatomy} />
+              <Spacer />
+              <Button
+                label="Set as primary"
+                icon="flag"
+                disabled={isSelectedPrimary}
+                onClick={() => setPrimaryPreset(selectedPreset)}
+              />
+              <Button
+                label="Delete preset"
+                icon="delete"
+                disabled={selectedPreset === '_'}
+                onClick={() => handleDeletePreset(selectedPreset, isSelectedPrimary)}
+              />
+              <Button
+                label="Save as a new preset"
+                icon="add"
+                onClick={openCreatePresetDialog}
+                variant={selectedPreset === '_' ? 'filled' : 'surface'}
+              />
 
-          <Spacer />
-          <Button
-            label="Set as primary"
-            icon="flag"
-            disabled={isSelectedPrimary}
-            onClick={() => setPrimaryPreset(selectedPreset)}
-          />
-          <Button
-            label="Delete preset"
-            icon="delete"
-            disabled={selectedPreset === '_'}
-            onClick={() => handleDeletePreset(selectedPreset, isSelectedPrimary)}
-          />
-          <Button
-            label="Save as a new preset"
-            icon="add"
-            onClick={openCreatePresetDialog}
-            variant={selectedPreset === '_' ? 'filled' : 'surface'}
-          />
+              <SaveButton
+                label="Save current preset"
+                saving={isUpdating}
+                active={isChanged && selectedPreset !== '_'}
+                onClick={() => savePreset(selectedPreset)}
+                variant={selectedPreset === '_' ? 'surface' : 'filled'}
+              />
+            </Toolbar>
 
-          <SaveButton
-            label="Save current preset"
-            saving={isUpdating}
-            active={isChanged && selectedPreset !== '_'}
-            onClick={() => savePreset(selectedPreset)}
-            variant={selectedPreset === '_' ? 'surface' : 'filled'}
-          />
-        </Toolbar>
-
-        <ScrollPanel style={{ flexGrow: 1 }}>
-          <AnatomyEditor
-            formData={formData}
-            setFormData={setFormData}
-            preset={selectedPreset}
-            projectName={undefined}
-            savedAt={undefined}
-            setIsChanged={setIsChanged}
-          />
-        </ScrollPanel>
-      </Section>
+            <ScrollPanel style={{ flexGrow: 1 }}>
+              <AnatomyEditor
+                formData={formData}
+                setFormData={setFormData}
+                preset={selectedPreset}
+                projectName={undefined}
+                savedAt={undefined}
+                setIsChanged={setIsChanged}
+              />
+            </ScrollPanel>
+          </Section>
+        </SplitterPanel>
+      </Splitter>
     </main>
   )
 }

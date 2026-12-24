@@ -21,6 +21,29 @@ export const Wrapper = styled.div`
     --data-row-divider: 0;
   }
 
+  /* a mark in front of rows with changes: unsaved, or made in the studio or the project */
+  .table-list-row {
+    &.changed {
+      --row-mark-color: var(--color-changed);
+    }
+
+    &.changed-studio {
+      --row-mark-color: var(--color-hl-studio);
+    }
+
+    &.changed-project {
+      --row-mark-color: var(--color-hl-project);
+    }
+
+    &.changed,
+    &.changed-studio,
+    &.changed-project {
+      td:first-child .inner-td {
+        box-shadow: inset 4px 0 0 var(--row-mark-color);
+      }
+    }
+  }
+
   .inner-td {
     white-space: nowrap;
   }

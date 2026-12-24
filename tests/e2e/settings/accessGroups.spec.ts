@@ -1,14 +1,15 @@
 import { assigned, hierarchy, onlyFolders } from '../permissions/restrictedUser'
 import { answerConfirm, expect, expectConfirm, recordChanges, test } from '../support/confirm'
 import { AccessGroupsPage } from '../pages/AccessGroupsPage'
-import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 
 test.describe('access groups', () => {
   test('create an access group', async ({ page, api }) => {
     const name = uniqueName('ag')
     try {
-      await page.goto('/settings/accessGroups')
-      await page.getByRole('button', { name: 'New access group' }).click()
+      const groups = new AccessGroupsPage(page)
+      await groups.goto()
+      await groups.newButton.click()
       const newGroup = dialog(page, 'New access group')
       await expect(newGroup).toBeVisible()
       // FLAG: the "Access group name" label is not associated with its input; it is the autofocused field
@@ -18,6 +19,26 @@ test.describe('access groups', () => {
       await expect(newGroup).toBeHidden()
       await expect(page.getByRole('row', { name: name })).toBeVisible()
       await expect.poll(() => api.listAccessGroupNames()).toContain(name)
+    } finally {
+      await api.deleteAccessGroup(name)
+    }
+  })
+
+  test('search the access groups', async ({ page, api, accessGroup }) => {
+    const name = uniqueName('find')
+    await api.createAccessGroup(name)
+    try {
+      const groups = new AccessGroupsPage(page)
+      await groups.goto()
+      await groups.select(accessGroup)
+
+      await groups.search(name.toUpperCase())
+      await expect(groups.row(name)).toBeVisible()
+      await expect(groups.row(accessGroup)).toBeHidden()
+
+      await groups.search('')
+      await expect(groups.row(accessGroup)).toBeVisible()
+      await groups.expectSelected(accessGroup)
     } finally {
       await api.deleteAccessGroup(name)
     }
@@ -65,7 +86,7 @@ test.describe('access groups', () => {
     }
   })
 
-  test('the delete button asks first and deletes the selected access group', async ({
+  test('delete in the menu of the list asks first and deletes the selected access group', async ({
     page,
     accessGroup,
     server,
@@ -78,11 +99,9 @@ test.describe('access groups', () => {
     server.on('DELETE', '/api/accessGroups/*/_', { apply: () => (deleted = true) })
     const groups = new AccessGroupsPage(page)
     await groups.goto()
-    const deleteButton = page.getByRole('button', { name: /Delete access group$/ })
-    await expect(deleteButton).toBeDisabled()
     await groups.select(accessGroup)
 
-    await deleteButton.click()
+    await (await groups.openDelete()).click()
     await expectConfirm(page, {
       header: 'Delete Access group',
       message: 'Are you sure you want to delete this access group ?',
@@ -95,13 +114,13 @@ test.describe('access groups', () => {
 
     // the server refuses: the group stays and the user is told
     server.on('DELETE', '/api/accessGroups/*/_', { status: 403, json: { detail: 'Group in use' } })
-    await deleteButton.click()
+    await (await groups.openDelete()).click()
     await answerConfirm(page, 'Delete')
     await expect(toast(page, 'Error deleting Access group')).toBeVisible()
     await groups.expectSelected(accessGroup)
 
     server.on('DELETE', '/api/accessGroups/*/_', { apply: () => (deleted = true) })
-    await deleteButton.click()
+    await (await groups.openDelete()).click()
     await answerConfirm(page, 'Delete')
     await expect(toast(page, 'Access group deleted')).toBeVisible()
     await expect(groups.row(accessGroup)).toBeHidden()
@@ -127,6 +146,8 @@ test.describe('access groups', () => {
       await groups.gotoProject(projectName)
       await groups.row(accessGroup).click()
       await groups.expectSelected(accessGroup)
+      await groups.expectProjectMark(accessGroup)
+      await groups.expectProjectMark(other)
       const changes = recordChanges(page, /^DELETE /)
       const clear = page.getByRole('button', { name: 'Clear project overrides' })
       const question = {
@@ -148,6 +169,8 @@ test.describe('access groups', () => {
       await clear.click()
       await answerConfirm(page, 'Clear')
       await expect(clear).toBeDisabled()
+      await groups.expectProjectMark(accessGroup, false)
+      await groups.expectProjectMark(other)
       expect(await isOverridden(accessGroup)).toBe(false)
       expect(await isOverridden(other)).toBe(true)
 
@@ -213,5 +236,33 @@ test.describe('access groups', () => {
     } finally {
       await api.deleteAccessGroup(other)
     }
+  })
+
+  test("clear a project's own settings of an access group", async ({
+    page,
+    api,
+    projectName,
+    accessGroup,
+  }) => {
+    const permissions = await api.getAccessGroup(accessGroup)
+    await api.put(`/api/accessGroups/${accessGroup}/${projectName}`, {
+      ...permissions,
+      create: { enabled: true, access_list: [] },
+    })
+    const groups = new AccessGroupsPage(page)
+    await groups.gotoProject(projectName)
+    await groups.select(accessGroup, 'Restrict folder creation')
+    await expect(groups.restrictionCheckbox('Restrict folder creation')).toBeChecked()
+
+    await groups.row(accessGroup).click({ button: 'right' })
+    await menuItem(page, 'Clear overrides').click()
+    await confirmDialog(page).getByRole('button', { name: 'Clear' }).click()
+
+    await expect
+      .poll(async () => (await api.get(`/api/accessGroups/${projectName}`)) as { name: string }[])
+      .toContainEqual(expect.objectContaining({ name: accessGroup, isProjectLevel: false }))
+    await expect(groups.restrictionCheckbox('Restrict folder creation')).not.toBeChecked()
+    // the studio's group is still there
+    expect(await api.listAccessGroupNames()).toContain(accessGroup)
   })
 })

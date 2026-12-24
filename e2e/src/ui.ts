@@ -49,7 +49,7 @@ export const formRow = (scope: Page | Locator, label: string) =>
 export const switchBody = (scope: Locator) => scope.locator('label.switch-body')
 
 // FLAG: primereact table rows do not set aria-selected, there selection is only the `p-highlight`
-// class. AYON's own tables (ListTable, RecordsTable) set aria-selected.
+// class. AYON's own tables (ListTable, RecordsTable, SimpleTable) set aria-selected.
 const isRowSelected = (row: Locator) =>
   row.evaluate(
     (el) => el.getAttribute('aria-selected') === 'true' || el.classList.contains('p-highlight'),

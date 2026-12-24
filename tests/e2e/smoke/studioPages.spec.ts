@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { AccessGroupsPage } from '../pages/AccessGroupsPage'
 import { AccountPage } from '../pages/AccountPage'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
@@ -83,7 +84,7 @@ test.describe('smoke: projects manager', () => {
       path: manager('permissions'),
       ready: (page) =>
         visible(
-          column(page, 'Access group'),
+          page.getByRole('grid', { name: 'Access groups' }),
           heading(page, 'Select an access group to see its permissions'),
         ),
     },
@@ -174,7 +175,7 @@ test.describe('smoke: studio settings', () => {
       path: () => '/settings/accessGroups',
       ready: (page) =>
         visible(
-          button(page, 'New access group'),
+          new AccessGroupsPage(page).newButton,
           heading(page, 'Select an access group to see its permissions'),
         ),
     },
