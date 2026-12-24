@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react'
 import type { TableListHeaderItem } from '@shared/components/TableListHeader'
 import BundleList from './BundleList'
 import BundleDetail from './BundleDetail'
-import { Button, Section } from '@ynput/ayon-react-components'
+import { Button } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
 import { useListBundlesQuery, type BundleModel, type UpdateBundleApiArg } from '@shared/api'
 import { useUpdateBundleMutation, bundlesQueries } from '@shared/api'
@@ -488,7 +488,7 @@ const Bundles = () => {
       <main>
         <Splitter style={{ width: '100%' }} stateStorage="local" stateKey="bundles-splitter">
           <SplitterPanel style={{ minWidth: 200, width: 400, maxWidth: 800, zIndex: 10 }} size={30}>
-            <Section style={{ height: '100%' }}>
+            <Styled.Column>
               <Styled.MainToolbar>
                 <Button
                   icon="add"
@@ -542,11 +542,11 @@ const Bundles = () => {
                 onCopySettings={handleCopySettingsFrom}
                 menuItems={listMenuItems}
               />
-            </Section>
+            </Styled.Column>
           </SplitterPanel>
           <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
             <AddonSearchProvider addons={addons as Addon[]}>
-              <Section style={{ height: '100%' }}>
+              <Styled.Column>
                 {isLoadingAddons || isLoadingInstallers ? (
                   <BundleFormLoading />
                 ) : newBundleOpen ? (
@@ -576,7 +576,7 @@ const Bundles = () => {
                     />
                   ))
                 )}
-              </Section>
+              </Styled.Column>
             </AddonSearchProvider>
           </SplitterPanel>
         </Splitter>
