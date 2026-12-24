@@ -1,11 +1,5 @@
-import { AssigneeSelect, Button, Toolbar, Icon, Section } from '@ynput/ayon-react-components'
+import { AssigneeSelect, Button, Toolbar, Icon } from '@ynput/ayon-react-components'
 import styled, { css } from 'styled-components'
-
-// a column of the page: the same gap between its panels as the splitter's between the columns
-export const Column = styled(Section)`
-  height: 100%;
-  gap: var(--base-gap-small);
-`
 
 const platformColors: Record<string, string> = {
   windows: '#00a2ed',

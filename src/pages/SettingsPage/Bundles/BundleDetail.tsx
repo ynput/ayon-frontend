@@ -17,6 +17,7 @@ import {
 } from '@shared/api'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 import type { Addon } from './types'
+import withPatch from './withPatch'
 import { useAddonSearchContext } from '@pages/SettingsPage/Bundles/context/addon-search'
 
 type Installer = { version: string; platforms?: string[] }
@@ -159,14 +160,9 @@ const BundleDetail: React.FC<BundleDetailProps> = ({
   const handleDescriptionSave = async (value: string) => {
     const description = value.trim() ? value : null
     if (description === (bundle.description || null)) return
-    // patch is not part of the api args, it feeds the optimistic update
-    const args = {
-      bundleName: bundle.name,
-      bundlePatchModel: { description },
-      patch: { ...bundle, description },
-    }
+    const args = { bundleName: bundle.name, bundlePatchModel: { description } }
     try {
-      await updateBundle(args).unwrap()
+      await updateBundle(withPatch(args, { ...bundle, description })).unwrap()
       toast.success('Bundle description saved')
     } catch (error) {
       toast.error(getRequestErrorString(error) || 'Failed to save bundle description')

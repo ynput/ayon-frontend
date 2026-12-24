@@ -40,7 +40,7 @@ const MADE_UP_ADDONS = Array.from({ length: 60 }, (_, i) => {
 const withMadeUpBundles = async (
   page: Page,
   versions: Record<string, string>,
-  archived: string[] = [],
+  details: Record<string, Partial<Bundle>> = {},
 ) => {
   await page.route(
     (url) => url.pathname === '/api/addons',
@@ -61,8 +61,8 @@ const withMadeUpBundles = async (
       const bundles = Object.entries(versions).map(([name, version]) => ({
         name,
         createdAt: new Date().toISOString(),
-        isArchived: archived.includes(name),
         addons: Object.fromEntries(MADE_UP_ADDONS.map((addon) => [addon.name, version])),
+        ...details[name],
       }))
       await route.fulfill({ response, json: { ...data, bundles: [...bundles, ...data.bundles] } })
     },
@@ -72,7 +72,9 @@ const withMadeUpBundles = async (
 test.describe('bundles', () => {
   // bundles are studio wide, so every bundle a test saves is deleted after it
   const created: string[] = []
-  test.afterEach(async ({ api }) => {
+  test.afterEach(async ({ page, api }) => {
+    // the page asks again when another test saves a bundle, also while this one ends
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
     for (const name of created.splice(0)) await api.deleteBundle(name)
   })
 
@@ -214,9 +216,11 @@ test.describe('bundles', () => {
   })
 
   test('search the bundles, and hide the archived ones', async ({ page }) => {
-    await withMadeUpBundles(page, { e2e_find_me: '1.0.0', e2e_other: '1.0.0', e2e_old: '1.0.0' }, [
-      'e2e_old',
-    ])
+    await withMadeUpBundles(
+      page,
+      { e2e_find_me: '1.0.0', e2e_other: '1.0.0', e2e_old: '1.0.0' },
+      { e2e_old: { isArchived: true } },
+    )
     await page.goto('/settings/bundles?bundle=e2e_other')
     const old = bundleRow(page, 'e2e_old (archived)')
     await expect(old).toBeVisible()
@@ -233,6 +237,49 @@ test.describe('bundles', () => {
     await panel.locator('[data-pin-id="archived"]').click()
     await expect(old).toBeHidden()
     await expect(bundleRow(page, 'e2e_other')).toBeVisible()
+  })
+
+  test('show the project bundles, and the badges of the bundles', async ({ page }) => {
+    // dev bundles are listed for developers only
+    await page.route(
+      (url) => url.pathname === '/api/info',
+      async (route) => {
+        const response = await route.fetch()
+        const info = await response.json()
+        if (info.user) info.user.data = { ...info.user.data, isDeveloper: true }
+        await route.fulfill({ response, json: info })
+      },
+    )
+    const badges = { e2e_live: 'Production', e2e_next: 'Staging', e2e_mine: 'Dev' }
+    await withMadeUpBundles(
+      page,
+      { e2e_live: '1.0.0', e2e_next: '1.0.0', e2e_mine: '1.0.0', e2e_of_project: '1.0.0' },
+      {
+        e2e_live: { isProduction: true },
+        e2e_next: { isStaging: true },
+        e2e_mine: { isDev: true },
+        e2e_of_project: { isProject: true },
+      },
+    )
+    await page.goto('/settings/bundles?bundle=e2e_live')
+    for (const [name, badge] of Object.entries(badges)) {
+      await expect(bundleRow(page, name).getByText(badge, { exact: true })).toBeVisible()
+    }
+    const ofProject = bundleRow(page, 'e2e_of_project')
+    await expect(ofProject).toBeHidden()
+
+    const toggle = page
+      .locator('.table-list-header')
+      .filter({ hasText: 'Bundles' })
+      .locator('[data-pin-id="project"]')
+    await toggle.click()
+    await expect(ofProject.getByText('Project', { exact: true })).toBeVisible()
+    await page.reload()
+    await expect(ofProject).toBeVisible()
+
+    await toggle.click()
+    await expect(ofProject).toBeHidden()
+    await expect(bundleRow(page, 'e2e_live')).toBeVisible()
   })
 
   test('two compared bundles scroll and sort together', async ({ page }) => {
@@ -287,6 +334,31 @@ test.describe('bundles', () => {
     await page.getByRole('grid', { name: 'Addons' }).press('ArrowDown')
 
     await expectRowSelection([fifth], [first, second, fourth])
+  })
+
+  test('a version picked in a new bundle is set for all shift clicked addons', async ({ page }) => {
+    await withMadeUpBundles(page, { e2e_saved: '1.0.0' })
+    await page.goto('/settings/bundles?bundle=e2e_saved')
+    await page.getByRole('button', { name: /Add bundle/ }).click()
+    await expect(page.getByLabel('Bundle name')).toBeVisible()
+    const [first, second, third, fourth] = ['01', '02', '03', '04'].map((number) =>
+      addonRow(page, `E2E addon ${number}`),
+    )
+    // a new bundle starts with the latest versions
+    for (const addon of [first, second, third, fourth]) {
+      await expect(addon.locator('.dropdown')).toContainText('2.0.0')
+    }
+
+    await first.getByRole('gridcell', { name: 'E2E addon 01' }).click()
+    await third.getByRole('gridcell', { name: 'E2E addon 03' }).click({ modifiers: ['Shift'] })
+    await expectRowSelection([first, second, third], [fourth])
+    await second.locator('.dropdown').click()
+    await page.locator('.options [data-value="1.0.0"]').click()
+
+    for (const addon of [first, second, third]) {
+      await expect(addon.locator('.dropdown')).toContainText('1.0.0')
+    }
+    await expect(fourth.locator('.dropdown')).toContainText('2.0.0')
   })
 
   test('create a bundle', async ({ page, api }) => {
@@ -348,25 +420,62 @@ test.describe('bundles', () => {
     return { name, production: production! }
   }
 
-  test('change a server addon version of a saved bundle', async ({ page, api }) => {
-    const { name, production } = await saveProductionCopy(api)
-    // a server addon of the production bundle with another version the server accepts
-    let change: { addon: Addon; version: string } | undefined
+  /** A server addon of the bundle with another version the server accepts, or skips the test */
+  const findServerAddonChange = async (
+    api: AyonApi,
+    bundle: Bundle,
+  ): Promise<{ addon: Addon; version: string }> => {
     for (const addon of await listAddons(api)) {
-      const current = production.addons[addon.name]
+      const current = bundle.addons[addon.name]
       if (addon.addonType !== 'server' || !current) continue
       for (const version of Object.keys(addon.versions)) {
         if (version === current) continue
-        const addons = { ...production.addons, [addon.name]: version }
-        if (await api.isBundleValid({ addons, installerVersion: production.installerVersion })) {
-          change = { addon, version }
-          break
+        const addons = { ...bundle.addons, [addon.name]: version }
+        if (await api.isBundleValid({ addons, installerVersion: bundle.installerVersion })) {
+          return { addon, version }
         }
       }
-      if (change) break
     }
-    test.skip(!change, 'needs a server addon with a second version in the production bundle')
-    const { addon, version } = change!
+    test.skip(true, 'needs a server addon with a second version in the production bundle')
+    throw new Error('skipped')
+  }
+
+  test('save a duplicated bundle with another addon version, then archive it', async ({
+    page,
+    api,
+  }) => {
+    const { name, production } = await saveProductionCopy(api)
+    const { addon, version } = await findServerAddonChange(api, production)
+    const copy = `${name}-01`
+    created.push(copy)
+
+    await page.goto('/settings/bundles')
+    await bundleRow(page, name).click({ button: 'right' })
+    await menuItem(page, 'Duplicate and edit').click()
+    await expect(page.getByLabel('Bundle name')).toHaveValue(copy)
+    await addonRow(page, addon.title).locator('.dropdown').click()
+    await page.locator('.options li').getByText(version, { exact: true }).click()
+    await page.getByRole('button', { name: /Create new bundle/ }).click()
+
+    await expect(toast(page, 'Bundle created')).toBeVisible()
+    await expectRowSelection([bundleRow(page, copy)], [bundleRow(page, name)])
+    const saved = await api.getBundle(copy)
+    expect(saved?.addons).toEqual({ ...production.addons, [addon.name]: version })
+    expect(saved?.installerVersion).toBe(production.installerVersion)
+    // the source is not changed
+    expect((await api.getBundle(name))?.addons).toEqual(production.addons)
+
+    await bundleRow(page, copy).click({ button: 'right' })
+    await menuItem(page, 'Archive').click()
+    await expect(toast(page, 'Bundles archived')).toBeVisible()
+    await expect(bundleRow(page, `${copy} (archived)`)).toBeVisible()
+    await expect.poll(async () => (await api.getBundle(copy))?.isArchived).toBe(true)
+    expect((await api.getBundle(name))?.isArchived).toBeFalsy()
+  })
+
+  test('change a server addon version of a saved bundle', async ({ page, api }) => {
+    const { name, production } = await saveProductionCopy(api)
+    const { addon, version } = await findServerAddonChange(api, production)
 
     await page.goto(`/settings/bundles?bundle=${name}`)
     const versionSelect = addonRow(page, addon.title).locator('.dropdown')
