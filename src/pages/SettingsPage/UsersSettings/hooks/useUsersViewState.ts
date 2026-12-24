@@ -40,7 +40,7 @@ const toViewColumns = ({ order = [], sizing = {}, visibility = {} }: RecordsTabl
 
 /** The filter, sort and table layout of the users page, saved in the selected view */
 export const useUsersViewState = () => {
-  const { isLoadingViews, workingView, setSelectedView } = useViewsContext()
+  const { isLoadingViews, workingView, workingSettings, setSelectedView } = useViewsContext()
   const { onCreateView } = useViewUpdateHelper()
   const [filter = NO_FILTER, setFilter] = useViewsState<UsersViewSettings, 'filter'>('filter')
   const [columns, setColumns] = useViewsState<UsersViewSettings, 'columns'>('columns')
@@ -74,7 +74,7 @@ export const useUsersViewState = () => {
   )
 
   // the layout this browser saved goes to the working view once, except for what that already has
-  const settings = workingView?.settings as UsersViewSettings | undefined
+  const settings = workingSettings as UsersViewSettings | undefined
   const isMigrating = useRef(false)
   useEffect(() => {
     if (isLoadingViews || isMigrating.current) return
