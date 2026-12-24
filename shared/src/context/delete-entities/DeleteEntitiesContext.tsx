@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, ReactNode } from 'react'
 import { lazyComponent } from '@shared/util/lazyComponent'
 import { DeleteEntitiesContext } from './DeleteEntitiesContextInstance'
 
@@ -48,10 +48,16 @@ const DeleteEntitiesFlow = lazyComponent(() =>
 
 export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) => {
   const [request, setRequest] = useState<DeleteEntitiesRequest | null>(null)
+  const settleRequest = useRef(() => {})
 
   const deleteEntities = useCallback<DeleteEntitiesContextValue['deleteEntities']>(
     (entities, options) =>
-      new Promise((resolve) => setRequest({ entities, options, onPrepared: resolve })),
+      new Promise((resolve) => {
+        // this one takes the place of a request whose dialog has not opened yet
+        settleRequest.current()
+        settleRequest.current = resolve
+        setRequest({ entities, options, onPrepared: resolve })
+      }),
     [],
   )
 

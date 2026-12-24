@@ -26,10 +26,14 @@ export const hasAlternatives = (schema: unknown): boolean =>
 export const useSchemaValidator = (schema: unknown): ValidatorType | undefined => {
   const needsAjv = useMemo(() => hasAlternatives(schema), [schema])
   const [ajvValidator, setAjvValidator] = useState<ValidatorType>()
+  const [error, setError] = useState<unknown>()
 
   useEffect(() => {
-    if (needsAjv) import('@rjsf/validator-ajv8').then((module) => setAjvValidator(module.default))
+    if (needsAjv)
+      import('@rjsf/validator-ajv8').then((module) => setAjvValidator(module.default), setError)
   }, [needsAjv])
 
+  // the error page, like any other part that fails to download
+  if (error) throw error
   return needsAjv ? ajvValidator : acceptAll
 }

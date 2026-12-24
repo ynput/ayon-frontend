@@ -13,6 +13,8 @@ export interface RemoteRuntime {
 
 let load: () => Promise<RemoteRuntime> = () => import('@module-federation/enhanced/runtime')
 let runtime: Promise<RemoteRuntime> | undefined
+let loadedRuntime: RemoteRuntime | undefined
+const registrations: Parameters<typeof RegisterRemotes>[] = []
 
 /** The app's own runtime, set up with what it shares. Call it before anything loads a remote. */
 export const provideRemoteRuntime = (loadRuntime: () => Promise<RemoteRuntime>) => {
@@ -21,14 +23,22 @@ export const provideRemoteRuntime = (loadRuntime: () => Promise<RemoteRuntime>) 
 
 /** Starts the download, or returns the one that is running. A failed one is tried again. */
 export const getRemoteRuntime = () =>
-  (runtime ??= load().catch((error) => {
-    runtime = undefined
-    throw error
-  }))
+  (runtime ??= load().then(
+    (loaded) => {
+      registrations.forEach((args) => loaded.registerRemotes(...args))
+      return (loadedRuntime = loaded)
+    },
+    (error) => {
+      runtime = undefined
+      throw error
+    },
+  ))
 
-// Calls run in the order they were made: remotes registered first are there for a later loadRemote
 export const loadRemote = async <T>(...args: Parameters<typeof LoadRemote<T>>) =>
   (await getRemoteRuntime()).loadRemote<T>(...args)
 
-export const registerRemotes = async (...args: Parameters<typeof RegisterRemotes>) =>
-  (await getRemoteRuntime()).registerRemotes(...args)
+/** Every later `loadRemote` knows these remotes, also when the runtime only loads on a second try. */
+export const registerRemotes = (...args: Parameters<typeof RegisterRemotes>) => {
+  registrations.push(args)
+  loadedRuntime?.registerRemotes(...args)
+}
