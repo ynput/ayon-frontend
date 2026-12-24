@@ -16,6 +16,12 @@ const addonRow = (page: Page, title: string) =>
     .getByRole('row')
     .filter({ has: page.getByRole('gridcell', { name: title, exact: true }) })
 
+const bundleRow = (page: Page, name: string) =>
+  page
+    .getByRole('grid', { name: 'Bundles' })
+    .getByRole('row')
+    .filter({ has: page.getByText(name, { exact: true }) })
+
 // FLAG: the bundle form's labels are not associated with their fields
 const fieldRow = (page: Page, label: string) =>
   page.locator('div:has(> .field)').filter({ has: page.getByText(label, { exact: true }) })
@@ -31,7 +37,11 @@ const MADE_UP_ADDONS = Array.from({ length: 60 }, (_, i) => {
 })
 
 /** Only the page sees these bundles, and the made up addons in place of the server's */
-const withMadeUpBundles = async (page: Page, versions: Record<string, string>) => {
+const withMadeUpBundles = async (
+  page: Page,
+  versions: Record<string, string>,
+  archived: string[] = [],
+) => {
   await page.route(
     (url) => url.pathname === '/api/addons',
     async (route) => {
@@ -51,6 +61,7 @@ const withMadeUpBundles = async (page: Page, versions: Record<string, string>) =
       const bundles = Object.entries(versions).map(([name, version]) => ({
         name,
         createdAt: new Date().toISOString(),
+        isArchived: archived.includes(name),
         addons: Object.fromEntries(MADE_UP_ADDONS.map((addon) => [addon.name, version])),
       }))
       await route.fulfill({ response, json: { ...data, bundles: [...bundles, ...data.bundles] } })
@@ -79,13 +90,8 @@ test.describe('bundles', () => {
     const [selectedName, otherName] = pair!
 
     await page.goto('/settings/bundles')
-    const bundleRow = (name: string) =>
-      page
-        .getByRole('grid', { name: 'Bundles' })
-        .getByRole('row')
-        .filter({ has: page.getByRole('gridcell', { name, exact: true }) })
-    const selected = bundleRow(selectedName)
-    const other = bundleRow(otherName)
+    const selected = bundleRow(page, selectedName)
+    const other = bundleRow(page, otherName)
     await selected.click()
     await expectRowSelection([selected])
 
@@ -207,14 +213,34 @@ test.describe('bundles', () => {
     await expect(page.getByText('core: Requires a newer launcher')).toBeVisible()
   })
 
+  test('search the bundles, and hide the archived ones from the menu', async ({ page }) => {
+    await withMadeUpBundles(page, { e2e_find_me: '1.0.0', e2e_other: '1.0.0', e2e_old: '1.0.0' }, [
+      'e2e_old',
+    ])
+    await page.goto('/settings/bundles?bundle=e2e_other')
+    const old = bundleRow(page, 'e2e_old (archived)')
+    await expect(old).toBeVisible()
+    await expectRowSelection([bundleRow(page, 'e2e_other')])
+
+    const panel = page.locator('.table-list-header').filter({ hasText: 'Bundles' })
+    await panel.locator('[data-pin-id="search"]').click()
+    await panel.getByPlaceholder('Search').fill('find')
+    await expect(bundleRow(page, 'e2e_find_me')).toBeVisible()
+    await expect(bundleRow(page, 'e2e_other')).toBeHidden()
+    await panel.locator('[data-pin-id="search"]').click()
+    await expect(bundleRow(page, 'e2e_other')).toBeVisible()
+
+    await panel.locator('.table-list-header-more').click()
+    await menuItem(page, 'Show archived').click()
+    await expect(old).toBeHidden()
+    await expect(bundleRow(page, 'e2e_other')).toBeVisible()
+  })
+
   test('two compared bundles scroll and sort together', async ({ page }) => {
     await withMadeUpBundles(page, { e2e_compare_a: '1.0.0', e2e_compare_b: '2.0.0' })
     await page.goto('/settings/bundles?bundle=e2e_compare_a')
     await expect(addonRow(page, 'E2E addon 01')).toBeVisible()
-    await page
-      .getByRole('grid', { name: 'Bundles' })
-      .getByRole('gridcell', { name: 'e2e_compare_b', exact: true })
-      .click({ modifiers: ['ControlOrMeta'] })
+    await bundleRow(page, 'e2e_compare_b').click({ modifiers: ['ControlOrMeta'] })
     const lists = page.getByRole('grid', { name: 'Addons' })
     await expect(lists).toHaveCount(2)
     const [left, right] = [lists.nth(0), lists.nth(1)]
@@ -301,9 +327,7 @@ test.describe('bundles', () => {
     await expect(toast(page, 'Bundle created')).toBeVisible()
     // the saved bundle opens
     await expect(page.getByText('Bundle addons', { exact: true })).toBeVisible()
-    await expect(
-      page.getByRole('grid', { name: 'Bundles' }).getByRole('gridcell', { name, exact: true }),
-    ).toBeVisible()
+    await expect(bundleRow(page, name)).toBeVisible()
     const saved = await api.getBundle(name)
     expect(saved?.addons).toEqual(addons)
     expect(saved?.installerVersion ?? null).toBe(installerVersion)
