@@ -1,14 +1,12 @@
 import React, { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import { useNavigate, useParams } from 'react-router-dom'
-import UserTasksContainer from './UserDashboardTasks/UserTasksContainer'
 import { Section } from '@ynput/ayon-react-components'
 import { useDispatch } from 'react-redux'
 import { onProjectSelected } from '@state/dashboard'
 import { useGetProjectsInfoQuery } from '@shared/api'
-import { useGlobalContext } from '@shared/context'
+import { useGlobalContext, type ProjectModelWithProducts } from '@shared/context'
 import { useGetDashboardAddonsQuery } from '@shared/api'
-import DashboardAddon from './DashboardAddon'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
@@ -35,9 +33,7 @@ import { UserDashboardPageRemote } from './UserDashboardPageRemote'
 import LoadingPage from '@pages/LoadingPage'
 import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
-import { ProjectsPage } from '@pages/ProjectsPage'
 import { useGetBundleAddon } from '@shared/hooks'
-import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
 
 interface DashboardAddon {
   name: string
@@ -49,9 +45,8 @@ interface DashboardAddon {
   }
 }
 
-interface ProjectInfo {
+type ProjectInfo = ProjectModelWithProducts & {
   projectNames: Array<{ id: string; name: string }>
-  [key: string]: any
 }
 
 type PageLink = NavLinkItem & {
@@ -68,6 +63,14 @@ const NewProjectDialog = lazy(() => import('../ProjectManagerPage/NewProjectDial
 const UserDashboardNoProjects = lazy(
   () => import('./UserDashboardNoProjects/UserDashboardNoProjects'),
 )
+
+// each tab's page loads when it is opened
+const UserTasksContainer = lazy(() => import('./UserDashboardTasks/UserTasksContainer'))
+const ProjectsPage = lazy(() =>
+  import('@pages/ProjectsPage/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+)
+const BookingsSplashscreen = lazy(() => import('../BookingsPage/BookingsSplashscreen'))
+const DashboardAddon = lazy(() => import('./DashboardAddon'))
 
 // pages rendered by this repo, they don't need to wait for addon remote modules to load
 const BUILT_IN_MODULES = ['tasks', 'projects']
@@ -157,7 +160,7 @@ const UserDashboardPage: React.FC = () => {
   const projectsInfoWithProjects = useMemo(() => {
     const projectsInfoWithProjects: Record<string, ProjectInfo> = {}
     for (const key in projectsInfo) {
-      const projectInfo = projectsInfo[key]
+      const projectInfo = projectsInfo[key] as ProjectModelWithProducts
       projectsInfoWithProjects[key] = { ...projectInfo, projectNames: [{ id: key, name: key }] }
     }
     return projectsInfoWithProjects
@@ -366,7 +369,7 @@ const UserDashboardPage: React.FC = () => {
                   )
                 }
               >
-                {moduleComponent}
+                <Suspense fallback={<LoadingPage />}>{moduleComponent}</Suspense>
               </StudioPageLayoutHost>
             </Section>
           </WithViews>

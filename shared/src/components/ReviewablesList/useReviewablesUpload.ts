@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import axios, { AxiosProgressEvent, AxiosResponse } from 'axios'
+import type { AxiosError, AxiosProgressEvent, AxiosResponse } from 'axios'
 import { toast } from 'react-toastify'
 
 import api, { reviewablesQueries } from '@shared/api'
@@ -9,8 +9,12 @@ import type { ReviewableProgress } from '../ReviewableProgressCard/ReviewablePro
 
 export { parseFilename } from '@shared/util/parseFilename'
 
+// same test as axios.isAxiosError, without loading axios
+const isAxiosError = (error: unknown): error is AxiosError =>
+  typeof error === 'object' && error !== null && (error as AxiosError).isAxiosError === true
+
 const getUploadErrorMessage = (error: unknown): string => {
-  if (axios.isAxiosError(error)) {
+  if (isAxiosError(error)) {
     const responseData = error.response?.data
     if (typeof responseData === 'string' && responseData) {
       return responseData
@@ -184,7 +188,8 @@ export const useReviewablesUpload = ({
       }
 
       try {
-        // upload the files
+        // upload the files (axios loads with the first upload)
+        const { default: axios } = await import('../../util/axios')
         const uploadPromises = fileArray.map((file) => {
           const fileName = parseFilename(file.name)
           const autoLabel = fileName.split('.').slice(0, -1).join('.') || 'unnamed'

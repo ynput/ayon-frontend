@@ -1,13 +1,12 @@
 import { Button, Dialog, Section } from '@ynput/ayon-react-components'
 import { toast } from 'react-toastify'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { useListAddonsQuery, useListBundlesQuery, useUpdateBundleMutation } from '@shared/api'
 import { useMemo, useState } from 'react'
 import { transformAddonsWithBundles } from './helpers'
 import AddonsManagerTable from './AddonsManagerTable'
 import { BundleStatusLegend } from './BundleStatus/BundleStatus'
 import useGetTableData from './useGetTableData'
-import type { TableDataItem } from './useGetTableData'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { onSelectedAddons, onSelectedBundles, onSelectedVersions } from '@state/addonsManager'
 import { useNavigate } from 'react-router-dom'
@@ -15,6 +14,7 @@ import { useDeleteAddonVersionsMutation } from '@shared/api'
 import { useRestart } from '@context'
 import { Link } from 'react-router-dom'
 import AddonDialog from '@components/AddonDialog/AddonDialog'
+import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
 import Shortcuts from '@containers/Shortcuts'
 
 // Types
@@ -36,7 +36,7 @@ const AddonsManager = (): JSX.Element => {
   const { data: { bundles = [] } = {} } = useListBundlesQuery({ archived: false })
 
   // addon upload dialog
-  const [uploadOpen, setUploadOpen] = useState('')
+  const [uploadOpen, setUploadOpen] = useState<AddonUploadType | false>(false)
 
   // addonsVersionsBundles = Map<addon, Map<version, Map<bundle, bundle>>>
   const addonsVersionsBundles = useMemo(
@@ -65,7 +65,7 @@ const AddonsManager = (): JSX.Element => {
   const [docsAddonName, docsAddonVersion] = (docsVersion || '').split(' ')
 
   // different functions to transform the data for each table
-  let { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
+  const { addonsTableData, versionsTableData, bundlesTableData, filteredVersionsMap, versionSort } =
     useGetTableData(addonsVersionsBundles, selectedAddons, selectedVersions, deletedVersions)
 
   // SELECTION HANDLERS vvv
@@ -74,7 +74,7 @@ const AddonsManager = (): JSX.Element => {
 
     // remove bundles that are not in the selected versions
     const newBundles = selectedBundles.filter((b: string) =>
-      selectedVersions.some((v: string) => filteredVersionsMap.get(v)?.has(b)),
+      versions.some((v: string) => filteredVersionsMap.get(v)?.bundles.has(b)),
     )
 
     setSelectedBundles(newBundles)
@@ -183,21 +183,6 @@ const AddonsManager = (): JSX.Element => {
     },
   ]
 
-  const loadingData: TableDataItem[] = useMemo(() => {
-    return Array.from({ length: 5 }, (_, i) => ({
-      key: i,
-      data: {},
-      status: [], // Required property for TableDataItem
-    }))
-  }, [])
-
-  // LOADING DUMMY DATA - cast to any[] to work with the table component
-  if (isLoading) {
-    addonsTableData = loadingData as any[]
-    versionsTableData = loadingData as any[]
-    bundlesTableData = loadingData as any[]
-  }
-
   return (
     <Section style={{ overflow: 'hidden' }}>
       <Shortcuts shortcuts={shortcuts as any} />
@@ -207,12 +192,12 @@ const AddonsManager = (): JSX.Element => {
             uploadOpen={uploadOpen}
             setUploadOpen={setUploadOpen}
             uploadHeader={null}
-            manager={true}
+            manager="addon"
           />
           {/* ADDONS TABLE */}
           <AddonsManagerTable
             title="Addons"
-            value={addonsTableData as any}
+            value={addonsTableData}
             selection={selectedAddons}
             onChange={handleAddonsSelect}
             field={'name'}
@@ -244,7 +229,7 @@ const AddonsManager = (): JSX.Element => {
           {/* VERSIONS TABLE */}
           <AddonsManagerTable
             title="Versions"
-            value={versionsTableData as any}
+            value={versionsTableData}
             selection={selectedVersions}
             onChange={handleVersionSelect}
             field={'version'}
@@ -265,7 +250,7 @@ const AddonsManager = (): JSX.Element => {
           {/* BUNDLES TABLE */}
           <AddonsManagerTable
             title="Bundles"
-            value={bundlesTableData as any}
+            value={bundlesTableData}
             selection={selectedBundles}
             onChange={setSelectedBundles}
             field={'name'}

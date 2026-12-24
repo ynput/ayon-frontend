@@ -50,6 +50,7 @@ export { isHTMLElement }
 import PubSub from './pubsub'
 export { PubSub }
 export * from './afterStartup'
+export * from './lazyComponent'
 export { getEntityIcon, getEntityColor } from './iconUtils'
 export type { IconAnatomy } from './iconUtils'
 export * from './accessToken'

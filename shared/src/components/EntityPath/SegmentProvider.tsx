@@ -1,6 +1,6 @@
 import { forwardRef, MouseEvent } from 'react'
 import { ActiveSegment } from './EntityPath.styled'
-import { classNames } from 'primereact/utils'
+import clsx from 'clsx'
 import { PathSegment } from './EntityPath'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
 import { copyToClipboard } from '@shared/util'
@@ -16,15 +16,17 @@ interface SegmentProviderProps extends React.HTMLAttributes<HTMLDivElement> {
 const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
   ({ children, segment, isOpen, scope, projectName, ...props }, ref) => {
     const { openSlideOut } = useDetailsPanelContext()
-    // is the segment NOT a product || project?
-    const isLinkable = segment?.type !== 'product' && segment?.type !== 'project'
+    // products, projects and workfiles have no details panel to open
+    const isLinkable =
+      segment?.type !== 'product' && segment?.type !== 'project' && segment?.type !== 'workfile'
 
     const handleClick = () => {
       if (!isLinkable) return
 
       const { type: entityType, id: entityId } = segment || {}
 
-      if (!entityType || entityType === 'project' || entityType === 'product' || !entityId) return
+      if (!entityType || !entityId) return
+      if (entityType === 'project' || entityType === 'product' || entityType === 'workfile') return
 
       openSlideOut({
         entityType,
@@ -54,7 +56,7 @@ const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
       <ActiveSegment
         onClick={handleClick}
         onContextMenu={handleOnContext}
-        className={classNames({ link: isLinkable, open: isOpen })}
+        className={clsx({ link: isLinkable, open: isOpen })}
         {...props}
         ref={ref}
       >

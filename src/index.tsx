@@ -1,4 +1,3 @@
-import axios, { AxiosError, AxiosResponse } from 'axios'
 import ReactDOM from 'react-dom/client'
 import { init } from '@module-federation/enhanced/runtime'
 import { shareHostModules } from './remote/hostSharedModules'
@@ -16,12 +15,16 @@ shareHostModules()
 provideAddonHost()
 // keep this entry free of components so hot updates never re-run it (see AppRoot.tsx)
 import AppRoot from './AppRoot'
+import { afterStartup } from '@shared/util'
+import { setAxiosUnauthorizedHandler } from '@shared/util/axiosSession'
+import { loadOverlayScrollbars } from './lazy/loadOverlayScrollbars'
 
 // styles
 import 'react-toastify/dist/ReactToastify.css'
-import 'primereact/resources/primereact.min.css'
-import 'primeicons/primeicons.css'
-import '@ynput/ayon-react-components/dist/style.css'
+// the rules of the primereact components the app and addons use (vite-plugins/splitPrimeReactCss.ts)
+import 'virtual:primereact-core.css'
+// ARC's styles, with the theme of the primereact components in use (the rest: below)
+import 'virtual:arc-core.css'
 import './styles/loadingShimmer.scss'
 import './styles/index.scss'
 import 'react-perfect-scrollbar/dist/css/styles.css'
@@ -37,22 +40,21 @@ declare global {
 
 window.senderId = uuid()
 
-axios.interceptors.response.use(
-  (response: AxiosResponse) => {
-    return response
-  },
-  (error: AxiosError) => {
-    // Handle cases where response might not exist
-    if (
-      error.response?.status === 401 &&
-      window.location.pathname !== '/' &&
-      !window.location.pathname.startsWith('/login')
-    ) {
-      window.location.href = '/'
-    }
-    return Promise.reject(error)
-  },
-)
+// ARC's dropdown lists use it (src/lazy/LazyOverlayScrollbars.tsx): ready before one opens
+afterStartup(() => void loadOverlayScrollbars())
+// the app draws no primeicons (primereact 9.6 uses svg icons), but addons may use `pi pi-*` classes:
+// load the icon font's css after start up instead of blocking the first paint
+afterStartup(() => void import('primeicons/primeicons.css'))
+// the other primereact components' css, for addons that use them
+afterStartup(() => void import('virtual:primereact-rest.css'))
+afterStartup(() => void import('virtual:arc-rest.css'))
+
+// an axios request that answers 401: the session is gone, back to the login page
+setAxiosUnauthorizedHandler(() => {
+  if (window.location.pathname !== '/' && !window.location.pathname.startsWith('/login')) {
+    window.location.href = '/'
+  }
+})
 
 /**
  * Render Application

@@ -1,6 +1,8 @@
 import { expect, test } from '../fixtures'
-import { uniqueName } from '@ynput/ayon-e2e'
+import { menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
+import { Splitter } from '../pages/Splitter'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('anatomy presets', () => {
   test('save the default anatomy as a new preset', async ({ page, api }) => {
@@ -47,9 +49,7 @@ test.describe('anatomy presets', () => {
     }
   })
 
-  // FLAG (app bug): PresetNameDialog stays mounted with useState(initialValue), so it misses the current name
-  // fixed in ynput/ayon-frontend#2397, switch back to test() once it is merged
-  test.fixme('the rename dialog starts with the current preset name', async ({ page, api }) => {
+  test('the rename dialog starts with the current preset name', async ({ page, api }) => {
     const name = uniqueName('preset')
     await api.createAnatomyPreset(name)
     try {
@@ -64,9 +64,7 @@ test.describe('anatomy presets', () => {
     }
   })
 
-  // FLAG (app bug): "Set as primary" stayed enabled for the primary built-in default ('_' is never listed)
-  // fixed in ynput/ayon-frontend#2401, switch back to test() once it is merged
-  test.fixme('"Set as primary" is disabled for the primary preset', async ({ page, api }) => {
+  test('"Set as primary" is disabled for the primary preset', async ({ page, api }) => {
     const name = uniqueName('preset')
     await api.createAnatomyPreset(name)
     try {
@@ -83,13 +81,86 @@ test.describe('anatomy presets', () => {
       const presets = new AnatomyPresetsPage(page)
       await presets.goto()
       const builtIn = presets.row('AYON default (read only)')
-      await expect(builtIn).toHaveClass(/\bp-highlight\b/)
-      await expect(builtIn).toContainText('check')
+      await expect(builtIn).toHaveAttribute('aria-selected', 'true')
+      await expect(builtIn).toContainText('Primary')
 
       await expect(presets.setAsPrimaryButton).toBeDisabled()
 
       await presets.select(name)
       await expect(presets.setAsPrimaryButton).toBeEnabled()
+    } finally {
+      await api.deleteAnatomyPreset(name)
+    }
+  })
+
+  test('set a preset as primary', async ({ page, api }) => {
+    const name = uniqueName('preset')
+    const other = uniqueName('preset')
+    await api.createAnatomyPreset(name)
+    await api.createAnatomyPreset(other)
+    try {
+      // the primary preset is studio wide, so only the page sees it change
+      let primary = other
+      await page.route('**/api/anatomy/presets', async (route) => {
+        const response = await route.fetch()
+        const { presets: list }: { presets: { name: string }[] } = await response.json()
+        await route.fulfill({
+          response,
+          json: { presets: list.map((p) => ({ ...p, primary: p.name === primary })) },
+        })
+      })
+      await page.route('**/api/anatomy/presets/*/primary', async (route) => {
+        expect(route.request().method()).toBe('POST')
+        primary = new URL(route.request().url()).pathname.split('/').at(-2)!
+        await route.fulfill({ json: {} })
+      })
+      const presets = new AnatomyPresetsPage(page)
+      await presets.goto()
+      await expect(presets.row(other)).toContainText('Primary')
+      await expect(presets.row(name)).not.toContainText('Primary')
+
+      await presets.select(name)
+      await presets.setAsPrimaryButton.click()
+      await expect(toast(page, `Preset ${name} set as primary`)).toBeVisible()
+      await expect(presets.row(name)).toContainText('Primary')
+      await expect(presets.row(other)).not.toContainText('Primary')
+      await expect(presets.setAsPrimaryButton).toBeDisabled()
+
+      // the menu sets a preset that is not selected
+      await presets.row(other).click({ button: 'right' })
+      await menuItem(page, 'Set as primary').click()
+      await expect(presets.row(other)).toContainText('Primary')
+      await expect(presets.row(name)).not.toContainText('Primary')
+    } finally {
+      await api.deleteAnatomyPreset(name)
+      await api.deleteAnatomyPreset(other)
+    }
+  })
+
+  test('search the presets, and the width of the list is kept after a reload', async ({
+    page,
+    api,
+  }) => {
+    const name = uniqueName('find')
+    await api.createAnatomyPreset(name)
+    try {
+      const presets = new AnatomyPresetsPage(page)
+      const builtIn = presets.row('AYON default (read only)')
+      await presets.goto()
+      await presets.search(name.toUpperCase())
+      await expect(presets.row(name)).toBeVisible()
+      await expect(builtIn).toBeHidden()
+      await presets.search('')
+      await expect(builtIn).toBeVisible()
+
+      const splitter = new Splitter(page, page.getByRole('grid', { name: 'Anatomy presets' }))
+      const { first: width } = await splitter.widths()
+      await splitter.drag(100)
+      await expect.poll(async () => (await splitter.widths()).first).toBeGreaterThan(width + 50)
+      const { first: dragged } = await splitter.widths()
+      await page.reload()
+      await expect(builtIn).toBeVisible()
+      await expect.poll(async () => (await splitter.widths()).first).toBeCloseTo(dragged, 0)
     } finally {
       await api.deleteAnatomyPreset(name)
     }
@@ -101,6 +172,19 @@ test.describe('anatomy presets', () => {
     try {
       const presets = new AnatomyPresetsPage(page)
       await presets.goto()
+      const changes = recordChanges(page, /\/anatomy\/presets/)
+
+      await presets.askDeletePreset(name)
+      await expectConfirm(page, {
+        header: `Delete Preset: ${name}`,
+        message: 'This cannot be undone',
+        cancel: 'Cancel',
+        confirm: 'Delete',
+      })
+      await answerConfirm(page, 'Escape')
+      await expect(presets.row(name)).toBeVisible()
+      expect((await api.listAnatomyPresets()).map((p) => p.name)).toContain(name)
+      expect(changes).toEqual([])
 
       await presets.deletePreset(name)
 

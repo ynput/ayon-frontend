@@ -1,6 +1,5 @@
 import { ChangeEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import axios from 'axios'
 import { useDispatch } from 'react-redux'
 import { Icon } from '@ynput/ayon-react-components'
 import { toast } from 'react-toastify'
@@ -95,6 +94,8 @@ export const ProjectThumbnailUploader = ({
     abortControllerRef.current = controller
 
     try {
+      // axios loads with the first upload
+      const { default: axios } = await import('@shared/util/axios')
       await axios.post(`/api/projects/${projectName}/thumbnail`, file, {
         headers: { 'Content-Type': file.type },
         signal: controller.signal,
@@ -108,7 +109,8 @@ export const ProjectThumbnailUploader = ({
       dispatch(api.util.invalidateTags([{ type: 'project', id: projectName }]))
       resetState()
     } catch (error: any) {
-      if (axios.isCancel(error) || controller.signal.aborted) {
+      // axios.isCancel, without loading axios
+      if (error?.__CANCEL__ === true || controller.signal.aborted) {
         return
       }
       console.error(error)

@@ -1,9 +1,11 @@
 // mainly just a wrapper for data fetching
 
 import { useMemo } from 'react'
-import { DetailsPanel } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
-import { DetailsPanelSlideOut } from '@shared/containers'
 import { useGetProjectsInfoQuery } from '@shared/api'
 import { ViewerDetailsPanelWrapper } from './Viewer.styled'
 import { useViewer } from '@context'

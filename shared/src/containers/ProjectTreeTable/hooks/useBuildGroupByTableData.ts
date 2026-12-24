@@ -8,6 +8,7 @@ import { TableGroupBy } from '../context'
 import { EditorTaskNode, EntitiesMap, EntityMap, ProjectTableAttribute, TableRow } from '../types'
 import { useGetEntityTypeData } from './useGetEntityTypeData'
 import { useCallback } from 'react'
+import { ROW_ID_SEPARATOR } from '../constants'
 import { buildTaskTableRow, linksToTableData } from '../utils'
 import { useProjectContext, type ProjectModelWithProducts } from '@shared/context'
 
@@ -25,7 +26,7 @@ export type GroupData = {
 
 export const NEXT_PAGE_ID = 'next-page'
 export const UNGROUPED_VALUE = '_ungrouped'
-export const ROW_ID_SEPARATOR = '__'
+export { ROW_ID_SEPARATOR }
 
 const valueToStringArray = (value?: any): string[] =>
   value

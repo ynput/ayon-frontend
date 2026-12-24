@@ -1,8 +1,12 @@
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
-import { hasPowerpack } from '../pages/ListsPage'
+import { dialog, menuItem, runPrefix, toast, uniqueName } from '@ynput/ayon-e2e'
+import { LoginPage } from '../pages/LoginPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
+import { TeamsPage } from '../pages/TeamsPage'
+import { ViewsMenu } from '../pages/ViewsMenu'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
+import { requireAddon } from '../support/addons'
 
 test.describe('projects manager', () => {
   test('create a new project from the dialog', async ({ page, api }) => {
@@ -99,7 +103,21 @@ test.describe('projects manager', () => {
     await manager.showArchived()
     await expect(manager.projectRow(projectName)).toBeVisible()
 
+    const changes = recordChanges(page, /^DELETE /)
+    await manager.askDeleteProject(projectName)
+    await expectConfirm(page, {
+      header: `Delete Project: ${projectName}`,
+      message: 'This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expect(manager.projectRow(projectName)).toBeVisible()
+    expect(await api.projectExists(projectName)).toBe(true)
+    expect(changes).toEqual([])
+
     await manager.deleteProject(projectName)
+    expect(changes).toEqual([`DELETE /api/projects/${projectName}`])
     await expect.poll(() => api.projectExists(projectName)).toBe(false)
     await expect(manager.projectRow(projectName)).toBeHidden()
   })
@@ -119,12 +137,48 @@ test.describe('projects manager', () => {
     await expect(manager.projectRow(projectName)).toBeVisible()
   })
 
+  test('archived projects are at the end of the list of Project access, in grey', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const active = await api.createProject({ name: `${projectName}_b` })
+    try {
+      await api.patch(`/api/projects/${projectName}`, { active: false })
+      // the list renders the rows in view, so the page gets only this test's projects
+      await page.route(
+        (url) => url.pathname === '/api/projects',
+        async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          json.projects = json.projects.filter((p: any) => p.name.startsWith(projectName))
+          await route.fulfill({ response, json })
+        },
+      )
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto('projectAccess', active)
+      const row = page.getByRole('row').filter({ hasText: projectName })
+      const names = row.locator('.value')
+      await expect(names).toHaveText([active])
+
+      await manager.showArchived()
+
+      await expect(names).toHaveText([active, projectName])
+      // FLAG: an archived project is only told apart by its colour, so it is checked by its class
+      await expect(row.locator('.inactive .value')).toHaveText([projectName])
+    } finally {
+      // nothing may query the project while it is dropped
+      await page.goto('about:blank')
+      await api.deleteProject(active)
+    }
+  })
+
   test('create a folder from the menu of a project that is not selected', async ({
     page,
     api,
     projectName,
   }) => {
-    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    await requireAddon(api, 'powerpack', { license: true })
     // the shared prefix lets one search show both projects
     const other = await api.createProject({ name: `${projectName}_f` })
     const label = uniqueName('folder')
@@ -163,6 +217,150 @@ test.describe('projects manager', () => {
       for (const folder of folders.filter((f: any) => f.label === label)) {
         await api.delete(`/api/projectFolders/${folder.id}`)
       }
+    }
+  })
+
+  test('an open project folder stays open on the other tabs and after a reload', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'powerpack', { license: true })
+    const label = uniqueName('folder')
+    const { id: folderId } = await api.post('/api/projectFolders', { label })
+    try {
+      await api.post('/api/projectFolders/assign', { folderId, projectNames: [projectName] })
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto()
+      const folder = manager.projects.row(label)
+      const project = manager.projects.row(projectName, { exact: true })
+      await expect(folder).toBeVisible()
+      await expect(project).toBeHidden()
+      await folder.locator('.expander').click()
+      await expect(project).toBeVisible()
+
+      for (const [name, url] of [
+        ['Teams', /teams/],
+        ['Project access', /projectAccess/],
+      ] as const) {
+        await page.getByRole('link', { name, exact: true }).click()
+        await expect(page).toHaveURL(url)
+        await expect(folder).toBeVisible()
+        await expect(project).toBeVisible()
+      }
+      await page.reload()
+      // the folders show once the license check is done, before it all projects do
+      await expect(folder).toBeVisible()
+      await expect(project).toBeVisible()
+
+      await folder.locator('.expander').click()
+      await expect(project).toBeHidden()
+      await page.getByRole('link', { name: 'Teams', exact: true }).click()
+      await expect(page).toHaveURL(/teams/)
+      await expect(folder).toBeVisible()
+      await expect(project).toBeHidden()
+    } finally {
+      await api.delete(`/api/projectFolders/${folderId}`)
+    }
+  })
+
+  test('the projects list keeps its width on every frame when the tab changes', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('projects-list-splitter', JSON.stringify([25, 75]))
+      // the places of all panel borders, on every frame
+      const seen: string[][] = []
+      Object.assign(window, { seenBorders: seen })
+      const watch = () => {
+        const borders = [...document.querySelectorAll('.splitter-gutter')].map((gutter) =>
+          Math.round(gutter.getBoundingClientRect().x).toString(),
+        )
+        if (borders.length) seen.push(borders)
+        requestAnimationFrame(watch)
+      }
+      requestAnimationFrame(watch)
+    })
+    const takeBorders = () =>
+      page.evaluate(() => (window as unknown as { seenBorders: string[][] }).seenBorders.splice(0))
+    const manager = new ProjectsManagerPage(page)
+    await manager.goto()
+    await expect(page.locator('.splitter-gutter')).toHaveCount(1)
+    const [width] = (await takeBorders()).at(-1)!
+
+    for (const [name, header] of [
+      ['Project permissions', 'Access groups'],
+      ['Project access', 'All users'],
+      ['Teams', 'Users'],
+    ]) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await expect(
+        page.locator('.table-list-header-title').getByText(header, { exact: true }),
+      ).toBeVisible()
+      await takeBorders()
+      // long enough to see panels that keep resizing each other
+      await page.waitForTimeout(500)
+      const still = await takeBorders()
+      expect(new Set(still.map(String)).size, `the panels of ${name} move`).toBe(1)
+    }
+    // and while the pages change
+    for (const name of ['Project permissions', 'Teams', 'Anatomy']) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await page.waitForTimeout(700)
+      const widths = new Set((await takeBorders()).map(([first]) => first))
+      expect([...widths], `the projects list jumps on the way to ${name}`).toEqual([width])
+    }
+  })
+
+  test('deleting a project folder asks first and keeps its projects', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'powerpack', { license: true })
+    const label = uniqueName('folder')
+    const { id: folderId } = await api.post('/api/projectFolders', { label })
+    const folderExists = async () =>
+      (await api.get('/api/projectFolders')).folders.some((f: any) => f.id === folderId)
+    try {
+      await api.post('/api/projectFolders/assign', { folderId, projectNames: [projectName] })
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto()
+      const folder = manager.projects.row(label)
+      await expect(folder).toBeVisible()
+      const changes = recordChanges(page, /^DELETE /)
+
+      const askDelete = async () => {
+        // the menu only offers folders once the powerpack license check is done
+        await expect(async () => {
+          await folder.click({ button: 'right' })
+          await expect(menuItem(page, 'Delete (only folder)')).toBeVisible({ timeout: 1_000 })
+        }).toPass()
+        await menuItem(page, 'Delete (only folder)').click()
+        await expectConfirm(page, {
+          header: `Delete ${label}`,
+          message: 'Only the folder(s) will be deleted. Projects inside the folder will remain.',
+          cancel: 'Cancel',
+          confirm: 'Delete',
+        })
+      }
+      await askDelete()
+      await answerConfirm(page, 'close')
+      await expect(folder).toBeVisible()
+      expect(await folderExists()).toBe(true)
+      expect(changes).toEqual([])
+
+      await askDelete()
+      await answerConfirm(page, 'Delete')
+
+      await expect(folder).toBeHidden()
+      await manager.projects.search(projectName)
+      await expect(manager.projectRow(projectName)).toBeVisible()
+      await expect.poll(folderExists).toBe(false)
+      expect(changes).toEqual([`DELETE /api/projectFolders/${folderId}`])
+      expect(await api.projectExists(projectName)).toBe(true)
+    } finally {
+      if (await folderExists()) await api.delete(`/api/projectFolders/${folderId}`)
     }
   })
 
@@ -223,7 +421,7 @@ test.describe('projects manager', () => {
   }) => {
     const user = await createUser()
     const manager = new ProjectsManagerPage(page)
-    await manager.goto('projectAccess', projectName)
+    await manager.gotoProjectAccess(projectName)
 
     await manager.addProjectAccess(user.name, accessGroup)
 
@@ -243,7 +441,7 @@ test.describe('projects manager', () => {
     const selected = await createUser()
     const target = await createUser()
     const manager = new ProjectsManagerPage(page)
-    await manager.goto('projectAccess', projectName)
+    await manager.gotoProjectAccess(projectName)
     await manager.selectAccessUser(selected.name)
 
     await manager.openAccessUserMenu(target.name)
@@ -259,5 +457,258 @@ test.describe('projects manager', () => {
       .poll(async () => (await api.getUser(target.name)).data.accessGroups?.[projectName])
       .toEqual([accessGroup])
     expect((await api.getUser(selected.name)).data.accessGroups?.[projectName]).toBeUndefined()
+  })
+
+  test('add access with the A key, remove it with the R key and the context menu', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const target = await createUser()
+    const member = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+    const accessOf = async (user: string) =>
+      (await api.getUser(user)).data.accessGroups?.[projectName] ?? []
+    const manager = new ProjectsManagerPage(page)
+    await manager.gotoProjectAccess(projectName)
+    const targetInGroup = manager.accessGroupUserRow(accessGroup, target.name)
+    const memberInGroup = manager.accessGroupUserRow(accessGroup, member.name)
+    await expect(memberInGroup).toBeVisible()
+    await expect(targetInGroup).toBeHidden()
+
+    await manager.selectAccessUser(target.name)
+    await page.keyboard.press('a')
+    await manager.pickAccessGroup(target.name, accessGroup)
+    await expect(targetInGroup).toBeVisible()
+    await expect.poll(() => accessOf(target.name)).toEqual([accessGroup])
+
+    await manager.selectAccessGroupUser(accessGroup, target.name)
+    await page.keyboard.press('r')
+    await expect(targetInGroup).toBeHidden()
+    await expect.poll(() => accessOf(target.name)).toEqual([])
+    await expect(memberInGroup).toBeVisible()
+    expect(await accessOf(member.name)).toEqual([accessGroup])
+
+    await memberInGroup.click({ button: 'right' })
+    await menuItem(page, 'Remove access').click()
+    await expect(memberInGroup).toBeHidden()
+    await expect.poll(() => accessOf(member.name)).toEqual([])
+  })
+
+  test('two selected projects show the users of both', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const other = await api.createProject({ name: `${projectName}_b` })
+    try {
+      const user = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+      const otherUser = await createUser({ accessGroups: { [other]: [accessGroup] } })
+      // the list renders the rows in view, so the page gets only this test's projects
+      await page.route(
+        (url) => url.pathname === '/api/projects',
+        async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          json.projects = json.projects.filter((p: any) => p.name.startsWith(projectName))
+          await route.fulfill({ response, json })
+        },
+      )
+      const manager = new ProjectsManagerPage(page)
+      await manager.gotoProjectAccess(projectName)
+      await expect(manager.accessGroupUserRow(accessGroup, user.name)).toBeVisible()
+      await expect(manager.accessGroupUserRow(accessGroup, otherUser.name)).toBeHidden()
+
+      await manager.projects.row(other, { exact: true }).click({ modifiers: ['ControlOrMeta'] })
+
+      await expect(manager.accessGroupUserRow(accessGroup, user.name)).toBeVisible()
+      await expect(manager.accessGroupUserRow(accessGroup, otherUser.name)).toBeVisible()
+    } finally {
+      // nothing may query the project while it is dropped
+      await page.goto('about:blank')
+      await api.deleteProject(other)
+    }
+  })
+})
+
+// the view of the page is per user, so these filters are the ones of a user of their own
+test.describe('project access filters', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  test('each table has its own search and filter, and the view keeps the filters', async ({
+    page,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    const accessGroups = { [projectName]: [accessGroup] }
+    const fullName = `Nora ${uniqueName('Quill')}`
+    const nora = await createUser({ fullName, accessGroups })
+    const member = await createUser({ accessGroups })
+    const other = await createUser()
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName, { savedView: true })
+    const noraInGroup = access.accessGroupUserRow(accessGroup, fullName)
+    const memberInGroup = access.accessGroupUserRow(accessGroup, member.name)
+
+    // a search is only for its own table
+    await access.searchAccess('All users', other.name)
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await access.searchAccess('Access groups', nora.name)
+    await expect(noraInGroup).toBeVisible()
+    await expect(memberInGroup).toBeHidden()
+    await access.searchAccess('Access groups', '')
+    await expect(memberInGroup).toBeVisible()
+
+    // collapses every group, then expands them again
+    await page.locator('button[data-tooltip="Collapse all"]').click()
+    await expect(memberInGroup).not.toBeInViewport()
+    await page.locator('button[data-tooltip="Expand all"]').click()
+    await expect(memberInGroup).toBeInViewport()
+
+    // the user name finds the user too, the value is the full name
+    await access.searchAccess('All users', '')
+    const usersFilter = await access.openAccessFilter('All users')
+    await usersFilter.add('User')
+    await usersFilter.root.locator('input:focus').fill(nora.name)
+    await usersFilter.root.getByRole('listitem').filter({ hasText: fullName }).click()
+    await usersFilter.close()
+    await expect(usersFilter.chip('User')).toContainText(fullName)
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+
+    // from the menu of a row, for the table of the row
+    await memberInGroup.click({ button: 'right' })
+    // a reload before the view is saved would cancel the save
+    const viewSaved = page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/views/projectAccess') &&
+        response.request().method() !== 'GET' &&
+        !!response.request().postData()?.includes(member.name) &&
+        response.ok(),
+    )
+    await menuItem(page, 'Filter by user').click()
+    await expect(noraInGroup).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+    await viewSaved
+
+    await page.reload()
+    await expect(access.accessFilter('All users').chip('User')).toContainText(fullName)
+    await expect(access.accessUserRow(fullName)).toBeVisible()
+    await expect(access.accessUserRow(member.name)).toBeHidden()
+    await expect(memberInGroup).toBeVisible()
+    await expect(noraInGroup).toBeHidden()
+
+    // the views menu resets the view, and the filters with it
+    const views = new ViewsMenu(page)
+    await views.open()
+    await views.resetWorkingView()
+    await page.keyboard.press('Escape')
+    await expect(access.accessFilter('All users').root).toBeHidden()
+    await expect(noraInGroup).toBeVisible()
+  })
+
+  test('the users are filtered by team, access group and attribute', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    const accessGroups = { [projectName]: [accessGroup] }
+    const email = `${uniqueName('mail')}@e2e.test`
+    const teamMember = await createUser({ email, developerMode: true })
+    const groupMember = await createUser({ accessGroups })
+    const team = uniqueName('team')
+    await api.createTeam(projectName, team, [{ name: teamMember.name }])
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName, { savedView: true })
+
+    // FLAG: the first change creates the user's view and loads it again, which drops a change made
+    // while it loads
+    const viewLoaded = page.waitForResponse(
+      (response) => response.url().includes('/api/views/projectAccess/working') && response.ok(),
+    )
+    // the email finds the user, in the search and in the filter
+    await access.searchAccess('All users', email)
+    await expect(access.accessUserRow(teamMember.name)).toBeVisible()
+    await expect(access.accessUserRow(groupMember.name)).toBeHidden()
+    await access.searchAccess('All users', runPrefix())
+
+    for (const [field, value, shown, hidden, typed = value] of [
+      ['Team', team, teamMember.name, groupMember.name],
+      ['Access group', accessGroup, groupMember.name, teamMember.name],
+      ['User', teamMember.name, teamMember.name, groupMember.name, email],
+      ['Developer mode', 'Yes', teamMember.name, groupMember.name],
+    ]) {
+      await expect(access.accessUserRow(hidden)).toBeVisible()
+      const filter = await access.openAccessFilter('All users')
+      await filter.pick(field)
+      await filter.root.locator('input:focus').fill(typed)
+      await filter.pick(value)
+      await filter.close()
+      await expect(access.accessUserRow(shown)).toBeVisible()
+      await expect(access.accessUserRow(hidden)).toBeHidden()
+      await viewLoaded
+      await filter.remove(field)
+    }
+  })
+
+  test('the team filter knows a user who was just added on the Teams tab', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    // the Teams tab lists the users with access to the project
+    const user = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+    const other = await createUser()
+    const team = uniqueName('team')
+    await api.createTeam(projectName, team, [{ name: other.name }])
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName, { savedView: true })
+
+    // without a reload, so the page still has the teams it loaded
+    await page.getByRole('link', { name: 'Teams' }).click()
+    const teams = new TeamsPage(page)
+    await teams.selectTeam(team)
+    await teams.searchUsers(user.name)
+    await teams.addUserToSelectedTeam(user.name, team)
+    await expect
+      .poll(async () => (await api.getTeamMembers(projectName, team))?.map(({ name }) => name))
+      .toContain(user.name)
+    await page.getByRole('link', { name: 'Project access' }).click()
+
+    const filter = await access.openAccessFilter('All users')
+    await filter.add('Team', team)
+    await filter.close()
+    await expect(access.accessUserRow(user.name)).toBeVisible()
+    await expect(access.accessUserRow(other.name)).toBeVisible()
+    await expect(access.accessUserRow(manager.name)).toBeHidden()
   })
 })

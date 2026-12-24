@@ -70,13 +70,14 @@ const fuzzyFilter: FilterFn<any> = (row, columnId, searchValue: string[][], addM
       ? cellValue.join(' ')
       : JSON.stringify(cellValue)
 
-  // combine label and parents into a single string for searching if columnId is 'label'
+  // combine label, parents and the row's own search text into a single string for searching if columnId is 'label'
   if (columnId === 'label') {
     searchString = toSlicerSearchHaystack(
       row.original.label,
       row.original.name,
       row.original.parents,
     )
+    if (row.original.searchText) searchString += ` ${row.original.searchText}`
   }
 
   // searchValue is already parsed into OR/AND groups by resolveFilterValue
@@ -129,9 +130,12 @@ function getRowRange<TData extends RowData>(
 }
 
 const SimpleTable: FC<SimpleTableProps> = ({
+  ariaLabel,
   data = [],
   isLoading,
   error,
+  emptyMessage,
+  emptyIcon,
   isExpandable,
   isMultiSelect = true,
   enableClickToDeselect = true,
@@ -194,6 +198,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
   onCancelRenameRef.current = onCancelRename
   const onRenameRef = useRef(onRename)
   onRenameRef.current = onRename
+  const onRowOptionClickRef = useRef(onRowOptionClick)
+  onRowOptionClickRef.current = onRowOptionClick
 
   // stable data reference
   const tableData = useMemo(() => {
@@ -363,7 +369,9 @@ const SimpleTable: FC<SimpleTableProps> = ({
   // permanently stable — keeping handleRowKeyDown and therefore columns stable.
   const handleRenameForKeydown = useCallback(
     (e: RowKeyboardEvent, row: Row<SimpleTableRow>) => {
-      if (!row.original.isDisabled) onRenameRef.current?.(row.id, row)
+      if (!onRenameRef.current) return false
+      if (!row.original.isDisabled) onRenameRef.current(row.id, row)
+      return true
     },
     [], // eslint-disable-line react-hooks/exhaustive-deps
   )
@@ -413,27 +421,37 @@ const SimpleTable: FC<SimpleTableProps> = ({
                 )
               : cellTableInstance.getState().rowSelection || {}
             if (event.altKey) {
-              onRowOptionClick?.(row.original, Object.keys(nextSelection))
+              onRowOptionClickRef.current?.(row.original, Object.keys(nextSelection))
             }
           }
 
           const props: SimpleTableCellTemplateProps & {
             onClick?: (event: ReactMouseEvent<HTMLElement, MouseEvent>) => void
             onDoubleClick?: (event: ReactMouseEvent<HTMLElement, MouseEvent>) => void
+            'data-tooltip'?: string
           } = {
-            className: clsx({
+            className: clsx(row.original.className, {
               selected: row.getIsSelected(),
               loading: cellMeta?.isLoading,
               disabled: row.original.isDisabled, // you can't select disabled rows
               inactive: row.original.inactive, // false: archived items but still selectable
             }),
+            'data-tooltip': row.original.tooltip,
             onKeyDown: (e) => {
               if (e.target instanceof HTMLInputElement) return
+              // a focused button in the row gets its own Enter and Space
+              if (
+                ['Enter', ' '].includes(e.key) &&
+                (e.target as HTMLElement).closest('button, a')
+              ) {
+                e.stopPropagation()
+                return
+              }
               // Corrected typo: handleRowKeydown -> handleRowKeyDown
               handleRowKeyDown(e, row)
             },
             depth: row.depth,
-            tabIndex: 0,
+            tabIndex: cellMeta?.isLoading ? undefined : 0,
             value: getValue<string>(),
             parents: row.original.parents,
             icon: row.original.icon || undefined,
@@ -447,7 +465,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
             enableNonFolderIndent,
             isRowExpanded: row.getIsExpanded(),
             isTableExpandable: cellMeta?.isExpandable,
-            onExpandClick: (event?: ReactMouseEvent<HTMLElement, MouseEvent>) => {
+            onExpandClick: (event?: { altKey: boolean }) => {
               if (event?.altKey) {
                 toggleRowAndDescendants(row, !row.getIsExpanded())
               } else {
@@ -488,7 +506,6 @@ const SimpleTable: FC<SimpleTableProps> = ({
       enableNonFolderIndent,
       imgRatio,
       imgPosition,
-      onRowOptionClick,
     ],
   )
 
@@ -594,7 +611,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
 
   const handleRowContextMenu = useCallback(
     (rowId: string, rowIndex: number, e: ReactMouseEvent<HTMLTableRowElement>) => {
-      if (!tableRef.current) return
+      if (!tableRef.current || isLoading) return
       const row = rows[rowIndex]
       if (!row || row.original === undefined) return
 
@@ -624,7 +641,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
         showRowContextMenu(e as any, menuItems)
       }
     },
-    [rowContextMenuBuilders, rows, rowSelection, showRowContextMenu],
+    [rowContextMenuBuilders, rows, rowSelection, showRowContextMenu, isLoading],
   )
 
   //The virtualizer needs to know the scrollable container element
@@ -638,7 +655,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
     measureElement: rowHeight
       ? () => rowHeight
       : typeof window !== 'undefined' && navigator.userAgent.indexOf('Firefox') === -1
-      ? (element) => element?.getBoundingClientRect().height
+      ? // not the bounding rect: a dialog that zooms in while it opens makes it too small
+        (element) => (element as HTMLElement).offsetHeight
       : undefined,
     overscan: 5,
   })
@@ -765,7 +783,11 @@ const SimpleTable: FC<SimpleTableProps> = ({
         className={clsx(props.className, { isLoading, fitContent })}
       >
         {!error && (
-          <table>
+          <table
+            role={ariaLabel && 'grid'}
+            aria-label={ariaLabel}
+            aria-multiselectable={ariaLabel && isMultiSelect ? true : undefined}
+          >
             <tbody
               style={{
                 height: `${rowVirtualizer?.getTotalSize()}px`, //tells scrollbar how big the table is
@@ -779,6 +801,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
                     ref={measureElementRef} //measure dynamic row height
                     key={row.id}
                     id={toDomId(row.id)}
+                    role={ariaLabel && 'row'}
+                    aria-selected={isLoading ? undefined : row.getIsSelected()}
                     onContextMenu={(e) => handleRowContextMenu(row.id, virtualRow.index, e)}
                     {...pt?.row}
                     style={{
@@ -788,7 +812,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
                   >
                     {row.getVisibleCells().map((cell) => {
                       return (
-                        <td key={cell.id}>
+                        <td key={cell.id} role={ariaLabel && 'gridcell'}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       )
@@ -800,6 +824,9 @@ const SimpleTable: FC<SimpleTableProps> = ({
           </table>
         )}
         {!!error && <EmptyPlaceholder error={error} />}
+        {!error && !isLoading && !rows.length && emptyMessage && (
+          <EmptyPlaceholder icon={emptyIcon} message={emptyMessage} />
+        )}
       </Styled.TableContainer>
     </>
   )

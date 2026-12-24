@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
-import { signInAs, uniqueName } from '@ynput/ayon-e2e'
+import { signInAs, toast, uniqueName } from '@ynput/ayon-e2e'
 import { apiAs } from '../support/api'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { randomBytes } from 'crypto'
@@ -54,6 +55,40 @@ test.describe('users settings', () => {
     await expect(users.row(keep.name)).toBeVisible()
     await expect.poll(() => api.userExists(target.name)).toBe(false)
     expect(await api.userExists(keep.name)).toBe(true)
+  })
+
+  test('deleting the API key of a service user asks first', async ({ page, api, createUser }) => {
+    const { name } = await createUser()
+    await api.patch(`/api/users/${name}`, { data: { isService: true } })
+    await api.patch(`/api/users/${name}/password`, { apiKey: randomBytes(16).toString('hex') })
+    const keyPreview = async () => (await api.getUser(name)).data.apiKeyPreview
+    const preview = await keyPreview()
+    expect(preview).toBeTruthy()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(name)
+    const changes = recordChanges(page, /\/password$/)
+
+    await users.askDeleteApiKey()
+    await expectConfirm(page, {
+      header: 'Delete Service Key',
+      message: 'Are you sure? This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Escape')
+    await expect(users.apiKeyField(preview)).toBeVisible()
+    expect(await keyPreview()).toBe(preview)
+    expect(changes).toEqual([])
+
+    await users.askDeleteApiKey()
+    await answerConfirm(page, 'Delete')
+
+    await expect(toast(page, 'Service Key deleted')).toBeVisible()
+    await expect(users.apiKeyField('Generate new key...')).toBeVisible()
+    await users.expectSelected(name)
+    expect(await keyPreview()).toBeFalsy()
+    expect(changes).toEqual([`PATCH /api/users/${name}/password`])
   })
 
   test('delete several users at once', async ({ page, api, createUser }) => {
@@ -153,6 +188,29 @@ test.describe('users settings', () => {
     await expect(users.row(user.name)).toContainText('Manager')
   })
 
+  test('pick the access level with the keyboard', async ({ page, api, createUser }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(user.name)
+    const level = (name: 'User' | 'Manager') => users.accessLevelButton(name)
+    await level('User').focus()
+
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Space')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('User')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(level('Manager')).toHaveAttribute('aria-pressed', 'true')
+    await users.save()
+
+    await expect.poll(async () => (await api.getUser(user.name)).data.isManager).toBe(true)
+  })
+
   test('typing in the filter keeps unsaved changes in the user panel', async ({
     page,
     createUser,
@@ -166,6 +224,75 @@ test.describe('users settings', () => {
     await users.filter(user.name)
     await expect(users.row(user.name)).toBeVisible()
     await expect(users.activeRow.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  test('move and extend the selection with the arrow keys', async ({ page, createUser }) => {
+    const prefix = uniqueName('keys')
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((letter) => `${prefix}_${letter}`)
+    for (const name of [a, b, c, d]) await createUser({ name })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await users.select(a)
+
+    await page.keyboard.press('ArrowDown')
+    await users.expectOnlySelected([b], [a, c, d])
+
+    await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Shift+ArrowDown')
+    await users.expectOnlySelected([b, c, d], [a])
+    await expect(page.getByText('3 Users Selected')).toBeVisible()
+
+    await page.keyboard.press('Shift+ArrowUp')
+    await users.expectOnlySelected([b, c], [a, d])
+
+    // a ctrl click on a selected user takes it out, and the arrow keys go on from there
+    await users.row(b).click({ modifiers: ['ControlOrMeta'] })
+    await users.expectOnlySelected([c], [a, b, d])
+    await page.keyboard.press('ArrowUp')
+    await users.expectOnlySelected([a], [b, c, d])
+  })
+
+  test('the sort is kept after a reload', async ({ page, createUser }) => {
+    const prefix = uniqueName('sort')
+    const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b, isManager: true })
+    await createUser({ name: c })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
+
+    await users.sort('Username', 'ascending')
+    await users.sort('Username', 'descending')
+    await expect.poll(() => users.visibleNames()).toEqual([c, b, a])
+    await page.reload()
+    await expect.poll(() => users.visibleNames()).toEqual([c, b, a])
+
+    // managers before users
+    await users.sort('Access level', 'ascending')
+    await expect.poll(async () => (await users.visibleNames())[0]).toBe(b)
+    await page.reload()
+    await expect.poll(async () => (await users.visibleNames())[0]).toBe(b)
+    await users.sort('Access level', 'descending')
+    await expect.poll(async () => (await users.visibleNames())[2]).toBe(b)
+  })
+
+  test('the column widths and order are kept after a reload', async ({ page, createUser }) => {
+    await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    const order = await users.columnNames()
+    const width = await users.columnWidth('Email')
+
+    await users.resizeColumn('Email', 80)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
+    await users.reorderColumn('Email', 'Username')
+    await expect.poll(() => users.columnNames()).not.toEqual(order)
+    const reordered = await users.columnNames()
+
+    await page.reload()
+    await expect.poll(() => users.columnNames()).toEqual(reordered)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
   })
 
   test.describe('with thousands of users', () => {
@@ -214,11 +341,12 @@ test.describe('users settings', () => {
       await expect(users.row(bulkName(290))).toBeVisible()
       await expect(page.getByRole('row').filter({ hasText: 'bulk_' })).toHaveCount(10)
 
-      // after clearing, the list scrolls to the end again
-      await users.filter('')
+      // with a wider filter, the list scrolls to its end again (the server's own users can sort
+      // after the mocked ones)
+      await users.filter('bulk_')
       await users.row(bulkName(1)).click()
       await expect(async () => {
-        await page.getByRole('row').filter({ hasText: 'bulk_' }).first().hover()
+        await users.table.hover()
         await page.mouse.wheel(0, 50_000)
         await expect(users.row(last)).toBeVisible({ timeout: 500 })
       }).toPass({ intervals: [0] })
@@ -233,10 +361,8 @@ test.describe('users settings', () => {
       // after a sort, a shift click range still starts at the clicked user
       await users.filter('bulk_000')
       await users.row(bulkName(2)).click()
-      const usernameHeader = page.getByRole('columnheader', { name: 'Username' })
-      await usernameHeader.click()
-      await usernameHeader.click()
-      await expect(usernameHeader).toHaveAttribute('aria-sort', 'descending')
+      await users.sort('Username', 'ascending')
+      await users.sort('Username', 'descending')
       await users.row(bulkName(4)).click({ modifiers: ['Shift'] })
       await expect(page.getByText('3 Users Selected')).toBeVisible()
     })
@@ -251,11 +377,13 @@ test.describe('users settings', () => {
       const target = bulkName(1500)
       // hovering a row in the loop would scroll it back into view
       await users.row(bulkName(0)).hover()
-      await expect(async () => {
+      const firstRow = page.getByRole('row').filter({ hasText: 'bulk_' }).first()
+      while (!(await users.row(target).isVisible())) {
+        const before = await firstRow.textContent()
         // less than the rendered rows, so the target is never skipped
         await page.mouse.wheel(0, 1_500)
-        await expect(users.row(target)).toBeVisible({ timeout: 300 })
-      }).toPass({ intervals: [0] })
+        await expect(firstRow).not.toHaveText(before!)
+      }
 
       // the table remembers this click as the start of a shift click range
       await users.row(bulkName(1499)).click()

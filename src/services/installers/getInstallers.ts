@@ -1,5 +1,6 @@
 import { desktopApi, ListInstallersApiResponse } from '@shared/api'
-import { coerce, compareBuild } from 'semver'
+import coerce from 'semver/functions/coerce'
+import compareBuild from 'semver/functions/compare-build'
 
 const enhancedApi = desktopApi.enhanceEndpoints({
   endpoints: {

@@ -42,11 +42,13 @@ export interface TableListHeaderProps {
    * every action, in menu order. The pinned ones are buttons as well, the first on the right: the
    * last pinned goes first when the header gets narrow
    */
-  menuItems: TableListHeaderItem[]
+  menuItems?: TableListHeaderItem[]
   /** the search text: a string opens the search row, `undefined` or `null` closes it */
   search?: string | null
   /** the search text changes, or `undefined` when the search row closes */
   onSearch?: (search: string | undefined) => void
+  /** adds a pinned search button with this label, which opens and closes the search row */
+  searchLabel?: string
   /** a pasted list becomes a comma (OR) search: for a table whose search reads commas that way */
   searchPasteList?: boolean
   /** the menu's id: its own id when not set */
@@ -89,9 +91,10 @@ const buttonsToHide = (row: HTMLElement, room: number) => {
 export const TableListHeader = ({
   title,
   titleStart,
-  menuItems,
+  menuItems: items = [],
   search,
   onSearch,
+  searchLabel,
   searchPasteList,
   menuId,
   onMenuToggle,
@@ -105,6 +108,22 @@ export const TableListHeader = ({
   const isOpen = menuOpen === id
   const toggleMenu = (open: boolean) =>
     onMenuToggle ? onMenuToggle(open) : toggleMenuOpen(open ? id : false)
+
+  const isSearching = typeof search === 'string'
+  const menuItems: TableListHeaderItem[] = searchLabel
+    ? [
+        {
+          id: 'search',
+          label: searchLabel,
+          icon: 'search',
+          isPinned: true,
+          active: isSearching,
+          buttonProps: { tooltip: isSearching ? 'Close search' : searchLabel },
+          onClick: () => onSearch?.(isSearching ? undefined : ''),
+        },
+        ...items,
+      ]
+    : items
 
   const pinned = menuItems.filter((item) => item.isPinned && !item.hidden && !isMenuDivider(item))
   // the menu spreads an item's fields onto its <li>: keep the button-only ones off it (it drops
@@ -202,7 +221,7 @@ export const TableListHeader = ({
             ))}
         </Styled.Buttons>
       </Styled.Top>
-      {typeof search === 'string' && onSearch && (
+      {isSearching && onSearch && (
         <TableSearch
           value={search}
           onChange={onSearch}

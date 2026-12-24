@@ -15,12 +15,12 @@ export const toast = (page: Page, text: string | RegExp) =>
 export const dialog = (page: Page, header: string | RegExp): Locator =>
   page.locator('.dialog').filter({ has: page.locator('.header', { hasText: header }) })
 
-/** primereact confirm dialog (used by confirmDelete) */
-export const confirmDialog = (page: Page) => page.locator('.p-confirm-dialog')
+/** the app's confirm dialog (used by confirmDelete) */
+export const confirmDialog = (page: Page) => page.locator('.confirm-dialog')
 
 /**
  * A menu item by its visible label. Covers both menu implementations in the app:
- * - primereact context menus (`role=menuitem`)
+ * - context menus (`role=menuitem`)
  * - the shared `Menu` dropdowns (`<li aria-label>` inside a list)
  * - menu items whose label is a bare text node after the icon (e.g. addons' own menus)
  * FLAG: material icon ligatures are not aria-hidden, so accessible names look like "archive Archive";
@@ -48,8 +48,14 @@ export const formRow = (scope: Page | Locator, label: string) =>
 // FLAG: InputSwitch hides its unnamed checkbox (0x0, opacity 0), so `.check()` never sees it as visible
 export const switchBody = (scope: Locator) => scope.locator('label.switch-body')
 
-// FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
+// FLAG: primereact table rows do not set aria-selected, there selection is only the `p-highlight`
+// class. AYON's own tables (ListTable, RecordsTable, SimpleTable) set aria-selected.
+const isRowSelected = (row: Locator) =>
+  row.evaluate(
+    (el) => el.getAttribute('aria-selected') === 'true' || el.classList.contains('p-highlight'),
+  )
+
 export const expectRowSelection = async (selected: Locator[], notSelected: Locator[] = []) => {
-  for (const row of selected) await expect(row).toHaveClass(/\bp-highlight\b/)
-  for (const row of notSelected) await expect(row).not.toHaveClass(/\bp-highlight\b/)
+  for (const row of selected) await expect.poll(() => isRowSelected(row)).toBe(true)
+  for (const row of notSelected) await expect.poll(() => isRowSelected(row)).toBe(false)
 }

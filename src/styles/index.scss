@@ -349,13 +349,6 @@ p strong {
 .p-treetable-scrollable-wrapper {
   height: inherit;
 }
-.p-treetable.search {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  .p-treetable-scrollable-wrapper {
-    overflow-y: auto;
-  }
-}
 .p-treetable-scrollable-view {
   height: inherit;
   display: flex;
@@ -423,17 +416,6 @@ a {
   }
 }
 
-.react-datepicker-popper {
-  z-index: 1000 !important;
-}
-
-// clearing a date input
-.react-datepicker__close-icon {
-  &::after {
-    background-color: var(--md-sys-color-surface-container-highest);
-  }
-}
-
 .p-datatable-tbody {
   padding-bottom: 60px;
 }
@@ -470,19 +452,6 @@ a {
       padding: 1.5px 1px;
       border-left: none;
     }
-  }
-}
-
-// legacy PrimeReact tables of the settings, events and services pages: rows as tall as the project tables'
-// (opt in per table, so tables sized elsewhere, such as the compact Browser and Workfiles ones, keep theirs)
-.standard-rows .p-datatable-tbody > tr:not(.compact) > td,
-.standard-rows .p-treetable-tbody > tr:not(.compact) > td {
-  height: var(--size-row);
-
-  // values start where their header's title does (the first cell has the row's 4px left border for that)
-  &:not(:first-child) {
-    padding-left: 8px;
-    padding-right: 8px;
   }
 }
 
@@ -539,71 +508,6 @@ a {
   }
 }
 
-// navigation trees (folder hierarchy, task list) read as one list, without row dividers
-.p-treetable.no-row-dividers .p-treetable-tbody > tr > td {
-  box-shadow: none;
-}
-
-// project list styles for collapsed
-.project-list-section {
-  .collapse-button {
-    position: absolute;
-    right: 3px;
-    z-index: 10;
-  }
-
-  .p-datatable-thead {
-    transition: opacity 0.2s;
-  }
-
-  &.collapsed {
-    .collapse-button {
-      right: 50%;
-      translate: 50% 0px;
-    }
-
-    .p-datatable-thead {
-      opacity: 0;
-      user-select: none;
-      pointer-events: none;
-    }
-  }
-
-  // remove column header border
-  .p-datatable .p-datatable-thead > tr > th {
-    border: none;
-  }
-}
-
-// addons table
-.p-datatable.addons-table .p-datatable-tbody {
-  .diff-version {
-    color: var(--md-custom-color-warning) !important;
-  }
-
-  & > tr {
-    border-left-width: 0;
-    td {
-      padding: 4px !important;
-      height: unset;
-    }
-  }
-}
-
-// bundles table
-.p-datatable.bundles-table .p-datatable-tbody > tr {
-  border-left-width: 0;
-  padding-left: 4px;
-  &.archived {
-    opacity: 0.5;
-  }
-}
-
-// project side bar menu
-.p-sidebar-left {
-  align-items: flex-start;
-}
-
 // if the panel after the splitter gutter is hidden then hide the gutter too
 .p-splitter-gutter:has(+ .p-splitter-panel.hidden) {
   display: none;
@@ -612,56 +516,8 @@ a {
   display: none !important;
 }
 
-// confirm dialog buttons
-.p-dialog.p-confirm-dialog {
-  .p-dialog-footer {
-    gap: var(--base-gap-large);
-    display: flex;
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .p-button {
-    border: none;
-    margin-right: 0;
-    background-color: var(--md-sys-color-surface-container-highest);
-
-    &:focus {
-      outline: none;
-    }
-
-    &:hover {
-      background-color: var(--md-sys-color-surface-container-highest-hover);
-    }
-    &:active {
-      background-color: var(--md-sys-color-surface-container-highest-active);
-    }
-
-    // for reject button
-    &.p-confirm-dialog-reject {
-      background-color: unset !important;
-    }
-
-    // for delete buttons
-    &.button-danger {
-      background-color: var(--md-sys-color-error-container);
-
-      color: var(--md-sys-color-on-error-container);
-
-      &:hover {
-        background-color: var(--md-sys-color-error-container-hover);
-      }
-    }
-  }
-}
-
 .broken-addon-row {
   color: var(--md-sys-color-error) !important;
-}
-
-.p-sidebar-left .p-sidebar {
-  min-width: 20rem;
-  width: auto;
 }
 
 .sort-asc-icon .icon,

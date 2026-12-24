@@ -1,17 +1,11 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { openViewer } from '@state/viewer'
 import { Button, Dialog, Toolbar } from '@ynput/ayon-react-components'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
-import VersionsProductsPage from '../VersionsProductsPage'
-import ProjectOverviewPage from '../ProjectOverviewPage'
 import LoadingPage from '../LoadingPage'
-import ProjectAddon from '../ProjectAddon'
-import WorkfilesPage from '../WorkfilesPage'
-import TasksProgressPage from '../TasksProgressPage'
-import ProjectListsPage from '../ProjectListsPage'
 
 import { selectProject, setOpenProject } from '@state/project'
 import { useGetProjectAddonsQuery } from '@shared/api'
@@ -36,10 +30,7 @@ import {
 import { VersionUploadProvider, UploadVersionDialog, JsonViewer } from '@shared/components'
 import { productSelected } from '@state/context'
 import { useGetBundleAddon } from '@shared/hooks'
-import ProjectReviewsPage from '@pages/ProjectListsPage/ProjectReviewsPage'
 import HelpButton from '@components/HelpButton/HelpButton.tsx'
-import ProjectReportsPage from '@pages/ReportsPage/ProjectReportsPage'
-import SchedulerSplashscreen from '../BookingsPage/SchedulerSplashscreen'
 import { useLoadRemotePages } from '@/remote/useLoadRemotePages'
 import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
@@ -47,7 +38,6 @@ import { contributionTags, useHiddenContributions } from '@ynput/ayon-addon/host
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
 import { AddonProjectPage } from '@/remote/AddonPages'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
-import BrowserPage from '@pages/BrowserPage'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
 import { WithViews } from '@/hoc/WithViews'
@@ -59,7 +49,10 @@ import {
 import { NewEntityProvider } from '@shared/containers/NewEntity'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { SimpleTableRow } from '@shared/containers/SimpleTable'
-import { OnAddToList, OnOpenViewer } from '@shared/containers/Slicer'
+import { OnAddToList, OnOpenViewer, type SlicerViewSettings } from '@shared/containers/Slicer'
+import type { ViewSettings } from '@shared/containers/Views/context'
+import type { UpdateViewSettingsFn } from '@shared/containers/Views/utils/viewUpdateHelper'
+import { useSessionStorage } from '@shared/hooks/useSessionStorage'
 import { ProjectNewEntityHost } from './ProjectNewEntityHost'
 
 const BROWSER_FLAG = 'enable-legacy-version-browser'
@@ -84,6 +77,18 @@ interface AddonPageConfig {
   addon: string
   Fallback: React.ComponentType<{ projectName: string }>
 }
+
+// each tab's page loads when it is opened
+const VersionsProductsPage = lazy(() => import('../VersionsProductsPage'))
+const ProjectOverviewPage = lazy(() => import('../ProjectOverviewPage'))
+const ProjectAddon = lazy(() => import('../ProjectAddon'))
+const WorkfilesPage = lazy(() => import('../WorkfilesPage'))
+const TasksProgressPage = lazy(() => import('../TasksProgressPage'))
+const ProjectListsPage = lazy(() => import('../ProjectListsPage'))
+const ProjectReviewsPage = lazy(() => import('@pages/ProjectListsPage/ProjectReviewsPage'))
+const ProjectReportsPage = lazy(() => import('@pages/ReportsPage/ProjectReportsPage'))
+const SchedulerSplashscreen = lazy(() => import('../BookingsPage/SchedulerSplashscreen'))
+const BrowserPage = lazy(() => import('@pages/BrowserPage'))
 
 const ADDON_PAGES: AddonPageConfig[] = [
   {
@@ -159,16 +164,25 @@ const SlicerWithViews = ({
   onAddToList?: OnAddToList
   onOpenViewer?: OnOpenViewer
 }) => {
-  const { viewSettings, isLoadingViews } = useViewsContext()
+  const { viewType, viewSettings, isLoadingViews } = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
+  // a page without views (classic addon pages) keeps the slicer's sort and filter for the session
+  const [localSettings, setLocalSettings] = useSessionStorage<SlicerViewSettings>(
+    `slicer-settings-${projectName}-${page}`,
+    {},
+  )
+  const updateLocalSettings = useCallback<UpdateViewSettingsFn>(
+    async (changed) => setLocalSettings((settings) => ({ ...settings, ...changed })),
+    [setLocalSettings],
+  )
 
   return (
     <SlicerProvider
       page={page}
       projectName={projectName}
-      viewSettings={viewSettings}
+      viewSettings={viewType ? viewSettings : (localSettings as ViewSettings)}
       isLoadingViews={isLoadingViews}
-      updateViewSettings={updateViewSettings}
+      updateViewSettings={viewType ? updateViewSettings : updateLocalSettings}
       onOpenViewer={onOpenViewer}
       onAddToList={onAddToList}
     >
@@ -389,6 +403,7 @@ const ProjectPageInner = () => {
         name: 'Workfiles',
         path: `/projects/${projectName}/workfiles`,
         module: 'workfiles',
+        viewType: 'workfiles',
         uriSync: true,
       },
       ...remotePages
@@ -624,7 +639,7 @@ const ProjectPageInner = () => {
                     {module !== 'overview' && (
                       <ProjectNewEntityHost showButton={false} enableShortcuts={false} />
                     )}
-                    {page.component}
+                    <Suspense fallback={<LoadingPage />}>{page.component}</Suspense>
                   </NewEntityProvider>
                 </ProjectSlicerWithViews>
               </EntityUpdatesProvider>

@@ -303,6 +303,8 @@ test.describe('overview tag and date cells', () => {
     await overview.expand('sh010')
 
     const cell = overview.cell('anim', 'attrib_startDate')
+    const startDate = async () =>
+      Date.parse((await api.getTask(projectName, tasks[0].id)).attrib.startDate)
     // Escape and a click elsewhere close the calendar and keep the date
     await cell.dblclick()
     await expect(overview.dateCalendar).toBeVisible()
@@ -334,21 +336,21 @@ test.describe('overview tag and date cells', () => {
     // ArrowDown goes into the calendar on the day typed, Enter picks it
     await input.fill('16/11/2026')
     await page.keyboard.press('ArrowDown')
-    const keyboardDay = overview.dateCalendar.locator('.react-datepicker__day[tabindex="0"]')
+    const keyboardDay = overview.dateCalendar.locator('.date-calendar__day[tabindex="0"]')
     await expect(keyboardDay).toBeFocused()
     await expect(keyboardDay).toHaveText('16')
     await page.keyboard.press('Enter')
     await expect(overview.dateCalendar).toBeHidden()
     await expect(cell).toHaveText('16 Nov 2026')
+    // the server can store two saves on the way at once in either order
+    await expect.poll(startDate).toBe(Date.parse('2026-11-16T00:00:00Z'))
 
     await cell.dblclick()
     await input.fill('18/11/2026')
     await page.keyboard.press('Enter')
     await expect(overview.dateCalendar).toBeHidden()
     await expect(cell).toHaveText('18 Nov 2026')
-    await expect
-      .poll(async () => Date.parse((await api.getTask(projectName, tasks[0].id)).attrib.startDate))
-      .toBe(Date.parse('2026-11-18T00:00:00Z'))
+    await expect.poll(startDate).toBe(Date.parse('2026-11-18T00:00:00Z'))
   })
 })
 

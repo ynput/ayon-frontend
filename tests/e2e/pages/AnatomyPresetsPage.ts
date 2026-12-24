@@ -15,16 +15,25 @@ export class AnatomyPresetsPage {
     await expect(this.editor.sectionHeader('Folder types')).toBeVisible()
   }
 
-  // the primary preset's row name ends with an extra "check" (its icon)
+  // the row name of the primary preset ends with its "Primary" badge
   row(name: string) {
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    return this.page.getByRole('row', { name: new RegExp(`^${escaped}( check)?$`) })
+    return this.page
+      .getByRole('grid', { name: 'Anatomy presets' })
+      .getByRole('row', { name: new RegExp(`^${escaped}( Primary)?$`) })
   }
 
-  // FLAG: primereact DataTable rows do not set aria-selected, selection is only the `p-highlight` class
   async select(name: string) {
     await this.row(name).click()
-    await expect(this.row(name)).toHaveClass(/\bp-highlight\b/)
+    await expect(this.row(name)).toHaveAttribute('aria-selected', 'true')
+  }
+
+  /** Types in the search of the list, which the search button in its header opens */
+  async search(text: string) {
+    const header = this.page.locator('.table-list-header')
+    const field = header.getByPlaceholder('Search')
+    if (!(await field.isVisible())) await header.locator('[data-pin-id="search"]').click()
+    await field.fill(text)
   }
 
   get setAsPrimaryButton() {
@@ -57,9 +66,14 @@ export class AnatomyPresetsPage {
     await expect(nameDialog).toBeHidden()
   }
 
-  async deletePreset(name: string) {
+  /** Delete in the preset's menu, which asks first */
+  async askDeletePreset(name: string) {
     await this.row(name).click({ button: 'right' })
     await menuItem(this.page, 'Delete').click()
+  }
+
+  async deletePreset(name: string) {
+    await this.askDeletePreset(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(`Preset: ${name}`)
     await confirm.getByRole('button', { name: 'Delete' }).click()

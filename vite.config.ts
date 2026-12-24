@@ -6,6 +6,9 @@ import { existsSync, realpathSync } from 'fs'
 import { federation } from '@module-federation/vite'
 import { dependencies } from './package.json'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { pureModules } from './vite-plugins/pureModules'
+import { redirectImports } from './vite-plugins/redirectImports'
+import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -99,6 +102,24 @@ export default ({ mode }) => {
     },
     plugins: [
       lodashEs(['src', 'shared/src']),
+      pureModules(['src', 'shared/src', 'addon/src']),
+      splitPrimeReactCss(),
+      redirectImports([
+        // the scrollbars of the dropdown lists load after start up
+        {
+          source: 'overlayscrollbars-react',
+          importer: /@ynput\/ayon-react-components\//,
+          to: 'src/lazy/LazyOverlayScrollbars.tsx',
+        },
+        // the player's six lodash functions instead of all of lodash
+        { source: 'lodash', importer: /@ynput\/ayon-player\//, to: 'src/lazy/playerLodash.ts' },
+        // the code editor highlights with the app's prism instead of rehype and every refractor language
+        ...['index', 'shortcuts'].map((file) => ({
+          source: './utils',
+          importer: new RegExp(`/@uiw/react-textarea-code-editor/esm/${file}\\.js$`),
+          to: 'src/lazy/textareaCodeEditorUtils.ts',
+        })),
+      ]),
       federation({
         name: 'host',
         remotes: {},
@@ -134,15 +155,26 @@ export default ({ mode }) => {
       // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
       needsInterop: ['react', 'react-dom'],
     },
+    experimental: {
+      // URLs in js (module preload lists, imported assets) resolve against import.meta.url
+      renderBuiltUrl: (_filename: string, { hostType }: { hostType: string }) =>
+        hostType === 'js' ? { relative: true } : undefined,
+    },
     build: {
       target: 'chrome89',
-      // Disable module preload to prevent hardcoded URLs
-      modulePreload: false,
+      // A lazy chunk's static imports download with it, in parallel: without this each level of
+      // imports is another round trip (pages split into many chunks are ~12 levels deep).
+      // The preload URLs are relative to the importing chunk (renderBuiltUrl below), so no base
+      // URL is written into the chunks.
+      modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
         output: {
           // Ensure chunks don't have hardcoded base URLs
           manualChunks: undefined,
+          // merge chunks under 20 KB into the chunks they always load with, where that adds no
+          // code that runs: lazy loading otherwise makes pages load ~150 tiny chunks
+          experimentalMinChunkSize: 20_000,
         },
       },
     },

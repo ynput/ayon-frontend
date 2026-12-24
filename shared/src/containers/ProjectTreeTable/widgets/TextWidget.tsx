@@ -1,6 +1,4 @@
 import { forwardRef, useState, useEffect, useRef, useCallback } from 'react'
-import Markdown, { defaultUrlTransform } from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { TextWidgetInput } from './TextWidgetInput'
 import { WidgetBaseProps } from './CellWidget'
 import styled from 'styled-components'
@@ -9,29 +7,24 @@ import type { EnumItem } from '@shared/api/generated/projects'
 import { Icon } from '@ynput/ayon-react-components'
 import clsx from 'clsx'
 import { parseHtmlToPlainTextWithLinks } from '@shared/util'
-import { TextContentWidget } from './TextContentWidget'
 import { CellEditingDialog } from '@shared/components/LinksManager/CellEditingDialog'
 import { CellId } from '../utils/cellUtils'
-import { MENTION_REF_TYPES } from '@shared/components/MarkdownEditor'
-import ActivityReference from '@shared/containers/Feed/components/ActivityReference/ActivityReference'
-import { StyledBaseTextWidget } from './TextWidget.styled'
-import { useRehypeRaw } from './useRehypeRaw'
+import { StyledBaseTextWidget, StyledLink } from './TextWidget.styled'
+import { lazyComponent } from '@shared/util/lazyComponent'
+import type { TextContentWidgetProps } from './TextContentWidget'
+
+// The markdown renderer and the rich text editor load with the first markdown cell, not with
+// the table. Until the renderer is there, the cell shows the text as it is.
+const TextWidgetMarkdown = lazyComponent<{ text: string }>(
+  () => import('./TextWidgetMarkdown').then((m) => m.TextWidgetMarkdown),
+  ({ text }) => <span>{text}</span>,
+)
+const TextContentWidget = lazyComponent<TextContentWidgetProps>(() =>
+  import('./TextContentWidget').then((m) => m.TextContentWidget),
+)
 import { getEnumOptionVisual } from '@shared/util/attributeEnum'
 
 // ── Styled components ──────────────────────────────────────────────
-
-const StyledLink = styled.a`
-  color: var(--md-sys-color-primary, #0066cc);
-  text-decoration: none;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`
 
 const StyledPreviewContent = styled.div`
   background: var(--md-sys-color-surface-container-lowest);
@@ -109,13 +102,6 @@ const parseTextWithUrls = (text: string) => {
   })
 }
 
-// `[label](type:id)` mentions written by the markdown editor
-const parseMentionHref = (href?: string) => {
-  const match = href?.match(/^@?([a-z]+):(.+)$/)
-  if (!match || !(MENTION_REF_TYPES as readonly string[]).includes(match[1])) return null
-  return { type: match[1], id: decodeURIComponent(match[2]) }
-}
-
 // Function to check if content contains HTML tags
 const containsHtml = (text: string): boolean => {
   return /<[^>]*>/.test(text)
@@ -164,7 +150,6 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
     },
     ref,
   ) => {
-    const rehypeRaw = useRehypeRaw(!!isMarkdown)
     const requestEdit = onRequestEdit || (() => undefined)
     const getCurrentDraft = getDraftValue || (() => null)
     const setCurrentDraft = setDraftValue || (() => undefined)
@@ -299,46 +284,7 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
     const renderContent = () => {
       // For description columns, keep markdown rendering
       if (isMarkdown) {
-        return (
-          <Markdown
-            remarkPlugins={[remarkGfm]}
-            rehypePlugins={rehypeRaw ? [rehypeRaw] : []}
-            // keep mention urls (`user:id`), which the default transform drops as unsafe
-            urlTransform={(url) => (parseMentionHref(url) ? url : defaultUrlTransform(url))}
-            components={{
-              p: ({ children }) => <span>{children}</span>,
-              a: ({ href, children }) => {
-                const mention = parseMentionHref(href)
-                if (mention) {
-                  const label = String(children ?? '').replace(/^@+/, '')
-                  return (
-                    <ActivityReference
-                      type={mention.type}
-                      id={mention.id.replaceAll('.', '-').replaceAll(' ', '-')}
-                      variant="surface"
-                      data-mention-value={`${mention.type}:${mention.id}`}
-                      data-mention-label={label}
-                    >
-                      {label}
-                    </ActivityReference>
-                  )
-                }
-                return (
-                  <StyledLink
-                    href={href || '#'}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {children}
-                  </StyledLink>
-                )
-              },
-            }}
-          >
-            {textValue}
-          </Markdown>
-        )
+        return <TextWidgetMarkdown text={textValue} />
       }
 
       // Check if content contains HTML

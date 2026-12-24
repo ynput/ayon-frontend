@@ -1,5 +1,5 @@
 import { FC, useState, useRef } from 'react'
-import axios from 'axios'
+import axios from '@shared/util/axios'
 import { UploadServerConfigFileApiArg } from '@shared/api'
 import { Button } from '@ynput/ayon-react-components'
 import styled, { keyframes } from 'styled-components'

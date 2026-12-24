@@ -1,18 +1,50 @@
-import { Chart } from 'primereact/chart'
 import styled from 'styled-components'
 import { useGetProjectDashboardQuery } from '@queries/getProjectDashboard'
 import { memo } from 'react'
+import clsx from 'clsx'
 
-const ChartStyled = styled(Chart)`
+// the activity as a line from zero up to the highest value, stretched to the box. Projects with
+// activity stand out: a project without any gets a faint line.
+const Sparkline = ({ className, values }: { className?: string; values: number[] }) => {
+  const max = Math.max(1, ...values)
+  const last = Math.max(values.length - 1, 1)
+  // y in pixels of the 40px box: from 34 (zero) up to 6 (the projects table shows only about 4 to 36
+  // of the box)
+  const points = values.map((value, i) => `${(i / last) * 100},${34 - (value / max) * 28}`)
+  return (
+    <div className={clsx(className, { active: values.some((value) => value > 0) })}>
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img">
+        <polyline
+          points={points.join(' ')}
+          fill="none"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    </div>
+  )
+}
+
+const SparklineStyled = styled(Sparkline)`
   width: 100%;
   height: 100%;
   min-height: 40px;
   max-height: 40px;
 
-  canvas {
-    height: 40px !important;
-    width: 100% !important;
-    aspect-ratio: unset;
+  svg {
+    display: block;
+    width: 100%;
+    height: 40px;
+  }
+
+  polyline {
+    stroke: var(--md-sys-color-outline-variant);
+  }
+
+  &.active polyline {
+    stroke: var(--md-sys-color-primary);
   }
 `
 
@@ -33,38 +65,7 @@ const ProjectHeartbeat = ({ projectName }: ProjectHeartbeatProps) => {
     activity = [0, 0]
   }
 
-  const chart = {
-    labels: activity,
-    datasets: [
-      {
-        data: activity,
-        fill: false,
-        borderColor: '#8B9198',
-        borderWidth: 2,
-        borderCapStyle: 'round',
-        borderJoinStyle: 'round',
-        pointStyle: false,
-      },
-    ],
-  }
-
-  const options = {
-    scales: {
-      x: { display: false },
-      y: { display: false, beginAtZero: true },
-    },
-    interaction: {
-      intersect: false,
-      mode: false,
-    },
-    plugins: {
-      legend: { display: false },
-    },
-    aspectRatio: false,
-    animation: false,
-  }
-
-  return <ChartStyled data={chart} type="line" options={options} />
+  return <SparklineStyled values={activity ?? []} />
 }
 
 export default memo(ProjectHeartbeat)

@@ -1,5 +1,5 @@
 import type { EditorThemeClasses } from 'lexical'
-import { CODE_HIGHLIGHT_THEME } from './code/prism'
+import { CODE_HIGHLIGHT_THEME } from './code/languages'
 
 // Class names used by lexical when rendering nodes, styled in MarkdownEditor.styled.ts
 export const editorTheme: EditorThemeClasses = {

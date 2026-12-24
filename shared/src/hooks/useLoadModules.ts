@@ -1,6 +1,6 @@
 import { loadRemote } from '@module-federation/enhanced/runtime'
 import { useEffect, useRef, useState } from 'react'
-import semver from 'semver'
+import gte from 'semver/functions/gte'
 import type { FrontendModuleListItem } from '@shared/api'
 
 export interface ModuleSpec<T> {
@@ -123,7 +123,7 @@ export const useLoadModules = <T extends any[]>(
       }
 
       // Check version requirements
-      if (minVersion && !semver.gte(addonInfo.addonVersion, minVersion)) {
+      if (minVersion && !gte(addonInfo.addonVersion, minVersion)) {
         updateResultWithOutdated(
           index,
           addon,

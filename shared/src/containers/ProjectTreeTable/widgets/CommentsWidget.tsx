@@ -1,16 +1,16 @@
-import { FC, memo, ReactNode } from 'react'
+import { FC } from 'react'
 import styled from 'styled-components'
-import ReactMarkdown from 'react-markdown'
-import { normalizeLegacyMarkdown } from '@shared/components/MarkdownEditor'
-import remarkGfm from 'remark-gfm'
-import { Icon } from '@ynput/ayon-react-components'
-import { DoneCheckbox } from '@shared/components/DoneCheckbox/DoneCheckbox'
 import { UserImage } from '@shared/components/UserImage/UserImage'
 import type { EntityComment } from '@shared/api'
-import { allowedRefTypes } from '@shared/containers/Feed/components/ActivityComment/ActivityMarkdownComponents'
 import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
-import { getEntityTypeIcon } from '@shared/util'
 import { WidgetBaseProps } from './CellWidget'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the markdown renderer loads with the first comment shown, until then the text shows as it is
+const CommentBody = lazyComponent<{ body: string }>(
+  () => import('./CommentsWidgetBody').then((m) => m.CommentBody),
+  ({ body }) => <div className="body">{body}</div>,
+)
 
 const CommentsList = styled.div`
   display: flex;
@@ -80,67 +80,6 @@ const CommentRow = styled.div`
     font-size: 0.85em;
   }
 `
-
-const Mention = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  vertical-align: bottom;
-  color: var(--md-sys-color-primary);
-  background-color: var(--md-sys-color-surface-container-high);
-  border-radius: var(--border-radius-m);
-  padding: 0 4px 0 2px;
-
-  .icon {
-    font-size: 14px;
-    color: var(--md-sys-color-primary);
-  }
-`
-
-const mentionIcon = (type: string) =>
-  type === 'user' ? 'alternate_email' : type === 'team' ? 'group' : getEntityTypeIcon(type, 'link')
-
-const markdownComponents = {
-  hr: () => null,
-  img: () => null,
-  input: ({ checked }: { checked?: boolean }) => (
-    <DoneCheckbox
-      checked={!!checked}
-      isReadOnly
-      style={{ fontSize: 16, verticalAlign: 'text-bottom', display: 'inline-block' }}
-    />
-  ),
-  a: ({ href, children }: { href?: string; children?: ReactNode }) => {
-    const [type, id] = href?.split(':') ?? []
-    if (type && id && allowedRefTypes.includes(type)) {
-      const label = String(children ?? '').replace('@', '')
-      return (
-        <Mention>
-          <Icon icon={mentionIcon(type)} />
-          {label}
-        </Mention>
-      )
-    }
-    return <span>{children}</span>
-  },
-}
-
-// Comments from the legacy editor use `&nbsp;` spacer paragraphs and literal <br>;
-// react-markdown drops raw HTML, so turn breaks into CommonMark hard breaks.
-const normalizeBreaks = (body: string) =>
-  normalizeLegacyMarkdown(body).replace(/<br\s*\/?>/gi, '  \n')
-
-const CommentBody = memo(({ body }: { body: string }) => (
-  <div className="body">
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      urlTransform={(url) => url}
-      components={markdownComponents}
-    >
-      {normalizeBreaks(body)}
-    </ReactMarkdown>
-  </div>
-))
 
 const commentTooltip = (comment: EntityComment) => {
   const date = comment.createdAt ? getFuzzyDate(new Date(comment.createdAt)) : ''

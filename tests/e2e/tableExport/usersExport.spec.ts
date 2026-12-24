@@ -265,4 +265,29 @@ test.describe('users table export', () => {
     ).toBeVisible()
     await expect(new ExportDialog(page).root).toBeHidden()
   })
+  test('Export is not marked as locked in a menu opened while the license is checked', async ({
+    page,
+    createUser,
+  }) => {
+    const user = await createUser()
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    // the Power Pack module that checks the license
+    await page.route('**/addons/powerpack/*/frontend/modules/license/**', async (route) => {
+      await released
+      await route.continue()
+    })
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.row(user.name).click({ button: 'right' })
+    const item = menuItem(page, 'Export')
+    const mark = item.getByText('bolt', { exact: true })
+    await expect(item).toBeVisible()
+    await expect(mark).toHaveCount(0)
+
+    release()
+    await item.click()
+    const exporter = new ExportDialog(page)
+    await expect(exporter.option('Selected rows')).toContainText('1')
+  })
 })
