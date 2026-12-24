@@ -277,6 +277,24 @@ test.describe('users settings', () => {
     await expect.poll(async () => (await users.visibleNames())[2]).toBe(b)
   })
 
+  test('the column widths and order are kept after a reload', async ({ page, createUser }) => {
+    await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    const order = await users.columnNames()
+    const width = await users.columnWidth('Email')
+
+    await users.resizeColumn('Email', 80)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
+    await users.reorderColumn('Email', 'Username')
+    await expect.poll(() => users.columnNames()).not.toEqual(order)
+    const reordered = await users.columnNames()
+
+    await page.reload()
+    await expect.poll(() => users.columnNames()).toEqual(reordered)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
+  })
+
   test.describe('with thousands of users', () => {
     const COUNT = 3000
     const bulkName = (i: number) => `bulk_${String(i).padStart(4, '0')}`
