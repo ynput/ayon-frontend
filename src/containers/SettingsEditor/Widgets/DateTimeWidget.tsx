@@ -27,9 +27,10 @@ const DateTimeWidget = (props: $Any) => {
     props.onFocus(e)
   }
 
-  const onChange = (value: Date) => {
+  const onChange = (value: Date | null) => {
     setValue(value)
-    const newValue = value.toISOString()
+    // a cleared field is not set
+    const newValue = value?.toISOString()
     if (newValue === props.value) {
       return
     }
