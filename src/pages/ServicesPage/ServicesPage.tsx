@@ -1,12 +1,11 @@
-import { useState, useMemo, useCallback, type MouseEvent } from 'react'
+import { useState, useMemo } from 'react'
 import { toast } from 'react-toastify'
-import { DataTable } from 'primereact/datatable'
-import { Column } from 'primereact/column'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { TablePanel, Button, Spacer, Section, Toolbar } from '@ynput/ayon-react-components'
 import ServiceDialog from './NewServiceDialog'
 import ServiceDetailsPanel from './ServiceDetailsPanel'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { RecordsTable, type ListTableRowContextMenuBuilder } from '@shared/containers'
+import type { ColumnDef } from '@tanstack/react-table'
 import type { ServiceModel } from '@shared/api'
 import { confirmDelete } from '@shared/util'
 import styled from 'styled-components'
@@ -21,6 +20,7 @@ const StatusBadge = styled.span`
   padding: 1px 6px;
   border-radius: var(--border-radius-m);
   line-height: 20px;
+  white-space: nowrap;
   background-color: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
 
@@ -70,15 +70,50 @@ const formatStatus = (rowData: ServiceModel) => {
   )
 }
 
+const COLUMNS: ColumnDef<ServiceModel, any>[] = [
+  {
+    id: 'name',
+    header: 'Service name',
+    accessorKey: 'name',
+    size: 170,
+    meta: { listTableGrow: true },
+  },
+  { id: 'addonName', header: 'Addon name', accessorKey: 'addonName', size: 110, minSize: 100 },
+  {
+    id: 'addonVersion',
+    header: 'Addon version',
+    accessorKey: 'addonVersion',
+    size: 120,
+    minSize: 110,
+  },
+  { id: 'service', header: 'Service', accessorKey: 'service', size: 110 },
+  { id: 'hostname', header: 'Host', accessorKey: 'hostname', size: 110 },
+  {
+    id: 'variant',
+    header: 'Settings variant',
+    accessorFn: ({ data }) => data?.env?.AYON_DEFAULT_SETTINGS_VARIANT,
+    size: 130,
+    minSize: 120,
+  },
+  {
+    id: 'status',
+    header: 'Status',
+    accessorKey: 'isRunning',
+    size: 160,
+    minSize: 130,
+    cell: ({ row }) => formatStatus(row.original),
+  },
+]
+
 const ServicesPage = () => {
   const [showServiceDialog, setShowServiceDialog] = useState(false)
   const [editingService, setEditingService] = useState<ServiceModel | null>(null)
   const [selectedServices, setSelectedServices] = useState<string[]>([])
 
-  const { data: servicesData } = useListServicesQuery(undefined, {
+  const { data: servicesData, isLoading } = useListServicesQuery(undefined, {
     pollingInterval: 2000,
   })
-  const { services = [] } = servicesData || {}
+  const services = useMemo(() => servicesData?.services || [], [servicesData])
 
   const [deleteService] = useDeleteServiceMutation()
 
@@ -86,9 +121,7 @@ const ServicesPage = () => {
     confirmDelete({
       label: 'Services',
       accept: async () => {
-        const patches = selected ? selected : selectedServices
-
-        const promises = patches.map((serviceName) => {
+        const promises = selected.map((serviceName) => {
           return deleteService({ name: serviceName }).unwrap()
         })
 
@@ -106,9 +139,7 @@ const ServicesPage = () => {
   const [patchService] = usePatchServiceMutation()
 
   const toggleShouldRun = async (selected: string[], shouldRun: boolean) => {
-    const patches = selected ? selected : selectedServices
-
-    const promises = patches.map((serviceName) => {
+    const promises = selected.map((serviceName) => {
       return patchService({ serviceName, patchServiceRequestModel: { shouldRun } }).unwrap()
     })
 
@@ -161,60 +192,45 @@ const ServicesPage = () => {
     setEditingService(null)
   }
 
-  const selection = useMemo(() => {
-    if (!services) return []
-    return services.filter((i) => selectedServices.includes(i.name))
-  }, [selectedServices, services])
+  const selection = useMemo(
+    () => services.filter((i) => selectedServices.includes(i.name)),
+    [selectedServices, services],
+  )
 
   const selectedService = useMemo(() => {
     if (selection.length === 0) return null
     return selection[0]
   }, [selection])
 
-  const getCtxMenuItems = useCallback(
-    (data: ServiceModel) => {
-      const serviceName = data.name
+  const getMenuItems: ListTableRowContextMenuBuilder<ServiceModel> = (_e, { selectedRows }) => {
+    const service =
+      selectedRows.length === 1 ? services.find((s) => s.name === selectedRows[0]) : undefined
 
-      const services = selectedServices.includes(serviceName) ? selectedServices : [serviceName]
-      const isSingleService = services.length === 1
-      const singleService = isSingleService ? services[0] : null
-
-      const serviceObj = isSingleService
-        ? servicesData?.services?.find((s) => s.name === singleService)
-        : null
-
-      return [
-        {
-          label: 'Start selected',
-          disabled: !services.length,
-          command: () => toggleShouldRun(services, true),
-          icon: 'check',
-        },
-        {
-          label: 'Stop selected',
-          disabled: !services.length,
-          command: () => toggleShouldRun(services, false),
-          icon: 'cancel',
-        },
-        {
-          label: 'Edit service',
-          disabled: !isSingleService,
-          command: () => serviceObj && handleEditService(serviceObj),
-          icon: 'edit',
-        },
-        {
-          label: 'Delete selected',
-          disabled: !services.length,
-          command: () => deleteSelected(services),
-          danger: true,
-          icon: 'delete',
-        },
-      ]
-    },
-    [selectedServices, servicesData?.services],
-  )
-
-  const [ctxMenuShow] = useCreateContextMenu([])
+    return [
+      {
+        label: 'Start selected',
+        command: () => toggleShouldRun(selectedRows, true),
+        icon: 'check',
+      },
+      {
+        label: 'Stop selected',
+        command: () => toggleShouldRun(selectedRows, false),
+        icon: 'cancel',
+      },
+      {
+        label: 'Edit service',
+        disabled: !service,
+        command: () => service && handleEditService(service),
+        icon: 'edit',
+      },
+      {
+        label: 'Delete selected',
+        command: () => deleteSelected(selectedRows),
+        danger: true,
+        icon: 'delete',
+      },
+    ]
+  }
 
   // Generate dynamic title based on selected service
   const pageTitle = useMemo(() => {
@@ -251,45 +267,19 @@ const ServicesPage = () => {
           >
             <SplitterPanel size={70}>
               <TablePanel style={{ height: '100%' }}>
-                <DataTable
-                  value={services}
-                  scrollable
-                  scrollHeight="flex"
-                  dataKey="name"
-                  className="standard-rows"
-                  selectionMode="multiple"
-                  selection={selection}
-                  onContextMenu={(e) =>
-                    ctxMenuShow(
-                      e.originalEvent as MouseEvent,
-                      getCtxMenuItems(e.data as ServiceModel),
-                    )
-                  }
-                  onSelectionChange={(e) => setSelectedServices(e.value.map((i) => i.name))}
-                  onContextMenuSelectionChange={(e) => {
-                    // the type is the selection's, the value is the clicked row
-                    const { name } = e.value as unknown as ServiceModel
-                    if (!selectedServices.includes(name)) setSelectedServices([name])
-                  }}
-                >
-                  <Column field="name" header="Service name" sortable />
-                  <Column field="addonName" header="Addon name" sortable />
-                  <Column field="addonVersion" header="Addon version" sortable />
-                  <Column field="service" header="Service" sortable />
-                  <Column field="hostname" header="Host" sortable />
-                  <Column
-                    field="data.env.AYON_DEFAULT_SETTINGS_VARIANT"
-                    header="Settings variant"
-                    sortable
-                  />
-                  <Column
-                    field="isRunning"
-                    header="Status"
-                    body={formatStatus}
-                    style={{ maxWidth: 130 }}
-                    sortable
-                  />
-                </DataTable>
+                <RecordsTable
+                  ariaLabel="Services"
+                  data={services}
+                  columns={COLUMNS}
+                  getRowId={(service) => service.name}
+                  isLoading={isLoading}
+                  emptyMessage="No services"
+                  enableSorting
+                  multiSelection
+                  selectedRows={selection.map((service) => service.name)}
+                  onSelectedRowsChange={setSelectedServices}
+                  rowContextMenuBuilders={[getMenuItems]}
+                />
               </TablePanel>
             </SplitterPanel>
             {selectedService ? (
