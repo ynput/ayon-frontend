@@ -1,16 +1,28 @@
 import { gqlApi } from '@shared/api/generated'
+import type { GetLauncherActionsQuery } from '@shared/api/generated'
+import type {
+  DefinitionsFromApi,
+  OverrideResultType,
+  TagTypesFromApi,
+} from '@reduxjs/toolkit/query'
 
-/**
- * Whether a launcher action still waits for a launcher. The launcher takes the action from the server
- * as the first thing it does. The token is the one in the action's `ayon-launcher://` link.
- */
-export const isLauncherActionPending = (token: string, user: string) => async (dispatch: any) => {
-  const { data } = await dispatch(
-    gqlApi.endpoints.GetLauncherActions.initiate(
-      { user },
-      { forceRefetch: true, subscribe: false },
-    ),
-  )
-  const action = data?.events.edges.find(({ node }: any) => node.hash === token)
-  return action?.node.status === 'pending'
+type Definitions = DefinitionsFromApi<typeof gqlApi>
+type TagTypes = TagTypesFromApi<typeof gqlApi>
+type UpdatedDefinitions = Omit<Definitions, 'GetLauncherActions'> & {
+  GetLauncherActions: OverrideResultType<Definitions['GetLauncherActions'], string[]>
 }
+
+const enhancedLauncherActionsApi = gqlApi.enhanceEndpoints<TagTypes, UpdatedDefinitions>({
+  endpoints: {
+    // The tokens of the user's launcher actions that no launcher has taken yet. The launcher takes an
+    // action from the server as the first thing it does.
+    GetLauncherActions: {
+      transformResponse: (res: GetLauncherActionsQuery) =>
+        res.events.edges
+          .filter(({ node }) => node.status === 'pending')
+          .map(({ node }) => node.hash),
+    },
+  },
+})
+
+export const { useLazyGetLauncherActionsQuery } = enhancedLauncherActionsApi

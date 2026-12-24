@@ -1,6 +1,5 @@
-import { useDispatch } from 'react-redux'
 import { toast } from 'react-toastify'
-import { isLauncherActionPending } from '@shared/api'
+import { useLazyGetLauncherActionsQuery } from '@shared/api'
 import { LauncherToast } from '@shared/components/LauncherToast'
 import { useGlobalContext } from '@shared/context'
 import { onPageLeft, openExternalLink } from '@shared/util/externalLink'
@@ -25,7 +24,8 @@ const getToken = (uri: string) => {
  * action, and closes when one does or when the page loses focus.
  */
 export const useLauncherLink = ({ onNavigate }: { onNavigate: (uri: string) => void }) => {
-  const dispatch = useDispatch<any>()
+  // the result is read where it is asked for: no renders for it
+  const [getPendingActions] = useLazyGetLauncherActionsQuery({ selectFromResult: () => ({}) })
   const { user } = useGlobalContext()
 
   return async (uri: string) => {
@@ -36,7 +36,10 @@ export const useLauncherLink = ({ onNavigate }: { onNavigate: (uri: string) => v
     const token = getToken(uri)
     if (result === 'opened' || !token || !user?.name || launch !== lastLaunch) return
 
-    const isPending = () => dispatch(isLauncherActionPending(token, user.name))
+    const isPending = async () => {
+      const { data: pendingTokens } = await getPendingActions({ user: user.name })
+      return !!pendingTokens?.includes(token)
+    }
     if (!(await isPending()) || launch !== lastLaunch) return
 
     toast.info(<LauncherToast onDownload={() => onNavigate('/account/downloads')} />, {
