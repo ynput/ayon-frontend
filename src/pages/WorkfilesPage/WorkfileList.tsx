@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
@@ -35,7 +35,7 @@ interface Workfile {
   updatedBy?: string
 }
 
-const WorkfileList = ({ style }: { style?: CSSProperties }) => {
+const WorkfileList = () => {
   const dispatch = useAppDispatch()
   const folderIds = useAppSelector((state) => state.context.focused.folders)
   const taskIds = useAppSelector((state) => state.context.focused.tasks)
@@ -133,7 +133,7 @@ const WorkfileList = ({ style }: { style?: CSSProperties }) => {
   const isEmpty = !taskIds.length || (!isLoading && !isError && !data.length)
 
   return (
-    <Section style={style}>
+    <Section>
       <Container>
         <PanelTitle>Workfiles</PanelTitle>
         {isEmpty ? (
