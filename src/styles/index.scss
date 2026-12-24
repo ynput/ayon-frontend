@@ -349,13 +349,6 @@ p strong {
 .p-treetable-scrollable-wrapper {
   height: inherit;
 }
-.p-treetable.search {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  .p-treetable-scrollable-wrapper {
-    overflow-y: auto;
-  }
-}
 .p-treetable-scrollable-view {
   height: inherit;
   display: flex;
@@ -462,19 +455,6 @@ a {
   }
 }
 
-// legacy PrimeReact tables of the settings, events and services pages: rows as tall as the project tables'
-// (opt in per table, so tables sized elsewhere, such as the compact Browser and Workfiles ones, keep theirs)
-.standard-rows .p-datatable-tbody > tr:not(.compact) > td,
-.standard-rows .p-treetable-tbody > tr:not(.compact) > td {
-  height: var(--size-row);
-
-  // values start where their header's title does (the first cell has the row's 4px left border for that)
-  &:not(:first-child) {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-}
-
 // legacy PrimeReact tables: match the header of the new project tables
 .p-datatable .p-datatable-thead > tr > th,
 .p-treetable .p-treetable-thead > tr > th {
@@ -525,42 +505,6 @@ a {
 .p-tree-toggler {
   &:focus:not(:focus-visible) {
     box-shadow: none !important;
-  }
-}
-
-// navigation trees (folder hierarchy, task list) read as one list, without row dividers
-.p-treetable.no-row-dividers .p-treetable-tbody > tr > td {
-  box-shadow: none;
-}
-
-// project list styles for collapsed
-.project-list-section {
-  .collapse-button {
-    position: absolute;
-    right: 3px;
-    z-index: 10;
-  }
-
-  .p-datatable-thead {
-    transition: opacity 0.2s;
-  }
-
-  &.collapsed {
-    .collapse-button {
-      right: 50%;
-      translate: 50% 0px;
-    }
-
-    .p-datatable-thead {
-      opacity: 0;
-      user-select: none;
-      pointer-events: none;
-    }
-  }
-
-  // remove column header border
-  .p-datatable .p-datatable-thead > tr > th {
-    border: none;
   }
 }
 

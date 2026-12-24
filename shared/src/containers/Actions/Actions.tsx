@@ -89,11 +89,12 @@ export const Actions = ({
     // try and use the passed in entitySubTypes, if not use the loaded ones
     const entitySubTypesToUse = entitySubTypes?.length ? entitySubTypes : entitySubtypesLoaded
 
-    // all types except version/representation should have subtypes
+    // all types except version/representation/workfile should have subtypes
     if (
       !entitySubTypesToUse?.length &&
       entityType !== 'version' &&
-      entityType !== 'representation'
+      entityType !== 'representation' &&
+      entityType !== 'workfile'
     ) {
       console.warn('No entity subtypes found')
       return null

@@ -1,4 +1,4 @@
-import { TreeTable } from 'primereact/treetable'
+import type { TreeTable } from 'primereact/treetable'
 import { useMemo, useCallback, RefObject } from 'react'
 
 // Utility function to extract ID from a class list

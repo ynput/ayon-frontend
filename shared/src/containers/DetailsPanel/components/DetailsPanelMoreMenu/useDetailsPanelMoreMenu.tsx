@@ -157,7 +157,10 @@ export const useDetailsPanelMoreMenu = ({
     () =>
       addonMenuItems.filter(
         (item) =>
-          (!item.entityTypes?.length || item.entityTypes.includes(entityType)) &&
+          // workfiles are not in the details panel addons know: only items that name them
+          (item.entityTypes?.length
+            ? item.entityTypes.includes(entityType)
+            : entityType !== 'workfile') &&
           // the picture-in-picture window has no dialog outlet
           !(item.dialog && isDetailsPipPage()),
       ),

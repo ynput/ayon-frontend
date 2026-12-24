@@ -1,8 +1,9 @@
-import React, { RefObject } from 'react'
+import React, { RefObject, useContext } from 'react'
 import { Icon, ShortcutTag } from '@ynput/ayon-react-components'
 import './ContextMenu.scss'
 import clsx from 'clsx'
 import type { PowerpackFeature } from '@shared/context'
+import { PowerpackContext } from '@shared/context/powerpack/PowerpackContextInstance'
 
 export interface CommandEvent {
   originalEvent: React.MouseEvent
@@ -53,6 +54,12 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   onPowerClick, // callback to handle when they do not have a license and click the power feature
   ...props
 }) => {
+  // read here too: a menu that opened during the license check keeps the props of that moment
+  const powerpack = useContext(PowerpackContext)
+  // not locked while the license is checked
+  const isLocked =
+    !!powerFeature && !powerLicense && !powerpack?.powerLicense && !powerpack?.isLoading
+
   if (hidden) return null
 
   const onCommand = (e: React.MouseEvent) => {
@@ -60,7 +67,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
     contextMenuRef.current?.hide()
     e.preventDefault()
 
-    if (powerFeature && !powerLicense && onPowerClick) {
+    if (isLocked && onPowerClick) {
       // we don't want to execute the command if the feature is not available
       onPowerClick(powerFeature)
       return
@@ -77,7 +84,6 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   }
 
   const noItems = items && items.length === 0
-  const showPowerFeatureIcon = powerFeature && !powerLicense
 
   return (
     <a
@@ -112,7 +118,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
           <ShortcutTag>{shortcut}</ShortcutTag>
         </div>
       )}
-      {showPowerFeatureIcon && (
+      {isLocked && (
         <Icon
           icon="bolt"
           style={{

@@ -70,13 +70,14 @@ const fuzzyFilter: FilterFn<any> = (row, columnId, searchValue: string[][], addM
       ? cellValue.join(' ')
       : JSON.stringify(cellValue)
 
-  // combine label and parents into a single string for searching if columnId is 'label'
+  // combine label, parents and the row's own search text into a single string for searching if columnId is 'label'
   if (columnId === 'label') {
     searchString = toSlicerSearchHaystack(
       row.original.label,
       row.original.name,
       row.original.parents,
     )
+    if (row.original.searchText) searchString += ` ${row.original.searchText}`
   }
 
   // searchValue is already parsed into OR/AND groups by resolveFilterValue
@@ -197,6 +198,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
   onCancelRenameRef.current = onCancelRename
   const onRenameRef = useRef(onRename)
   onRenameRef.current = onRename
+  const onRowOptionClickRef = useRef(onRowOptionClick)
+  onRowOptionClickRef.current = onRowOptionClick
 
   // stable data reference
   const tableData = useMemo(() => {
@@ -418,7 +421,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
                 )
               : cellTableInstance.getState().rowSelection || {}
             if (event.altKey) {
-              onRowOptionClick?.(row.original, Object.keys(nextSelection))
+              onRowOptionClickRef.current?.(row.original, Object.keys(nextSelection))
             }
           }
 
@@ -436,6 +439,14 @@ const SimpleTable: FC<SimpleTableProps> = ({
             'data-tooltip': row.original.tooltip,
             onKeyDown: (e) => {
               if (e.target instanceof HTMLInputElement) return
+              // a focused button in the row gets its own Enter and Space
+              if (
+                ['Enter', ' '].includes(e.key) &&
+                (e.target as HTMLElement).closest('button, a')
+              ) {
+                e.stopPropagation()
+                return
+              }
               // Corrected typo: handleRowKeydown -> handleRowKeyDown
               handleRowKeyDown(e, row)
             },
@@ -454,7 +465,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
             enableNonFolderIndent,
             isRowExpanded: row.getIsExpanded(),
             isTableExpandable: cellMeta?.isExpandable,
-            onExpandClick: (event?: ReactMouseEvent<HTMLElement, MouseEvent>) => {
+            onExpandClick: (event?: { altKey: boolean }) => {
               if (event?.altKey) {
                 toggleRowAndDescendants(row, !row.getIsExpanded())
               } else {
@@ -495,7 +506,6 @@ const SimpleTable: FC<SimpleTableProps> = ({
       enableNonFolderIndent,
       imgRatio,
       imgPosition,
-      onRowOptionClick,
     ],
   )
 
@@ -645,7 +655,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
     measureElement: rowHeight
       ? () => rowHeight
       : typeof window !== 'undefined' && navigator.userAgent.indexOf('Firefox') === -1
-      ? (element) => element?.getBoundingClientRect().height
+      ? // not the bounding rect: a dialog that zooms in while it opens makes it too small
+        (element) => (element as HTMLElement).offsetHeight
       : undefined,
     overscan: 5,
   })

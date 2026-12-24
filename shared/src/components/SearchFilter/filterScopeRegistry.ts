@@ -23,6 +23,7 @@ export const FILTER_TYPES_BY_SCOPE: Record<ScopeType, FilterFieldType[]> = {
   product: [...BASE, 'productName', 'productBaseType'],
   representation: [...BASE, 'name', 'extension'],
   user: [...BASE],
+  workfile: [...BASE, 'author'],
 }
 
 // exclude lets a page subtract fields its backend endpoint cannot filter by,

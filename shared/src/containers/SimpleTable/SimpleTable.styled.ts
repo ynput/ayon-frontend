@@ -73,7 +73,8 @@ export const Cell = styled.div`
 
   border-radius: var(--border-radius-m);
 
-  .text {
+  /* not a text button in the row: its class is "text" too */
+  .text:not(button) {
     width: 100%;
     overflow: hidden;
     display: flex;
@@ -152,6 +153,14 @@ export const Cell = styled.div`
   .badges {
     color: var(--md-sys-color-outline);
     padding-right: 4px;
+    white-space: nowrap;
+
+    /* a long one gives way to the row's name */
+    .badge-text {
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
     /* an icon tag, the size of an action button */
     .badge-icon {
