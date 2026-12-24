@@ -412,6 +412,8 @@ const Bundles = () => {
       onClick: () => setShowArchived(!showArchived),
       selected: showArchived,
       active: showArchived,
+      isPinned: true,
+      buttonProps: { tooltip: showArchived ? 'Hide archived' : 'Show archived' },
     },
     {
       id: 'project',
@@ -420,6 +422,8 @@ const Bundles = () => {
       onClick: () => setShowProject(!showProject),
       selected: showProject,
       active: showProject,
+      isPinned: true,
+      buttonProps: { tooltip: showProject ? 'Hide project bundles' : 'Show project bundles' },
     },
   ]
 
