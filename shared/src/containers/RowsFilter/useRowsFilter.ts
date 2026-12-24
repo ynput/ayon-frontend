@@ -40,5 +40,5 @@ export const useRowsFilter = ({ id, label, filter, onChange }: UseRowsFilterProp
     },
   }
 
-  return { showFilter, filterRef, onFilterChange, menuItem }
+  return { showFilter, hasFilter, filterRef, onFilterChange, menuItem }
 }

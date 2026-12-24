@@ -5,6 +5,7 @@ import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
 import { TeamsPage } from '../pages/TeamsPage'
+import { ViewsMenu } from '../pages/ViewsMenu'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('projects manager', () => {
@@ -134,6 +135,42 @@ test.describe('projects manager', () => {
     await manager.showArchived()
     await manager.projects.search(projectName)
     await expect(manager.projectRow(projectName)).toBeVisible()
+  })
+
+  test('archived projects are at the end of the list of Project access, in grey', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const active = await api.createProject({ name: `${projectName}_b` })
+    try {
+      await api.patch(`/api/projects/${projectName}`, { active: false })
+      // the list renders the rows in view, so the page gets only this test's projects
+      await page.route(
+        (url) => url.pathname === '/api/projects',
+        async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          json.projects = json.projects.filter((p: any) => p.name.startsWith(projectName))
+          await route.fulfill({ response, json })
+        },
+      )
+      const manager = new ProjectsManagerPage(page)
+      await manager.goto('projectAccess', active)
+      const row = page.getByRole('row').filter({ hasText: projectName })
+      const names = row.locator('.value')
+      await expect(names).toHaveText([active])
+
+      await manager.showArchived()
+
+      await expect(names).toHaveText([active, projectName])
+      // FLAG: an archived project is only told apart by its colour, so it is checked by its class
+      await expect(row.locator('.inactive .value')).toHaveText([projectName])
+    } finally {
+      // nothing may query the project while it is dropped
+      await page.goto('about:blank')
+      await api.deleteProject(active)
+    }
   })
 
   test('create a folder from the menu of a project that is not selected', async ({
@@ -566,15 +603,9 @@ test.describe('project access filters', () => {
     await expect(noraInGroup).toBeHidden()
 
     // the views menu resets the view, and the filters with it
-    await page
-      .locator('.icon', { hasText: /^view_quilt$/ })
-      .first()
-      .click()
-    await page
-      .locator('li', { hasText: 'Working' })
-      .getByRole('button', { name: 'restart_alt', exact: true })
-      .click()
-    await expect(toast(page, 'View reset to default settings')).toBeVisible()
+    const views = new ViewsMenu(page)
+    await views.open()
+    await views.resetWorkingView()
     await page.keyboard.press('Escape')
     await expect(access.accessFilter('All users').root).toBeHidden()
     await expect(noraInGroup).toBeVisible()

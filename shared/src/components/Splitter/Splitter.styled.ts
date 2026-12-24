@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { Section } from '@ynput/ayon-react-components'
 
 // Idle: subtle three dots in the middle hint the gap is resizable.
 // Hover/drag: the dots fade out and a full-length primary pill fades in.
@@ -130,4 +131,10 @@ export const Splitter = styled.div`
   &.resizing {
     user-select: none;
   }
+`
+
+/** Panels stacked in a splitter panel, with the splitter's gap between them */
+export const SplitterColumn = styled(Section)`
+  height: 100%;
+  gap: var(--base-gap-small);
 `
