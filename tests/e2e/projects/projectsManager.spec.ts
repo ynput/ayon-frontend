@@ -227,6 +227,54 @@ test.describe('projects manager', () => {
     }
   })
 
+  test('the projects list keeps its width on every frame when the tab changes', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('projects-list-splitter', JSON.stringify([25, 75]))
+      // the places of all panel borders, on every frame
+      const seen: string[][] = []
+      Object.assign(window, { seenBorders: seen })
+      const watch = () => {
+        const borders = [...document.querySelectorAll('.splitter-gutter')].map((gutter) =>
+          Math.round(gutter.getBoundingClientRect().x).toString(),
+        )
+        if (borders.length) seen.push(borders)
+        requestAnimationFrame(watch)
+      }
+      requestAnimationFrame(watch)
+    })
+    const takeBorders = () =>
+      page.evaluate(() => (window as unknown as { seenBorders: string[][] }).seenBorders.splice(0))
+    const manager = new ProjectsManagerPage(page)
+    await manager.goto()
+    await expect(page.locator('.splitter-gutter')).toHaveCount(1)
+    const [width] = (await takeBorders()).at(-1)!
+
+    for (const [name, header] of [
+      ['Project permissions', 'Access groups'],
+      ['Project access', 'All users'],
+      ['Teams', 'Users'],
+    ]) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await expect(
+        page.locator('.table-list-header-title').getByText(header, { exact: true }),
+      ).toBeVisible()
+      await takeBorders()
+      // long enough to see panels that keep resizing each other
+      await page.waitForTimeout(500)
+      const still = await takeBorders()
+      expect(new Set(still.map(String)).size, `the panels of ${name} move`).toBe(1)
+    }
+    // and while the pages change
+    for (const name of ['Project permissions', 'Teams', 'Anatomy']) {
+      await page.getByRole('link', { name, exact: true }).click()
+      await page.waitForTimeout(700)
+      const widths = new Set((await takeBorders()).map(([first]) => first))
+      expect([...widths], `the projects list jumps on the way to ${name}`).toEqual([width])
+    }
+  })
+
   test('deleting a project folder asks first and keeps its projects', async ({
     page,
     api,
