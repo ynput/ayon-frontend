@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo, useRef } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 
 import { copyToClipboard } from '@shared/util'
+import type { Anatomy, AnatomyPresetListItem } from '@shared/api'
 import { usePaste } from '@context'
 
 import { toast } from 'react-toastify'
@@ -14,7 +15,6 @@ import {
   Toolbar,
   ScrollPanel,
   SaveButton,
-  Dialog,
 } from '@ynput/ayon-react-components'
 
 import { useGetAnatomyPresetsQuery } from '@queries/anatomy/getAnatomy'
@@ -28,15 +28,26 @@ import {
 } from '@queries/anatomy/updateAnatomy'
 import { confirmDelete } from '@shared/util'
 
+// stable while the presets load
+const NO_PRESETS: AnatomyPresetListItem[] = []
+
+interface NameDialogConfig {
+  isOpen: boolean
+  title: string
+  placeholder: string
+  initialValue: string
+  onSubmit: (name: string) => void
+}
+
 const AnatomyPresets = () => {
-  const [formData, setFormData] = useState(null)
+  const [formData, setFormData] = useState<Anatomy | null>(null)
   const [selectedPreset, setSelectedPreset] = useState('_')
-  const [breadcrumbs, setBreadcrumbs] = useState([])
+
   const [isChanged, setIsChanged] = useState(false)
 
   const { requestPaste } = usePaste()
 
-  const [dialogConfig, setDialogConfig] = useState({
+  const [dialogConfig, setDialogConfig] = useState<NameDialogConfig>({
     isOpen: false,
     title: '',
     placeholder: '',
@@ -49,7 +60,8 @@ const AnatomyPresets = () => {
   //
 
   // get presets lists data
-  const { data: presetList = [], isLoading } = useGetAnatomyPresetsQuery()
+  const { data, isLoading } = useGetAnatomyPresetsQuery(undefined)
+  const presetList: AnatomyPresetListItem[] = data || NO_PRESETS
 
   useEffect(() => {
     // preselect primary preset if there is one
@@ -82,7 +94,9 @@ const AnatomyPresets = () => {
   const [updatePrimaryPreset] = useSetPrimaryPresetMutation()
 
   // SAVE PRESET
-  const savePreset = (presetName) => {
+  const savePreset = (presetName: string) => {
+    // the editor fills the form as soon as the preset has loaded
+    if (!formData) return
     updatePreset({ presetName, anatomy: formData })
       .unwrap()
       .then(() => {
@@ -95,7 +109,7 @@ const AnatomyPresets = () => {
   }
 
   // DELETE PRESET
-  const handleDeletePreset = (presetName, isPrimary) => {
+  const handleDeletePreset = (presetName: string, isPrimary?: boolean) => {
     confirmDelete({
       label: `Preset: ${presetName}`,
       accept: async () => {
@@ -134,7 +148,7 @@ const AnatomyPresets = () => {
     let value
     try {
       value = JSON.parse(pastedContent)
-    } catch (e) {
+    } catch {
       toast.error('Invalid JSON')
       return
     }
@@ -158,7 +172,7 @@ const AnatomyPresets = () => {
     })
   }
 
-  const openRenamePresetDialog = (currentName) => {
+  const openRenamePresetDialog = (currentName: string) => {
     setDialogConfig({
       isOpen: true,
       title: 'Rename preset',
@@ -193,7 +207,7 @@ const AnatomyPresets = () => {
         title={dialogConfig.title}
         placeholder={dialogConfig.placeholder}
         initialValue={dialogConfig.initialValue}
-        onSubmit={(value) => {
+        onSubmit={(value: string) => {
           dialogConfig.onSubmit(value)
           closeDialog()
         }}
@@ -206,7 +220,7 @@ const AnatomyPresets = () => {
           setSelectedPreset={setSelectedPreset}
           onSetPrimary={setPrimaryPreset}
           onDelete={handleDeletePreset}
-          onRename={(name) => openRenamePresetDialog(name)}
+          onRename={(name: string) => openRenamePresetDialog(name)}
           isLoading={isLoading}
           presetList={presetList}
         />
@@ -257,6 +271,8 @@ const AnatomyPresets = () => {
             formData={formData}
             setFormData={setFormData}
             preset={selectedPreset}
+            projectName={undefined}
+            savedAt={undefined}
             setIsChanged={setIsChanged}
           />
         </ScrollPanel>

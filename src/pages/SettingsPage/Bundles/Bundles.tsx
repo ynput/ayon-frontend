@@ -1,9 +1,9 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, type ComponentProps } from 'react'
 import BundleList from './BundleList'
 import BundleDetail from './BundleDetail'
 import { Button, InputSwitch, Section } from '@ynput/ayon-react-components'
 import * as Styled from './Bundles.styled'
-import { useListBundlesQuery } from '@shared/api'
+import { useListBundlesQuery, type BundleModel } from '@shared/api'
 import { useUpdateBundleMutation, bundlesQueries } from '@shared/api'
 import getNewBundleName from './getNewBundleName'
 import NewBundle from './NewBundle'
@@ -12,9 +12,10 @@ import { useListAddonsQuery } from '@shared/api'
 import { upperFirst } from 'lodash'
 import { toast } from 'react-toastify'
 import AddonDialog from '@components/AddonDialog/AddonDialog'
+import type { AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
 import { useGetAddonSettingsQuery } from '@queries/addonSettings'
 import getLatestSemver from './getLatestSemver'
-import { useDispatch, useSelector } from 'react-redux'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { useLocalStorage } from '@shared/hooks'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { useSearchParams } from 'react-router-dom'
@@ -24,24 +25,47 @@ import BundleFormLoading from './BundleFormLoading'
 import { AddonSearchProvider } from '@pages/SettingsPage/Bundles/context/addon-search'
 import { BundlesSections, useBundlesSections } from './BundlesSections'
 
+type StatusKey = 'isProduction' | 'isStaging' | 'isDev'
+type NewBundleData = NonNullable<ComponentProps<typeof NewBundle>['initBundle']>
+
+// the bundle the "copy settings" dialog is open for
+interface CopySettingsBundle {
+  bundle: BundleModel | null
+  // the bundle that has the tag now
+  previous?: BundleModel | null
+  env: string | null
+  // the tag to set once the dialog is confirmed
+  pendingChange?: {
+    name: string
+    statusKey: StatusKey
+    patch: BundleModel
+    oldBundle?: BundleModel
+    settingDev: boolean
+  } | null
+}
+
+const getErrorTraceback = (error?: object) =>
+  (error as { data?: { traceback?: string } } | undefined)?.data?.traceback
+
 const Bundles = () => {
-  const userName = useSelector((state) => state.user.name)
-  const developerMode = useSelector((state) => state.user.attrib.developerMode)
-  const isDeveloper = useSelector((state) => state.user.data.isDeveloper)
-  const dispatch = useDispatch()
+  const userName = useAppSelector((state) => state.user.name)
+  const developerMode = useAppSelector((state) => state.user.attrib.developerMode)
+  const isDeveloper = useAppSelector((state) => state.user.data.isDeveloper)
+  const dispatch = useAppDispatch()
   // addon upload dialog
-  const [uploadOpen, setUploadOpen] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState<AddonUploadType | false>(false)
 
   // table selection
-  const [selectedBundles, setSelectedBundles] = useState([])
+  const [selectedBundles, setSelectedBundles] = useState<string[]>([])
 
   // open bundle details
   // set a bundle name to open the new bundle form, plus add any extra data
-  const [newBundleOpen, setNewBundleOpen] = useState(null)
+  const [newBundleOpen, setNewBundleOpen] = useState<NewBundleData | null>(null)
 
   // show copy settings dialog
   const initCopySettingsBundle = { env: null, bundle: null, previous: null, pendingChange: null }
-  const [copySettingsBundle, setCopySettingsBundle] = useState(initCopySettingsBundle)
+  const [copySettingsBundle, setCopySettingsBundle] =
+    useState<CopySettingsBundle>(initCopySettingsBundle)
 
   const closeCopySettings = () => {
     setCopySettingsBundle(initCopySettingsBundle)
@@ -51,7 +75,7 @@ const Bundles = () => {
   const [showProject, setShowProject] = useLocalStorage('bundles-project', false)
 
   // REDUX QUERIES
-  let {
+  const {
     data: { bundles = [] } = {},
     isLoading,
     isFetching,
@@ -70,7 +94,7 @@ const Bundles = () => {
     if (!showArchived) {
       return [...bundles]
         .filter((bundle) => !bundle.isArchived)
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''))
     }
     return bundles
   }, [bundles, showArchived])
@@ -91,7 +115,7 @@ const Bundles = () => {
     return bundleList
   }, [bundleList, showProject])
 
-  const getBundleFromQuery = (param) => {
+  const getBundleFromQuery = (param: string | null) => {
     if (!param) return null
 
     if (param === 'latest') {
@@ -184,7 +208,7 @@ const Bundles = () => {
   const installerVersions = useMemo(() => {
     if (!installers) return []
 
-    const r = {}
+    const r: Record<string, string[]> = {}
     for (const installer of installers) {
       if (r[installer.version]) {
         r[installer.version].push(installer.platform)
@@ -199,7 +223,7 @@ const Bundles = () => {
     }))
   }, [installers])
 
-  const handleBundleSelect = (names) => {
+  const handleBundleSelect = (names: string[]) => {
     setSelectedBundles(names)
     setNewBundleOpen(null)
   }
@@ -209,14 +233,14 @@ const Bundles = () => {
     setNewBundleOpen({ name })
   }
 
-  const handleNewBundleEnd = (name) => {
+  const handleNewBundleEnd = (name: string) => {
     setNewBundleOpen(null)
     setSelectedBundles([name])
   }
 
-  const getVersionedName = (name) => {
+  const getVersionedName = (name: string) => {
     let newName
-    const versionNumber = parseInt(name.split('-').pop())
+    const versionNumber = parseInt(name.split('-').pop() ?? '')
     if (!isNaN(versionNumber)) {
       newName = name.replace(/(\d+)$/, () => {
         return (versionNumber + 1).toString().padStart(2, '0')
@@ -233,7 +257,7 @@ const Bundles = () => {
     return newName
   }
 
-  const handleDuplicateBundle = (name) => {
+  const handleDuplicateBundle = (name: string) => {
     // get the bundle data
     const bundle = bundleList.find((b) => b.name === name)
     if (!bundle) return
@@ -268,8 +292,17 @@ const Bundles = () => {
     setSelectedBundles([])
   }
 
-  const toggleBundleStatus = async (status, activeBundle) => {
-    const statusKey = `is${upperFirst(status)}`
+  // sets or unsets a tag. `patch` shows it in the list right away (updateBundles.ts), it is not sent
+  const updateStatus = (name: string, statusKey: StatusKey, isSet: boolean, patch: BundleModel) => {
+    const args = { bundleName: name, bundlePatchModel: { [statusKey]: isSet }, patch }
+    return updateBundle(args).unwrap()
+  }
+
+  const toggleBundleStatus = async (
+    status: 'production' | 'staging' | 'dev',
+    activeBundle: string,
+  ) => {
+    const statusKey = `is${upperFirst(status)}` as StatusKey
     const bundle = bundleList.find((b) => b.name === activeBundle)
     if (!bundle) return
 
@@ -298,24 +331,16 @@ const Bundles = () => {
       } else {
         // No source bundles to copy from — set tag directly
         try {
-          await updateBundle({
-            bundleName: name,
-            bundlePatchModel: { [statusKey]: true },
-            patch,
-          }).unwrap()
-        } catch (error) {
+          await updateStatus(name, statusKey, true, patch)
+        } catch {
           toast.error(`Error setting bundle ${name} as ${status}`)
         }
       }
     } else {
       // Unsetting tag - still immediate
       try {
-        await updateBundle({
-          bundleName: name,
-          bundlePatchModel: { [statusKey]: newActive },
-          patch,
-        }).unwrap()
-      } catch (error) {
+        await updateStatus(name, statusKey, newActive, patch)
+      } catch {
         toast.error(`Error unsetting ${status} on bundle ${name}`)
       }
     }
@@ -326,7 +351,7 @@ const Bundles = () => {
     if (!pendingChange) return
 
     const { name, statusKey, patch, oldBundle, settingDev } = pendingChange
-    let patchResult
+    let patchResult: { undo: () => void } | undefined
 
     try {
       // Optimistically update old bundle to remove status
@@ -335,20 +360,17 @@ const Bundles = () => {
           const patchOld = { ...oldBundle, [statusKey]: false }
           patchResult = dispatch(
             bundlesQueries.util.updateQueryData('listBundles', { archived: true }, (draft) => {
-              const bundleIndex = draft.bundles.findIndex(
-                (bundle) => bundle.name === oldBundle.name,
-              )
-              draft.bundles[bundleIndex] = patchOld
+              const list = draft.bundles || []
+              const bundleIndex = list.findIndex((bundle) => bundle.name === oldBundle.name)
+              if (bundleIndex > -1) list[bundleIndex] = patchOld
             }),
           )
-        } catch (error) {}
+        } catch {
+          // without the optimistic update the list changes once it is fetched again
+        }
       }
 
-      await updateBundle({
-        bundleName: name,
-        bundlePatchModel: { [statusKey]: true },
-        patch,
-      }).unwrap()
+      await updateStatus(name, statusKey, true, patch)
     } catch (error) {
       toast.error(`Error setting bundle ${name} as ${copySettingsBundle.env}`)
       patchResult?.undo()
@@ -356,7 +378,7 @@ const Bundles = () => {
     }
   }
 
-  const handleCopySettingsFrom = (bundle) => {
+  const handleCopySettingsFrom = (bundle: BundleModel) => {
     const status = bundle.isProduction ? 'production' : bundle.isStaging ? 'staging' : 'dev'
     setCopySettingsBundle({
       bundle: bundle,
@@ -426,7 +448,7 @@ const Bundles = () => {
         uploadOpen={uploadOpen}
         setUploadOpen={setUploadOpen}
         uploadHeader={uploadHeader}
-        manager={['installer', 'package'].includes(uploadOpen) ? uploadOpen : null}
+        manager={uploadOpen === 'installer' || uploadOpen === 'package' ? uploadOpen : null}
       />
       <CopyBundleSettingsDialog
         bundle={copySettingsBundle.bundle}
@@ -482,7 +504,7 @@ const Bundles = () => {
                 </span>
                 <InputSwitch
                   checked={showArchived}
-                  onChange={(e) => setShowArchived(e.target.checked)}
+                  onChange={(e) => setShowArchived(e.currentTarget.checked)}
                 />
                 <span
                   style={{ whiteSpace: 'nowrap' }}
@@ -493,7 +515,7 @@ const Bundles = () => {
                 </span>
                 <InputSwitch
                   checked={showProject}
-                  onChange={(e) => setShowProject(e.target.checked)}
+                  onChange={(e) => setShowProject(e.currentTarget.checked)}
                 />
               </Styled.MainToolbar>
               <BundleList
@@ -503,7 +525,7 @@ const Bundles = () => {
                 isLoading={isLoading}
                 onDuplicate={handleDuplicateBundle}
                 toggleBundleStatus={toggleBundleStatus}
-                errorMessage={!isFetching && isError && error?.data?.traceback}
+                errorMessage={!isFetching && isError && getErrorTraceback(error)}
                 developerMode={isDeveloper}
                 onCopySettings={handleCopySettingsFrom}
               />
@@ -519,6 +541,7 @@ const Bundles = () => {
                     initBundle={newBundleOpen}
                     onSave={handleNewBundleEnd}
                     installers={installerVersions}
+                    isDev={false}
                     developerMode={developerMode}
                     isDeveloper={isDeveloper}
                   />
@@ -527,7 +550,7 @@ const Bundles = () => {
                   (bundlesData.length === 1 && bundlesData[0].isDev ? (
                     <NewBundle
                       initBundle={bundlesData[0]}
-                      isLoading={isLoadingInstallers || isFetching}
+                      onSave={handleNewBundleEnd}
                       installers={installerVersions}
                       isDev
                       sections={sections}
@@ -536,10 +559,8 @@ const Bundles = () => {
                     <BundleDetail
                       selectedBundles={bundlesData}
                       onDuplicate={handleDuplicateBundle}
-                      isLoading={isLoadingInstallers || isLoadingAddons || isFetching}
                       installers={installerVersions}
                       toggleBundleStatus={toggleBundleStatus}
-                      developerMode={isDeveloper}
                       sections={sections}
                     />
                   ))

@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef } from 'react'
-import { toast } from 'react-toastify'
+import { toast, type Id } from 'react-toastify'
 import { Button, Section, Toolbar } from '@ynput/ayon-react-components'
 import SearchInput from '@components/SearchInput'
 // Comps
@@ -18,7 +18,7 @@ import UserDetail from './userDetail'
 import UserList from './UserList'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { getRequestErrorString } from '@shared/util'
-import { useSelector } from 'react-redux'
+import { useAppSelector } from '@state/store'
 import UsersOverview from './UsersOverview'
 import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -28,14 +28,15 @@ import Shortcuts from '@containers/Shortcuts'
 import DeleteUserDialog from './DeleteUserDialog'
 import InviteUserDialog from './InviteUserDialog'
 import LicensesDialog from '@components/LicensesDialog/LicensesDialog'
-import { useQueryParam } from 'use-query-params'
+import { StringParam, useQueryParam } from 'use-query-params'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import { TableExportButton } from '@shared/containers/TableExport'
 import UsersExportSource from './UsersExportSource'
+import type { SettingsUser } from './UsersSettings.types'
 
 // what to show in the access column
-const formatAccessGroups = (rowData) => {
-  let res = {}
+const formatAccessGroups = (rowData: SettingsUser) => {
+  const res: Record<string, { cls: string }> = {}
   // If the user is an admin, add 'admin' role
   if (rowData.isAdmin) res.admin = { cls: 'role admin' }
   // If the user is a service, add 'service' role
@@ -61,18 +62,24 @@ const formatAccessGroups = (rowData) => {
 }
 
 // stable fallback, so memos that depend on the user list don't rerun every render while loading
-const EMPTY_USERS = []
+const EMPTY_USERS: SettingsUser[] = []
 
-const SEARCHABLE_FIELDS = ['name', 'attrib.fullName', 'attrib.email', 'accessGroupList', 'hasPassword']
+const SEARCHABLE_FIELDS = [
+  'name',
+  'attrib.fullName',
+  'attrib.email',
+  'accessGroupList',
+  'hasPassword',
+]
 
 const UsersSettings = () => {
   // QUERY PARAMS STATE
   const [searchParams] = useSearchParams()
   const queryNames = searchParams.getAll('name')
 
-  const [selectedUsers, setSelectedUsers] = useState([])
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
 
-  const toastId = useRef(null)
+  const toastId = useRef<Id>('')
 
   // set initial selected users
   useEffect(() => {
@@ -92,22 +99,26 @@ const UsersSettings = () => {
   const [showDeleteUser, setShowDeleteUser] = useState(false)
   const [showInviteUser, setShowInviteUser] = useState(false)
   const [showSetPassword, setShowSetPassword] = useState(false)
-  const [showLicenses, setShowLicenses] = useQueryParam('licenses', false)
+  const [showLicenses, setShowLicenses] = useQueryParam('licenses', StringParam)
   const { openForContext: openImportDialog } = useImportDialogContext()
 
   // get user name from redux
-  const selfName = useSelector((state) => state.user.name)
-  const isAdmin = useSelector((state) => state.user.data.isAdmin)
+  const selfName = useAppSelector((state) => state.user.name)
+  const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const isSelfSelected = selectedUsers.includes(selfName)
 
   // RTK QUERY HOOKS
-  let { data: userList = EMPTY_USERS, isLoading, isError, isFetching } = useGetUsersQuery({
+  const {
+    data: users = EMPTY_USERS,
+    isLoading,
+    isError,
+    isFetching,
+  } = useGetUsersQuery({
     selfName,
   })
-  if (isError || !Array.isArray(userList)) {
-    userList = EMPTY_USERS
-    toast.error('Unable to load users')
-  }
+  const isInvalid = isError || !Array.isArray(users)
+  const userList: SettingsUser[] = isInvalid ? EMPTY_USERS : users
+  if (isInvalid) toast.error('Unable to load users')
 
   // GET ACCESS GROUPS QUERY
   const { data: accessGroupsData } = useGetStudioAccessGroupsQuery()
@@ -116,7 +127,7 @@ const UsersSettings = () => {
   const [deleteUser] = useDeleteUserMutation()
   const [updateUser] = useUpdateUserMutation()
 
-  const handleDisable = async (users) => {
+  const handleDisable = async (users: string[]) => {
     toastId.current = toast.info('Disabling users...')
     let i = 0
     for (const user of users) {
@@ -139,7 +150,7 @@ const UsersSettings = () => {
     toast.update(toastId.current, { render: `Disabled ${i} user(s)`, type: toast.TYPE.SUCCESS })
   }
 
-  const handleDelete = async (users) => {
+  const handleDelete = async (users: string[]) => {
     toastId.current = toast.info('Deleting users...')
     let i = 0
     for (const user of users) {
@@ -168,7 +179,7 @@ const UsersSettings = () => {
 
   // A to Z, the users query returns them the other way round. The table and its export both start
   // from this order, so rows a column sort leaves tied stay in the same order in both
-  let userListWithAccessGroups = useMemo(
+  const userListWithAccessGroups = useMemo(
     () =>
       userList
         .map((user) => formatAccessGroups(user))
@@ -189,7 +200,7 @@ const UsersSettings = () => {
   }, [userList, selectedUsers])
 
   const levels = useMemo(() => {
-    let levels = []
+    const levels: string[] = []
     selectedUserList.forEach((user) => {
       let res
       if (user.isAdmin) res = 'admin'
@@ -221,19 +232,21 @@ const UsersSettings = () => {
       <Shortcuts shortcuts={shortcuts} deps={[showNewUser]} />
 
       <NewUser
-        onHide={(newUsers = []) => {
+        onHide={(newUsers: string[] = []) => {
           setShowNewUser(false)
           if (newUsers.length) setSelectedUsers(newUsers)
         }}
+        onSuccess={undefined}
         open={showNewUser}
         accessGroupsData={accessGroupsData}
       />
 
       <NewServiceUser
-        onHide={(newUsers = []) => {
+        onHide={(newUsers: string[] = []) => {
           setShowNewServiceUser(false)
           if (newUsers.length) setSelectedUsers(newUsers)
         }}
+        onSuccess={undefined}
         open={showNewServiceUser}
       />
 
@@ -270,7 +283,7 @@ const UsersSettings = () => {
               tableUsers={filteredData}
               selectedUsers={selectedUsers}
             />
-            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
+            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses('true')} />
           </Toolbar>
           <Splitter
             style={{ width: '100%', height: '100%' }}
@@ -283,7 +296,6 @@ const UsersSettings = () => {
                 userList={userList}
                 tableList={filteredData}
                 onSelectUsers={setSelectedUsers}
-                isFetching={isFetching}
                 {...{
                   selectedProjects,
                   selectedUsers,
@@ -324,7 +336,7 @@ const UsersSettings = () => {
           <RenameUserDialog
             selectedUsers={selectedUsers}
             onHide={() => setShowRenameUser(false)}
-            onSuccess={(name) => setSelectedUsers([name])}
+            onSuccess={(name: string) => setSelectedUsers([name])}
           />
         )}
 
