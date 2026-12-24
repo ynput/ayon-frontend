@@ -1,11 +1,6 @@
-import { useMemo, useState } from 'react'
-import SimpleTable, {
-  Container,
-  SimpleTableProvider,
-  type SimpleTableRow,
-  type SimpleTableRowContextMenuBuilder,
-} from '@shared/containers/SimpleTable'
-import { TableListHeader } from '@shared/components/TableListHeader'
+import { useMemo } from 'react'
+import SearchableList from '@containers/SearchableList'
+import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
 import type { AnatomyPresetListItem } from '@shared/api'
 
 interface PresetListProps {
@@ -18,12 +13,10 @@ interface PresetListProps {
   isLoading?: boolean
 }
 
-const getRow = (name: string, label: string, primary: boolean): SimpleTableRow => ({
+const getRow = (name: string, label: string, primary: boolean) => ({
   id: name,
-  name,
   label,
   badge: primary ? 'Primary' : undefined,
-  subRows: [],
   data: { id: name, primary },
 })
 
@@ -36,8 +29,6 @@ const PresetList = ({
   presetList,
   isLoading,
 }: PresetListProps) => {
-  const [search, setSearch] = useState<string>()
-
   const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { row }) => {
     const {
       name,
@@ -78,29 +69,18 @@ const PresetList = ({
   }, [presetList])
 
   return (
-    <SimpleTableProvider
-      rowSelection={{ [selectedPreset]: true }}
-      onRowSelectionChange={(rows) => setSelectedPreset(Object.keys(rows)[0])}
-    >
-      <Container>
-        <TableListHeader
-          title="Anatomy presets"
-          searchLabel="Search presets"
-          search={search}
-          onSearch={setSearch}
-        />
-        <SimpleTable
-          ariaLabel="Anatomy presets"
-          data={presetListWithBuiltIn}
-          isLoading={!!isLoading}
-          globalFilter={search}
-          isMultiSelect={false}
-          enableClickToDeselect={false}
-          emptyMessage="No presets found"
-          rowContextMenuBuilders={[getMenuItems]}
-        />
-      </Container>
-    </SimpleTableProvider>
+    <SearchableList
+      title="Anatomy presets"
+      searchLabel="Search presets"
+      rows={presetListWithBuiltIn}
+      isLoading={isLoading}
+      selection={[selectedPreset]}
+      onSelectionChange={([name]) => setSelectedPreset(name)}
+      isMultiSelect={false}
+      enableClickToDeselect={false}
+      emptyMessage="No presets found"
+      rowContextMenuBuilders={[getMenuItems]}
+    />
   )
 }
 
