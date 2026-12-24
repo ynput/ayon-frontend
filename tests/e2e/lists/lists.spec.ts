@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { addToList, ListsPage } from '../pages/ListsPage'
 import { OverviewPage } from '../pages/OverviewPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('lists', () => {
   test('create a task list', async ({ page, api, projectName }) => {
@@ -210,6 +211,91 @@ test.describe('lists', () => {
     await expect(page.getByRole('heading', { name: 'Other', level: 2 })).toBeVisible()
     await expect(lists.listRow('Other').locator('.selected')).toBeVisible()
     await expect(lists.listRow('Picked').locator('.selected')).toBeHidden()
+  })
+
+  test('a list is kept when its delete is not confirmed', async ({ page, api, projectName }) => {
+    await api.createEntityList(projectName, { label: 'Dailies' })
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    const confirm = confirmDialog(page)
+
+    await lists.rowMenu('Dailies', 'Delete')
+    await expect(confirm).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeHidden()
+
+    await lists.rowMenu('Dailies', 'Delete')
+    await confirm.getByRole('button', { name: 'Cancel' }).click()
+    await expect(confirm).toBeHidden()
+
+    await page.reload()
+    await expect(lists.listRow('Dailies')).toBeVisible()
+    expect((await api.listEntityLists(projectName)).map((l) => l.label)).toEqual(['Dailies'])
+  })
+
+  test('deleting several lists asks once and deletes only those', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    for (const label of ['Dailies', 'Picks', 'Keep']) {
+      await api.createEntityList(projectName, { label })
+    }
+    const labels = async () => (await api.listEntityLists(projectName)).map((l) => l.label).sort()
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    await lists.selectListRow('Dailies')
+    await lists.selectListRow('Picks', { add: true })
+    const changes = recordChanges(page, /^DELETE .*\/lists\//)
+
+    await lists.rowMenu('Picks', 'Delete')
+    await expectConfirm(page, {
+      header: 'Delete 2 selected lists',
+      message: 'The contents are not deleted, only the lists themselves.',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Cancel')
+    // the selection is still there to act on
+    await expect(lists.listRow('Dailies').locator('.selected')).toBeVisible()
+    await expect(lists.listRow('Picks').locator('.selected')).toBeVisible()
+    expect(await labels()).toEqual(['Dailies', 'Keep', 'Picks'])
+
+    await lists.rowMenu('Picks', 'Delete')
+    await answerConfirm(page, 'Delete')
+
+    await expect(lists.listRow('Dailies')).toBeHidden()
+    await expect(lists.listRow('Picks')).toBeHidden()
+    await expect(lists.listRow('Keep')).toBeVisible()
+    await expect.poll(labels).toEqual(['Keep'])
+    expect(changes).toHaveLength(2)
+  })
+
+  test('the delete confirmation keeps the focus until it is answered', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createEntityList(projectName, { label: 'Dailies' })
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    const confirm = confirmDialog(page)
+    const button = (name: string) => confirm.getByRole('button', { name, exact: true })
+    await lists.rowMenu('Dailies', 'Delete')
+    await expect(button('Delete')).toBeFocused()
+
+    // Tab goes round in the dialog, never to the page behind it
+    await page.keyboard.press('Tab')
+    await expect(button('close')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(button('Cancel')).toBeFocused()
+
+    // a click beside it does not answer it, and Escape still closes it
+    await page.mouse.click(20, 300)
+    await expect(confirm).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(confirm).toBeHidden()
+    await expect(lists.listRow('Dailies')).toBeVisible()
   })
 })
 

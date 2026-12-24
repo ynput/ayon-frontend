@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures'
 import { hasPowerpack, ListsPage } from '../pages/ListsPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { confirmDialog, dialog, menuItem } from '@ynput/ayon-e2e'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('list folders', () => {
   test.beforeEach(async ({ api }) => {
@@ -274,8 +275,23 @@ test.describe('list folders', () => {
     await lists.goto(projectName)
     await expect(lists.listRow('Dailies')).toBeVisible()
 
+    const changes = recordChanges(page, /^DELETE /)
     await lists.rowMenu('Dailies', 'Delete (folder only)')
-    await confirmDialog(page).getByRole('button', { name: 'Delete' }).click()
+    await expectConfirm(page, {
+      header: 'Delete Dailies',
+      message: 'Only the folder(s) will be deleted. Lists inside the folder will remain.',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'close')
+    await expect(lists.listRow('Dailies')).toBeVisible()
+    expect(await api.listEntityListFolders(projectName)).toHaveLength(1)
+    expect(changes).toEqual([])
+
+    await lists.rowMenu('Dailies', 'Delete (folder only)')
+    // the delete button has the focus
+    await expect(confirmDialog(page).getByRole('button', { name: 'Delete' })).toBeFocused()
+    await page.keyboard.press('Enter')
 
     await expect(lists.listRow('Dailies')).toBeHidden()
     await expect(lists.listRow('Monday picks')).toBeVisible()
