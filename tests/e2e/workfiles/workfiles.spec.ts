@@ -1,4 +1,3 @@
-import type { Locator } from '@playwright/test'
 import { toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
@@ -196,7 +195,7 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('scene_comp.ma')).toBeVisible()
 
     // each workfile has the colour of its task
-    const iconColor = (row: Locator) =>
+    const iconColor = (row: ReturnType<typeof workfiles.row>) =>
       row
         .locator('.icon')
         .first()
