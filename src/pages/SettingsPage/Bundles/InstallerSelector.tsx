@@ -2,12 +2,14 @@ import { DefaultValueTemplate, Dropdown } from '@ynput/ayon-react-components'
 import React, { ReactNode } from 'react'
 import * as Styled from './Bundles.styled'
 import styled, { css } from 'styled-components'
+import { getPlatformTagLabel, getPlatformTagShortLabel } from '@helpers/platformTags'
 
-type Platform = 'linux' | 'windows' | 'darwin' | string
+// platform tag, e.g. windows, darwin-arm64, linux-rocky9-x86_64
+type PlatformTagValue = string
 
 type InstallerOption = {
   version: string
-  platforms?: Platform[]
+  platforms?: PlatformTagValue[]
 }
 
 type InstallerSelectorProps = {
@@ -47,7 +49,7 @@ const DefaultItemStyled = styled.span<{ $isSelected?: boolean }>`
 
 const VersionAndPlatformTemplate: React.FC<{
   version?: string[]
-  platforms?: Platform[]
+  platforms?: PlatformTagValue[]
 }> = ({ version = [], platforms = [] }) => {
   const PlatformTag: any = Styled.PlatformTag
   return (
@@ -55,8 +57,12 @@ const VersionAndPlatformTemplate: React.FC<{
       value={version}
       childrenCustom={platforms?.map((platform, i) => (
         // styled in JS file; cast to any to allow transient prop
-        <PlatformTag key={platform + '-' + i} $platform={platform}>
-          {platform === 'darwin' ? 'macOS' : platform}
+        <PlatformTag
+          key={platform + '-' + i}
+          $platform={platform.split('-')[0]}
+          data-tooltip={getPlatformTagLabel(platform)}
+        >
+          {getPlatformTagShortLabel(platform)}
         </PlatformTag>
       ))}
     >
@@ -91,8 +97,12 @@ const InstallerSelector: React.FC<InstallerSelectorProps> = ({
           >
             <span>{option.version}</span>
             {option?.platforms?.map((platform, i) => (
-              <PlatformTag key={platform + '-' + i} $platform={platform}>
-                {platform === 'darwin' ? 'macOS' : platform}
+              <PlatformTag
+                key={platform + '-' + i}
+                $platform={platform.split('-')[0]}
+                data-tooltip={getPlatformTagLabel(platform)}
+              >
+                {getPlatformTagShortLabel(platform)}
               </PlatformTag>
             ))}
           </DefaultItemStyled>

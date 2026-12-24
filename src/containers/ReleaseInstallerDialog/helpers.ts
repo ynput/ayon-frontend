@@ -6,12 +6,18 @@ import type {
   GetReleaseInfoApiResponse,
   SourceModel,
   AddonListItem,
+  DependencyPackageManifest,
 } from '@shared/api'
 import { getPlatformLabel } from '@pages/AccountPage/DownloadsPage/DownloadsPageHelpers'
 import { formatDistance } from 'date-fns'
 import type { ReleaseForm } from './hooks/useReleaseForm'
 import { DownloadAddonsApiArg } from '@shared/api'
 import getNewBundleName from '@pages/SettingsPage/Bundles/getNewBundleName'
+import {
+  detectClientPlatform,
+  getManifestPlatformTag,
+  pickGenericManifest,
+} from '@helpers/platformTags'
 
 export const createReleaseSubtitle = (
   release: { name?: string; createdAt: string } | null,
@@ -56,22 +62,8 @@ export const getHighestBundle = (bundles: BundleModel[]): BundleModel | null => 
   return selectedBundle
 }
 
-export const guessPlatform = () => {
-  let platform
-
-  //@ts-ignore
-  if (navigator.userAgentData && navigator.userAgentData.platform) {
-    //@ts-ignore
-    platform = navigator.userAgentData.platform?.toLowerCase()
-  }
-
-  if (!platform) return null
-
-  if (platform.includes('win')) return 'windows'
-  if (platform.includes('mac')) return 'darwin'
-  if (platform.includes('linux')) return 'linux'
-  return null
-}
+// platform only, selecting a platform installs all of its variants (distros, architectures)
+export const guessPlatform = () => detectClientPlatform()
 
 export const resolveFormValidity = (form: ReleaseForm) => {
   const { addons, platforms } = form
@@ -173,11 +165,28 @@ export const createBundleFromRelease = (
   }
 
   const installerVersion = installers[0]?.version
-  const bundleDepPackages: { [platform: string]: string } = {}
-  for (const depPackage of dependencyPackages) {
+  // keyed by platform tag (windows, linux-rocky9-x86_64, darwin-arm64, ...)
+  const packagesByPlatform: { [platform: string]: DependencyPackageManifest[] } = {}
+  for (const depPackage of dependencyPackages || []) {
     // skip if platform is not selected
     if (!selectedPlatforms.includes(depPackage.platform)) continue
-    bundleDepPackages[depPackage.platform] = depPackage.filename
+    packagesByPlatform[depPackage.platform] = [
+      ...(packagesByPlatform[depPackage.platform] || []),
+      depPackage,
+    ]
+  }
+  const bundleDepPackages: { [platformTag: string]: string } = {}
+  for (const [platform, packages] of Object.entries(packagesByPlatform)) {
+    // plain platform key is the fallback (and the only key older launchers read)
+    const genericPackage = pickGenericManifest(packages)
+    if (genericPackage) bundleDepPackages[platform] = genericPackage.filename
+    // more variants of the platform, each one gets its own key
+    if (packages.length > 1) {
+      for (const depPackage of packages) {
+        const tag = getManifestPlatformTag(depPackage)
+        if (tag !== platform) bundleDepPackages[tag] = depPackage.filename
+      }
+    }
   }
 
   const name = getNewBundleName(release.release, bundleList)

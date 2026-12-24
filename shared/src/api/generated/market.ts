@@ -213,6 +213,10 @@ export type InstallerManifest = {
   pythonVersion?: string | null
   /** Short name of the Linux distribution */
   distroShort?: string | null
+  /** CPU architecture. Not set means generic (any architecture) */
+  arch?: ('x86_64' | 'arm64') | null
+  /** Platform tag built from platform, distro and arch (read only) */
+  platformTag?: string
   /** Version of the installer */
   version: string
   /** mapping of module name:version used to create the installer */
@@ -241,6 +245,10 @@ export type DependencyPackageManifest = {
   pythonVersion?: string | null
   /** Short name of the Linux distribution */
   distroShort?: string | null
+  /** CPU architecture. Not set means generic (any architecture) */
+  arch?: ('x86_64' | 'arm64') | null
+  /** Platform tag built from platform, distro and arch (read only) */
+  platformTag?: string
   /** Version of the Ayon installer this package is created with */
   installerVersion: string
   /** mapping of addon_name:version used to create the package */

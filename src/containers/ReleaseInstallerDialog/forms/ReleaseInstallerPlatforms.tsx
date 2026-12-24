@@ -2,6 +2,7 @@ import { FC, useEffect, useState } from 'react'
 import { ReleaseForm } from '../hooks/useReleaseForm'
 import { InstallerManifest } from '@shared/api'
 import PlatformSelect from '@components/PlatformSelect/PlatformSelect'
+import { getManifestPlatformTag } from '@helpers/platformTags'
 import { Footer } from '../components'
 
 interface ReleaseInstallerPlatformsProps {
@@ -42,7 +43,7 @@ export const ReleaseInstallerPlatforms: FC<ReleaseInstallerPlatformsProps> = ({
     <>
       <span>Select launcher platforms</span>
       <PlatformSelect
-        platforms={releaseInstallers.map((i) => i.platform)}
+        platforms={releaseInstallers.map(getManifestPlatformTag)}
         selected={selected}
         onSelect={handleSelectPlatform}
       />
