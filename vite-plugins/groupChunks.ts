@@ -219,6 +219,9 @@ export const groupPageChunks = ({
     name: 'ayon:group-page-chunks',
     apply: 'build',
     enforce: 'post',
+    // Warns that chunks may import each other in a circle, for every barrel two of them share. The
+    // groups rule that out, and Rollup still warns with `CIRCULAR_CHUNK` when it does happen.
+    onLog: (_, { code }) => (code === 'CYCLIC_CROSS_CHUNK_REEXPORT' ? false : undefined),
     generateBundle: {
       order: 'post',
       handler({ manualChunks }, bundle) {
