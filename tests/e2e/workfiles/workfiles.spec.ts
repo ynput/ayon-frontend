@@ -186,7 +186,13 @@ test.describe('workfiles', () => {
     await expect(slicer.row('refs')).toBeHidden()
     await expect(slicer.row('sq010')).toBeVisible()
 
-    // the view keeps the filter
+    // the view keeps the filter, once it is saved
+    await expect
+      .poll(async () => {
+        const settings = await api.getWorkingViewSettings('workfiles', projectName)
+        return settings?.hierarchyFilter?.conditions?.length
+      })
+      .toBe(1)
     await page.reload()
     await expect(slicer.row('sq010')).toBeVisible()
     await expect(slicer.row('hero')).toBeHidden()
