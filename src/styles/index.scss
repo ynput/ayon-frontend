@@ -416,17 +416,6 @@ a {
   }
 }
 
-.react-datepicker-popper {
-  z-index: 1000 !important;
-}
-
-// clearing a date input
-.react-datepicker__close-icon {
-  &::after {
-    background-color: var(--md-sys-color-surface-container-highest);
-  }
-}
-
 .p-datatable-tbody {
   padding-bottom: 60px;
 }
