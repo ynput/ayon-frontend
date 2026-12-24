@@ -5,7 +5,7 @@ import { Section } from '@ynput/ayon-react-components'
 import { useDispatch } from 'react-redux'
 import { onProjectSelected } from '@state/dashboard'
 import { useGetProjectsInfoQuery } from '@shared/api'
-import { useGlobalContext } from '@shared/context'
+import { useGlobalContext, type ProjectModelWithProducts } from '@shared/context'
 import { useGetDashboardAddonsQuery } from '@shared/api'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
@@ -45,9 +45,8 @@ interface DashboardAddon {
   }
 }
 
-interface ProjectInfo {
+type ProjectInfo = ProjectModelWithProducts & {
   projectNames: Array<{ id: string; name: string }>
-  [key: string]: any
 }
 
 type PageLink = NavLinkItem & {
@@ -161,7 +160,7 @@ const UserDashboardPage: React.FC = () => {
   const projectsInfoWithProjects = useMemo(() => {
     const projectsInfoWithProjects: Record<string, ProjectInfo> = {}
     for (const key in projectsInfo) {
-      const projectInfo = projectsInfo[key]
+      const projectInfo = projectsInfo[key] as ProjectModelWithProducts
       projectsInfoWithProjects[key] = { ...projectInfo, projectNames: [{ id: key, name: key }] }
     }
     return projectsInfoWithProjects

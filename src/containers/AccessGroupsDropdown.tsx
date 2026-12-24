@@ -12,6 +12,8 @@ interface AccessGroupsDropdownProps {
   disabled?: boolean
   placeholder?: string
   accessGroups?: AccessGroup[]
+  // the selected users have different access groups
+  isMultiple?: boolean
 }
 
 const AccessGroupsDropdown: React.FC<AccessGroupsDropdownProps> = ({

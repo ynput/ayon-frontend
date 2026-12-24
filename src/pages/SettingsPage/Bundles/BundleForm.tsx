@@ -19,7 +19,7 @@ type BundleFormData = {
   installerVersion?: string
   isProject?: boolean
   isDev?: boolean
-  activeUser?: string
+  activeUser?: string | null
   addons?: Record<string, string | null>
   addonDevelopment?: Record<string, { enabled?: boolean; path?: string }>
 }
