@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { ColumnDef, SortingState } from '@tanstack/react-table'
 import styled from 'styled-components'
+import { Icon } from '@ynput/ayon-react-components'
 import { DRAG_HANDLE_COLUMN_ID } from '@shared/containers/ProjectTreeTable/constants'
 import { ListTableRowDragHandle, RecordsTable } from '@shared/containers/ListTable'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu/useCreateContextMenu'
 import { formatDateTime } from '@shared/util/formatDate'
 import { BooleanValue } from '../DoneCheckbox'
-import { getUiTypeLabel } from './attributeTypeMap'
+import { getUiTypeIcon, getUiTypeLabel } from './attributeTypeMap'
 import type { AttributeForm } from './AttributeEditorForm'
 
 /** the columns every attribute table can show, read from the definition */
@@ -20,12 +21,7 @@ export type AttributesTableColumn =
   | 'description'
   | 'inherit'
 
-export const DEFAULT_ATTRIBUTES_TABLE_COLUMNS: AttributesTableColumn[] = [
-  'title',
-  'name',
-  'type',
-  'scope',
-]
+export const DEFAULT_ATTRIBUTES_TABLE_COLUMNS: AttributesTableColumn[] = ['title', 'type', 'scope']
 
 export interface AttributesTableProps<T> {
   /** the rows, in the order they are stored */
@@ -67,6 +63,10 @@ const SecondaryText = styled(Text)`
   color: var(--md-sys-color-on-surface-variant);
 `
 
+const TypeIcon = styled(Icon)`
+  color: var(--md-sys-color-on-surface-variant);
+`
+
 const textCell = (secondary?: boolean) =>
   function TextCell({ getValue }: { getValue: () => unknown }) {
     const value = String(getValue() ?? '')
@@ -85,7 +85,12 @@ const builtInColumn = <T,>(
         header: 'Title',
         size: 200,
         accessorFn: (row) => get(row).data.title || get(row).name,
-        cell: textCell(),
+        // the name is in the tooltip, titles can be the same
+        cell: ({ row, getValue }) => {
+          const title = getValue()
+          const { name } = get(row.original)
+          return <Text title={title === name ? title : `${title} (${name})`}>{title}</Text>
+        },
       }
     case 'name':
       return {
@@ -99,12 +104,20 @@ const builtInColumn = <T,>(
       return {
         id,
         header: 'Type',
-        size: 130,
+        size: 150,
         accessorFn: (row) => {
           const { type, enum: values, enumResolver } = get(row).data
           return getUiTypeLabel(type, values, enumResolver)
         },
-        cell: textCell(true),
+        cell: ({ row, getValue }) => {
+          const { type, enum: values, enumResolver } = get(row.original).data
+          return (
+            <>
+              <TypeIcon icon={getUiTypeIcon(type, values, enumResolver)} />
+              <SecondaryText title={getValue()}>{getValue()}</SecondaryText>
+            </>
+          )
+        },
       }
     case 'scope':
       return {

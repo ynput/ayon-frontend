@@ -23,8 +23,16 @@ export class AttributesPage {
     return this.page.getByRole('grid', { name: 'Attributes' }).getByRole('row')
   }
 
+  /** by the attribute's name, which is in the tooltip of the title */
   row(name: string) {
-    return this.rows.filter({ has: this.page.getByRole('gridcell', { name, exact: true }) })
+    return this.rows.filter({
+      has: this.page.locator(`[title="${name}"], [title$="(${name})"]`),
+    })
+  }
+
+  /** the cells are in the order of the columns: the drag handle, the title, the type */
+  cell(name: string, column: 'Title' | 'Type') {
+    return this.row(name).getByRole('gridcell').nth({ Title: 1, Type: 2 }[column])
   }
 
   /** drags its row to another place, there is none while the table is sorted */
