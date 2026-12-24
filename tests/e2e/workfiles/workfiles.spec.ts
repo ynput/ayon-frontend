@@ -517,6 +517,64 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('_v002')).toBeVisible()
   })
 
+  test('a filter set while the first one is still being saved is kept', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, taskType] of [
+      ['anim', 'Animation'],
+      ['comp', 'Compositing'],
+    ]) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name, taskType })
+      for (const extension of ['.ma', '.mb']) {
+        await api.createWorkfile(projectName, {
+          taskId: task.id,
+          path: `{root[work]}/sh010/${name}/scene_${name}${extension}`,
+          attrib: { extension },
+        })
+      }
+    }
+    const workfilesPage = new WorkfilesPage(page)
+    const { tasks, workfiles } = workfilesPage
+    await workfilesPage.goto(projectName)
+    await workfilesPage.openTask('sh010', 'anim')
+    await expect(workfiles.row('.mb')).toBeVisible()
+
+    // the page reads its view again once the first filter is saved: this answer arrives late,
+    // without the second filter
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    const isView = (url: URL) => /^\/api\/views\/workfiles\/(working|default)$/.test(url.pathname)
+    await page.route(isView, async (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      const response = await route.fetch()
+      await released
+      await route.fulfill({ response })
+    })
+    const readAgain = page.waitForRequest(
+      (request) => request.method() === 'GET' && isView(new URL(request.url())),
+    )
+    await tasks.filter('Task Type', 'Animation')
+    await readAgain
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' && response.url().includes('/api/views/workfiles/'),
+    )
+    await workfiles.filter('File extension', '.ma')
+    await saved
+    const late = page.waitForResponse((response) => isView(new URL(response.url())))
+    release()
+    await late
+
+    // no change to wait for: the late answer must not bring the row back
+    await page.waitForTimeout(500)
+    await expect(workfiles.row('.ma')).toBeVisible()
+    await expect(workfiles.row('.mb')).toBeHidden()
+    await expect(tasks.row('comp')).toBeHidden()
+  })
+
   test('a saved view brings back the filters after the working view is reset', async ({
     page,
     api,

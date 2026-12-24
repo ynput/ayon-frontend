@@ -381,9 +381,20 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
 // the view is created, so one view's requests are sent one at a time. The optimistic cache update
 // above still happens at once.
 const pendingViewRequests = new Map<string, Promise<unknown>>()
+
+// The settings each view was last saved with. A view that is fetched while they are being saved can
+// come back without them, and would undo the change in the cache.
+interface SettingsWrite {
+  settings: unknown
+  finishedAt?: number
+}
+const settingsWrites = new Map<string, SettingsWrite>()
+// orders the requests: a time could be the same for two of them
+let requestCount = 0
 const queueByView = <Arg, Request>(
   definition: { query?: (arg: Arg) => Request },
   getViewId: (arg: Arg) => string | undefined,
+  getSettings: (arg: Arg) => unknown,
 ) => {
   const { query } = definition
   if (!query) return
@@ -398,6 +409,17 @@ const queueByView = <Arg, Request>(
     if (!viewId) return send()
     const request = (pendingViewRequests.get(viewId) ?? Promise.resolve()).then(send, send)
     pendingViewRequests.set(viewId, request)
+    const settings = getSettings(arg)
+    if (settings) {
+      const write: SettingsWrite = { settings }
+      settingsWrites.set(viewId, write)
+      request.then((result) => {
+        write.finishedAt = ++requestCount
+        // not saved: the server's settings are the right ones
+        const failed = !!(result as { error?: unknown }).error
+        if (failed && settingsWrites.get(viewId) === write) settingsWrites.delete(viewId)
+      })
+    }
     const clear = () => {
       if (pendingViewRequests.get(viewId) === request) pendingViewRequests.delete(viewId)
     }
@@ -407,10 +429,41 @@ const queueByView = <Arg, Request>(
   // RTK runs queryFn when the endpoint has no query
   Object.assign(definition, { query: undefined, queryFn })
 }
+// A fetched view with the settings that were saved after the fetch started
+const withLatestSettings = <Arg, Request>(definition: { query?: (arg: Arg) => Request }) => {
+  const { query } = definition
+  if (!query) return
+  const queryFn = async (
+    arg: Arg,
+    _api: unknown,
+    _extraOptions: unknown,
+    baseQuery: (args: Request) => Promise<{ data?: unknown }>,
+  ) => {
+    const startedAt = ++requestCount
+    const result = await baseQuery(query(arg))
+    const view = result.data as { id?: string } | null | undefined
+    const write = view?.id ? settingsWrites.get(view.id) : undefined
+    if (!write || (write.finishedAt && write.finishedAt < startedAt)) return result
+    return { ...result, data: { ...view, settings: write.settings } }
+  }
+  Object.assign(definition, { query: undefined, queryFn })
+}
 updateViewsApi.enhanceEndpoints({
   endpoints: {
-    createView: (definition) => queueByView(definition, (arg) => arg.genericViewPostModel.id),
-    updateView: (definition) => queueByView(definition, (arg) => arg.viewId),
+    createView: (definition) =>
+      queueByView(
+        definition,
+        (arg) => arg.genericViewPostModel.id,
+        (arg) => arg.genericViewPostModel.settings,
+      ),
+    updateView: (definition) =>
+      queueByView(
+        definition,
+        (arg) => arg.viewId,
+        (arg) => arg.genericViewPatchModel.settings,
+      ),
+    getWorkingView: (definition) => withLatestSettings(definition),
+    getDefaultView: (definition) => withLatestSettings(definition),
   },
 })
 
