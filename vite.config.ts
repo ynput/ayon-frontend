@@ -1,13 +1,15 @@
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'url'
+import type { ModuleInfo } from 'rollup'
 import path from 'path'
 import { existsSync, realpathSync } from 'fs'
-import { federation } from '@module-federation/vite'
-import { dependencies } from './package.json'
+import { iconFont } from './vite-plugins/iconFont'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { minifyTemplates } from './vite-plugins/minifyTemplates'
 import { pureModules } from './vite-plugins/pureModules'
 import { redirectImports } from './vite-plugins/redirectImports'
+import { splitModules } from './vite-plugins/splitModules'
 import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
@@ -19,6 +21,18 @@ if (existsSync(fileURLToPath(new URL('./shared/node_modules', import.meta.url)))
   console.warn(
     '\x1b[33mshared/node_modules exists: delete it, all packages come from the root node_modules.\x1b[0m',
   )
+}
+
+// Big data files (icon keywords, the emoji list) stay chunks of their own: rollup would merge small
+// shared chunks into them, and every page that needs one of those would download the data too.
+const keepDataApart = (
+  id: string,
+  { getModuleInfo }: { getModuleInfo: (id: string) => ModuleInfo | null },
+) => {
+  const info = getModuleInfo(id)
+  if (!info?.code || info.code.length < 20_000 || info.importedIds.length) return
+  const isData = id.endsWith('.json') || (info.dynamicImporters.length && !info.importers.length)
+  if (isData) return path.parse(id.split('?')[0]).name
 }
 
 export default ({ mode }) => {
@@ -101,9 +115,23 @@ export default ({ mode }) => {
       },
     },
     plugins: [
-      lodashEs(['src', 'shared/src']),
+      // @rjsf's ES modules import `lodash/get`
+      lodashEs(['src', 'shared/src'], [/\/@rjsf\/\w+\/lib\//]),
       pureModules(['src', 'shared/src', 'addon/src']),
+      minifyTemplates(),
       splitPrimeReactCss(),
+      iconFont(),
+      splitModules([
+        /\/@ynput\/ayon-react-components\/dist\/ayon-react-components\.es\.js$/,
+        /\/@reduxjs\/toolkit\/dist\/.*\.modern\.mjs$/,
+        /\/immer\/dist\/immer\.mjs$/,
+        /\/react-redux\/dist\/react-redux\.mjs$/,
+        /\/react-router\/dist\/development\/.*\.mjs$/,
+        /\/@dnd-kit\/\w+\/dist\/\w+\.esm\.js$/,
+        /\/@tanstack\/table-core\/build\/lib\/index\.mjs$/,
+        /\/react-toastify\/dist\/react-toastify\.esm\.mjs$/,
+        /\/match-sorter\/dist\/match-sorter\.esm\.js$/,
+      ]),
       redirectImports([
         // the scrollbars of the dropdown lists load after start up
         {
@@ -120,41 +148,8 @@ export default ({ mode }) => {
           to: 'src/lazy/textareaCodeEditorUtils.ts',
         })),
       ]),
-      federation({
-        name: 'host',
-        remotes: {},
-        exposes: {},
-        filename: 'remoteEntry.js',
-        // the host has no remotes at build time, and addon servers don't publish types to download
-        dts: false,
-        shared: {
-          react: {
-            singleton: true,
-            requiredVersion: dependencies.react,
-          },
-          'react-dom': {
-            singleton: true,
-            requiredVersion: dependencies['react-dom'],
-          },
-          '@ynput/ayon-react-components': {
-            singleton: true,
-            // @module-federation/vite 1.23 resolves a file path for packages without a `require`
-            // export condition, and vite then serves that dist unbundled, so its CJS deps break.
-            // The bare name keeps it pre-bundled.
-            import: '@ynput/ayon-react-components',
-          },
-          // @reduxjs/toolkit, react-redux and @ynput/ayon-frontend-shared are provided to addons
-          // at runtime instead, see src/remote/hostSharedModules.ts
-        },
-      }),
       react(),
     ],
-    optimizeDeps: {
-      // react and react-dom are CJS: federation's shared-module wrappers make vite misdetect them
-      // as ESM during the scan, which forces an extra full reload once the real optimization finishes.
-      // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
-      needsInterop: ['react', 'react-dom'],
-    },
     experimental: {
       // URLs in js (module preload lists, imported assets) resolve against import.meta.url
       renderBuiltUrl: (_filename: string, { hostType }: { hostType: string }) =>
@@ -169,12 +164,13 @@ export default ({ mode }) => {
       modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
+        treeshake: { propertyReadSideEffects: false, unknownGlobalSideEffects: false },
         output: {
           // Ensure chunks don't have hardcoded base URLs
-          manualChunks: undefined,
-          // merge chunks under 20 KB into the chunks they always load with, where that adds no
-          // code that runs: lazy loading otherwise makes pages load ~150 tiny chunks
-          experimentalMinChunkSize: 20_000,
+          manualChunks: keepDataApart,
+          // merge chunks under 10 KB into the chunks they load with, where that adds no code that
+          // runs: lazy loading otherwise makes pages load twice as many chunks
+          experimentalMinChunkSize: 10_000,
         },
       },
     },
