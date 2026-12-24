@@ -1,5 +1,5 @@
 import { TablePanel, Section } from '@ynput/ayon-react-components'
-import UserImage from '@shared/components/UserImage'
+import UserCell from '@components/UserCell'
 import { BooleanValue } from '@shared/components'
 
 import './users.scss'
@@ -27,54 +27,11 @@ const StyledTable = styled(RecordsTable<TableUser>)`
   }
 ` as typeof RecordsTable<TableUser>
 
-const StyledProfileRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--base-gap-large);
-  min-width: 0;
-
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-`
-
 const StyledLicense = styled.span`
   &.invalid {
     color: var(--md-sys-color-error);
   }
 `
-
-interface ProfileRowProps {
-  rowData: { name: string; self?: boolean; isMissing?: boolean; missingReason?: string }
-}
-
-export const ProfileRow = ({ rowData }: ProfileRowProps) => {
-  const { name, self, isMissing, missingReason } = rowData
-  return (
-    <StyledProfileRow data-tooltip={missingReason}>
-      <UserImage
-        name={name}
-        size={25}
-        style={{
-          transform: 'scale(0.8)',
-          minHeight: 25,
-          minWidth: 25,
-          maxHeight: 25,
-          maxWidth: 25,
-        }}
-        highlight={self}
-      />
-      <span
-        style={{
-          color: isMissing ? 'var(--color-hl-error)' : 'inherit',
-        }}
-      >
-        {name}
-      </span>
-    </StyledProfileRow>
-  )
-}
 
 const getUserRole = (user: TableUser) => {
   if (user.isAdmin) return 'Admin'
@@ -189,7 +146,7 @@ const UserList = ({
         id: 'name',
         header: 'Username',
         size: 200,
-        cell: ({ row }) => <ProfileRow rowData={row.original} />,
+        cell: ({ row }) => <UserCell name={row.original.name} self={row.original.self} />,
       },
       { id: 'fullName', header: 'Full name', size: 180, accessorFn: (u) => u.attrib?.fullName },
       { id: 'email', header: 'Email', size: 240, accessorFn: (u) => u.attrib?.email },
