@@ -79,13 +79,21 @@ interface AddonPageConfig {
 }
 
 // each tab's page loads when it is opened
-const VersionsProductsPage = lazy(() => import('../VersionsProductsPage'))
-const ProjectOverviewPage = lazy(() => import('../ProjectOverviewPage'))
+const TAB_PAGES = {
+  overview: () => import('../ProjectOverviewPage'),
+  products: () => import('../VersionsProductsPage'),
+  tasks: () => import('../TasksProgressPage'),
+  lists: () => import('../ProjectListsPage'),
+  reviews: () => import('@pages/ProjectListsPage/ProjectReviewsPage'),
+  workfiles: () => import('../WorkfilesPage'),
+}
+const VersionsProductsPage = lazy(TAB_PAGES.products)
+const ProjectOverviewPage = lazy(TAB_PAGES.overview)
 const ProjectAddon = lazy(() => import('../ProjectAddon'))
-const WorkfilesPage = lazy(() => import('../WorkfilesPage'))
-const TasksProgressPage = lazy(() => import('../TasksProgressPage'))
-const ProjectListsPage = lazy(() => import('../ProjectListsPage'))
-const ProjectReviewsPage = lazy(() => import('@pages/ProjectListsPage/ProjectReviewsPage'))
+const WorkfilesPage = lazy(TAB_PAGES.workfiles)
+const TasksProgressPage = lazy(TAB_PAGES.tasks)
+const ProjectListsPage = lazy(TAB_PAGES.lists)
+const ProjectReviewsPage = lazy(TAB_PAGES.reviews)
 const ProjectReportsPage = lazy(() => import('@pages/ReportsPage/ProjectReportsPage'))
 const SchedulerSplashscreen = lazy(() => import('../BookingsPage/SchedulerSplashscreen'))
 const BrowserPage = lazy(() => import('@pages/BrowserPage'))
@@ -271,6 +279,11 @@ const ProjectPageInner = () => {
       module = pathParts[3]
     }
   }
+
+  // the tab's code downloads next to the project's data, not after it
+  useEffect(() => {
+    if (module in TAB_PAGES) TAB_PAGES[module as keyof typeof TAB_PAGES]().catch(() => {})
+  }, [module])
 
   const dispatch = useAppDispatch()
   const { onOpenImage, onGoToFrame, onOpenViewer, onUpdateEntity } = useDetailsPanelContext()
