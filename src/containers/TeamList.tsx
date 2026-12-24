@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import SimpleTable, {
@@ -15,7 +15,6 @@ interface TeamListProps {
   readOnly?: boolean
   selection: string[]
   onSelect: (teams: string[]) => void
-  style?: CSSProperties
   onDelete: (teams: string[]) => void
   onNewTeam: () => void
   onDuplicate: () => void
@@ -27,7 +26,6 @@ const TeamList = ({
   readOnly,
   selection,
   onSelect,
-  style,
   onDelete,
   onNewTeam,
   onDuplicate,
@@ -100,7 +98,7 @@ const TeamList = ({
       rowSelection={Object.fromEntries(selection.map((name) => [name, true]))}
       onRowSelectionChange={(rows) => onSelect(Object.keys(rows))}
     >
-      <Container style={style}>
+      <Container>
         <TableListHeader
           title="Teams"
           menuItems={headerItems}
