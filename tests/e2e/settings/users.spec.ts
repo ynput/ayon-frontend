@@ -1,8 +1,11 @@
 import { expect, test } from '../fixtures'
-import { signInAs, uniqueName } from '@ynput/ayon-e2e'
+import { formRow, signInAs, uniqueName } from '@ynput/ayon-e2e'
+import { requireAddon } from '../support/addons'
 import { apiAs } from '../support/api'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { LoginPage } from '../pages/LoginPage'
+import { ExportDialog } from '../pages/ExportDialog'
+import { requireTableExport } from '../tableExport/requireTableExport'
 import { randomBytes } from 'crypto'
 
 test.describe('users settings', () => {
@@ -242,54 +245,228 @@ test.describe('users settings', () => {
     await expect.poll(async () => (await users.visibleNames())[2]).toBe(b)
   })
 
+  test('filter by a field, on the server', async ({ page, createUser }) => {
+    const prefix = uniqueName('fields')
+    const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b, isManager: true })
+    await createUser({ name: c, isManager: true })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
+
+    await users.filterBar.add('Access level', 'Manager')
+    await users.filterBar.close()
+    await users.filterBar.expectChip('Access level', 'Manager')
+    await expect.poll(() => users.visibleNames()).toEqual([b, c])
+
+    // a user that stops matching leaves the table but stays selected, with its details
+    await users.select(b)
+    await users.setAccessLevel('User')
+    await users.save()
+    await expect.poll(() => users.visibleNames()).toEqual([c])
+    await expect(users.accessLevelButton('User')).toHaveAttribute('aria-pressed', 'true')
+
+    await users.filterBar.remove('Access level')
+    await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
+    await users.expectSelected(b)
+  })
+
+  test('users picked by the url show their details whatever the filter', async ({
+    page,
+    createUser,
+  }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: 'no such user' })
+    await expect(page.getByText('No users found')).toBeVisible()
+
+    await page.goto(`/settings/users?name=${user.name}`)
+    await users.expectLoaded()
+    await expect(page.getByText('No users found')).toBeVisible()
+    await expect(formRow(page, 'Username').getByRole('textbox')).toHaveValue(user.name)
+  })
+
+  test('hidden columns and the filter are kept after a reload', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: user.name })
+    await expect.poll(() => users.columnNames()).toContain('Email')
+
+    await users.hideColumn('Email')
+    await expect.poll(() => users.columnNames()).not.toContain('Email')
+    await expect
+      .poll(async () => {
+        const { settings } = await api.get('/api/views/users/working')
+        return settings.columns?.find(({ name }: any) => name === 'email')?.visible
+      })
+      .toBe(false)
+    await page.reload()
+    await users.expectLoaded()
+    expect(await users.columnNames()).not.toContain('Email')
+    await expect.poll(() => users.visibleNames()).toEqual([user.name])
+  })
+
+  test('a table layout from before the views is kept', async ({ browser, createUser }) => {
+    // someone who has not opened the page since: there is no view of it yet
+    const manager = await createUser({ isManager: true })
+    const { context, page } = await signInAs(browser, manager.name, manager.password)
+    try {
+      await page.evaluate(() =>
+        localStorage.setItem(
+          'users-table',
+          JSON.stringify({ order: ['email', 'name'], sorting: [{ id: 'active', desc: true }] }),
+        ),
+      )
+      const users = new UsersSettingsPage(page)
+      await page.goto('/settings/users')
+      await users.expectLoaded()
+      await expect.poll(async () => (await users.columnNames())[0]).toBe('Email')
+      await expect(users.header('Active')).toHaveAttribute('aria-sort', 'descending')
+
+      // it belongs to the view now
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('users-table'))).toBeNull()
+      await page.reload()
+      await users.expectLoaded()
+      await expect.poll(async () => (await users.columnNames())[0]).toBe('Email')
+      await expect(users.header('Active')).toHaveAttribute('aria-sort', 'descending')
+    } finally {
+      await context.close()
+    }
+  })
+
+  test('save the filter, sort and columns as a view and switch back to it', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    await requireAddon(api, 'powerpack', { license: true })
+    const prefix = uniqueName('view')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+    await users.sort('Username', 'ascending')
+    await users.sort('Username', 'descending')
+    await users.hideColumn('Email')
+    const viewName = uniqueName('usersview')
+    try {
+      await users.createView(viewName)
+
+      // other settings go to the working view, the saved one keeps its own
+      await users.selectView('Working view')
+      await users.filter(a)
+      await expect.poll(() => users.visibleNames()).toEqual([a])
+      await users.sort('Full name', 'ascending')
+
+      await users.selectView(viewName)
+      await expect.poll(() => users.visibleNames()).toEqual([b, a])
+      expect(await users.columnNames()).not.toContain('Email')
+
+      await page.reload()
+      await users.expectLoaded()
+      await expect.poll(() => users.visibleNames()).toEqual([b, a])
+    } finally {
+      const { views } = await api.get('/api/views/users')
+      for (const view of views.filter((view: any) => view.label === viewName)) {
+        await api.delete(`/api/views/users/${view.id}`)
+      }
+    }
+  })
+
   test.describe('with thousands of users', () => {
     const COUNT = 3000
     const bulkName = (i: number) => `bulk_${String(i).padStart(4, '0')}`
     const last = bulkName(COUNT - 1)
 
     test.beforeEach(async ({ page }) => {
-      // the real users plus mocked ones: creating this many would take minutes
+      // Mocked users: creating this many would take minutes. Answers like the server, page by page.
       let bulk = Array.from({ length: COUNT }, (_, i) => ({
-        node: {
-          name: bulkName(i),
-          active: true,
-          accessGroups: '{}',
-          defaultAccessGroups: [],
-          allAttrib: JSON.stringify({ fullName: `Bulk ${i}`, email: `${bulkName(i)}@example.com` }),
-        },
+        name: bulkName(i),
+        active: true,
+        accessGroups: '{}',
+        defaultAccessGroups: [],
+        allAttrib: JSON.stringify({ fullName: `Bulk ${i}`, email: `${bulkName(i)}@example.com` }),
       }))
       await page.route('**/graphql', async (route) => {
-        if (!/query UserList\s*\{/.test(route.request().postData() ?? '')) return route.continue()
-        const response = await route.fetch()
-        const json = await response.json()
-        json.data.users.edges.push(...bulk)
-        await route.fulfill({ response, json })
+        const { query = '', variables = {} } = route.request().postDataJSON() ?? {}
+        if (!/query (UsersPage|UsersByNames|UserNames)\b/.test(query)) return route.continue()
+        const { names, search = '', sortBy = [], first, after = '0' } = variables
+        const found = bulk.filter(
+          ({ name }) => name.includes(search) && (!names || names.includes(name)),
+        )
+        if (sortBy[0] === '-name') found.reverse()
+        const end = Number(after) + first
+        await route.fulfill({
+          json: {
+            data: {
+              users: {
+                edges: found.slice(Number(after), end).map((node) => ({ node })),
+                pageInfo: { hasNextPage: end < found.length, endCursor: String(end) },
+              },
+            },
+          },
+        })
       })
       // deleting a mocked user only removes it from the mocked list
       await page.route('**/api/users/bulk_*', (route) => {
         if (route.request().method() !== 'DELETE') return route.continue()
         const name = new URL(route.request().url()).pathname.split('/').pop()
-        bulk = bulk.filter((edge) => edge.node.name !== name)
+        bulk = bulk.filter((user) => user.name !== name)
         return route.fulfill({ status: 204 })
       })
+    })
+
+    test('find and sort users that are not loaded yet', async ({ page }) => {
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: '' })
+      await expect(users.row(bulkName(0))).toBeVisible()
+
+      await users.filter(last)
+      await expect.poll(() => users.visibleNames()).toEqual([last])
+
+      await users.filter('')
+      await users.sort('Username', 'ascending')
+      await users.sort('Username', 'descending')
+      await expect.poll(async () => (await users.visibleNames())[0]).toBe(last)
+    })
+
+    test('export every user the filter finds, not only the loaded ones', async ({ page, api }) => {
+      await requireTableExport(api)
+      await requireAddon(api, 'powerpack', { minVersion: '1.7.1' })
+      let exported: string[] = []
+      await page.route('**/api/addons/powerpack/*/export-users', (route) => {
+        exported = route.request().postDataJSON().names
+        return route.fulfill({ contentType: 'text/csv', body: 'Username' })
+      })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: 'bulk_' })
+      await users.sort('Username', 'ascending')
+      await users.sort('Username', 'descending')
+
+      const exporter = new ExportDialog(page)
+      await exporter.openFromToolbar()
+      await exporter.root.getByRole('button', { name: /^download Export/ }).click()
+
+      await expect.poll(() => exported.length).toBe(COUNT)
+      expect(exported).toEqual(Array.from({ length: COUNT }, (_, i) => bulkName(COUNT - 1 - i)))
     })
 
     test('filter, scroll and shift select', async ({ page }) => {
       const users = new UsersSettingsPage(page)
       await users.goto({ filter: '' })
       await expect(users.row(bulkName(0))).toBeVisible()
-      const input = page.getByPlaceholder('Filter users')
 
-      // every typed character is kept, and the list follows
-      await input.click()
-      await page.keyboard.type('bulk_029', { delay: 30 })
-      await expect(input).toHaveValue('bulk_029')
-      await expect(page).toHaveURL(/search-users=bulk_029/)
+      await users.filter('bulk_029')
       await expect(users.row(bulkName(290))).toBeVisible()
       await expect(page.getByRole('row').filter({ hasText: 'bulk_' })).toHaveCount(10)
 
-      // with a wider filter, the list scrolls to its end again (the server's own users can sort
-      // after the mocked ones)
+      // with a wider filter, the list loads the next pages while it scrolls to its end
       await users.filter('bulk_')
       await users.row(bulkName(1)).click()
       await expect(async () => {
@@ -335,7 +512,7 @@ test.describe('users settings', () => {
       // the table remembers this click as the start of a shift click range
       await users.row(bulkName(1499)).click()
       const reloaded = page.waitForResponse((response) =>
-        /query UserList\s*\{/.test(response.request().postData() ?? ''),
+        /query UsersPage\b/.test(response.request().postData() ?? ''),
       )
       await users.openContextMenu(target)
       await users.deleteUserFromMenu(target)

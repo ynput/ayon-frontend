@@ -1,4 +1,4 @@
-import { useGetUserPoolsQuery, UserPoolModel } from '@shared/api'
+import { useGetUserCountsQuery, useGetUserPoolsQuery, UserPoolModel } from '@shared/api'
 import { useMemo } from 'react'
 import styled from 'styled-components'
 
@@ -10,6 +10,11 @@ const Totals = styled.div`
   background-color: var(--md-sys-color-surface-container-low);
   border-radius: var(--border-radius-m);
   overflow: hidden;
+
+  /* where the toolbar doesn't fit in one row, the totals go below it instead of the last button */
+  @media (max-width: 1680px) {
+    order: 1;
+  }
 `
 
 const Total = styled.div`
@@ -32,19 +37,9 @@ const Total = styled.div`
   }
 `
 
-type User = {
-  isAdmin: boolean
-  isManager: boolean
-  isService: boolean
-  active: boolean
-}
-
-type UsersOverviewProps = {
-  users: User[]
-}
-
-const UsersOverview = ({ users = [] }: UsersOverviewProps) => {
-  const usersWithoutService = users.filter((user) => !user.isService)
+// counted by the server, over all users: the table only loads a part of them
+const UsersOverview = () => {
+  const { data: counts } = useGetUserCountsQuery()
   const { data: userPools = [] } = useGetUserPoolsQuery()
   const isUsingPools = !!userPools.length
 
@@ -60,23 +55,23 @@ const UsersOverview = ({ users = [] }: UsersOverviewProps) => {
     total: {
       label: 'Total users',
       tooltip: 'Total number of users not including services',
-      value: usersWithoutService.length,
+      value: counts?.total ?? '-',
     },
     active: {
       label: 'Active',
-      value: usersWithoutService.filter((user) => user.active).length,
+      value: counts?.active ?? '-',
     },
     admins: {
       label: 'Admins',
-      value: usersWithoutService.filter((user) => user.isAdmin).length,
+      value: counts?.admins ?? '-',
     },
     managers: {
       label: 'Managers',
-      value: usersWithoutService.filter((user) => user.isManager).length,
+      value: counts?.managers ?? '-',
     },
     services: {
       label: 'Services',
-      value: users.filter((user) => user.isService).length,
+      value: counts?.services ?? '-',
     },
   }
 

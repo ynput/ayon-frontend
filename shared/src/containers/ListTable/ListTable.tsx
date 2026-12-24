@@ -93,6 +93,8 @@ export function ListTable<TData extends RowData>({
   enableSorting = false,
   sorting: sortingProp,
   onSortingChange,
+  manualSorting = false,
+  scrollResetKey,
   enableExpanding = true,
   expanded: expandedProp,
   onExpandedChange,
@@ -212,6 +214,7 @@ export function ListTable<TData extends RowData>({
     onColumnSizingChange: handleColumnSizingChange,
     onExpandedChange: handleExpandedChange,
     enableSorting,
+    manualSorting,
     enableExpanding,
     columnResizeMode: 'onEnd',
     getCoreRowModel: getCoreRowModel(),
@@ -268,6 +271,13 @@ export function ListTable<TData extends RowData>({
     // only when the selection changes: new rows moving the selected one must not move the scroll
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrollToSelection, selectedRowId, isSelectedRowLoaded])
+
+  const lastScrollResetKey = useRef(scrollResetKey)
+  useEffect(() => {
+    if (lastScrollResetKey.current === scrollResetKey) return
+    lastScrollResetKey.current = scrollResetKey
+    rowVirtualizer.scrollToOffset(0)
+  }, [scrollResetKey, rowVirtualizer])
 
   // Focus stays on the container, so this tells screen readers which row the arrow keys moved to
   const lastActiveRow = rows[activeRowIndex]

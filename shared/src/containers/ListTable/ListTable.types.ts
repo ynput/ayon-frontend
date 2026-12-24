@@ -110,6 +110,10 @@ export interface ListTableProps<TData> {
   enableSorting?: boolean
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
+  // The rows come sorted (by the server): the table shows and changes the sorting, not the rows
+  manualSorting?: boolean
+  // Scrolls back to the top when it changes: other rows, e.g. of a new filter
+  scrollResetKey?: string
   // Expanding
   enableExpanding?: boolean
   expanded?: ExpandedState

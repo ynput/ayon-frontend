@@ -12,7 +12,7 @@ interface SortableColumnItemProps {
   isHidden: boolean
   isHighlighted?: boolean
   isDisabled?: boolean
-  onTogglePinning: (columnId: string) => void
+  onTogglePinning?: (columnId: string) => void
   onToggleVisibility: (columnId: string) => void
   onPaintStart?: (columnId: string) => void
   onPaintEnter?: (columnId: string, pressed: boolean) => void

@@ -8,24 +8,22 @@ import { memo, useMemo } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import styled from 'styled-components'
 import { RecordsTable } from '@shared/containers'
+import type { RecordsTableProps, RecordsTableState } from '@shared/containers'
 import { useTableExportContext } from '@shared/context'
 import clsx from 'clsx'
 import { useGetUserPoolsQuery } from '@shared/api'
-import { getUserComparators, USERS_TABLE_STATE_KEY } from './tableSorting'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState } from './InvitationStatusHelpers'
 import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import type { SettingsUser } from './UsersSettings.types'
+import { getUserColumnLabel, type UserColumnId } from './usersColumns'
 
-// a row of the table: UsersSettings turns the access groups into what the search reads
-type TableUser = Omit<SettingsUser, 'accessGroups'> & { accessGroupList?: string[] }
-
-const StyledTable = styled(RecordsTable<TableUser>)`
+const StyledTable = styled(RecordsTable<SettingsUser>)`
   .inactive .user-image {
     opacity: 0.7;
   }
-` as typeof RecordsTable<TableUser>
+` as typeof RecordsTable<SettingsUser>
 
 const StyledProfileRow = styled.div`
   display: flex;
@@ -76,21 +74,32 @@ export const ProfileRow = ({ rowData }: ProfileRowProps) => {
   )
 }
 
-const getUserRole = (user: TableUser) => {
+const getUserRole = (user: SettingsUser) => {
   if (user.isAdmin) return 'Admin'
   if (user.isService) return 'Service'
   if (user.isManager) return 'Manager'
   return 'User'
 }
 
-const getUserId = (user: TableUser) => user.name
+const getUserId = (user: SettingsUser) => user.name
 
-const isInactive = (user: TableUser) => !user.active
+const isInactive = (user: SettingsUser) => !user.active
 
-interface UserListProps {
+type PagingProps = Pick<
+  RecordsTableProps<SettingsUser>,
+  'fetchNextPage' | 'hasNextPage' | 'isFetchingNextPage' | 'scrollResetKey'
+>
+
+interface UserListProps extends PagingProps {
   selectedUsers: string[]
+  // the selected users, also the ones the table has not loaded
+  selectedUserList: SettingsUser[]
+  // the loaded users, filtered and sorted by the server
   userList: SettingsUser[]
-  tableList: TableUser[]
+  tableState: RecordsTableState
+  onTableStateChange: (change: RecordsTableState) => void
+  isStale?: boolean
+  hasError?: boolean
   setShowRenameUser: (show: boolean) => void
   setShowDeleteUser: (show: boolean) => void
   setShowSetPassword: (show: boolean) => void
@@ -103,8 +112,12 @@ interface UserListProps {
 
 const UserList = ({
   selectedUsers,
+  selectedUserList,
   userList,
-  tableList,
+  tableState,
+  onTableStateChange,
+  isStale,
+  hasError,
   setShowRenameUser,
   setShowDeleteUser,
   setShowSetPassword,
@@ -113,6 +126,7 @@ const UserList = ({
   onSelectUsers,
   selfName,
   managerDisabled,
+  ...pagingProps
 }: UserListProps) => {
   // GET LICENSE USER POOLS
   const { data: userPools } = useGetUserPoolsQuery()
@@ -126,7 +140,11 @@ const UserList = ({
       if (newSelectedUsers !== selectedUsers) onSelectUsers(newSelectedUsers)
       open?.()
     }
-    const ctxSelection = userList.filter((u) => newSelectedUsers.includes(u.name))
+    // the selection, or the right-clicked user alone
+    const ctxSelection =
+      newSelectedUsers === selectedUsers
+        ? selectedUserList
+        : userList.filter((u) => newSelectedUsers.includes(u.name))
     const ctxSelfSelected = newSelectedUsers.includes(selfName)
     const ctxHasInvitable = ctxSelection.some((u) => !!u.attrib?.email)
     // the addons' items of the details panel's "more" menu (userDetails.menuItem)
@@ -183,19 +201,16 @@ const UserList = ({
   const addonMenuItemsFor = useAddonUserMenuItemsFor(!!managerDisabled)
 
   const columns = useMemo(() => {
-    const comparators = getUserComparators(userPools || [])
-    const columns: (ColumnDef<TableUser, any> | false)[] = [
+    const columns: (ColumnDef<SettingsUser, any> | false)[] = [
       {
         id: 'name',
-        header: 'Username',
         size: 200,
         cell: ({ row }) => <ProfileRow rowData={row.original} />,
       },
-      { id: 'fullName', header: 'Full name', size: 180, accessorFn: (u) => u.attrib?.fullName },
-      { id: 'email', header: 'Email', size: 240, accessorFn: (u) => u.attrib?.email },
+      { id: 'fullName', size: 180, accessorFn: (u) => u.attrib?.fullName },
+      { id: 'email', size: 240, accessorFn: (u) => u.attrib?.email },
       !!userPools?.length && {
         id: 'userPool',
-        header: 'License',
         size: 150,
         cell: ({ row }) => {
           const { userPool } = row.original
@@ -208,28 +223,24 @@ const UserList = ({
           )
         },
       },
-      { id: 'accessLevel', header: 'Access level', size: 120, accessorFn: getUserRole },
+      { id: 'accessLevel', size: 120, accessorFn: getUserRole },
       {
         id: 'defaultAccessGroups',
-        header: 'Default projects access',
         size: 190,
         accessorFn: (u) => u.defaultAccessGroups?.join(', '),
       },
       {
         id: 'hasPassword',
-        header: 'Has password',
         size: 120,
         cell: ({ row }) => <BooleanValue value={!!row.original.hasPassword} />,
       },
       {
         id: 'active',
-        header: 'Active',
         size: 80,
         cell: ({ row }) => <BooleanValue value={!!row.original.active} />,
       },
       {
         id: 'invitation',
-        header: 'Invitation',
         size: 210,
         cell: ({ row }) => <InvitationStatus user={row.original} plain />,
       },
@@ -237,12 +248,10 @@ const UserList = ({
     return columns
       .filter((column) => column !== false)
       .map(
-        (column): ColumnDef<TableUser, any> => ({
-          // only columns with a value can sort; the comparators read the user
+        (column): ColumnDef<SettingsUser, any> => ({
+          header: getUserColumnLabel(column.id as UserColumnId),
+          // only columns with a value can sort, by the server
           accessorFn: getUserId,
-          sortingFn: (a, b) => comparators[column.id as string](a.original, b.original),
-          // the comparators place the users without a value, the same way in the export
-          sortUndefined: false,
           ...column,
         }),
       )
@@ -254,21 +263,25 @@ const UserList = ({
       <TablePanel>
         <StyledTable
           ariaLabel="Users"
-          stateKey={USERS_TABLE_STATE_KEY}
-          // A to Z already (UsersSettings), as the export reads it
-          data={tableList}
+          tableState={tableState}
+          onTableStateChange={onTableStateChange}
+          data={userList}
           columns={columns}
           getRowId={getUserId}
           getIsRowInactive={isInactive}
           isLoading={isLoading}
+          isStale={isStale}
           loadingRows={40}
-          emptyMessage="No users found"
+          emptyMessage={hasError ? 'Unable to load users' : 'No users found'}
           enableSorting
+          manualSorting
           enableColumnReordering
+          enableColumnVisibility
           multiSelection
           selectedRows={selectedUsers}
           onSelectedRowsChange={onSelectUsers}
           selectOnContextMenu={false}
+          {...pagingProps}
           rowContextMenuBuilders={[(_e, { selectedRows }) => ctxMenuItems(selectedRows)]}
         />
       </TablePanel>
@@ -276,5 +289,4 @@ const UserList = ({
   )
 }
 
-// memo: typing in the search box re-renders the page, the table only changes with the results
 export default memo(UserList)

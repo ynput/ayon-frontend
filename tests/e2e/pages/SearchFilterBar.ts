@@ -79,6 +79,16 @@ export class SearchFilterBar {
     await expect(this.chip(label)).toHaveAttribute('data-tooltip', new RegExp(escaped))
   }
 
+  /** takes every filter off, also a search */
+  async clear() {
+    const chips = this.root.locator('.search-filter-item')
+    while (await chips.count()) {
+      const count = await chips.count()
+      await chips.first().getByRole('button', { name: 'close', exact: true }).click()
+      await expect(chips).toHaveCount(count - 1)
+    }
+  }
+
   async remove(label: string) {
     await this.chip(label).getByRole('button', { name: 'close', exact: true }).click()
     await expect(this.chip(label)).toBeHidden()

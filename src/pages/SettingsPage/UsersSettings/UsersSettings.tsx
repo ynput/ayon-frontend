@@ -1,15 +1,12 @@
-import { useState, useMemo, useRef } from 'react'
-import { toast } from 'react-toastify'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { type Id, toast } from 'react-toastify'
 import { Button, Section, Toolbar } from '@ynput/ayon-react-components'
-import SearchInput from '@components/SearchInput'
 // Comps
 import SetPasswordDialog from './SetPasswordDialog'
 import RenameUserDialog from './RenameUserDialog'
 // utils
 import './users.scss'
-import useSearchFilter from '@hooks/useSearchFilter'
 import {
-  useGetUsersQuery,
   useDeleteUserMutation,
   useUpdateUserMutation,
   useGetStudioAccessGroupsQuery,
@@ -18,9 +15,7 @@ import UserDetail from './userDetail'
 import UserList from './UserList'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { getRequestErrorString } from '@shared/util'
-import { useSelector } from 'react-redux'
 import UsersOverview from './UsersOverview'
-import { useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import NewUser from './newUser'
 import NewServiceUser from './newServiceUser'
@@ -28,51 +23,32 @@ import Shortcuts from '@containers/Shortcuts'
 import DeleteUserDialog from './DeleteUserDialog'
 import InviteUserDialog from './InviteUserDialog'
 import LicensesDialog from '@components/LicensesDialog/LicensesDialog'
-import { useQueryParam } from 'use-query-params'
+import { BooleanParam, useQueryParam } from 'use-query-params'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import { TableExportButton } from '@shared/containers/TableExport'
 import UsersExportSource from './UsersExportSource'
+import UsersSearchFilter from './UsersSearchFilter'
+import UsersTableSettings from './UsersTableSettings'
+import { Views, ViewsProvider } from '@shared/containers'
+import { buildQueryFilters } from '@shared/containers/ProjectTreeTable/hooks/useQueryFilters'
+import { serializeViewSorting } from '@shared/util'
+import { SettingsPanelProvider, useSettingsPanel } from '@shared/context'
+import { CustomizeButton } from '@shared/components'
+import { useAppDispatch, useAppSelector } from '@state/store'
+import type { UsersPageArgs } from '@shared/api'
+import { useUsersViewState } from './hooks/useUsersViewState'
+import { useUsersData } from './hooks/useUsersData'
+import { useSelectedUsers } from './hooks/useSelectedUsers'
+import { USERS_VIEW_TYPE } from './usersColumns'
 
-// what to show in the access column
-const formatAccessGroups = (rowData) => {
-  let res = {}
-  // If the user is an admin, add 'admin' role
-  if (rowData.isAdmin) res.admin = { cls: 'role admin' }
-  // If the user is a service, add 'service' role
-  else if (rowData.isService) res.service = { cls: 'role manager' }
-  // If the user is a manager, add 'manager' role
-  else if (rowData.isManager) res.manager = { cls: 'role manager' }
-  // If no projects are selected, add default access groups
-  else {
-    // add all access groups
-    for (const project in rowData.accessGroups) {
-      const projectAG = rowData.accessGroups[project]
-      for (const agName of projectAG) {
-        // add to res if not already there
-        if (!(agName in res)) res[agName] = { cls: 'role' }
-      }
-    }
-  }
-
-  // if res is empty add none
-  if (!Object.keys(res).length) res.none = { cls: 'role partial' }
-
-  return { ...rowData, accessGroups: res, accessGroupList: Object.keys(res) }
-}
-
-// stable fallback, so memos that depend on the user list don't rerun every render while loading
-const EMPTY_USERS = []
-
-const SEARCHABLE_FIELDS = ['name', 'attrib.fullName', 'attrib.email', 'accessGroupList', 'hasPassword']
-
-const UsersSettings = () => {
+const UsersSettingsContent = () => {
   // QUERY PARAMS STATE
   const [searchParams] = useSearchParams()
   const queryNames = searchParams.getAll('name')
 
-  const [selectedUsers, setSelectedUsers] = useState([])
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
 
-  const toastId = useRef(null)
+  const toastId = useRef<Id | null>(null)
 
   // set initial selected users
   useEffect(() => {
@@ -85,29 +61,53 @@ const UsersSettings = () => {
   }, [])
 
   // USE STATE
-  const [selectedProjects] = useState(null)
   const [showNewUser, setShowNewUser] = useState(false)
   const [showNewServiceUser, setShowNewServiceUser] = useState(false)
   const [showRenameUser, setShowRenameUser] = useState(false)
   const [showDeleteUser, setShowDeleteUser] = useState(false)
   const [showInviteUser, setShowInviteUser] = useState(false)
   const [showSetPassword, setShowSetPassword] = useState(false)
-  const [showLicenses, setShowLicenses] = useQueryParam('licenses', false)
+  const [showLicenses, setShowLicenses] = useQueryParam('licenses', BooleanParam)
   const { openForContext: openImportDialog } = useImportDialogContext()
 
   // get user name from redux
-  const selfName = useSelector((state) => state.user.name)
-  const isAdmin = useSelector((state) => state.user.data.isAdmin)
+  const selfName = useAppSelector((state) => state.user.name)
+  const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const isSelfSelected = selectedUsers.includes(selfName)
 
-  // RTK QUERY HOOKS
-  let { data: userList = EMPTY_USERS, isLoading, isError, isFetching } = useGetUsersQuery({
-    selfName,
-  })
-  if (isError || !Array.isArray(userList)) {
-    userList = EMPTY_USERS
-    toast.error('Unable to load users')
-  }
+  // the filter, sort and table layout of the selected view
+  const { filter, setFilter, tableState, setTableState, isLoadingViews } = useUsersViewState()
+  const { isPanelOpen: isSettingsOpen } = useSettingsPanel()
+
+  const filterKey = JSON.stringify(filter)
+  const usersArgs = useMemo((): UsersPageArgs => {
+    const { combinedFilters, search } = buildQueryFilters({ queryFilters: filter })
+    return {
+      filter: combinedFilters,
+      search: search ?? undefined,
+      sortBy: serializeViewSorting(tableState.sorting),
+    }
+    // by content: saving a view hands back an equal object
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey, tableState.sorting])
+
+  const {
+    users,
+    isLoading,
+    isStale,
+    isRefetching,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+  } = useUsersData(usersArgs, selfName, isLoadingViews)
+
+  useEffect(() => {
+    if (error) toast.error(`Unable to load users: ${getRequestErrorString(error)}`)
+  }, [error])
+
+  // rows of the table, or any other user a dialog or the url picked
+  const { selectedUserList, isFetchingSelected } = useSelectedUsers(selectedUsers, users, selfName)
 
   // GET ACCESS GROUPS QUERY
   const { data: accessGroupsData } = useGetStudioAccessGroupsQuery()
@@ -116,7 +116,7 @@ const UsersSettings = () => {
   const [deleteUser] = useDeleteUserMutation()
   const [updateUser] = useUpdateUserMutation()
 
-  const handleDisable = async (users) => {
+  const handleDisable = async (users: string[]) => {
     toastId.current = toast.info('Disabling users...')
     let i = 0
     for (const user of users) {
@@ -126,7 +126,7 @@ const UsersSettings = () => {
           patch: { active: false },
         }).unwrap()
 
-        toast.update(toastId.current, {
+        toast.update(toastId.current as Id, {
           render: `Disabled user ${user}`,
           type: toast.TYPE.SUCCESS,
         })
@@ -136,16 +136,19 @@ const UsersSettings = () => {
       }
     }
     setShowDeleteUser(false)
-    toast.update(toastId.current, { render: `Disabled ${i} user(s)`, type: toast.TYPE.SUCCESS })
+    toast.update(toastId.current as Id, {
+      render: `Disabled ${i} user(s)`,
+      type: toast.TYPE.SUCCESS,
+    })
   }
 
-  const handleDelete = async (users) => {
+  const handleDelete = async (users: string[]) => {
     toastId.current = toast.info('Deleting users...')
     let i = 0
     for (const user of users) {
       try {
         await deleteUser({ userName: user }).unwrap()
-        toast.update(toastId.current, {
+        toast.update(toastId.current as Id, {
           render: `Deleted user: ${user}`,
           type: toast.TYPE.SUCCESS,
         })
@@ -156,7 +159,10 @@ const UsersSettings = () => {
       }
     }
     setShowDeleteUser(false)
-    toast.update(toastId.current, { render: `Deleted ${i} user(s)`, type: toast.TYPE.SUCCESS })
+    toast.update(toastId.current as Id, {
+      render: `Deleted ${i} user(s)`,
+      type: toast.TYPE.SUCCESS,
+    })
   }
 
   const openNewUser = () => {
@@ -166,30 +172,8 @@ const UsersSettings = () => {
     setShowNewServiceUser(true)
   }
 
-  // A to Z, the users query returns them the other way round. The table and its export both start
-  // from this order, so rows a column sort leaves tied stay in the same order in both
-  let userListWithAccessGroups = useMemo(
-    () =>
-      userList
-        .map((user) => formatAccessGroups(user))
-        .sort((a, b) => (a.name || '').localeCompare(b.name || '')),
-    [userList],
-  )
-
-  const [search, setSearch, filteredData] = useSearchFilter(
-    SEARCHABLE_FIELDS,
-    userListWithAccessGroups,
-    'users',
-  )
-
-  // keep the same array between renders: the detail panel rebuilds its form whenever it changes
-  const selectedUserList = useMemo(() => {
-    const selected = new Set(selectedUsers)
-    return userList.filter((user) => selected.has(user.name))
-  }, [userList, selectedUsers])
-
   const levels = useMemo(() => {
-    let levels = []
+    const levels: string[] = []
     selectedUserList.forEach((user) => {
       let res
       if (user.isAdmin) res = 'admin'
@@ -218,10 +202,12 @@ const UsersSettings = () => {
 
   return (
     <>
+      {/* the button goes to the page's tab */}
+      <Views />
       <Shortcuts shortcuts={shortcuts} deps={[showNewUser]} />
 
       <NewUser
-        onHide={(newUsers = []) => {
+        onHide={(newUsers: string[] = []) => {
           setShowNewUser(false)
           if (newUsers.length) setSelectedUsers(newUsers)
         }}
@@ -230,7 +216,7 @@ const UsersSettings = () => {
       />
 
       <NewServiceUser
-        onHide={(newUsers = []) => {
+        onHide={(newUsers: string[] = []) => {
           setShowNewServiceUser(false)
           if (newUsers.length) setSelectedUsers(newUsers)
         }}
@@ -239,7 +225,8 @@ const UsersSettings = () => {
 
       <main>
         <Section>
-          <Toolbar>
+          {/* on narrow screens the totals go to a second row */}
+          <Toolbar style={{ flexWrap: 'wrap' }}>
             <Button
               onClick={openNewUser}
               label="Add new user"
@@ -248,16 +235,8 @@ const UsersSettings = () => {
               data-shortcut="n"
             />
             <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
-            <form style={{ flex: 1 }} autoComplete="off" onSubmit={(e) => e.preventDefault()}>
-              <SearchInput
-                style={{ width: '100%', minWidth: 150 }}
-                placeholder="Filter users"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                autoComplete="search-users"
-              />
-            </form>
-            <UsersOverview users={userList} />
+            <UsersSearchFilter filter={filter} onChange={setFilter} />
+            <UsersOverview />
             <Button
               onClick={() => setShowInviteUser(true)}
               label="Send invite"
@@ -266,57 +245,81 @@ const UsersSettings = () => {
             />
             <TableExportButton onImport={() => openImportDialog('user')} />
             <UsersExportSource
-              users={userListWithAccessGroups}
-              tableUsers={filteredData}
+              usersArgs={usersArgs}
               selectedUsers={selectedUsers}
+              tableState={tableState}
             />
             <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
+            <CustomizeButton />
           </Toolbar>
           <Splitter
             style={{ width: '100%', height: '100%' }}
             layout="horizontal"
-            stateKey="users-panels"
+            stateKey="users-splitter-settings"
             stateStorage="local"
+            gutterSize={isSettingsOpen ? 4 : 0}
           >
-            <SplitterPanel size={50}>
-              <UserList
-                userList={userList}
-                tableList={filteredData}
-                onSelectUsers={setSelectedUsers}
-                isFetching={isFetching}
-                {...{
-                  selectedProjects,
-                  selectedUsers,
-                  setShowSetPassword,
-                  setShowRenameUser,
-                  setShowDeleteUser,
-                  setShowInviteUser,
-                  isLoading,
-                  selfName,
-                  managerDisabled,
-                }}
-              />
+            <SplitterPanel size={82} style={{ overflow: 'hidden' }}>
+              <Splitter
+                style={{ width: '100%', height: '100%' }}
+                layout="horizontal"
+                stateKey="users-panels"
+                stateStorage="local"
+              >
+                <SplitterPanel size={50}>
+                  <UserList
+                    userList={users}
+                    selectedUserList={selectedUserList}
+                    onSelectUsers={setSelectedUsers}
+                    tableState={tableState}
+                    onTableStateChange={setTableState}
+                    scrollResetKey={JSON.stringify(usersArgs)}
+                    {...{
+                      selectedUsers,
+                      setShowSetPassword,
+                      setShowRenameUser,
+                      setShowDeleteUser,
+                      setShowInviteUser,
+                      isLoading,
+                      isStale,
+                      hasNextPage,
+                      isFetchingNextPage,
+                      fetchNextPage,
+                      selfName,
+                      managerDisabled,
+                      hasError: !!error,
+                    }}
+                  />
+                </SplitterPanel>
+                <SplitterPanel
+                  size={20}
+                  style={{ minWidth: 370, display: selectedUsers.length ? 'block' : 'none' }}
+                >
+                  {!!selectedUsers.length && (
+                    <UserDetail
+                      setShowRenameUser={setShowRenameUser}
+                      selectedUsers={selectedUsers}
+                      setShowSetPassword={setShowSetPassword}
+                      setShowDeleteUser={setShowDeleteUser}
+                      setShowInviteUser={setShowInviteUser}
+                      setSelectedUsers={setSelectedUsers}
+                      isSelfSelected={isSelfSelected}
+                      selectedUserList={selectedUserList}
+                      managerDisabled={managerDisabled}
+                      accessGroupsData={accessGroupsData}
+                      isFetchingUsers={isRefetching || isFetchingSelected}
+                    />
+                  )}
+                </SplitterPanel>
+              </Splitter>
             </SplitterPanel>
-            <SplitterPanel
-              size={20}
-              style={{ minWidth: 370, display: selectedUsers.length ? 'block' : 'none' }}
-            >
-              {!!selectedUsers.length && (
-                <UserDetail
-                  setShowRenameUser={setShowRenameUser}
-                  selectedUsers={selectedUsers}
-                  setShowSetPassword={setShowSetPassword}
-                  setShowDeleteUser={setShowDeleteUser}
-                  setShowInviteUser={setShowInviteUser}
-                  setSelectedUsers={setSelectedUsers}
-                  isSelfSelected={isSelfSelected}
-                  selectedUserList={selectedUserList}
-                  managerDisabled={managerDisabled}
-                  accessGroupsData={accessGroupsData}
-                  isFetchingUsers={isFetching}
-                />
-              )}
-            </SplitterPanel>
+            {isSettingsOpen ? (
+              <SplitterPanel size={18} style={{ minWidth: 260 }}>
+                <UsersTableSettings tableState={tableState} onTableStateChange={setTableState} />
+              </SplitterPanel>
+            ) : (
+              <SplitterPanel style={{ maxWidth: 0 }} />
+            )}
           </Splitter>
         </Section>
 
@@ -357,6 +360,17 @@ const UsersSettings = () => {
         {showLicenses && <LicensesDialog onClose={() => setShowLicenses(undefined)} />}
       </main>
     </>
+  )
+}
+
+const UsersSettings = () => {
+  const dispatch = useAppDispatch()
+  return (
+    <ViewsProvider viewType={USERS_VIEW_TYPE} dispatch={dispatch}>
+      <SettingsPanelProvider>
+        <UsersSettingsContent />
+      </SettingsPanelProvider>
+    </ViewsProvider>
   )
 }
 

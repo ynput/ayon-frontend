@@ -28,7 +28,7 @@ const DividerSmallStyled = styled(Divider)`
   margin: 8px 0;
 `
 
-const NewUser = ({ onHide, open, onSuccess, accessGroupsData }) => {
+const NewUser = ({ onHide, open, onSuccess = undefined, accessGroupsData }) => {
   const {
     password,
     setPassword,

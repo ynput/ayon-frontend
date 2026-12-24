@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import { useGetSettingsAddonsQuery } from '@shared/api'
 
 import SettingsAddon from './SettingsAddon'
+import { USERS_VIEW_TYPE } from './UsersSettings/usersColumns'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import { useSelector } from 'react-redux'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
@@ -147,6 +148,7 @@ const SettingsPage = () => {
         module: 'users',
         accessLevels: ['manager'],
         shortcut: 'U+U',
+        viewType: USERS_VIEW_TYPE,
       },
       {
         name: 'Permissions',

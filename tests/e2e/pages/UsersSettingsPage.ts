@@ -1,26 +1,60 @@
 import { expect, Page } from '@playwright/test'
 import { dialog, formRow, menuItem, runPrefix, switchBody, toast } from '@ynput/ayon-e2e'
 import { ImportDialog } from './ImportDialog'
+import { SearchFilterBar } from './SearchFilterBar'
 
 /** /settings/users */
 export class UsersSettingsPage {
-  constructor(readonly page: Page) {}
+  readonly filterBar: SearchFilterBar
+
+  constructor(readonly page: Page) {
+    this.filterBar = new SearchFilterBar(page)
+  }
 
   /**
    * Opens the page filtered to the users this run created. The table only renders the rows in
    * view, so on a server with many users the others are not in the page.
    */
   async goto({ filter = runPrefix() }: { filter?: string } = {}) {
+    await this.resetView()
     await this.page.goto('/settings/users')
-    await expect(this.page.getByPlaceholder('Filter users')).toBeVisible({ timeout: 30_000 })
-    if (filter) await this.filter(filter)
+    await this.expectLoaded()
+    // another worker can have changed the view of this user in the meantime
+    await this.filter(filter)
+  }
+
+  async expectLoaded() {
+    await expect(this.filterBar.root).toBeVisible({ timeout: 30_000 })
+    await expect(this.table).toBeVisible()
+    await this.expectUpToDate()
+  }
+
+  /** The table shows what the server found for its filter and sort */
+  async expectUpToDate() {
+    // the table's own grid has no busy state, the element around it does
+    await expect(this.page.locator('[aria-busy="true"]').filter({ has: this.table })).toHaveCount(
+      0,
+      { timeout: 30_000 },
+    )
+  }
+
+  /** The page opens with the working view of the signed-in user, which keeps the last filter */
+  async resetView() {
+    const views = '/api/views/users'
+    const working = await this.page.request.post(views, {
+      data: { label: 'Working', working: true, settings: {} },
+    })
+    expect(working.ok(), await working.text()).toBe(true)
+    const { id } = await working.json()
+    const selected = await this.page.request.post(`${views}/default`, { data: { viewId: id } })
+    expect(selected.ok(), await selected.text()).toBe(true)
   }
 
   get table() {
     return this.page.getByRole('grid', { name: 'Users' })
   }
 
-  private header(name: string) {
+  header(name: string) {
     return this.table
       .getByRole('columnheader')
       .filter({ has: this.page.getByText(name, { exact: true }) })
@@ -32,6 +66,50 @@ export class UsersSettingsPage {
     await column.hover()
     await column.getByRole('button', { name: 'sort' }).click()
     await expect(column).toHaveAttribute('aria-sort', direction)
+    await this.expectUpToDate()
+  }
+
+  async hideColumn(header: string) {
+    const column = this.header(header)
+    // the menu button shows on hover
+    await column.hover()
+    await column.getByRole('button', { name: 'more_horiz' }).click()
+    await menuItem(this.page, 'Hide column').click()
+    await expect(column).toHaveCount(0)
+  }
+
+  // FLAG: the views button is an icon in the page tab, not a button
+  private get viewsButton() {
+    return this.page.locator('#users-views-portal > *')
+  }
+
+  private async openViews() {
+    await this.viewsButton.click()
+  }
+
+  /** Saves the current filter, sort and columns as a new view, which is then the selected one */
+  async createView(name: string) {
+    await this.openViews()
+    await this.page.getByText('Create new view', { exact: true }).click()
+    const form = dialog(this.page, 'Create new view')
+    const create = form.getByRole('button', { name: 'Create' })
+    // the form resets once it has loaded who the view can be shared with
+    await expect(async () => {
+      await form.locator('input').first().fill(name)
+      await expect(create).toBeEnabled({ timeout: 1000 })
+      await create.click({ timeout: 1000 })
+    }).toPass()
+    await expect(form).toBeHidden()
+    await expect(this.viewsButton).toHaveAttribute('data-tooltip', new RegExp(name))
+    await this.page.keyboard.press('Escape')
+    await expect(this.page.getByText('Create new view', { exact: true })).toHaveCount(0)
+  }
+
+  async selectView(name: string) {
+    await this.openViews()
+    // FLAG: the views menu has no role; it comes after the button, which can show the same name
+    await this.page.getByText(name, { exact: true }).last().click()
+    await this.expectUpToDate()
   }
 
   async columnNames() {
@@ -77,7 +155,14 @@ export class UsersSettingsPage {
   }
 
   async filter(text: string) {
-    await this.page.getByPlaceholder('Filter users').fill(text)
+    await this.filterBar.clear()
+    if (text) {
+      await this.filterBar.search(text)
+      await expect(this.filterBar.root.locator('.search-filter-item')).toContainText(text)
+    }
+    // the list of filters stays open, over the table
+    await this.filterBar.close()
+    await this.expectUpToDate()
   }
 
   row(name: string) {
