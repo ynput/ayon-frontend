@@ -27,8 +27,12 @@ export class TeamsPage {
     return this.page.getByRole('grid', { name: 'Teams' }).getByRole('row', { name, exact: true })
   }
 
+  // without the row of column headers
   get userRows() {
-    return this.page.getByRole('grid', { name: 'Users' }).getByRole('row')
+    return this.page
+      .getByRole('grid', { name: 'Users' })
+      .getByRole('row')
+      .filter({ has: this.page.getByRole('gridcell') })
   }
 
   userRow(name: string) {
