@@ -31,15 +31,22 @@ const WorkfilesPage = () => {
             style={{ width: '100%', height: '100%' }}
           >
             <SplitterPanel size={70} style={{ overflow: 'hidden' }}>
-              <Section
-                wrap
-                direction="row"
-                style={{ height: '100%', alignItems: 'stretch', gap: 'var(--base-gap-small)' }}
+              <Splitter
+                layout="horizontal"
+                stateKey="workfiles-splitter-lists"
+                stateStorage="local"
+                style={{ width: '100%', height: '100%' }}
               >
-                <TaskList style={{ flex: 0.75, minWidth: 200, maxWidth: 500 }} autoSelect />
-                <WorkfileList style={{ flex: 1, minWidth: 250 }} />
-                <WorkfileDetail style={{ flex: 1.5, overflow: 'hidden', maxWidth: 500 }} />
-              </Section>
+                <SplitterPanel size={25} style={{ display: 'flex', minWidth: 150 }}>
+                  <TaskList autoSelect />
+                </SplitterPanel>
+                <SplitterPanel size={40} style={{ display: 'flex', minWidth: 200 }}>
+                  <WorkfileList />
+                </SplitterPanel>
+                <SplitterPanel size={35} style={{ display: 'flex', minWidth: 250 }}>
+                  <WorkfileDetail />
+                </SplitterPanel>
+              </Splitter>
             </SplitterPanel>
             <SplitterPanel size={30} className="details" style={{ zIndex: 300, minWidth: 300 }}>
               <FolderDetailsPanel />

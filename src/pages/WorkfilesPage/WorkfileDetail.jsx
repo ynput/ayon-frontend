@@ -12,7 +12,7 @@ import { getCurrentPlatform, getEntityTypeIcon, replaceRoot } from '@shared/util
 import { useProjectContext } from '@shared/context'
 import * as Styled from './WorkfileDetail.styled'
 
-const WorkfileDetail = ({ style }) => {
+const WorkfileDetail = () => {
   const { projectName } = useProjectContext()
   const focusedWorkfiles = useSelector((state) => state.context.focused.workfiles)
   const taskIds = useSelector((state) => state.context.focused.tasks)
@@ -50,7 +50,7 @@ const WorkfileDetail = ({ style }) => {
 
   if (!firstFocusedWorkfile) {
     return (
-      <Section style={style}>
+      <Section>
         <Panel style={{ flex: 1, position: 'relative' }}>
           <NoEntityFound
             type="workfile"
@@ -63,7 +63,7 @@ const WorkfileDetail = ({ style }) => {
   }
 
   return (
-    <Section style={style}>
+    <Section>
       <Panel>
         {isLoading ? (
           <div>Loading...</div>
