@@ -65,10 +65,6 @@ export const CompactPlaceholder = styled.div`
   }
 `
 
-export const FilterRow = styled.div`
-  padding: 4px;
-`
-
 // scrolls below the header
 export const AccessGroupsWrapper = styled.div`
   display: flex;

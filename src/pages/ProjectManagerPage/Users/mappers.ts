@@ -1,7 +1,7 @@
 import type { AccessGroupUsers, ListingError, SelectedAccessGroupUsers } from './types'
 import { SelectionStatus } from './types'
 import type { Option } from '@ynput/ayon-react-components'
-import type { ListProjectsItemModel, UserNode } from '@shared/api'
+import type { ListProjectsItemModel, TeamListItemModel, UserNode } from '@shared/api'
 import { UserPermissions, UserPermissionsEntity } from '@hooks/useUserProjectPermissions'
 import { $Any } from '@types'
 import type {
@@ -226,35 +226,77 @@ const getUserAccessGroups = (
   return filteredUsersWithAccessGroups
 }
 
-// a user as a value of the User filter, also found by the user name
+// a user as a value of the User filter, also found by the user name and the email
 const getUserFilterValue = ({ name, attrib }: $Any) => ({
   id: name,
   label: attrib?.fullName || name,
-  searchTerms: [name],
+  searchTerms: [name, attrib?.email].filter(Boolean),
   img: `/api/users/${name}/avatar`,
 })
 
-/** The filters of the users and of the access groups: `matchesFolderFilter` compares their rows */
-const getAccessFilterOptions = (users: UserNode[], accessGroups: { name: string }[]) => {
+/** The teams of each user in the projects */
+const getUserTeams = (projectsTeams: Record<string, TeamListItemModel[]> = {}) => {
+  const userTeams = new Map<string, Set<string>>()
+  for (const { name, members } of Object.values(projectsTeams).flat()) {
+    for (const member of members ?? []) {
+      userTeams.set(member.name, (userTeams.get(member.name) ?? new Set()).add(name))
+    }
+  }
+  return userTeams
+}
+
+const toNameValues = (names: string[]) => names.map((name) => ({ id: name, label: name }))
+
+/** The page's own filters: `matchesFolderFilter` compares them with the rows */
+const getAccessFilterOptions = ({
+  users,
+  accessGroups,
+  teams,
+  power,
+}: {
+  users: UserNode[]
+  accessGroups: string[]
+  teams: string[]
+  // excluding values and matching all of them need a license, like in the other filters
+  power: boolean
+}) => {
   const user: Option = {
     id: 'user',
     type: 'string',
     label: 'User',
     icon: 'person',
     values: users.map(getUserFilterValue),
+    allowExcludes: power,
   }
   const accessGroup: Option = {
     id: 'accessGroup',
-    type: 'list_of_strings',
+    type: 'string',
     label: 'Access group',
     icon: 'key',
-    values: accessGroups.map(({ name }) => ({ id: name, label: name })),
+    values: toNameValues(accessGroups),
+    allowExcludes: power,
+  }
+  // a user can have several, or none
+  const list = {
+    type: 'list_of_strings' as const,
+    allowNoValue: true,
+    operatorChangeable: power,
   }
 
   return {
-    // also the users without access
-    users: [user, { ...accessGroup, allowNoValue: true }],
-    accessGroups: [{ ...accessGroup, type: 'string' as const }, user],
+    users: [
+      user,
+      { ...accessGroup, ...list },
+      {
+        id: 'team',
+        label: 'Team',
+        icon: 'groups',
+        values: toNameValues(teams),
+        allowExcludes: power,
+        ...list,
+      } as Option,
+    ],
+    accessGroups: [accessGroup, user],
   }
 }
 
@@ -276,7 +318,10 @@ const withUsers = (filter: QueryFilter | undefined, users: string[]): QueryFilte
 })
 
 const matchesUserSearch = ({ name, attrib }: $Any, search: string | undefined) =>
-  matchSearchQuery(`${attrib?.fullName ?? ''} ${name}`, parseSearchQuery(search ?? '')).passed
+  matchSearchQuery(
+    [attrib?.fullName, name, attrib?.email].filter(Boolean).join(' '),
+    parseSearchQuery(search ?? ''),
+  ).passed
 
 export {
   canAllEditUsers,
@@ -286,6 +331,7 @@ export {
   mapInitialAccessGroupStates,
   getErrorInfo,
   getUserAccessGroups,
+  getUserTeams,
   getAccessFilterOptions,
   pickFilter,
   withUsers,

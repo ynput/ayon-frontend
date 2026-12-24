@@ -1,12 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-toastify'
-import {
-  BorderedSection,
-  Button,
-  SaveButton,
-  Spacer,
-  Toolbar,
-} from '@ynput/ayon-react-components'
+import { BorderedSection, Button, SaveButton, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import {
   useCreateBundleMutation,
   useUpdateBundleMutation,
@@ -68,9 +62,10 @@ interface LocalBundleFormData {
 
 type NewBundleProps = {
   initBundle: LocalBundleFormData | null
-  onSave: (name: string) => void
+  /** after a new bundle is created */
+  onSave?: (name: string) => void
   installers: Installer[]
-  isDev: boolean
+  isDev?: boolean
   developerMode?: boolean
   isDeveloper?: boolean
   /** below the toolbar */
@@ -228,7 +223,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
     try {
       await createBundle({ data: data, force: data.isDev }).unwrap()
       toast.success('Bundle created')
-      onSave(data.name)
+      onSave?.(data.name)
     } catch (error) {
       console.log(error)
       toast.error('Error: ' + (error as any)?.data?.detail)
