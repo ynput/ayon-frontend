@@ -1,7 +1,7 @@
 import { $Any } from '@types'
 import { RecordsTable, type RecordsTableProps } from '@shared/containers'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
-import UserCell from './UserCell'
+import UserCell from '@components/UserCell'
 import AccessGroupsCell from './AccessGroupsCell'
 
 const DEFAULT_SORTING = [{ id: 'user', desc: false }]
@@ -38,7 +38,14 @@ const ProjectUserAccessUserList = ({
       header: 'User',
       accessorFn: (user) => user.attrib?.fullName || user.name,
       size: 200,
-      cell: ({ row }) => <UserCell user={row.original} />,
+      cell: ({ row: { original: user } }) => (
+        <UserCell
+          name={user.name}
+          fullName={user.attrib?.fullName}
+          self={user.self}
+          isMissing={user.isMissing}
+        />
+      ),
     },
     {
       id: 'accessGroups',

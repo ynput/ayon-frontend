@@ -90,7 +90,7 @@ const withIntegerListValues = (filter: QueryFilter, integerListKeys: Set<string>
   }),
 })
 
-interface RowsFilterProps {
+export interface RowsFilterProps {
   projectName: string
   scope: ScopeWithFilterTypes['scope']
   filterTypes: FilterFieldType[]
