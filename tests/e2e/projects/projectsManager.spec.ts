@@ -4,6 +4,7 @@ import { LoginPage } from '../pages/LoginPage'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
+import { TeamsPage } from '../pages/TeamsPage'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('projects manager', () => {
@@ -426,7 +427,7 @@ test.describe('project access filters', () => {
     await login.login(manager.name, manager.password)
     await expect(login.userMenuButton).toBeVisible()
     const access = new ProjectsManagerPage(page)
-    await access.gotoProjectAccess(projectName)
+    await access.gotoProjectAccess(projectName, { savedView: true })
     const noraInGroup = access.accessGroupUserRow(accessGroup, fullName)
     const memberInGroup = access.accessGroupUserRow(accessGroup, member.name)
 
@@ -507,7 +508,7 @@ test.describe('project access filters', () => {
     await login.login(manager.name, manager.password)
     await expect(login.userMenuButton).toBeVisible()
     const access = new ProjectsManagerPage(page)
-    await access.gotoProjectAccess(projectName)
+    await access.gotoProjectAccess(projectName, { savedView: true })
 
     // FLAG: the first change creates the user's view and loads it again, which drops a change made
     // while it loads
@@ -537,5 +538,45 @@ test.describe('project access filters', () => {
       await viewLoaded
       await filter.remove(field)
     }
+  })
+
+  test('the team filter knows a user who was just added on the Teams tab', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    // the Teams tab lists the users with access to the project
+    const user = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
+    const other = await createUser()
+    const team = uniqueName('team')
+    await api.createTeam(projectName, team, [{ name: other.name }])
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName, { savedView: true })
+
+    // without a reload, so the page still has the teams it loaded
+    await page.getByRole('link', { name: 'Teams' }).click()
+    const teams = new TeamsPage(page)
+    await teams.selectTeam(team)
+    await teams.searchUsers(user.name)
+    await teams.addUserToSelectedTeam(user.name, team)
+    await expect
+      .poll(async () => (await api.getTeamMembers(projectName, team))?.map(({ name }) => name))
+      .toContain(user.name)
+    await page.getByRole('link', { name: 'Project access' }).click()
+
+    const filter = await access.openAccessFilter('All users')
+    await filter.add('Team', team)
+    await filter.close()
+    await expect(access.accessUserRow(user.name)).toBeVisible()
+    await expect(access.accessUserRow(other.name)).toBeVisible()
+    await expect(access.accessUserRow(manager.name)).toBeHidden()
   })
 })

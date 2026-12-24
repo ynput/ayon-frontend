@@ -89,8 +89,20 @@ export class ProjectsManagerPage {
     await expect(toast(this.page, 'Anatomy saved')).toBeVisible()
   }
 
-  /** The access tab with only the users of this run: the table renders the rows in view */
-  async gotoProjectAccess(project: string) {
+  /**
+   * The access tab with only the users of this run: the table renders the rows in view. The filters
+   * that the signed in user saved are left out, unless `savedView` is set.
+   */
+  async gotoProjectAccess(project: string, { savedView = false } = {}) {
+    if (!savedView) {
+      await this.page.route(
+        (url) => /^\/api\/views\/projectAccess\/(working|default|base)$/.test(url.pathname),
+        (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({ status: 404, json: { code: 404, detail: 'View not found' } })
+            : route.fallback(),
+      )
+    }
     await this.goto('projectAccess', project)
     await expect(this.accessUsersTable).toBeVisible()
     await this.searchAccess('All users', runPrefix())
