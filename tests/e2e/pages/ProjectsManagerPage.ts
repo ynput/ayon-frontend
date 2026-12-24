@@ -54,10 +54,15 @@ export class ProjectsManagerPage {
     await menuItem(this.page, 'Show archived').click()
   }
 
-  /** Projects must be archived before they can be deleted */
-  async deleteProject(name: string) {
+  /** Delete in the menu of an archived project, which asks first */
+  async askDeleteProject(name: string) {
     await this.projects.openContextMenu(name)
     await menuItem(this.page, 'Delete').click()
+  }
+
+  /** Projects must be archived before they can be deleted */
+  async deleteProject(name: string) {
+    await this.askDeleteProject(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(name)
     await confirm.getByRole('button', { name: 'Delete' }).click()

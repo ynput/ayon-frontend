@@ -2,7 +2,7 @@ import { forwardRef, ReactNode } from 'react'
 import * as Styled from './ViewItem.styled'
 import clsx from 'clsx'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 import { useViewsContext } from '../context'
 
 export interface ViewItem {

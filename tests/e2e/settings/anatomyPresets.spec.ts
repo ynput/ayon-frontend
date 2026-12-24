@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { uniqueName } from '@ynput/ayon-e2e'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('anatomy presets', () => {
   test('save the default anatomy as a new preset', async ({ page, api }) => {
@@ -101,6 +102,19 @@ test.describe('anatomy presets', () => {
     try {
       const presets = new AnatomyPresetsPage(page)
       await presets.goto()
+      const changes = recordChanges(page, /\/anatomy\/presets/)
+
+      await presets.askDeletePreset(name)
+      await expectConfirm(page, {
+        header: `Delete Preset: ${name}`,
+        message: 'This cannot be undone',
+        cancel: 'Cancel',
+        confirm: 'Delete',
+      })
+      await answerConfirm(page, 'Escape')
+      await expect(presets.row(name)).toBeVisible()
+      expect((await api.listAnatomyPresets()).map((p) => p.name)).toContain(name)
+      expect(changes).toEqual([])
 
       await presets.deletePreset(name)
 
