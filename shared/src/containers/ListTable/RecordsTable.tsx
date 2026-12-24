@@ -23,6 +23,7 @@ type PassedProps<TData> = Pick<
   | 'onSelectedRowsChange'
   | 'multiSelection'
   | 'enableColumnReordering'
+  | 'onReorderRows'
   | 'enableSorting'
   | 'getIsRowInactive'
   | 'getRowClassName'
