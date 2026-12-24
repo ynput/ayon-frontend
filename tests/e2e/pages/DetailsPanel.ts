@@ -200,11 +200,16 @@ export class DetailsPanel {
     await expect(this.comment(newText)).toBeVisible()
   }
 
-  async deleteComment(text: string) {
+  /** Delete in the comment's menu, which asks first */
+  async askDeleteComment(text: string) {
     const comment = this.comment(text)
     await comment.hover()
     await comment.getByRole('button', { name: 'more_horiz' }).click()
     await menuItem(this.page, 'Delete').click()
+  }
+
+  async deleteComment(text: string) {
+    await this.askDeleteComment(text)
     await confirmDialog(this.page).getByRole('button', { name: 'Delete' }).click()
     await expect(this.comment(text)).toBeHidden()
   }

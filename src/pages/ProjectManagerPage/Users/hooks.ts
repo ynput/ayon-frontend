@@ -1,5 +1,4 @@
 import { $Any } from '@types'
-import { useState } from 'react'
 import { SelectionStatus } from './types'
 import {
   useSetFrontendPreferencesMutation,
@@ -9,13 +8,12 @@ import {
 import { useGlobalContext } from '@shared/context'
 import { getRequestErrorString } from '@shared/util'
 
-const useProjectAccessGroupData = (selectedProject: string) => {
-  const [selectedProjects, setSelectedProjects] = useState<string[]>(
-    selectedProject ? [selectedProject] : [],
-  )
-
+const useProjectAccessGroupData = (selectedProjects: string[]) => {
   const [setProjectsAccess] = useSetProjectsAccessMutation()
-  const { isLoading, data: usersData } = useGetProjectsAccessQuery({ projects: selectedProjects })
+  const { isLoading, data: usersData } = useGetProjectsAccessQuery(
+    { projects: selectedProjects },
+    { skip: !selectedProjects.length },
+  )
 
   const accessGroupUsers: $Any = {}
   const removeUserAccessGroup = async (userList: string[], accessGroup?: string) => {
@@ -95,8 +93,6 @@ const useProjectAccessGroupData = (selectedProject: string) => {
     isLoading,
     users: usersData,
     accessGroupUsers,
-    selectedProjects,
-    setSelectedProjects,
     removeUserAccessGroup,
     updateUserAccessGroups,
   }

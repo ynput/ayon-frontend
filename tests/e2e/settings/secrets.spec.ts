@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
-import { uniqueName } from '@ynput/ayon-e2e'
+import { toast, uniqueName } from '@ynput/ayon-e2e'
 import { SecretsPage } from '../pages/SecretsPage'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 
 test.describe('secrets', () => {
   test('add a secret', async ({ page, api }) => {
@@ -46,6 +47,24 @@ test.describe('secrets', () => {
     try {
       const secrets = new SecretsPage(page)
       await secrets.goto()
+      const changes = recordChanges(page, /\/secrets\//)
+
+      await secrets.askDeleteSecret(name)
+      await expectConfirm(page, { header: 'Delete Secret', cancel: 'Cancel', confirm: 'Delete' })
+      await answerConfirm(page, 'close')
+      await expect(secrets.secretRow(name)).toBeVisible()
+      expect(await api.getSecretValue(name)).toBe('doomed-value')
+      expect(changes).toEqual([])
+
+      // a refused delete keeps the secret and says why
+      await page.route(`**/api/secrets/${name}`, (route) =>
+        route.fulfill({ status: 403, json: { code: 403, detail: 'Not allowed' } }),
+      )
+      await secrets.askDeleteSecret(name)
+      await answerConfirm(page, 'Delete')
+      await expect(toast(page, 'Error deleting Secret')).toBeVisible()
+      await expect(secrets.secretRow(name)).toBeVisible()
+      await page.unroute(`**/api/secrets/${name}`)
 
       await secrets.deleteSecret(name)
 
