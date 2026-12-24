@@ -11,7 +11,6 @@ import {
 } from '@ynput/ayon-react-components'
 import { EmptyPlaceholderFlex } from '@shared/components'
 import addRemoveMembers from './addRemoveMembers'
-import UserSubtitle from './UserSubtitle'
 
 const getFieldValues = (users, field, selectedTeams) => {
   let values = []
@@ -224,14 +223,10 @@ const TeamUsersDetails = ({
           users={users}
           style={{ flex: 'unset', padding: 0 }}
           subTitle={
-            <UserSubtitle
-              teams={selectedTeams}
-              users={users}
-              teamsValue={teamsValue}
-              onAddTeam={handleTeamChange}
-            />
+            users.length > 1
+              ? users.map((user) => user.name).join(', ')
+              : teamsValue.join(', ') || 'No team'
           }
-          subItem={<div style={{ display: 'inline' }}>Test</div>}
         />
         <Divider style={{ margin: '10px 0' }} />
         <FormLayout>
