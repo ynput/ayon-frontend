@@ -149,7 +149,7 @@ const AccessGroupList = ({
   }
 
   return (
-    <Section style={{ maxWidth: 400, flex: 2 }}>
+    <Section>
       {showNewAccessGroup && (
         <NewAccessGroup onClose={onNewAccessGroup} accessGroupList={accessGroupList} />
       )}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import clsx from 'clsx'
 import { useGetTeamsQuery } from '@queries/team/getTeams'
 import TeamList from '@containers/TeamList'
 import { ArrayParam, useQueryParam } from 'use-query-params'
@@ -11,32 +12,13 @@ import TeamDetails from './TeamDetails'
 import { useDeleteTeamMutation, useUpdateTeamsMutation } from '@queries/team/updateTeams'
 import { toast, type Id } from 'react-toastify'
 import CreateNewTeam from './CreateNewTeam/CreateNewTeam'
-import styled from 'styled-components'
 import useSearchFilter from '@hooks/useSearchFilter'
 import { useSearchParams } from 'react-router-dom'
 import { confirmDelete } from '@shared/util'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import type { SettingsUser } from '@pages/SettingsPage/UsersSettings/UsersSettings.types'
 import type { Team, TeamUser, UpdateTeamsConfig } from './TeamsPage.types'
-
-const SectionStyled = styled(Section)`
-  align-items: start;
-  height: 100%;
-  flex: 1 1 0%;
-
-  min-width: 450px;
-  max-width: 450px;
-
-  /* maxWidth smaller min-width */
-  @media (max-width: 1200px) {
-    min-width: 370px;
-  }
-
-  /* maxWidth smaller min-width */
-  @media (max-width: 1024px) {
-    min-width: 320px;
-  }
-`
 
 interface TeamsPageProps {
   projectName: string
@@ -462,66 +444,75 @@ const TeamsPage = ({ projectName, projectList, isUser }: TeamsPageProps) => {
         </form>
       </Dialog>
       <ProjectManagerPageLayout projectList={projectList}>
-        <Section
-          style={{
-            flexDirection: 'row',
-          }}
+        <Splitter
+          layout="horizontal"
+          style={{ width: '100%', height: '100%' }}
+          stateKey="teams-splitter"
+          stateStorage="local"
         >
-          <TeamList
-            teams={teams}
-            selection={selectedTeams}
-            isLoading={isLoadingTeams}
-            onSelect={(teams) => setSelectedTeams(teams)}
-            readOnly={isUser}
-            style={{ minWidth: 200, maxWidth: 300, flex: 0.4 }}
-            onDelete={onDelete}
-            onDuplicate={() => setDuplicateTeamNameVisible(true)}
-            onNewTeam={() => setCreateTeamOpen(true)}
-          />
-          <UserListTeams
-            selectedUsers={selectedUsers}
-            onSelectUsers={(users) => setSelectedUsers(users)}
-            userList={searchedUsers}
-            isLoading={isLoading}
-            selectedTeams={selectedTeams}
-            readOnly={isUser}
-            search={search}
-            onSearch={setSearch}
-            showTeamUsersOnly={showTeamUsersOnly}
-            onToggleTeamUsersOnly={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
-            style={{ flex: 1.5 }}
-            teams={teams}
-            onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
-          />
-          {!isUser && (
-            <SectionStyled>
-              <TeamUsersDetails
-                users={selectedUsersArray}
-                teams={teams}
-                selectedTeams={selectedTeams}
-                rolesList={rolesList}
-                onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
-                isFetching={isUpdating || isLoading}
-              />
-              <TeamDetails
-                teams={teams}
-                selectedTeams={selectedTeams}
-                onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
-                roles={selectedTeamsRoles}
-                onRenameTeam={(v: string) => handleRenameTeam(selectedTeams[0], v)}
-              />
-            </SectionStyled>
-          )}
-          {createTeamOpen && (
-            <CreateNewTeam
-              onClose={() => setCreateTeamOpen(false)}
-              users={filteredUserList}
-              {...{ selectedTeams, isLoading, rolesList }}
-              onCreate={handleNewTeam}
-              isUpdating={isUpdatingTeams}
+          <SplitterPanel size={18} style={{ display: 'flex', minWidth: 150 }}>
+            <TeamList
+              teams={teams}
+              selection={selectedTeams}
+              isLoading={isLoadingTeams}
+              onSelect={(teams) => setSelectedTeams(teams)}
+              readOnly={isUser}
+              onDelete={onDelete}
+              onDuplicate={() => setDuplicateTeamNameVisible(true)}
+              onNewTeam={() => setCreateTeamOpen(true)}
             />
-          )}
-        </Section>
+          </SplitterPanel>
+          <SplitterPanel size={50} style={{ display: 'flex', minWidth: 250 }}>
+            <UserListTeams
+              selectedUsers={selectedUsers}
+              onSelectUsers={(users) => setSelectedUsers(users)}
+              userList={searchedUsers}
+              isLoading={isLoading}
+              selectedTeams={selectedTeams}
+              readOnly={isUser}
+              search={search}
+              onSearch={setSearch}
+              showTeamUsersOnly={showTeamUsersOnly}
+              onToggleTeamUsersOnly={() => setShowTeamUsersOnly(!showTeamUsersOnly)}
+              teams={teams}
+              onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
+            />
+          </SplitterPanel>
+          <SplitterPanel
+            size={32}
+            className={clsx({ hidden: isUser })}
+            style={{ display: 'flex', minWidth: 320 }}
+          >
+            {!isUser && (
+              <Section style={{ alignItems: 'start' }}>
+                <TeamUsersDetails
+                  users={selectedUsersArray}
+                  teams={teams}
+                  selectedTeams={selectedTeams}
+                  rolesList={rolesList}
+                  onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
+                  isFetching={isUpdating || isLoading}
+                />
+                <TeamDetails
+                  teams={teams}
+                  selectedTeams={selectedTeams}
+                  onUpdateTeams={(teams) => handleUpdateTeams(teams, { noInvalidate: true })}
+                  roles={selectedTeamsRoles}
+                  onRenameTeam={(v: string) => handleRenameTeam(selectedTeams[0], v)}
+                />
+              </Section>
+            )}
+          </SplitterPanel>
+        </Splitter>
+        {createTeamOpen && (
+          <CreateNewTeam
+            onClose={() => setCreateTeamOpen(false)}
+            users={filteredUserList}
+            {...{ selectedTeams, isLoading, rolesList }}
+            onCreate={handleNewTeam}
+            isUpdating={isUpdatingTeams}
+          />
+        )}
       </ProjectManagerPageLayout>
     </>
   )
