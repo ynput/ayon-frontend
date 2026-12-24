@@ -172,6 +172,15 @@ test.describe('project anatomy: attributes and roots', () => {
 })
 
 test.describe('attribute library', () => {
+  test('the header and the rows are as high as in the other tables', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    // the first row is the header
+    for (const row of [library.rows.first(), library.row('resolutionWidth')]) {
+      await expect.poll(async () => (await row.boundingBox())?.height).toBe(32)
+    }
+  })
+
   test('the context menu keeps the selection, the panel closes without changes', async ({
     page,
     api,
