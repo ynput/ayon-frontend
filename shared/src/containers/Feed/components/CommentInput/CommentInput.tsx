@@ -4,14 +4,11 @@ import React, { FC, useEffect, useMemo, useRef, useState } from 'react'
 // Third-party libraries
 import clsx from 'clsx'
 import { toast } from 'react-toastify'
-import { $createListItemNode, $createListNode } from '@lexical/list'
-import { $getRoot } from 'lexical'
 import { v4 as uuid } from 'uuid'
 
 // Components
 import { Button, Icon, SaveButton, type IconType } from '@ynput/ayon-react-components'
 import {
-  MarkdownEditor,
   createFeedMentionSource,
   getInlineMediaFileIds,
   getSourceLink,
@@ -45,6 +42,8 @@ import {
   useProjectContext,
   type CommentFrameRange,
 } from '@shared/context'
+import { afterStartup } from '@shared/util/afterStartup'
+import { lazyComponent } from '@shared/util/lazyComponent'
 import { parseFilename } from '@shared/util/parseFilename'
 import type { DetailsPanelEntityType, FeedActivity } from '@shared/api'
 import { VersionReviewPill } from './VersionReviewPill'
@@ -52,6 +51,14 @@ import { VersionReviewFeedback, type CommentDuplicate } from './types'
 import { parseFrameRange } from './parseFrameRange'
 import { formatVersionFrame, toStoredFrameRange } from '../../helpers/versionFrames'
 import { cloneProjectFile } from './cloneProjectFile'
+
+// the markdown editor loads after the feed
+const CommentEditor = lazyComponent(
+  () => import('./CommentEditor').then((m) => m.CommentEditor),
+  ({ value, placeholder, minHeight }) => (
+    <Styled.Placeholder style={{ minHeight }}>{value || placeholder}</Styled.Placeholder>
+  ),
+)
 
 type UploadingFile = {
   name: string
@@ -354,16 +361,9 @@ const CommentInput: FC<CommentInputProps> = ({
   const isChecklistsFilter = !!feedFilter?.conditions?.some(
     (c) => 'key' in c && c.key === 'checklists' && c.value === true,
   )
-  useEffect(() => {
-    if (!isOpen || isEditing || !isChecklistsFilter) return
-    const handle = editorRef.current
-    if (!handle || !handle.isEmpty()) return
-    handle.getEditor().update(() => {
-      const item = $createListItemNode(false)
-      $getRoot().clear().append($createListNode('check').append(item))
-      item.select()
-    })
-  }, [isOpen, isEditing, isChecklistsFilter])
+
+  // the feed is there: get the editor for when a comment opens
+  useEffect(() => afterStartup(() => void CommentEditor.preload().catch(() => {}), 0), [])
 
   // MENTIONS
   const entityType = entities[0]?.entityType
@@ -911,8 +911,9 @@ const CommentInput: FC<CommentInputProps> = ({
               {isEditing && categorySelect && (
                 <Styled.EditingCategory>{categorySelect}</Styled.EditingCategory>
               )}
-              <MarkdownEditor
+              <CommentEditor
                 ref={editorRef}
+                startWithChecklist={!isEditing && isChecklistsFilter}
                 className="comment-editor"
                 value={editorValue}
                 onChange={setEditorValue}

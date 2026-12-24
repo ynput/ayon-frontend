@@ -36,12 +36,13 @@ test.describe('feed content', () => {
     projectName,
   }) => {
     const { folder, task, version } = await setup(api, projectName, { publish: true })
-    await api.createComment(projectName, 'folder', folder.id, 'Shot is approved for comp')
+    await api.createComment(projectName, 'folder', folder.id, 'Shot is approved for comp :tada:')
     await api.createComment(projectName, 'task', task.id, 'Lighting needs another pass')
 
     const panel = await openDetails(page, projectName, 'sh010')
 
-    await expect(panel.comment('Shot is approved for comp')).toBeVisible()
+    // the shortcode becomes the emoji once its list has loaded
+    await expect(panel.comment('Shot is approved for comp')).toContainText('comp 🎉')
     await expect(panel.comment('Lighting needs another pass')).toContainText(/commented\s*on/)
     await expect(panel.reference('Lighting needs another pass', 'lighting')).toBeVisible()
     await expect(panel.activity(/published a version/)).toContainText(/renderMain.*v001/)

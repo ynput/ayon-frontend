@@ -1,4 +1,5 @@
 export { default as MarkdownEditor } from './MarkdownEditor'
+export { LazyMarkdownEditor } from './LazyMarkdownEditor'
 export type { MarkdownEditorProps, MarkdownEditorVariant } from './MarkdownEditor'
 export * from './types'
 export { MentionNode, $createMentionNode, $isMentionNode } from './nodes/MentionNode'

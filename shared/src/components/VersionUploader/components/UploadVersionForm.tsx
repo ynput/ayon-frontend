@@ -14,7 +14,7 @@ import { ReviewableUpload } from '../../ReviewablesList/ReviewablesUpload'
 import { useVersionUploadContext } from '../context/version-upload'
 import { useProjectContext } from '@shared/context'
 import { useGetTaskQuery } from '@shared/api'
-import { EntityPickerDialog } from '@shared/containers/EntityPickerDialog/EntityPickerDialog'
+import { EntityPickerDialog } from '@shared/containers/EntityPickerDialog'
 
 const StyledForm = styled.form`
   display: flex;
