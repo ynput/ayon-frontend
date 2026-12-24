@@ -1,12 +1,12 @@
 import { expect, test } from '../fixtures'
 import { dialog, menuItem, runPrefix, toast, uniqueName } from '@ynput/ayon-e2e'
 import { LoginPage } from '../pages/LoginPage'
-import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
 import { ProjectsManagerPage } from '../pages/ProjectsManagerPage'
 import { TeamsPage } from '../pages/TeamsPage'
 import { ViewsMenu } from '../pages/ViewsMenu'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
+import { requireAddon } from '../support/addons'
 
 test.describe('projects manager', () => {
   test('create a new project from the dialog', async ({ page, api }) => {
@@ -178,7 +178,7 @@ test.describe('projects manager', () => {
     api,
     projectName,
   }) => {
-    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    await requireAddon(api, 'powerpack', { license: true })
     // the shared prefix lets one search show both projects
     const other = await api.createProject({ name: `${projectName}_f` })
     const label = uniqueName('folder')
@@ -225,7 +225,7 @@ test.describe('projects manager', () => {
     api,
     projectName,
   }) => {
-    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    await requireAddon(api, 'powerpack', { license: true })
     const label = uniqueName('folder')
     const { id: folderId } = await api.post('/api/projectFolders', { label })
     try {
@@ -317,7 +317,7 @@ test.describe('projects manager', () => {
     api,
     projectName,
   }) => {
-    test.skip(!(await hasPowerpack(api)), 'project folders need the powerpack addon')
+    await requireAddon(api, 'powerpack', { license: true })
     const label = uniqueName('folder')
     const { id: folderId } = await api.post('/api/projectFolders', { label })
     const folderExists = async () =>
