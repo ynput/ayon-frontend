@@ -1,21 +1,15 @@
 import { Badge, BadgeWrapper } from '@shared/components'
-import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
-import SimpleTable, {
-  Container,
-  SimpleTableCellTemplate,
-  SimpleTableProvider,
-  type SimpleTableRow,
-  type SimpleTableRowContextMenuBuilder,
-} from '@shared/containers/SimpleTable'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
+import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
 import { useDeleteBundleMutation, useUpdateBundleMutation, type BundleModel } from '@shared/api'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
-import clsx from 'clsx'
-import { useMemo, useState } from 'react'
+import SearchableList from '@containers/SearchableList'
+import { useMemo } from 'react'
 import { confirmDelete } from '@shared/util'
 import { toast } from 'react-toastify'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
-
-type BundleStatus = 'production' | 'staging' | 'dev'
+import withPatch from './withPatch'
+import type { BundleStatus } from './types'
 
 const formatStatus = (bundle: BundleModel) => (
   <BadgeWrapper style={{ justifyContent: 'flex-start', marginLeft: 0, padding: 0 }}>
@@ -58,8 +52,6 @@ const BundleList = ({
   menuItems,
   developerMode,
 }: BundleListProps) => {
-  const [search, setSearch] = useState<string>()
-
   const prodBundleName = useMemo(() => bundleList.find((b) => b.isProduction)?.name, [bundleList])
   const stagingBundleName = useMemo(() => bundleList.find((b) => b.isStaging)?.name, [bundleList])
   const hasDevBundles = useMemo(() => bundleList.some((b) => b.isDev), [bundleList])
@@ -78,10 +70,8 @@ const BundleList = ({
     try {
       await Promise.all(
         bundles.map((bundle) => {
-          // `patch` shows the change in the list right away (updateBundles.ts), it is not sent
-          const patch = { ...bundle, isArchived }
-          const args = { bundleName: bundle.name, bundlePatchModel: { isArchived }, patch }
-          return updateBundle(args).unwrap()
+          const args = { bundleName: bundle.name, bundlePatchModel: { isArchived } }
+          return updateBundle(withPatch(args, { ...bundle, isArchived })).unwrap()
         }),
       )
 
@@ -220,18 +210,14 @@ const BundleList = ({
     return ctxMenuItems
   }
 
-  const tableData = useMemo(
+  const rows = useMemo(
     () =>
-      sortedBundleList.map(
-        (bundle): SimpleTableRow => ({
-          id: bundle.name,
-          name: bundle.name,
-          label: bundle.isArchived ? `${bundle.name} (archived)` : bundle.name,
-          endContent: formatStatus(bundle),
-          subRows: [],
-          data: { id: bundle.name, isArchived: bundle.isArchived },
-        }),
-      ),
+      sortedBundleList.map((bundle) => ({
+        id: bundle.name,
+        label: bundle.isArchived ? `${bundle.name} (archived)` : bundle.name,
+        endContent: formatStatus(bundle),
+        inactive: bundle.isArchived,
+      })),
     [sortedBundleList],
   )
 
@@ -241,38 +227,20 @@ const BundleList = ({
   }
 
   return (
-    <SimpleTableProvider
-      rowSelection={Object.fromEntries(selectedBundles.map((name) => [name, true]))}
-      onRowSelectionChange={(rows) => handleSelectionChange(Object.keys(rows))}
-    >
-      <Container>
-        <TableListHeader
-          title="Bundles"
-          menuItems={menuItems}
-          searchLabel="Search bundles"
-          search={search}
-          onSearch={setSearch}
-        />
-        <SimpleTable
-          ariaLabel="Bundles"
-          data={tableData}
-          isLoading={!!isLoading}
-          error={errorMessage || undefined}
-          globalFilter={search}
-          enableClickToDeselect={false}
-          emptyMessage="No bundles found"
-          emptyIcon="deployed_code"
-          rowContextMenuBuilders={[getMenuItems]}
-        >
-          {(props, row) => (
-            <SimpleTableCellTemplate
-              {...props}
-              className={clsx(props.className, { inactive: row.original.data.isArchived })}
-            />
-          )}
-        </SimpleTable>
-      </Container>
-    </SimpleTableProvider>
+    <SearchableList
+      title="Bundles"
+      searchLabel="Search bundles"
+      menuItems={menuItems}
+      rows={rows}
+      isLoading={isLoading}
+      error={errorMessage || undefined}
+      selection={selectedBundles}
+      onSelectionChange={handleSelectionChange}
+      enableClickToDeselect={false}
+      emptyMessage="No bundles found"
+      emptyIcon="deployed_code"
+      rowContextMenuBuilders={[getMenuItems]}
+    />
   )
 }
 
