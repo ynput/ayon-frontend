@@ -735,7 +735,7 @@
   dependencies:
     "@floating-ui/dom" "^1.8.0"
 
-"@floating-ui/react@^0.27.15", "@floating-ui/react@^0.27.19":
+"@floating-ui/react@^0.27.19":
   version "0.27.20"
   resolved "https://registry.yarnpkg.com/@floating-ui/react/-/react-0.27.20.tgz#353664b4a2b329e9f91f8d9150f7992b5ace20f4"
   integrity sha512-CMqMy7OaXl9W0eq1Uy7L7i2Y/anPvHmFmESd2CEw0t5YvZhcVCeo4MBevAmswRllX7Y2dEidA4ozGPunLSTQpw==
@@ -2904,10 +2904,10 @@
     react-toastify "^9.0.3"
     sass "1.99.0"
 
-"@ynput/ayon-react-components@^1.36.0":
-  version "1.36.0"
-  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.36.0.tgz#f89f15acd67b032de1d3182d6831750128dd463d"
-  integrity sha512-OL7faLM3LK5vDrQGbDGvN7WTT1U+NtpiWXBF7HhkFbeRBQQtwvWZggc6Y2JEMfe+YVXWAXsD/dY0pCz+QVmEZw==
+"@ynput/ayon-react-components@^1.37.0":
+  version "1.37.0"
+  resolved "https://registry.yarnpkg.com/@ynput/ayon-react-components/-/ayon-react-components-1.37.0.tgz#a54cb41d0b46ab20644d12cf0c4de7240f5550db"
+  integrity sha512-4rmPcvmub2y3Ga0NtmDJH9w7o4Xu/qS0cHgjD7RjaK8P3XFmmsUo4BWMmzaCIKjVFHUNzbHzlORY20eM2miJpg==
   dependencies:
     clsx "^2.1.1"
     match-sorter "^8.2.0"
@@ -3673,11 +3673,6 @@ date-fns@^2.24.0:
   integrity sha512-fnULvOpxnC5/Vg3NCiWelDsLiUc9bRwAPs/+LfTLNvetFCtCTN+yQz15C/fs4AwX1R9K5GLtLfn8QW+dWisaAw==
   dependencies:
     "@babel/runtime" "^7.21.0"
-
-date-fns@^4.1.0:
-  version "4.4.0"
-  resolved "https://registry.yarnpkg.com/date-fns/-/date-fns-4.4.0.tgz#806539edf45c616b2b76b5f78b88c56ed3c7e036"
-  integrity sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==
 
 debounce@^3.0.0:
   version "3.0.0"
@@ -6665,15 +6660,6 @@ react-datepicker@4.11.0:
     prop-types "^15.7.2"
     react-onclickoutside "^6.12.2"
     react-popper "^2.3.0"
-
-react-datepicker@9.1.0:
-  version "9.1.0"
-  resolved "https://registry.yarnpkg.com/react-datepicker/-/react-datepicker-9.1.0.tgz#638c636780ae98f1930f87e1f76850de5fc37d5c"
-  integrity sha512-lOp+m5bc+ttgtB5MHEjwiVu4nlp4CvJLS/PG1OiOe5pmg9kV73pEqO8H0Geqvg2E8gjqTaL9eRhSe+ZpeKP3nA==
-  dependencies:
-    "@floating-ui/react" "^0.27.15"
-    clsx "^2.1.1"
-    date-fns "^4.1.0"
 
 react-dom@18.3.1:
   version "18.3.1"
