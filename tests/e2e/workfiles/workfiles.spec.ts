@@ -1,6 +1,7 @@
 import { menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { WorkfilesPage } from '../pages/WorkfilesPage'
+import { apiAs } from '../support/api'
 
 test.describe('workfiles', () => {
   test('delete a workfile of a task', async ({ page, api, projectName }) => {
@@ -346,7 +347,14 @@ test.describe('workfiles', () => {
     page,
     api,
     projectName,
+    createUser,
+    accessGroup,
   }) => {
+    const author = await createUser({
+      fullName: 'Nora Quill',
+      accessGroups: { [projectName]: [accessGroup] },
+    })
+    const authorApi = await apiAs(test.info(), author.name, author.password)
     const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     for (const [name, taskType] of [
       ['anim', 'Animation'],
@@ -358,12 +366,13 @@ test.describe('workfiles', () => {
         path: `{root[work]}/sh010/${name}/scene_${name}_v001.ma`,
         attrib: { extension: '.ma' },
       })
-      await api.createWorkfile(projectName, {
+      await authorApi.createWorkfile(projectName, {
         taskId: task.id,
         path: `{root[work]}/sh010/${name}/scene_${name}_v002.mb`,
         attrib: { extension: '.mb' },
       })
     }
+    await authorApi.dispose()
     const workfilesPage = new WorkfilesPage(page)
     const { tasks, workfiles } = workfilesPage
     await workfilesPage.goto(projectName)
@@ -379,6 +388,10 @@ test.describe('workfiles', () => {
     await workfiles.search('v001')
     await expect(workfiles.row('_v001')).toBeVisible()
     await expect(workfiles.row('_v002')).toBeHidden()
+    // the author's name too, also with a part of the file name
+    await workfiles.search('nora anim')
+    await expect(workfiles.row('_v002')).toBeVisible()
+    await expect(workfiles.row('_v001')).toBeHidden()
     await workfiles.search('')
 
     await tasks.filter('Task Type', 'Animation')

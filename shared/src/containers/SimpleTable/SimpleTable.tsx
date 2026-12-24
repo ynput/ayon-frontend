@@ -70,13 +70,14 @@ const fuzzyFilter: FilterFn<any> = (row, columnId, searchValue: string[][], addM
       ? cellValue.join(' ')
       : JSON.stringify(cellValue)
 
-  // combine label and parents into a single string for searching if columnId is 'label'
+  // combine label, parents and the row's own search text into a single string for searching if columnId is 'label'
   if (columnId === 'label') {
     searchString = toSlicerSearchHaystack(
       row.original.label,
       row.original.name,
       row.original.parents,
     )
+    if (row.original.searchText) searchString += ` ${row.original.searchText}`
   }
 
   // searchValue is already parsed into OR/AND groups by resolveFilterValue

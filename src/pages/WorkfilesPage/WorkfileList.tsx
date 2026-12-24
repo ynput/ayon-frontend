@@ -5,7 +5,7 @@ import { Section } from '@ynput/ayon-react-components'
 import { useGetWorkfileListQuery, type Workfile } from '@queries/getWorkfiles'
 import { useGetTasksQuery } from '@queries/getTasks'
 import { useDeleteWorkfileMutation } from '@queries/workfiles/deleteWorkfile'
-import { useGetAllProjectUsersAsAssigneeQuery } from '@shared/api'
+import { useGetAllProjectUsersAsAssigneeQuery, type Assignees } from '@shared/api'
 import { DetailsDialog } from '@shared/components'
 import { useProjectContext } from '@shared/context'
 import SimpleTable, {
@@ -38,6 +38,10 @@ const getWorkfileFilterValues = (workfile: Workfile) => ({
   tags: workfile.tags,
   ...getAttribFilterValues(workfile.attrib),
 })
+
+// the author's full name, as the row shows it, and the user name
+const getAuthorSearchText = (author: string | undefined, users: Assignees) =>
+  [users.find(({ name }) => name === author)?.fullName, author].filter(Boolean).join(' ')
 
 const NO_WORKFILES: Workfile[] = []
 
@@ -93,6 +97,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
         id: workfile.id,
         name: workfile.name,
         label: workfile.name,
+        searchText: getAuthorSearchText(workfile.createdBy, users),
         icon: 'engineering',
         iconColor: getPairingColor(pairing, workfile.taskId),
         endContent: (
