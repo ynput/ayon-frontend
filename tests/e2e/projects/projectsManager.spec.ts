@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast, uniqueName } from '@ynput/ayon-e2e'
+import { dialog, menuItem, runPrefix, toast, uniqueName } from '@ynput/ayon-e2e'
 import { LoginPage } from '../pages/LoginPage'
 import { hasPowerpack } from '../pages/ListsPage'
 import { ProjectsList } from '../pages/ProjectsList'
@@ -440,6 +440,12 @@ test.describe('project access filters', () => {
     await access.searchAccess('Access groups', '')
     await expect(memberInGroup).toBeVisible()
 
+    // collapses every group, then expands them again
+    await page.locator('button[data-tooltip="Collapse all"]').click()
+    await expect(memberInGroup).not.toBeInViewport()
+    await page.locator('button[data-tooltip="Expand all"]').click()
+    await expect(memberInGroup).toBeInViewport()
+
     // the user name finds the user too, the value is the full name
     await access.searchAccess('All users', '')
     const usersFilter = await access.openAccessFilter('All users')
@@ -479,5 +485,57 @@ test.describe('project access filters', () => {
     await page.keyboard.press('Escape')
     await expect(access.accessFilter('All users').root).toBeHidden()
     await expect(noraInGroup).toBeVisible()
+  })
+
+  test('the users are filtered by team, access group and attribute', async ({
+    page,
+    api,
+    projectName,
+    createUser,
+    accessGroup,
+  }) => {
+    const manager = await createUser({ isManager: true })
+    const accessGroups = { [projectName]: [accessGroup] }
+    const email = `${uniqueName('mail')}@e2e.test`
+    const teamMember = await createUser({ email, developerMode: true })
+    const groupMember = await createUser({ accessGroups })
+    const team = uniqueName('team')
+    await api.createTeam(projectName, team, [{ name: teamMember.name }])
+
+    const login = new LoginPage(page)
+    await login.goto()
+    await login.login(manager.name, manager.password)
+    await expect(login.userMenuButton).toBeVisible()
+    const access = new ProjectsManagerPage(page)
+    await access.gotoProjectAccess(projectName)
+
+    // FLAG: the first change creates the user's view and loads it again, which drops a change made
+    // while it loads
+    const viewLoaded = page.waitForResponse(
+      (response) => response.url().includes('/api/views/projectAccess/working') && response.ok(),
+    )
+    // the email finds the user, in the search and in the filter
+    await access.searchAccess('All users', email)
+    await expect(access.accessUserRow(teamMember.name)).toBeVisible()
+    await expect(access.accessUserRow(groupMember.name)).toBeHidden()
+    await access.searchAccess('All users', runPrefix())
+
+    for (const [field, value, shown, hidden, typed = value] of [
+      ['Team', team, teamMember.name, groupMember.name],
+      ['Access group', accessGroup, groupMember.name, teamMember.name],
+      ['User', teamMember.name, teamMember.name, groupMember.name, email],
+      ['Developer mode', 'Yes', teamMember.name, groupMember.name],
+    ]) {
+      await expect(access.accessUserRow(hidden)).toBeVisible()
+      const filter = await access.openAccessFilter('All users')
+      await filter.pick(field)
+      await filter.root.locator('input:focus').fill(typed)
+      await filter.pick(value)
+      await filter.close()
+      await expect(access.accessUserRow(shown)).toBeVisible()
+      await expect(access.accessUserRow(hidden)).toBeHidden()
+      await viewLoaded
+      await filter.remove(field)
+    }
   })
 })

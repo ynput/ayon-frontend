@@ -25,6 +25,11 @@ export class SearchFilterBar {
     }
   }
 
+  /** picks an option of the open list */
+  async pick(label: string) {
+    await this.option(label).click()
+  }
+
   async addText(scope: string, field: string, text: string) {
     await this.open()
     await this.option(scope).click()

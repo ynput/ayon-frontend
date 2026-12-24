@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
+import { isEqual } from 'lodash'
 import { Filter, Option, SearchFilter, SearchFilterRef } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import type { AttributeModel } from '@shared/api'
@@ -96,13 +97,30 @@ interface RowsFilterProps {
   rows: FilterableRow[]
   // the scope's attributes the user can read
   attributes: AttributeModel[]
+  // fields of the page's own, before the standard ones
+  extraOptions?: Option[]
+  // icons instead of labels, for a narrow panel
+  compact?: boolean
   filter?: QueryFilter
   onChange: (filter: QueryFilter | undefined) => void
 }
 
 // the standard search filter, for rows that are filtered in the browser (matchesFolderFilter)
 const RowsFilter = forwardRef<SearchFilterRef, RowsFilterProps>(
-  ({ projectName, scope, filterTypes, rows, attributes, filter, onChange }, ref) => {
+  (
+    {
+      projectName,
+      scope,
+      filterTypes,
+      rows,
+      attributes,
+      extraOptions,
+      compact = true,
+      filter,
+      onChange,
+    },
+    ref,
+  ) => {
     const { powerLicense } = usePowerpack()
 
     const data = useMemo(() => collectValues(rows, attributes), [rows, attributes])
@@ -120,7 +138,11 @@ const RowsFilter = forwardRef<SearchFilterRef, RowsFilterProps>(
       },
       power: powerLicense,
     })
-    const options = useExactValueIds(builtOptions, data.attributes)
+    const exactOptions = useExactValueIds(builtOptions, data.attributes)
+    const options = useMemo(
+      () => (extraOptions ? [...extraOptions, ...exactOptions] : exactOptions),
+      [extraOptions, exactOptions],
+    )
     const integerListKeys = useMemo(
       () =>
         new Set(
@@ -138,6 +160,10 @@ const RowsFilter = forwardRef<SearchFilterRef, RowsFilterProps>(
       setLocalFilters(filters)
     }, [JSON.stringify(filters)])
 
+    // the bar can finish the same change twice, before the first one is back in `filter`
+    const lastConditions = useRef(filter?.conditions)
+    lastConditions.current = filter?.conditions
+
     const handleFinish = (newFilters: Filter[]) => {
       // text typed into an enum attribute filter becomes the enum items it matches
       const resolvedFilters = resolveEnumCustomValues(newFilters, options)
@@ -147,14 +173,17 @@ const RowsFilter = forwardRef<SearchFilterRef, RowsFilterProps>(
         clientFilterToQueryFilter(resolvedFilters),
         integerListKeys,
       )
-      onChange(queryFilter.conditions?.length ? queryFilter : undefined)
+      const conditions = queryFilter.conditions ?? []
+      if (isEqual(conditions, lastConditions.current ?? [])) return
+      lastConditions.current = conditions
+      onChange(conditions.length ? queryFilter : undefined)
     }
 
     return (
       <Wrapper>
         <SearchFilter
           ref={ref}
-          compact
+          compact={compact}
           options={options}
           filters={localFilters}
           onChange={setLocalFilters}
