@@ -15,12 +15,14 @@ import { FilterRow } from './ProjectUserAccess.styled'
 interface AccessTableFilterProps {
   options: Option[]
   filter?: QueryFilter
+  /** icons instead of labels, for the narrow table */
+  compact?: boolean
   onChange: (filter: QueryFilter | undefined) => void
 }
 
 /** The filter bar of the users or the access groups, below their header */
 const AccessTableFilter = forwardRef<SearchFilterRef, AccessTableFilterProps>(
-  ({ options, filter, onChange }, ref) => {
+  ({ options, filter, compact, onChange }, ref) => {
     const filters = useMemo(() => queryFilterToClientFilter(filter, options), [filter, options])
     // the filters while they are being edited
     const [localFilters, setLocalFilters] = useState<Filter[]>(filters)
@@ -37,7 +39,7 @@ const AccessTableFilter = forwardRef<SearchFilterRef, AccessTableFilterProps>(
       <FilterRow>
         <SearchFilter
           ref={ref}
-          compact
+          compact={compact}
           options={options}
           filters={localFilters}
           onChange={setLocalFilters}

@@ -390,6 +390,7 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
       {groupsFilterBar.showFilter && (
         <AccessTableFilter
           ref={groupsFilterBar.filterRef}
+          compact
           options={filterOptions.accessGroups}
           filter={groupsFilter}
           onChange={groupsFilterBar.onFilterChange}
