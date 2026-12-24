@@ -129,9 +129,12 @@ function getRowRange<TData extends RowData>(
 }
 
 const SimpleTable: FC<SimpleTableProps> = ({
+  ariaLabel,
   data = [],
   isLoading,
   error,
+  emptyMessage,
+  emptyIcon,
   isExpandable,
   isMultiSelect = true,
   enableClickToDeselect = true,
@@ -765,7 +768,11 @@ const SimpleTable: FC<SimpleTableProps> = ({
         className={clsx(props.className, { isLoading, fitContent })}
       >
         {!error && (
-          <table>
+          <table
+            role={ariaLabel && 'grid'}
+            aria-label={ariaLabel}
+            aria-multiselectable={ariaLabel && isMultiSelect ? true : undefined}
+          >
             <tbody
               style={{
                 height: `${rowVirtualizer?.getTotalSize()}px`, //tells scrollbar how big the table is
@@ -779,6 +786,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
                     ref={measureElementRef} //measure dynamic row height
                     key={row.id}
                     id={toDomId(row.id)}
+                    role={ariaLabel && 'row'}
+                    aria-selected={isLoading ? undefined : row.getIsSelected()}
                     onContextMenu={(e) => handleRowContextMenu(row.id, virtualRow.index, e)}
                     {...pt?.row}
                     style={{
@@ -788,7 +797,7 @@ const SimpleTable: FC<SimpleTableProps> = ({
                   >
                     {row.getVisibleCells().map((cell) => {
                       return (
-                        <td key={cell.id}>
+                        <td key={cell.id} role={ariaLabel && 'gridcell'}>
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
                       )
@@ -800,6 +809,9 @@ const SimpleTable: FC<SimpleTableProps> = ({
           </table>
         )}
         {!!error && <EmptyPlaceholder error={error} />}
+        {!error && !isLoading && !rows.length && emptyMessage && (
+          <EmptyPlaceholder icon={emptyIcon} message={emptyMessage} />
+        )}
       </Styled.TableContainer>
     </>
   )
