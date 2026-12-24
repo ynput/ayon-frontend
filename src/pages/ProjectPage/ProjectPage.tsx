@@ -166,7 +166,7 @@ const SlicerWithViews = ({
 }) => {
   const { viewType, viewSettings, isLoadingViews } = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
-  // a page without views (workfiles) keeps the slicer's sort and filter for the session
+  // a page without views (classic addon pages) keeps the slicer's sort and filter for the session
   const [localSettings, setLocalSettings] = useSessionStorage<SlicerViewSettings>(
     `slicer-settings-${projectName}-${page}`,
     {},
@@ -403,6 +403,7 @@ const ProjectPageInner = () => {
         name: 'Workfiles',
         path: `/projects/${projectName}/workfiles`,
         module: 'workfiles',
+        viewType: 'workfiles',
         uriSync: true,
       },
       ...remotePages

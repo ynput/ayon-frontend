@@ -4,7 +4,7 @@ import { PathField } from '@containers/fieldFormat'
 import NoEntityFound from '@components/NoEntityFound'
 import AttributeTable from '@containers/attributeTable'
 import { useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useAppSelector } from '@state/store'
 import { useGetWorkfileByIdQuery, useGetWorkfileListQuery } from '@queries/getWorkfiles'
 import { useGetSiteRootsQuery } from '@queries/customRoots'
 import SiteDropdown from '@containers/SiteDropdown'
@@ -14,13 +14,13 @@ import * as Styled from './WorkfileDetail.styled'
 
 const WorkfileDetail = () => {
   const { projectName } = useProjectContext()
-  const focusedWorkfiles = useSelector((state) => state.context.focused.workfiles)
-  const taskIds = useSelector((state) => state.context.focused.tasks)
-  const [selectedSite, setSelectedSite] = useState(null)
+  const focusedWorkfiles = useAppSelector((state) => state.context.focused.workfiles)
+  const taskIds = useAppSelector((state) => state.context.focused.tasks)
+  const [selectedSite, setSelectedSite] = useState<string | null>(null)
 
   const firstFocusedWorkfile = focusedWorkfiles[0]
 
-  const { data = {}, isLoading } = useGetWorkfileByIdQuery(
+  const { data, isLoading } = useGetWorkfileByIdQuery(
     { projectName, id: firstFocusedWorkfile },
     { skip: !firstFocusedWorkfile },
   )
@@ -64,7 +64,7 @@ const WorkfileDetail = () => {
 
   return (
     <Section>
-      <Panel>
+      <Panel style={{ flex: 1, overflow: 'auto' }}>
         {isLoading ? (
           <div>Loading...</div>
         ) : (

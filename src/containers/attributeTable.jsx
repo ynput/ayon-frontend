@@ -25,10 +25,10 @@ const AttributeTable = ({
   entityType,
   data,
   additionalData,
-  style,
-  projectAttrib,
+  style = undefined,
+  projectAttrib = undefined,
   extraFields = [],
-  isLoading: isLoadingData,
+  isLoading: isLoadingData = false,
 }) => {
   // get attrib fields
   let { data: attribsData = [], isLoadingAttribs } = useGetAttributeListQuery()

@@ -159,7 +159,7 @@ test.describe('workfiles', () => {
     await expect(slicer.row('refs')).toBeHidden()
     await expect(slicer.row('sq010')).toBeVisible()
 
-    // the page has no saved views, the filter stays for the session
+    // the view keeps the filter
     await page.reload()
     await expect(slicer.row('sq010')).toBeVisible()
     await expect(slicer.row('hero')).toBeHidden()
@@ -340,5 +340,82 @@ test.describe('workfiles', () => {
     await expect(panel).toBeHidden()
     // the panel leaves the picked folder and its tasks alone
     await expect(workfiles.row('layout')).toBeVisible()
+  })
+
+  test('search and filter the tasks and the workfiles, and the view keeps the filters', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, taskType] of [
+      ['anim', 'Animation'],
+      ['comp', 'Compositing'],
+    ]) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name, taskType })
+      await api.createWorkfile(projectName, {
+        taskId: task.id,
+        path: `{root[work]}/sh010/${name}/scene_${name}_v001.ma`,
+        attrib: { extension: '.ma' },
+      })
+      await api.createWorkfile(projectName, {
+        taskId: task.id,
+        path: `{root[work]}/sh010/${name}/scene_${name}_v002.mb`,
+        attrib: { extension: '.mb' },
+      })
+    }
+    const workfilesPage = new WorkfilesPage(page)
+    const { tasks, workfiles } = workfilesPage
+    await workfilesPage.goto(projectName)
+    await workfilesPage.openTask('sh010', 'anim')
+    await expect(workfiles.row('_v002')).toBeVisible()
+
+    await tasks.search('com')
+    await expect(tasks.row('comp')).toBeVisible()
+    await expect(tasks.row('anim')).toBeHidden()
+    await tasks.search('')
+    await expect(tasks.row('anim')).toBeVisible()
+
+    await workfiles.search('v001')
+    await expect(workfiles.row('_v001')).toBeVisible()
+    await expect(workfiles.row('_v002')).toBeHidden()
+    await workfiles.search('')
+
+    await tasks.filter('Task Type', 'Animation')
+    await expect(tasks.row('anim')).toBeVisible()
+    await expect(tasks.row('comp')).toBeHidden()
+    await workfiles.filter('File extension', '.ma')
+    await expect(workfiles.row('_v001')).toBeVisible()
+    await expect(workfiles.row('_v002')).toBeHidden()
+
+    // the working view has them
+    await expect
+      .poll(async () => {
+        const settings = await api.getWorkingViewSettings('workfiles', projectName)
+        return [
+          settings?.taskFilter?.conditions?.length,
+          settings?.workfileFilter?.conditions?.length,
+        ]
+      })
+      .toEqual([1, 1])
+    await page.reload()
+    await tasks.row('anim').click()
+    await expect(tasks.row('comp')).toBeHidden()
+    await expect(workfiles.row('_v001')).toBeVisible()
+    await expect(workfiles.row('_v002')).toBeHidden()
+
+    // the views menu resets the view, and the filters with it
+    await page
+      .locator('.icon', { hasText: /^view_quilt$/ })
+      .first()
+      .click()
+    await page
+      .locator('li', { hasText: 'Working' })
+      .getByRole('button', { name: 'restart_alt', exact: true })
+      .click()
+    await expect(toast(page, 'View reset to default settings')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(tasks.row('comp')).toBeVisible()
+    await expect(workfiles.row('_v002')).toBeVisible()
   })
 })

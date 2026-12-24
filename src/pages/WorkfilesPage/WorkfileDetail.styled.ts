@@ -3,6 +3,8 @@ import { Thumbnail } from '@shared/components'
 
 // a preview, not a strip: the empty slot shows the workfile icon in its middle
 export const WorkfileThumbnail = styled(Thumbnail)`
+  /* the details start at the top of the pane */
+  margin: 0;
   flex-shrink: 0;
   height: auto;
   aspect-ratio: 16 / 9;

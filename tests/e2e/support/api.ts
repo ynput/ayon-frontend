@@ -62,7 +62,10 @@ export class AyonApi extends BaseApi {
     return id as string
   }
 
-  async createWorkfile(project: string, data: { taskId: string; path: string }) {
+  async createWorkfile(
+    project: string,
+    data: { taskId: string; path: string; attrib?: Record<string, any> },
+  ) {
     const { id } = await this.post(`/api/projects/${project}/workfiles`, data)
     return id as string
   }

@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { toast } from 'react-toastify'
 import { Section } from '@ynput/ayon-react-components'
-import { useGetWorkfileListQuery } from '@queries/getWorkfiles'
+import { useGetWorkfileListQuery, type Workfile } from '@queries/getWorkfiles'
 import { useGetTasksQuery } from '@queries/getTasks'
 import { useDeleteWorkfileMutation } from '@queries/workfiles/deleteWorkfile'
 import { useGetAllProjectUsersAsAssigneeQuery } from '@shared/api'
 import { DetailsDialog } from '@shared/components'
+import { useProjectContext } from '@shared/context'
 import SimpleTable, {
-  Container,
   SimpleTableCellTemplate,
   SimpleTableProvider,
   type SimpleTableRow,
@@ -16,26 +16,32 @@ import SimpleTable, {
 } from '@shared/containers/SimpleTable'
 import { confirmDelete, getRequestErrorString } from '@shared/util'
 import NoEntityFound from '@components/NoEntityFound'
-import { PanelTitle } from '@containers/PanelTitle.styled'
+import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
+import {
+  getAttribFilterValues,
+  hasFolderFilter,
+  matchesFolderFilter,
+} from '@shared/containers/Slicer/util/hierarchyFilter'
+import ListPane, { type ListFilterProps } from '@containers/ListPane'
 import { setFocusedWorkfiles } from '@state/context'
 import { getPairingColor } from '@/helpers/getPairingColor'
 import { WorkfileUsers } from './WorkfileUsers'
 
 const NOT_EXPANDED = {}
 
-// the fields getWorkfiles asks for
-interface Workfile {
-  id: string
-  taskId: string
-  name: string
-  path: string
-  createdAt: string
-  updatedAt: string
-  createdBy?: string
-  updatedBy?: string
-}
+const FILTER_TYPES: FilterFieldType[] = ['author', 'tags', 'attributes']
+const FILTER_TYPES_WITH_STATUS: FilterFieldType[] = ['status', ...FILTER_TYPES]
 
-const WorkfileList = () => {
+const getWorkfileFilterValues = (workfile: Workfile) => ({
+  status: workfile.status,
+  author: workfile.createdBy,
+  tags: workfile.tags,
+  ...getAttribFilterValues(workfile.attrib),
+})
+
+const NO_WORKFILES: Workfile[] = []
+
+const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
   const dispatch = useAppDispatch()
   const folderIds = useAppSelector((state) => state.context.focused.folders)
   const taskIds = useAppSelector((state) => state.context.focused.tasks)
@@ -43,15 +49,28 @@ const WorkfileList = () => {
   const projectName = useAppSelector((state) => state.project.name)
   const focusedWorkfiles = useAppSelector((state) => state.context.focused.workfiles)
   const userName = useAppSelector((state) => state.user.name)
+  // the default statuses are not for workfiles
+  const { statuses = [] } = useProjectContext()
+  const hasStatuses = statuses.some((status) => status.scope?.includes('workfile'))
   const [showDetail, setShowDetail] = useState(false)
+  const [search, setSearch] = useState<string>()
 
   const {
-    data: workfiles = [],
+    data: workfiles = NO_WORKFILES,
     isLoading,
     isError,
     error,
   } = useGetWorkfileListQuery({ projectName, taskIds }, { skip: !taskIds.length })
-  const data: Workfile[] = workfiles
+  const data = useMemo(
+    () =>
+      hasFolderFilter(filter)
+        ? workfiles.filter((workfile) =>
+            matchesFolderFilter(filter, getWorkfileFilterValues(workfile)),
+          )
+        : workfiles,
+    [workfiles, filter],
+  )
+  const filterRows = useMemo(() => workfiles.map((workfile) => ({ data: workfile })), [workfiles])
 
   // the task list's query with the same args, so it comes from the cache:
   // the prompt stays muted while there is no task to pick
@@ -130,12 +149,23 @@ const WorkfileList = () => {
     ]
   }
 
-  const isEmpty = !taskIds.length || (!isLoading && !isError && !data.length)
+  const isEmpty = !taskIds.length || (!isLoading && !isError && !workfiles.length)
 
   return (
     <Section>
-      <Container>
-        <PanelTitle>Workfiles</PanelTitle>
+      <ListPane
+        title="Workfiles"
+        subject="workfiles"
+        projectName={projectName}
+        search={search}
+        onSearch={setSearch}
+        scope="workfile"
+        filterTypes={hasStatuses ? FILTER_TYPES_WITH_STATUS : FILTER_TYPES}
+        filterRows={filterRows}
+        filter={filter}
+        onFilterChange={onFilterChange}
+        noMatches={!isEmpty && !isLoading && !isError && !data.length}
+      >
         {isEmpty ? (
           <NoEntityFound
             type="workfile"
@@ -153,6 +183,8 @@ const WorkfileList = () => {
               data={rows}
               isLoading={isLoading}
               error={isError ? getRequestErrorString(error) : undefined}
+              globalFilter={search}
+              emptyMessage="No workfiles found"
               isMultiSelect={false}
               enableClickToDeselect={false}
               rowContextMenuBuilders={[getMenuItems]}
@@ -166,7 +198,7 @@ const WorkfileList = () => {
             </SimpleTable>
           </SimpleTableProvider>
         )}
-      </Container>
+      </ListPane>
       <DetailsDialog
         projectName={projectName ?? undefined}
         entityType={'workfile'}

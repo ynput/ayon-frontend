@@ -3,7 +3,7 @@ import { useMemo, useEffect } from 'react'
 import { Dropdown } from '@ynput/ayon-react-components'
 import { useLocalStorage } from '@shared/hooks'
 
-const SiteDropdown = ({ value, onChange, disabled, multiselect = false, allowNull = false }) => {
+const SiteDropdown = ({ value, onChange, disabled = false, multiselect = false, allowNull = false }) => {
   const [preferredSite, setPreferredSite] = useLocalStorage('prefferedSite', null)
 
   const siteOptions = useMemo(() => {

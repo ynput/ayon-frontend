@@ -6,47 +6,45 @@ import { Section } from '@ynput/ayon-react-components'
 
 import { DetailsDialog, useVersionUploadContext } from '@shared/components'
 import SimpleTable, {
-  Container,
   SimpleTableCellTemplate,
   SimpleTableProvider,
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
+import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
+import {
+  getAttribFilterValues,
+  hasFolderFilter,
+  matchesFolderFilter,
+} from '@shared/containers/Slicer/util/hierarchyFilter'
 import { useProjectContext } from '@shared/context'
 import { getRequestErrorString } from '@shared/util'
 import { setFocusedTasks, setPairing, updateBrowserFilters } from '@state/context'
 import { useGetTasksQuery } from '@queries/getTasks'
+import type { TaskData, TaskGroup } from '@/helpers/parseTasksList'
 import NoEntityFound from '@components/NoEntityFound'
 import { openViewer } from '@/features/viewer'
 import { getPairingColor } from '@/helpers/getPairingColor'
-import { PanelTitle } from './PanelTitle.styled'
+import ListPane, { type ListFilterProps } from './ListPane'
 
-// what parseTasksList returns
-interface TaskData {
-  id: string
-  name: string
-  label?: string | null
-  taskType: string
-  active: boolean
-  folderId: string
-  folderName: string
-}
+const FILTER_TYPES: FilterFieldType[] = ['taskType', 'status', 'assignees', 'tags', 'attributes']
 
-interface TaskNode {
-  key: string
-  data: TaskData
-  // tasks of the same name
-  children?: { key: string; data: TaskData }[]
-}
+const getTaskFilterValues = (task: TaskData) => ({
+  taskType: task.taskType,
+  status: task.status,
+  assignees: task.assignees,
+  tags: task.tags,
+  ...getAttribFilterValues(task.attrib),
+})
 
-const NO_TASKS: TaskNode[] = []
+const NO_TASKS: TaskGroup[] = []
 
-interface TaskListProps {
+interface TaskListProps extends ListFilterProps {
   style?: CSSProperties
   autoSelect?: boolean
 }
 
-const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
+const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: TaskListProps) => {
   const { getTaskType } = useProjectContext()
 
   const dispatch = useAppDispatch()
@@ -61,6 +59,7 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
   const { onOpenVersionUpload } = useVersionUploadContext()
 
   const [showDetail, setShowDetail] = useState(false)
+  const [search, setSearch] = useState<string>()
   // groups start open
   const [expanded, setExpanded] = useState<ExpandedState>(true)
 
@@ -75,13 +74,28 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
     isError,
     error,
   } = useGetTasksQuery({ projectName, folderIds, userName }, { skip: !folderIds.length })
-  // the service is js, its groups are inferred without the fields of a task
   // without a folder the skipped query still has the tasks of the last one
-  const tasksData = folderIds.length ? (data as unknown as TaskNode[]) : NO_TASKS
+  const allTasksData = folderIds.length ? data : NO_TASKS
+
+  // a group keeps its tasks that match
+  const tasksData = useMemo(() => {
+    if (!hasFolderFilter(filter)) return allTasksData
+    const matches = ({ data }: { data: TaskData }) =>
+      matchesFolderFilter(filter, getTaskFilterValues(data))
+    return allTasksData.flatMap((node) => {
+      if (!node.children) return matches(node) ? node : []
+      const children = node.children.filter(matches)
+      return children.length ? { ...node, children } : []
+    })
+  }, [allTasksData, filter])
 
   const tasks = useMemo(
     () => tasksData.flatMap((node) => node.children || node).map((node) => node.data),
     [tasksData],
+  )
+  const filterRows = useMemo(
+    () => allTasksData.flatMap((node) => node.children || node),
+    [allTasksData],
   )
 
   // when folder selection changes try to keep the same task(name) selected
@@ -233,7 +247,7 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
     })
   }, [tasksData, pairing, folderIds, getTaskType])
 
-  const noTasks = !isFetching && !isError && !rows.length
+  const noTasks = !isFetching && !isError && !allTasksData.length
 
   //
   // Render
@@ -241,8 +255,19 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
 
   return (
     <Section style={style}>
-      <Container>
-        <PanelTitle>Tasks</PanelTitle>
+      <ListPane
+        title="Tasks"
+        subject="tasks"
+        projectName={projectName}
+        search={search}
+        onSearch={setSearch}
+        scope="task"
+        filterTypes={FILTER_TYPES}
+        filterRows={filterRows}
+        filter={filter}
+        onFilterChange={onFilterChange}
+        noMatches={!isFetching && !noTasks && !isError && !rows.length}
+      >
         {noTasks ? (
           <NoEntityFound
             type="task"
@@ -260,6 +285,8 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
               isLoading={isFetching}
               error={isError ? getRequestErrorString(error) : undefined}
               isExpandable={rows.some((row) => row.subRows.length)}
+              globalFilter={search}
+              emptyMessage="No tasks found"
               enableClickToDeselect={false}
               onClick={handleDeselect}
               rowContextMenuBuilders={[getMenuItems]}
@@ -282,7 +309,7 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
             </SimpleTable>
           </SimpleTableProvider>
         )}
-      </Container>
+      </ListPane>
       <DetailsDialog
         projectName={projectName ?? undefined}
         entityType="task"
