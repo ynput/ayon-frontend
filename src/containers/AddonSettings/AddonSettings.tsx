@@ -7,7 +7,6 @@ import {
   Spacer,
   Section,
   Panel,
-  Toolbar,
   ScrollPanel,
   SaveButton,
 } from '@ynput/ayon-react-components'
@@ -71,10 +70,11 @@ import { useUnsavedChangesPrompt } from './useUnsavedChangesPrompt'
  * key is {addonName}|{addonVersion}|{variant}|{siteId}|{projectKey}
  * if project name or siteid is N/a, use _ instead
  */
+import * as Styled from './AddonSettingsSlots.styled'
 
 const StyledScrollPanel = styled(ScrollPanel)`
   > div {
-    padding-right: 8px;
+    padding: 4px;
   }
 `
 
@@ -936,7 +936,7 @@ const AddonSettings = ({
 
     return (
       <>
-        <Toolbar>
+        <Styled.Toolbar>
           <VariantSelector
             variant={selectedBundle.variant}
             setVariant={(v) => setSelectedBundle({ variant: v, bundleName: null })}
@@ -967,7 +967,7 @@ const AddonSettings = ({
             siteId={undefined}
             pt={undefined}
           />
-        </Toolbar>
+        </Styled.Toolbar>
         {projectName ? (
           <BundlesSelector
             selected={{ projectBundleName: loadedBundleName ?? undefined }}
@@ -1067,7 +1067,9 @@ const AddonSettings = ({
     >
       <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
         {/* the variant buttons shorten their labels by its width (VariantSelector) */}
-        <Section style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}>
+        <Styled.Column
+          style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
+        >
           {addonListHeader}
           {showCopySettings && (
             <CopySettingsDialog
@@ -1120,10 +1122,10 @@ const AddonSettings = ({
               multiselect={true}
             />
           )}
-        </Section>
+        </Styled.Column>
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
-        <Section className={showHelp ? 'settings-help-visible' : undefined}>
+        <Styled.Column className={showHelp ? 'settings-help-visible' : undefined}>
           {!!selectedAddons.length && (
             <SettingsListHeader
               addonsData={selectedAddons}
@@ -1250,7 +1252,7 @@ const AddonSettings = ({
               <Spacer />
             </StyledScrollPanel>
           </Section>
-        </Section>
+        </Styled.Column>
       </SplitterPanel>
       <SplitterPanel size={20} style={{ minWidth: 240 }}>
         <Section wrap>
