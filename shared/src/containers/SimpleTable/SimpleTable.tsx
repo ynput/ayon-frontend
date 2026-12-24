@@ -652,7 +652,8 @@ const SimpleTable: FC<SimpleTableProps> = ({
     measureElement: rowHeight
       ? () => rowHeight
       : typeof window !== 'undefined' && navigator.userAgent.indexOf('Firefox') === -1
-      ? (element) => element?.getBoundingClientRect().height
+      ? // not the bounding rect: a dialog that zooms in while it opens makes it too small
+        (element) => (element as HTMLElement).offsetHeight
       : undefined,
     overscan: 5,
   })

@@ -1,6 +1,7 @@
 // this is a wrapper around the DetailsPanel
 // we do this so that focused changes do not re-render the entire page
 
+import { useSlicerContext } from '@shared/containers/Slicer/context/slicer'
 import useFocusedEntities from '@hooks/useFocused'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { openViewer } from '@state/viewer'
@@ -14,7 +15,6 @@ import { EntityListsContextBoundary } from '@pages/ProjectListsPage/context'
 import {
   setFocusedVersions,
   setSelectedVersions,
-  setFocusedFolders,
   setFocusedProducts,
   setFocusedTasks,
   setFocusedWorkfiles,
@@ -26,6 +26,7 @@ const BrowserDetailsPanel = () => {
   const projectName = useAppSelector((state) => state.project.name) as unknown as string
 
   const dispatch = useAppDispatch()
+  const { onRowSelectionChange } = useSlicerContext()
   const handleOpenViewer = (args: any) => dispatch(openViewer(args))
 
   const { data: projectsInfo = {} } = useGetProjectsInfoQuery({ projects: [projectName] })
@@ -45,7 +46,8 @@ const BrowserDetailsPanel = () => {
   const handleDetailsPanelClose = () => {
     // Clear selection and focus based on the current entity type
     if (entityType === 'folder') {
-      dispatch(setFocusedFolders({ ids: [], subTypes: [] }))
+      // the store follows the slicer
+      onRowSelectionChange({})
     } else if (entityType === 'product') {
       dispatch(setFocusedProducts({ ids: [], subTypes: [] }))
     } else if (entityType === 'task') {

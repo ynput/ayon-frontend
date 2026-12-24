@@ -39,6 +39,8 @@ interface TaskNode {
   children?: { key: string; data: TaskData }[]
 }
 
+const NO_TASKS: TaskNode[] = []
+
 interface TaskListProps {
   style?: CSSProperties
   autoSelect?: boolean
@@ -74,7 +76,8 @@ const TaskList = ({ style = {}, autoSelect = false }: TaskListProps) => {
     error,
   } = useGetTasksQuery({ projectName, folderIds, userName }, { skip: !folderIds.length })
   // the service is js, its groups are inferred without the fields of a task
-  const tasksData = data as unknown as TaskNode[]
+  // without a folder the skipped query still has the tasks of the last one
+  const tasksData = folderIds.length ? (data as unknown as TaskNode[]) : NO_TASKS
 
   const tasks = useMemo(
     () => tasksData.flatMap((node) => node.children || node).map((node) => node.data),

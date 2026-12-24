@@ -1,11 +1,10 @@
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { Section } from '@ynput/ayon-react-components'
-import Hierarchy from '@containers/hierarchy'
-import TaskList from '@containers/taskList'
+import FolderSlicer from '@containers/FolderSlicer'
+import TaskList from '@containers/TaskList'
 
 import Products from './Products/Products'
 import BrowserDetailsPanel from './BrowserDetailsPanel'
-import { useVersionUploadContext } from '@shared/components'
 import { FC } from 'react'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 
@@ -18,7 +17,6 @@ type BrowserPageProps = {
 }
 
 const BrowserPage: FC<BrowserPageProps> = () => {
-  const { onOpenVersionUpload } = useVersionUploadContext()
   return (
     <main>
       <Splitter
@@ -28,7 +26,7 @@ const BrowserPage: FC<BrowserPageProps> = () => {
       >
         <SplitterPanel size={18} style={{ minWidth: 250, maxWidth: 600 }}>
           <Section wrap>
-            <Hierarchy onOpenVersionUpload={onOpenVersionUpload} />
+            <FolderSlicer />
             <TaskList style={{ maxHeight: 300 }} />
           </Section>
         </SplitterPanel>

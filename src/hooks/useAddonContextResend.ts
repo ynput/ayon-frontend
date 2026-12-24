@@ -1,10 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
-const useAddonContextResend = (onMessageReceivedHandler: Function) => {
+const useAddonContextResend = (onMessageReceivedHandler: () => void) => {
+  // the listener is added once: it answers with the context of now, not of the first render
+  const handlerRef = useRef(onMessageReceivedHandler)
+  handlerRef.current = onMessageReceivedHandler
 
   const handlePostMessage = (event: MessageEvent) => {
     if (event.data?.action === 'request_context') {
-      onMessageReceivedHandler()
+      handlerRef.current()
     }
   }
 

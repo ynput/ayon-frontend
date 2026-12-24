@@ -291,6 +291,12 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('scene_sh020.ma')).toBeHidden()
     await expect(page.getByText('Select a task to see its workfiles')).toBeVisible()
     await expect(tasks).toHaveCount(3)
+
+    // no folder, no tasks
+    await workfiles.slicer.row('sh010').click()
+    await expect(tasks).toHaveCount(1)
+    await workfiles.slicer.row('sh010').click()
+    await expect(tasks).toHaveCount(0)
   })
 
   test('the menu of a task that is not selected opens its detail', async ({

@@ -34,9 +34,6 @@ export const SLICER_PAGES_CONFIG: SlicerConfig = {
       { value: 'entityList' },
     ],
   },
-  workfiles: {
-    fields: [{ value: 'hierarchy' }],
-  },
 }
 
 export const useSlicerContext = () => {

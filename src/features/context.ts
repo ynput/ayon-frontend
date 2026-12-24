@@ -1,4 +1,4 @@
-import { createSlice, type Dispatch, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import getInitialStateLocalStorage from './middleware/getInitialStateLocalStorage'
 import { cloneDeep, get, set } from 'lodash'
 
@@ -15,8 +15,7 @@ interface ShareState {
 }
 
 export interface ContextState {
-  // by folder, product or representation id
-  expandedFolders: Record<string, boolean>
+  // by product or representation id
   expandedProducts: Record<string, boolean>
   expandedRepresentations: Record<string, boolean>
   filters: { browser: { productTaskTypes: string[] } }
@@ -52,7 +51,6 @@ interface FocusPayload {
 }
 
 const initialState: ContextState = {
-  expandedFolders: {},
   expandedProducts: {},
   expandedRepresentations: {},
   filters: {
@@ -88,7 +86,6 @@ const initialState: ContextState = {
 // all the keys that are stored in local storage
 // TODO: remove focus local keys marked with // as they are not used anymore
 const localStorageKeys = [
-  'expandedFolders',
   'expandedProducts',
   'expandedRepresentations',
   'filters.browser.productTaskTypes',
@@ -124,9 +121,6 @@ interface StateUpdate {
 // each reducer defined how a specific key is updated, using the payload or a specific value
 const reducers: Record<string, Record<string, StateUpdate>> = {
   selectProject: {
-    expandedFolders: {
-      value: initialState.expandedFolders,
-    },
     selectedVersions: {
       value: initialState.selectedVersions,
     },
@@ -156,11 +150,6 @@ const reducers: Record<string, Record<string, StateUpdate>> = {
     },
     'focused.workfiles': {
       value: initialState.focused.workfiles,
-    },
-  },
-  setExpandedFolders: {
-    expandedFolders: {
-      payload: true,
     },
   },
   setExpandedProducts: {
@@ -378,9 +367,6 @@ const contextSlice = createSlice({
     selectProject: (state) => {
       updateStateWithReducer(reducers.selectProject, state)
     },
-    setExpandedFolders: (state, action: PayloadAction<ContextState['expandedFolders']>) => {
-      updateStateWithReducer(reducers.setExpandedFolders, state, action)
-    },
     setExpandedProducts: (state, action: PayloadAction<ContextState['expandedProducts']>) => {
       updateStateWithReducer(reducers.setExpandedProducts, state, action)
     },
@@ -525,7 +511,6 @@ export const {
   setFocusedWorkfiles,
   setFocusedRepresentations,
   setSelectedVersions,
-  setExpandedFolders,
   setExpandedReps,
   setExpandedProducts,
   setPairing,
@@ -546,12 +531,6 @@ export const {
   onCommentImageActivityAndIndexChange,
   onFilePreviewClose,
 } = contextSlice.actions
-
-// the update gets the folders open by then: opening a folder with all its subfolders is one per folder
-export const updateExpandedFolders =
-  (update: (expandedFolders: ContextState['expandedFolders']) => ContextState['expandedFolders']) =>
-  (dispatch: Dispatch, getState: () => { context: ContextState }) =>
-    dispatch(setExpandedFolders(update(getState().context.expandedFolders)))
 
 export default contextSlice.reducer
 
