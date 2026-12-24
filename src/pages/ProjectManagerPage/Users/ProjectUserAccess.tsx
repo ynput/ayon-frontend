@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StringParam, useQueryParam } from 'use-query-params'
 import { $Any } from '@types'
-import { Button } from '@ynput/ayon-react-components'
 import Shortcuts from '@containers/Shortcuts'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { useShortcutsContext } from '@context'
@@ -15,7 +14,7 @@ import {
   useListProjectsQuery,
   type UserNode,
 } from '@shared/api'
-import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import EmptyPlaceholder, {
   EmptyPlaceholderFlex,
@@ -23,16 +22,14 @@ import EmptyPlaceholder, {
 } from '@shared/components/EmptyPlaceholder'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
-import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
-import { RowsFilter, useRowsFilter } from '@shared/containers/RowsFilter'
-import { Container } from '@shared/containers/SimpleTable'
+import { FilterPane, useScopeAttributes, useViewFilter } from '@shared/containers/RowsFilter'
 import {
   getAttribFilterValues,
   hasFolderFilter,
   matchesFolderFilter,
 } from '@shared/containers/Slicer/util/hierarchyFilter'
-import { useViewsContext, useViewsState } from '@shared/containers/Views'
-import { useGlobalContext, usePowerpack } from '@shared/context'
+import { useViewsContext } from '@shared/containers/Views'
+import { usePowerpack } from '@shared/context'
 import { WithViews } from '@/hoc/WithViews'
 
 import ProjectManagerPageLayout from '../ProjectManagerPageLayout'
@@ -55,13 +52,6 @@ import ProjectUserAccessGroupUserList from './ProjectUserAccessGroupUserList'
 import ProjectUserAccessAssignDialog from './ProjectUserAccessAssignDialog'
 import ProjectUserAccessAccessGroupPanel from './ProjectUserAccessAccessGroupPanel'
 import { AccessGroupsWrapper } from './ProjectUserAccess.styled'
-
-interface ProjectAccessViewSettings {
-  usersFilter?: QueryFilter
-  accessGroupsFilter?: QueryFilter
-}
-
-const NO_FILTER: QueryFilter = { conditions: [] }
 
 const USER_FILTER_TYPES: FilterFieldType[] = ['attributes']
 // the User filter is about these: it finds a user by name, full name and email
@@ -147,13 +137,8 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
   const { isLoadingViews } = useViewsContext()
   const [usersSearch, setUsersSearch] = useState<string>()
   const [groupsSearch, setGroupsSearch] = useState<string>()
-  const [usersFilter, setUsersFilter] = useViewsState<ProjectAccessViewSettings, 'usersFilter'>(
-    'usersFilter',
-  )
-  const [groupsFilter, setGroupsFilter] = useViewsState<
-    ProjectAccessViewSettings,
-    'accessGroupsFilter'
-  >('accessGroupsFilter')
+  const [usersFilter, setUsersFilter] = useViewFilter('usersFilter')
+  const [groupsFilter, setGroupsFilter] = useViewFilter('accessGroupsFilter')
 
   // the teams of the selected projects
   const { data: projectsTeams } = useGetProjectsTeamsQuery(
@@ -162,13 +147,10 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     { skip: !selectedProjects.length, refetchOnMountOrArgChange: true },
   )
   const userTeams = useMemo(() => getUserTeams(projectsTeams), [projectsTeams])
-  const { attributes } = useGlobalContext()
+  const allUserAttributes = useScopeAttributes('user')
   const userAttributes = useMemo(
-    () =>
-      attributes.filter(
-        ({ name, scope }) => scope?.includes('user') && !USER_IDENTITY_ATTRIBUTES.includes(name),
-      ),
-    [attributes],
+    () => allUserAttributes.filter(({ name }) => !USER_IDENTITY_ATTRIBUTES.includes(name)),
+    [allUserAttributes],
   )
   // the filter suggests the attribute values of every user
   const userFilterRows = useMemo(
@@ -186,18 +168,6 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
       power: powerLicense,
     })
   }, [users, accessGroupList, projectsTeams, powerLicense])
-  const usersFilterBar = useRowsFilter({
-    id: 'users-filter',
-    label: 'Filter users',
-    filter: usersFilter,
-    onChange: (filter) => setUsersFilter(filter ?? NO_FILTER),
-  })
-  const groupsFilterBar = useRowsFilter({
-    id: 'access-groups-filter',
-    label: 'Filter access groups',
-    filter: groupsFilter,
-    onChange: (filter) => setGroupsFilter(filter ?? NO_FILTER),
-  })
 
   const shownUsers = getUserAccessGroups(
     users.filter((user) => matchesUserSearch(user, usersSearch)),
@@ -205,7 +175,7 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     //@ts-ignore
     projectUsers,
   ).filter(({ name, attrib, assignedAccessGroups }) =>
-    matchesFolderFilter(usersFilter ?? NO_FILTER, {
+    matchesFolderFilter(usersFilter ?? {}, {
       ...getAttribFilterValues(attrib as Record<string, unknown>),
       user: name,
       team: [...(userTeams.get(name) ?? [])],
@@ -366,11 +336,9 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     onClick: () => handleAdd(selectedUsers),
   })
   const usersMenuItems: TableListHeaderItem[] = [
-    { ...usersFilterBar.menuItem, isPinned: true },
     getAddItem(canActOnSelection && selectedAccessGroup === undefined),
   ]
   const groupsMenuItems: TableListHeaderItem[] = [
-    { ...groupsFilterBar.menuItem, isPinned: true },
     {
       id: 'toggle-expand-all',
       label: allExpanded ? 'Collapse all' : 'Expand all',
@@ -405,29 +373,23 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
     : getErrorInfo(usersFetchError, projects, selectedProjects, userPermissions)
 
   const usersContent = (
-    <Container>
-      <TableListHeader
-        title="All users"
-        searchLabel="Search users"
-        search={usersSearch}
-        onSearch={setUsersSearch}
-        searchPasteList
-        menuItems={usersMenuItems}
-      />
-      {usersFilterBar.showFilter && (
-        <RowsFilter
-          ref={usersFilterBar.filterRef}
-          compact={false}
-          projectName={selectedProjects[0] ?? ''}
-          scope="user"
-          filterTypes={USER_FILTER_TYPES}
-          rows={userFilterRows}
-          attributes={userAttributes}
-          extraOptions={filterOptions.users}
-          filter={usersFilter}
-          onChange={usersFilterBar.onFilterChange}
-        />
-      )}
+    <FilterPane
+      title="All users"
+      subject="users"
+      search={usersSearch}
+      onSearch={setUsersSearch}
+      searchPasteList
+      menuItems={usersMenuItems}
+      compact={false}
+      projectName={selectedProjects[0] ?? ''}
+      scope="user"
+      filterTypes={USER_FILTER_TYPES}
+      filterRows={userFilterRows}
+      attributes={userAttributes}
+      extraOptions={filterOptions.users}
+      filter={usersFilter}
+      onFilterChange={setUsersFilter}
+    >
       <ProjectUserAccessUserList
         selectedUsers={selectedAccessGroup === undefined ? selectedUsers : []}
         tableList={shownUsers}
@@ -438,31 +400,31 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
         onAdd={(user) => handleRowAdd(user)}
         onSelectUsers={(users) => setSelectedAccessGroupUsers({ users })}
       />
-    </Container>
+    </FilterPane>
   )
 
   const accessGroupsContent = (
-    <Container>
-      <TableListHeader
-        title="Access groups"
-        searchLabel="Search access groups"
-        search={groupsSearch}
-        onSearch={setGroupsSearch}
-        menuItems={groupsMenuItems}
-      />
-      {groupsFilterBar.showFilter && (
-        <RowsFilter
-          ref={groupsFilterBar.filterRef}
-          projectName=""
-          scope="user"
-          filterTypes={NONE}
-          rows={NONE}
-          attributes={NONE}
-          extraOptions={filterOptions.accessGroups}
-          filter={groupsFilter}
-          onChange={groupsFilterBar.onFilterChange}
-        />
-      )}
+    <FilterPane
+      title="Access groups"
+      subject="access groups"
+      search={groupsSearch}
+      onSearch={setGroupsSearch}
+      menuItems={groupsMenuItems}
+      projectName=""
+      scope="user"
+      filterTypes={NONE}
+      filterRows={NONE}
+      attributes={NONE}
+      extraOptions={filterOptions.accessGroups}
+      filter={groupsFilter}
+      onFilterChange={setGroupsFilter}
+      noMatches={
+        !isLoading &&
+        !!accessGroupList.length &&
+        !shownAccessGroups.length &&
+        'No access groups found'
+      }
+    >
       <AccessGroupsWrapper>
         {!isLoading &&
           shownAccessGroups.map(({ name: accessGroup, members, isFoundByMember }) => (
@@ -489,23 +451,9 @@ const ProjectUserAccess = ({ projectName, onNewProject }: ProjectUserAccessProps
               />
             </ProjectUserAccessAccessGroupPanel>
           ))}
-        {!isLoading && !!accessGroupList.length && !shownAccessGroups.length && (
-          <EmptyPlaceholder
-            className="compact"
-            icon="filter_alt_off"
-            message="No access groups found"
-          >
-            {hasFolderFilter(groupsFilter) && (
-              <Button
-                label="Clear filter"
-                onClick={() => groupsFilterBar.onFilterChange(undefined)}
-              />
-            )}
-          </EmptyPlaceholder>
-        )}
       </AccessGroupsWrapper>
       {error && <EmptyPlaceholder error={error} />}
-    </Container>
+    </FilterPane>
   )
 
   return (

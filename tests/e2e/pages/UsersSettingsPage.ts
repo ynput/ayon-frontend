@@ -47,6 +47,21 @@ export class UsersSettingsPage {
     await this.page.mouse.up()
   }
 
+  async columnWidth(name: string) {
+    return Math.round((await this.header(name).boundingBox())!.width)
+  }
+
+  /** Drags the right edge of a column's header by `x` pixels */
+  async resizeColumn(name: string, x: number) {
+    // FLAG: the edge has no role or name, so it is found by its class
+    const edge = (await this.header(name).locator('.resize-handle').boundingBox())!
+    const from = { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }
+    await this.page.mouse.move(from.x, from.y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(from.x + x, from.y, { steps: 10 })
+    await this.page.mouse.up()
+  }
+
   async visibleNames() {
     return this.table.locator('tbody tr td:first-child').allInnerTexts()
   }

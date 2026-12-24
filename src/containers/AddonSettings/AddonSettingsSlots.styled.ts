@@ -1,11 +1,7 @@
 import styled from 'styled-components'
-import { Panel as ARCPanel, Section, Toolbar as ARCToolbar } from '@ynput/ayon-react-components'
+import { Panel as ARCPanel, Toolbar as ARCToolbar } from '@ynput/ayon-react-components'
 
-// a column of the settings page and its toolbar: the same gap as the splitter's between the columns
-export const Column = styled(Section)`
-  gap: var(--base-gap-small);
-`
-
+// the same gap as the splitter's between the columns
 export const Toolbar = styled(ARCToolbar)`
   gap: var(--base-gap-small);
 `

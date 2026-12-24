@@ -39,6 +39,17 @@ export class TeamsPage {
     return this.userRows.filter({ hasText: name })
   }
 
+  /** The sort button in a column title of the users, which shows on hover */
+  async sortUsers(column: string, direction: 'ascending' | 'descending') {
+    const header = this.page
+      .getByRole('grid', { name: 'Users' })
+      .getByRole('columnheader')
+      .filter({ has: this.page.getByText(column, { exact: true }) })
+    await header.hover()
+    await header.getByRole('button', { name: 'sort' }).click()
+    await expect(header).toHaveAttribute('aria-sort', direction)
+  }
+
   async selectTeam(name: string) {
     await this.teamRow(name).click()
     await expect(this.teamRow(name)).toHaveAttribute('aria-selected', 'true')

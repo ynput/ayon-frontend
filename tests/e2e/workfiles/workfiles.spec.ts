@@ -244,6 +244,21 @@ test.describe('workfiles', () => {
     await expect(workfiles.row('scene_layout.ma')).toBeVisible()
     await expect(workfiles.row('scene_comp.ma')).toBeVisible()
 
+    // each workfile has the colour of its task
+    const iconColor = (row: ReturnType<typeof workfiles.row>) =>
+      row
+        .locator('.icon')
+        .first()
+        .evaluate((icon) => getComputedStyle(icon).color)
+    const [layoutColor, compColor] = await Promise.all(
+      ['layout', 'comp'].map(async (task) => {
+        const color = await iconColor(workfiles.row(task).filter({ hasNotText: 'scene_' }))
+        await expect.poll(() => iconColor(workfiles.row(`scene_${task}.ma`))).toBe(color)
+        return color
+      }),
+    )
+    expect(layoutColor).not.toBe(compColor)
+
     await workfiles.row('scene_layout.ma').click()
     const detail = await workfiles.openDetail(workfiles.row('scene_comp.ma'), 'workfile')
     await expect(detail).toContainText(workfileIds.comp)

@@ -57,6 +57,8 @@ export type SimpleTableRow = {
   isDisabled?: boolean
   disabledMessage?: string
   inactive?: boolean
+  className?: string // on the row's cell (`changed-project`)
+  tooltip?: string
   badge?: string | React.ReactNode
 }
 

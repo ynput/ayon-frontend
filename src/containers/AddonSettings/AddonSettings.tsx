@@ -10,7 +10,7 @@ import {
   ScrollPanel,
   SaveButton,
 } from '@ynput/ayon-react-components'
-import { Splitter, SplitterPanel } from '@shared/components/Splitter'
+import { Splitter, SplitterColumn, SplitterPanel } from '@shared/components/Splitter'
 
 import SettingsAddonList, { type Addon } from '@containers/AddonSettings/SettingsAddonList'
 import SiteList from '@containers/SiteList'
@@ -1067,7 +1067,7 @@ const AddonSettings = ({
     >
       <SplitterPanel size={22} style={{ display: 'flex', minWidth: 200, maxWidth: 600 }}>
         {/* the variant buttons shorten their labels by its width (VariantSelector) */}
-        <Styled.Column
+        <SplitterColumn
           style={{ minWidth: 0, containerType: 'inline-size', containerName: 'addon-list' }}
         >
           {addonListHeader}
@@ -1122,10 +1122,10 @@ const AddonSettings = ({
               multiselect={true}
             />
           )}
-        </Styled.Column>
+        </SplitterColumn>
       </SplitterPanel>
       <SplitterPanel size={58} style={{ display: 'flex', minWidth: 400 }}>
-        <Styled.Column className={showHelp ? 'settings-help-visible' : undefined}>
+        <SplitterColumn className={showHelp ? 'settings-help-visible' : undefined}>
           {!!selectedAddons.length && (
             <SettingsListHeader
               addonsData={selectedAddons}
@@ -1252,7 +1252,7 @@ const AddonSettings = ({
               <Spacer />
             </StyledScrollPanel>
           </Section>
-        </Styled.Column>
+        </SplitterColumn>
       </SplitterPanel>
       <SplitterPanel size={20} style={{ minWidth: 240 }}>
         <Section wrap>
