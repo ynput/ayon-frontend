@@ -90,7 +90,7 @@ export const setPlaybackActive = (id: string, playing: boolean) => {
   }
 }
 
-if (typeof window !== 'undefined') {
+if (typeof document !== 'undefined') {
   window.addEventListener(PLAYBACK_EVENT, (event) => {
     const detail = (event as CustomEvent<Partial<PlaybackEventDetail>>).detail
     if (typeof detail?.id === 'string') setPlaybackActive(detail.id, !!detail.playing)
