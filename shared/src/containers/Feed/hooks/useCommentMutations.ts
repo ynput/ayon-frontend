@@ -48,10 +48,18 @@ interface CommentPatch {
   }
 }
 
+/** the entities a new comment goes on */
+export type CommentTarget = {
+  entityType: string
+  entities: Entity[]
+}
+
 interface CommentMutationsProps {
   projectName: string
   entityType: string
   entities: Entity[]
+  /** where new comments go, the feed's entities when not set */
+  commentTarget?: CommentTarget
   filter: any
   entityListId?: string
 }
@@ -75,6 +83,7 @@ const useCommentMutations = ({
   projectName,
   entityType,
   entities = [],
+  commentTarget,
   filter,
   entityListId,
 }: CommentMutationsProps) => {
@@ -96,7 +105,8 @@ const useCommentMutations = ({
     value,
     files = [],
     data = {},
-  }: CommentPayload): CommentPatch => {
+    originType = entityType,
+  }: CommentPayload & { originType?: string }): CommentPatch => {
     const patch: CommentPatch = {
       body: value,
       activityType: 'comment',
@@ -111,7 +121,7 @@ const useCommentMutations = ({
       activityData: data,
       origin: {
         id: '8090c2dafcc811eeaf820242c0a80002',
-        type: entityType,
+        type: originType,
         name: subTitle,
       },
       author: {
@@ -130,7 +140,8 @@ const useCommentMutations = ({
   ): Promise<void> => {
     // map over all the entities and create a new comment for each
     let patchId: string | null = null
-    const promises = entities.map(({ id: entityId, subTitle }) => {
+    const target = commentTarget ?? { entityType, entities }
+    const promises = target.entities.map(({ id: entityId, subTitle }) => {
       const newId = getEntityId()
       if (!patchId) patchId = newId
       const fileIds = files.map((file) => file.id)
@@ -154,14 +165,22 @@ const useCommentMutations = ({
       )
 
       // create a new patch for optimistic update
-      const patch = createPatch({ entityId, newId, subTitle, value, files: optimisticFiles, data })
+      const patch = createPatch({
+        entityId,
+        newId,
+        subTitle,
+        value,
+        files: optimisticFiles,
+        data,
+        originType: target.entityType,
+      })
 
-      // we only need these args to update the cache of the original query
+      // we only need these args to update the cache of the original query (the feed's entities)
       const argsForCachingMatching = { entityIds, activityTypes }
 
       return createEntityActivity({
         projectName,
-        entityType,
+        entityType: target.entityType,
         entityId,
         data: newComment,
         patch,
