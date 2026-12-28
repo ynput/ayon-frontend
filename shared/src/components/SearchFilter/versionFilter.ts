@@ -39,3 +39,17 @@ export const includePickedFeaturedVersions = (filters: Filter[], previous: Filte
       ? { ...filter, inverted: false }
       : filter,
   )
+
+/** Versions are filtered by number, but shown as v003: a typed 'v003' or '003' becomes '3' */
+export const normalizeVersionNumbers = (filters: Filter[]): Filter[] =>
+  filters.map((filter) => {
+    if (!isVersionFilter(filter.id) || !filter.values) return filter
+    const values = filter.values.map((value) => {
+      const number = String(value.id)
+        .trim()
+        .match(/^v?0*(\d+)$/i)?.[1]
+      return number ? { ...value, id: number, label: number } : value
+    })
+    // 'v003, 3' is one version
+    return { ...filter, values: [...new Map(values.map((value) => [value.id, value])).values()] }
+  })

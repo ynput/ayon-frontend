@@ -39,8 +39,17 @@ test('version list: the Version filter keeps Latest Done, Latest and version num
   await lists.openList('Dailies')
   await expect(lists.itemNameCells()).toHaveText([/v001/, /v002/, /v003/])
 
-  await new SearchFilterBar(page).add('Version', 'Latest Done')
+  const filters = new SearchFilterBar(page)
+  await filters.add('Version', 'Latest Done')
   await expect(lists.itemNameCells()).toHaveText([/v002/])
+
+  // typed as the table shows it
+  await filters.remove('Version')
+  await filters.add('Version')
+  await page.locator('.search-filter input:focus').fill('v003')
+  await page.keyboard.press('Enter')
+  await expect(lists.itemNameCells()).toHaveText([/v003/])
+  await filters.expectChip('Version', '3')
 
   // Latest together with a version number: both apply, as on the Products page
   await api.setWorkingViewSettings('lists', projectName, {

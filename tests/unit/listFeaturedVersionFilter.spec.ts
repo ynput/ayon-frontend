@@ -3,7 +3,8 @@ import type { Filter } from '@ynput/ayon-react-components'
 import {
   disableFeaturedVersionExcludes,
   includePickedFeaturedVersions,
-} from '../../shared/src/components/SearchFilter/featuredVersionExcludes'
+  normalizeVersionNumbers,
+} from '../../shared/src/components/SearchFilter/versionFilter'
 import { getFeaturedVersionFilter } from '../../src/pages/VersionsProductsPage/util/getFeaturedVersionFilter'
 import {
   extractFeaturedVersionFilter,
@@ -101,4 +102,12 @@ test('picking a featured value turns Excludes off, a saved exclude stays', () =>
   const picked = versionChip(true, '3', 'latest')
   expect(includePickedFeaturedVersions([picked], [versionChip(true, '3')])[0].inverted).toBe(false)
   expect(includePickedFeaturedVersions([picked], [picked])).toEqual([picked])
+})
+
+test('typed versions become version numbers', () => {
+  const ids = (chip: Filter) => normalizeVersionNumbers([chip])[0].values?.map((v) => v.id)
+  expect(ids(versionChip(false, 'v003', '010', 'V12', '0', 'v000'))).toEqual(['3', '10', '12', '0'])
+  expect(ids(versionChip(false, 'v003', '3', 'latest', 'foo'))).toEqual(['3', 'latest', 'foo'])
+  const name = { ...versionChip(false, 'v003'), id: 'entity_name__1' }
+  expect(normalizeVersionNumbers([name])).toEqual([name])
 })

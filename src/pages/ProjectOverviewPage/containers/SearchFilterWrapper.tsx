@@ -5,6 +5,7 @@ import {
   resolveEnumCustomValues,
   disableFeaturedVersionExcludes,
   includePickedFeaturedVersions,
+  normalizeVersionNumbers,
 } from '@shared/components'
 import { FC, useMemo, useState, useEffect, useRef } from 'react'
 import {
@@ -203,6 +204,7 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
     })
 
     validFilters = resolveEnumCustomValues(validFilters, options)
+    validFilters = normalizeVersionNumbers(validFilters)
     validFilters = includePickedFeaturedVersions(validFilters, localFilters)
 
     // Merge multiple text search filters (SEARCH_FILTER_ID) into one filter
