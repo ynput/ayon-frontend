@@ -1,5 +1,29 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, expectRowSelection, menuItem } from '@ynput/ayon-e2e'
+import { dialog, expectRowSelection, menuItem, toast } from '@ynput/ayon-e2e'
+import { requireAddon } from '../support/addons'
+
+function projectCopyDialog(page: Page, projectName: string) {
+  const copySettings = dialog(page, `Copy ${projectName} production settings from...`)
+  const options = page.locator('.options')
+  const openDialog = async () => {
+    await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
+    const list = page.locator('.addon-list-table')
+    await expect(list).not.toHaveClass(/\bloading\b/)
+    await list
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+      .click({ button: 'right' })
+    await menuItem(page, 'Copy settings from...').click()
+  }
+  const openVersions = () =>
+    copySettings
+      .getByRole('button')
+      .filter({ hasText: /^Core \d/ })
+      .first()
+      .click()
+  return { copySettings, options, openDialog, openVersions }
+}
 
 test.describe('addon settings', () => {
   test('the addon list menu opens its dialogs for the right-clicked addon', async ({
@@ -70,29 +94,14 @@ test.describe('addon settings', () => {
         },
       )
 
-      const copySettings = dialog(page, `Copy ${projectName} production settings from...`)
-      const options = page.locator('.options')
+      const { copySettings, options, openDialog, openVersions } = projectCopyDialog(
+        page,
+        projectName,
+      )
       const notInstalled = options.getByText('Core 0.0.1 (not installed)')
       const warning = copySettings.locator('[data-tooltip^="Unable to load versions"]')
-      const openDialog = async () => {
-        await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
-        const list = page.locator('.addon-list-table')
-        await expect(list).not.toHaveClass(/\bloading\b/)
-        await list
-          .getByRole('row')
-          .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
-          .click({ button: 'right' })
-        await menuItem(page, 'Copy settings from...').click()
-      }
-      const openVersions = () =>
-        copySettings
-          .getByRole('button')
-          .filter({ hasText: /^Core \d/ })
-          .first()
-          .click()
       const pickOtherProject = async () => {
         await copySettings.getByRole('button').filter({ hasText: projectName }).first().click()
-        await page.keyboard.type(otherProject)
         await options.getByText(otherProject, { exact: true }).click()
       }
 
@@ -123,6 +132,67 @@ test.describe('addon settings', () => {
       await page.close()
       await api.deleteProject(otherProject)
     }
+  })
+
+  test('copies and saves project overrides from an uninstalled Core version', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const version = await requireAddon(api, 'core')
+    const endpoint = await api.request.get('/api/addons/core/settingsVersions')
+    test.skip([404, 405].includes(endpoint.status()), 'requires stored settings versions support')
+    await expect(endpoint).toBeOK()
+
+    // Seed only the disposable project. No addon package needs to be installed or removed.
+    const current = await api.getAddonSettings('core', version, projectName)
+    const interval = current.update_check_interval === 42 ? 43 : 42
+    await api.put(`/api/addons/core/0.0.1/rawOverrides/${projectName}`, {
+      update_check_interval: interval,
+    })
+
+    const { copySettings, options, openDialog, openVersions } = projectCopyDialog(page, projectName)
+    await openDialog()
+    await openVersions()
+    await options.getByText('Core 0.0.1 (not installed)').click()
+    const change = copySettings.getByRole('row').filter({ hasText: 'update_check_interval' })
+    await expect(change.getByRole('cell').last()).toHaveText(String(interval))
+    await copySettings.getByRole('button', { name: 'Copy selected settings' }).click()
+    await page.getByRole('button', { name: 'Save Changes' }).click()
+    await expect(toast(page, 'Settings saved')).toBeVisible()
+    const saved = await api.getAddonSettings('core', version, projectName)
+    expect(saved.update_check_interval).toBe(interval)
+  })
+
+  test('a missing source reports the error and lets the user compare another version', async ({
+    page,
+    projectName,
+  }) => {
+    const { copySettings, options, openDialog, openVersions } = projectCopyDialog(page, projectName)
+    await page.route('**/api/addons/core/settingsVersions*', (route) =>
+      route.fulfill({ json: { versions: ['0.0.1', '0.0.2'] } }),
+    )
+    // Both reads fail for the missing source. The other version has no project overrides.
+    await page.route(
+      (url) => /^\/api\/addons\/core\/0\.0\.[12]\/(overrides|settings)(\/|$)/.test(url.pathname),
+      (route) =>
+        route.request().url().includes('/0.0.1/')
+          ? route.fulfill({ status: 404, json: { code: 404, detail: 'Core 0.0.1 not found' } })
+          : route.fulfill({ json: {} }),
+    )
+
+    await openDialog()
+    await openVersions()
+    await options.getByText('Core 0.0.1 (not installed)').click()
+    await expect(copySettings).toContainText('Core 0.0.1 not found')
+    await expect(
+      copySettings.getByRole('button', { name: /Copy selected settings/ }),
+    ).toBeDisabled()
+
+    await openVersions()
+    await options.getByText('Core 0.0.2 (not installed)').click()
+    await expect(copySettings).toContainText('no overrides to copy')
+    await expect(copySettings).not.toContainText('Core 0.0.1 not found')
   })
 
   test('selecting addons does not break the hooks of the settings search header', async ({
