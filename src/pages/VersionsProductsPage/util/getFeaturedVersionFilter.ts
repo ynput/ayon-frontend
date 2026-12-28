@@ -7,7 +7,10 @@ const FEATURED_VERSION_VALUES = FEATURED_VERSION_TYPES.map((type) => type.value)
 type ExtractConfig = {
   /** The filter key to extract (e.g., 'version', 'hasReviewables') */
   filterKey: string
-  /** Optional: specific values to extract. If not provided, extracts all values */
+  /**
+   * Optional: specific values to extract. If not provided, extracts all values.
+   * An excluding condition (e.g. notin) drops them instead: the server can only keep them.
+   */
   valuesToExtract?: string[]
   /** Optional: custom name for the extracted result key. Defaults to filterKey + 'Filter' */
   resultKey?: string
@@ -90,7 +93,9 @@ export const extractFilters = (
 
             // If we found values to extract, add them
             if (valuesToExtract.length > 0) {
-              const extractedStrings = valuesToExtract.map((v: any) => String(v))
+              const { operator = 'eq' } = queryCondition
+              const isExcluded = !!config.valuesToExtract && !['in', 'eq'].includes(operator)
+              const extractedStrings = isExcluded ? [] : valuesToExtract.map((v: any) => String(v))
 
               // Convert to boolean if this is a boolean filter
               if (config.isBooleanFilter) {

@@ -1,4 +1,10 @@
 import { expect, test } from '@playwright/test'
+import type { Filter } from '@ynput/ayon-react-components'
+import {
+  disableFeaturedVersionExcludes,
+  includePickedFeaturedVersions,
+} from '../../shared/src/components/SearchFilter/featuredVersionExcludes'
+import { getFeaturedVersionFilter } from '../../src/pages/VersionsProductsPage/util/getFeaturedVersionFilter'
 import {
   extractFeaturedVersionFilter,
   splitFeaturedVersionFilter,
@@ -63,4 +69,36 @@ test('the filter string is split for a request, also inside a nested filter', ()
   expect(featuredOnly).toEqual(['latestDone'])
   expect(JSON.parse(filter!).conditions[0]).toEqual(ids)
   expect(splitFeaturedVersionFilter(undefined)).toEqual({})
+})
+
+test('the Products page drops an excluded featured value too', () => {
+  const { filters, featuredVersionFilter } = getFeaturedVersionFilter({
+    operator: 'and',
+    conditions: [{ key: 'version_version', operator: 'notin', value: ['latest', '3'] }],
+  })
+  expect(featuredVersionFilter).toBeUndefined()
+  expect(filters.conditions).toEqual([{ key: 'version_version', operator: 'notin', value: ['3'] }])
+})
+
+const versionChip = (inverted: boolean, ...values: string[]): Filter => ({
+  id: 'entity_version__1',
+  type: 'string',
+  label: 'Version',
+  inverted,
+  values: values.map((id) => ({ id, label: id })),
+})
+
+test('Excludes is offered for version numbers, not for featured values', () => {
+  const options = [{ id: 'entity_version', allowExcludes: true }]
+  const allowed = (chip: Filter) => disableFeaturedVersionExcludes(options, [chip])[0].allowExcludes
+  expect(allowed(versionChip(false, '3'))).toBe(true)
+  expect(allowed(versionChip(false, '3', 'latest'))).toBe(false)
+  // a saved view that excludes Latest can be switched back
+  expect(allowed(versionChip(true, 'latest'))).toBe(true)
+})
+
+test('picking a featured value turns Excludes off, a saved exclude stays', () => {
+  const picked = versionChip(true, '3', 'latest')
+  expect(includePickedFeaturedVersions([picked], [versionChip(true, '3')])[0].inverted).toBe(false)
+  expect(includePickedFeaturedVersions([picked], [picked])).toEqual([picked])
 })

@@ -3,6 +3,8 @@ import {
   useBuildFilterOptions,
   ScopeWithFilterTypes,
   resolveEnumCustomValues,
+  disableFeaturedVersionExcludes,
+  includePickedFeaturedVersions,
 } from '@shared/components'
 import { FC, useMemo, useState, useEffect, useRef } from 'react'
 import {
@@ -128,6 +130,11 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
   // keeps track of the filters whilst adding/removing filters
   const [localFilters, setLocalFilters] = useState<Filter[]>(filters)
 
+  const shownOptions = useMemo(
+    () => disableFeaturedVersionExcludes(options, localFilters),
+    [options, localFilters],
+  )
+
   const searchFilterRef = useRef<SearchFilterRef>(null)
 
   // Custom date range
@@ -196,6 +203,7 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
     })
 
     validFilters = resolveEnumCustomValues(validFilters, options)
+    validFilters = includePickedFeaturedVersions(validFilters, localFilters)
 
     // Merge multiple text search filters (SEARCH_FILTER_ID) into one filter
     const searchFilters = validFilters.filter((f) => f.id.startsWith(SEARCH_FILTER_ID))
@@ -407,7 +415,7 @@ const SearchFilterWrapper: FC<SearchFilterWrapperProps> = ({
     <>
       <SearchFilter
         ref={searchFilterRef}
-        options={options}
+        options={shownOptions}
         groupOptions={groupOptions}
         filters={localFilters}
         onChange={handleFilterChange}
