@@ -17,19 +17,21 @@ const isEmptyValue = (value: unknown) =>
   value === '' ||
   (Array.isArray(value) && value.length === 0)
 
+// attributes keyed like the filter's conditions
+export const getAttribFilterValues = (attrib: Record<string, unknown> = {}): FolderValues =>
+  Object.fromEntries(Object.entries(attrib).map(([name, value]) => [`attrib.${name}`, value]))
+
 // A hierarchy row's folder, keyed like the conditions of the folder filter (attrib.<name> for the
 // attributes, inherited values included)
 export const getFolderFilterValues = (row: SimpleTableRow): FolderValues => {
   const data = (row.data ?? {}) as Record<string, unknown>
-  const attrib = (data.attrib ?? {}) as Record<string, unknown>
-  const values: FolderValues = {
+  return {
     name: data.name,
     status: data.status,
     tags: data.tags ?? [],
     folderType: data.subType,
+    ...getAttribFilterValues((data.attrib ?? {}) as Record<string, unknown>),
   }
-  for (const [name, value] of Object.entries(attrib)) values[`attrib.${name}`] = value
-  return values
 }
 
 const matchesCondition = (condition: QueryCondition, values: FolderValues): boolean => {

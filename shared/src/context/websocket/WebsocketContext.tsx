@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { toast } from 'react-toastify'
 import { PubSub } from '@shared/util'
-import { debounce, isEqual } from 'lodash'
+import { debounce } from 'lodash'
 import api from '@shared/api'
 import { RefreshToast } from '@shared/components/RefreshToast/RefreshToast'
 import { SocketContext } from './WebsocketContextInstance'
@@ -49,7 +49,7 @@ export const SocketProvider = ({
 }: SocketProviderProps) => {
   // get user logged in
   const [serverRestartingVisible, setServerRestartingVisible] = useState(false)
-  const [topics, setTopics] = useState([])
+  const [topics, setTopics] = useState<string[]>([])
 
   const isServerRestarting = useRef(false)
   useEffect(() => {
@@ -62,8 +62,8 @@ export const SocketProvider = ({
 
   const updateTopicsDebounce = useMemo(
     () =>
-      debounce((newTopics) => {
-        if (isEqual(topicsRef.current, newTopics)) return
+      debounce((newTopics: string[]) => {
+        if (String(topicsRef.current) === String(newTopics)) return
         console.log('WS: Subscriptions changed')
         setTopics(newTopics)
       }, 200),

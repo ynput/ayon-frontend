@@ -89,7 +89,7 @@ test('version list: a version number can be excluded, Latest only included', asy
   await expect(lists.itemNameCells()).toHaveText([/v001/, /v002/])
 
   // the server can't leave out the latest: picking it turns Excludes off
-  await filters.pick('Latest')
+  await filters.pickInstead('Latest')
   await expect(filters.excludes()).toBeHidden()
   await filters.close()
   await expect(lists.itemNameCells()).toHaveText([/v003/])

@@ -1,3 +1,4 @@
+import { dialog } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { OverviewPage } from '../pages/OverviewPage'
@@ -145,6 +146,35 @@ test.describe('overview filters', () => {
     await expect(overview.row('anim')).toBeVisible()
     await expect(overview.row('comp')).toBeVisible()
     await expect.poll(savedFilter(api, projectName)).toEqual([])
+  })
+
+  test('filter by a custom date range', async ({ page, api, projectName }) => {
+    // the range calendar opens on this month
+    const month = new Date().toISOString().slice(0, 8)
+    for (const [name, day] of Object.entries({ early: '05', middle: '15', late: '25' }))
+      await api.createFolder(projectName, {
+        name,
+        attrib: { startDate: `${month}${day}T00:00:00Z` },
+      })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await expect(overview.row('early')).toBeVisible()
+
+    await overview.addFilter('Folder', 'Start date', 'Custom range...')
+    const range = dialog(page, 'Start date')
+    const day = (name: RegExp) => range.getByRole('grid').first().getByRole('gridcell', { name })
+    await day(/ 10th, /).click()
+    await day(/ 20th, /).click()
+    await range.getByRole('button', { name: 'Confirm' }).click()
+
+    await expect(range).toBeHidden()
+    await expect(overview.nameCells()).toHaveText([/middle$/])
+    // clicking the chip opens the range again; Escape closes only the dialog
+    await overview.filters.chip('Folder Start date').click()
+    await expect(day(/ 10th, /)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(range).toBeHidden()
+    await expect(overview.nameCells()).toHaveText([/middle$/])
   })
 
   test('selecting a folder in the hierarchy sidebar shows only its content', async ({

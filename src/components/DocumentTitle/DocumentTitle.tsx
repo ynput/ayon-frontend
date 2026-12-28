@@ -1,24 +1,20 @@
-import { Helmet } from "react-helmet";
-import { useEffect } from "react";
+import { useEffect, useState } from 'react'
+import { nextTitleId, removeDocumentTitle, setDocumentTitle } from './documentTitles'
 
 type DocumentProps = {
-    title: string,
+  title: string
 }
 
 const DocumentTitle = ({ title }: DocumentProps) => {
-    // Force update document.title as backup in case Helmet fails
-    useEffect(() => {
-        if (title && title !== document.title) {
-            document.title = title;
-        }
-    }, [title]);
+  const [id] = useState(nextTitleId)
 
-    return (
-        <Helmet defer={false}>
-            <title>{title}</title>
-        </Helmet>
-    )
+  useEffect(() => {
+    setDocumentTitle(id, title)
+  }, [id, title])
+
+  useEffect(() => () => removeDocumentTitle(id), [id])
+
+  return null
 }
-
 
 export default DocumentTitle

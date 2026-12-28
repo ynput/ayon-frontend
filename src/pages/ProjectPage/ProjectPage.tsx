@@ -1,16 +1,10 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@state/store'
 import { Button, Dialog, Toolbar } from '@ynput/ayon-react-components'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
-import VersionsProductsPage from '../VersionsProductsPage'
-import ProjectOverviewPage from '../ProjectOverviewPage'
 import LoadingPage from '../LoadingPage'
-import ProjectAddon from '../ProjectAddon'
-import WorkfilesPage from '../WorkfilesPage'
-import TasksProgressPage from '../TasksProgressPage'
-import ProjectListsPage from '../ProjectListsPage'
 
 import { selectProject } from '@state/project'
 import { useGetProjectAddonsQuery } from '@shared/api'
@@ -29,10 +23,7 @@ import {
 } from '@shared/context'
 import { JsonViewer } from '@shared/components'
 import { useGetBundleAddon } from '@shared/hooks'
-import ProjectReviewsPage from '@pages/ProjectListsPage/ProjectReviewsPage'
 import HelpButton from '@components/HelpButton/HelpButton.tsx'
-import ProjectReportsPage from '@pages/ReportsPage/ProjectReportsPage'
-import SchedulerSplashscreen from '../BookingsPage/SchedulerSplashscreen'
 import { useLoadRemotePages } from '@/remote/useLoadRemotePages'
 import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
@@ -40,7 +31,6 @@ import { contributionTags, useHiddenContributions } from '@ynput/ayon-addon/host
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
 import { AddonProjectPage } from '@/remote/AddonPages'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
-import BrowserPage from '@pages/BrowserPage'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
 import { ProjectPageRemote } from '@shared/components'
@@ -59,6 +49,26 @@ interface AddonPageConfig {
   addon: string
   Fallback: React.ComponentType<{ projectName: string }>
 }
+
+// each tab's page loads when it is opened
+const TAB_PAGES = {
+  overview: () => import('../ProjectOverviewPage'),
+  products: () => import('../VersionsProductsPage'),
+  tasks: () => import('../TasksProgressPage'),
+  lists: () => import('../ProjectListsPage'),
+  reviews: () => import('@pages/ProjectListsPage/ProjectReviewsPage'),
+  workfiles: () => import('../WorkfilesPage'),
+}
+const VersionsProductsPage = lazy(TAB_PAGES.products)
+const ProjectOverviewPage = lazy(TAB_PAGES.overview)
+const ProjectAddon = lazy(() => import('../ProjectAddon'))
+const WorkfilesPage = lazy(TAB_PAGES.workfiles)
+const TasksProgressPage = lazy(TAB_PAGES.tasks)
+const ProjectListsPage = lazy(TAB_PAGES.lists)
+const ProjectReviewsPage = lazy(TAB_PAGES.reviews)
+const ProjectReportsPage = lazy(() => import('@pages/ReportsPage/ProjectReportsPage'))
+const SchedulerSplashscreen = lazy(() => import('../BookingsPage/SchedulerSplashscreen'))
+const BrowserPage = lazy(() => import('@pages/BrowserPage'))
 
 const ADDON_PAGES: AddonPageConfig[] = [
   {
@@ -154,6 +164,11 @@ const ProjectPageInner = () => {
       module = pathParts[3]
     }
   }
+
+  // the tab's code downloads next to the project's data, not after it
+  useEffect(() => {
+    if (module in TAB_PAGES) TAB_PAGES[module as keyof typeof TAB_PAGES]().catch(() => {})
+  }, [module])
 
   const dispatch = useAppDispatch()
   const { onOpenImage, onGoToFrame, onOpenViewer, onUpdateEntity } = useDetailsPanelContext()
@@ -286,6 +301,7 @@ const ProjectPageInner = () => {
         name: 'Workfiles',
         path: `/projects/${projectName}/workfiles`,
         module: 'workfiles',
+        viewType: 'workfiles',
         uriSync: true,
       },
       ...remotePages
@@ -506,7 +522,7 @@ const ProjectPageInner = () => {
         {module !== 'overview' && (
           <ProjectNewEntityHost showButton={false} enableShortcuts={false} />
         )}
-        {page.component}
+        <Suspense fallback={<LoadingPage />}>{page.component}</Suspense>
       </ProjectPageProviders>
     </ProjectContextProvider>
   )

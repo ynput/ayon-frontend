@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test'
+import { graphqlOperation } from './graphql'
 
 type GraphqlBody = { operationName?: string; variables?: Record<string, any> }
 
@@ -10,7 +11,10 @@ export const holdGraphql = async (page: Page, matches: (body: GraphqlBody) => bo
   const responseCaptured = new Promise<void>((resolve) => (captured = resolve))
 
   await page.route('**/graphql', async (route) => {
-    if (!matches(route.request().postDataJSON() ?? {})) return route.continue()
+    const request = route.request()
+    // the app sends no operationName, so it is read from the query
+    const body = { ...request.postDataJSON(), operationName: graphqlOperation(request) }
+    if (!matches(body)) return route.continue()
 
     const response = await route.fetch()
     captured()

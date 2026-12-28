@@ -5,6 +5,7 @@ import { apiAs, AyonApi } from '../support/api'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { ListsPage } from '../pages/ListsPage'
 import { ProductsPage } from '../pages/ProductsPage'
+import { answerConfirm, expectConfirm } from '../support/confirm'
 
 const seedVersions = async (
   api: AyonApi,
@@ -68,8 +69,22 @@ test.describe('version built-in attributes', () => {
     const products = new ProductsPage(page)
     await products.goto(projectName)
 
+    // closing the warning is no answer, and the next edit asks again
+    for (const closeWith of ['Escape', 'close']) {
+      await products.typeInCell('renderMain - v001', 'attrib_fps', '48')
+      await expectConfirm(page, {
+        header: 'Change published version data?',
+        message: 'can break loaders and the pipeline',
+        cancel: 'Cancel',
+        confirm: 'Change',
+      })
+      await answerConfirm(page, closeWith)
+      await expect(products.cell('renderMain - v001', 'attrib_fps')).toHaveText('24')
+      expect(await versionFps(api, projectName, v1.id)).toBe(24)
+    }
+
     await products.typeInCell('renderMain - v001', 'attrib_fps', '48')
-    await warning(page).getByRole('button', { name: 'Change' }).click()
+    await answerConfirm(page, 'Change')
 
     await expect(products.cell('renderMain - v001', 'attrib_fps')).toHaveText('48')
     await expect.poll(() => versionFps(api, projectName, v1.id)).toBe(48)
@@ -94,6 +109,12 @@ test.describe('version built-in attributes', () => {
 
       await expect(confirmDialog(page)).toHaveCount(1)
       await expect(warning(page)).toContainText('on 2 versions')
+      await answerConfirm(page, 'Cancel')
+      expect(await versionFps(api, projectName, second.id)).toBe(24)
+      expect(await versionFps(api, projectName, third.id)).toBe(24)
+
+      // the cells are still selected
+      await page.keyboard.press('ControlOrMeta+v')
       await warning(page).getByRole('button', { name: 'Change' }).click()
       await expect
         .poll(() =>

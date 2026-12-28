@@ -1,4 +1,6 @@
 export const ROW_SELECTION_COLUMN_ID = '__row_selection__'
+// joins an entity id and its group in a row id
+export const ROW_ID_SEPARATOR = '__'
 // fits a four digit row number
 export const ROW_SELECTION_COLUMN_WIDTH = 36
 export const DRAG_HANDLE_COLUMN_ID = 'drag-handle'

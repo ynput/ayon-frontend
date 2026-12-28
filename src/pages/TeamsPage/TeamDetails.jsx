@@ -11,6 +11,12 @@ import {
 import { DetailHeader, EmptyPlaceholderFlex } from '@shared/components'
 import { pluralize } from '@shared/util'
 
+/** @typedef {import('./TeamsPage.types').Team} Team */
+
+/**
+ * @param {{ teams?: Team[], selectedTeams?: string[], roles?: string[],
+ *  onUpdateTeams: (teams: Team[]) => void, onRenameTeam: (name: string) => void }} props
+ */
 const TeamDetails = ({
   teams = [],
   selectedTeams = [],

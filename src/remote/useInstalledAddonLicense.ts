@@ -3,7 +3,7 @@
 // version, so this loads the addon's `checkLicense` module from there and asks it.
 
 import { useEffect, useState } from 'react'
-import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
+import { loadRemote, registerRemotes } from '@shared/util/remoteRuntime'
 import { useGlobalContext } from '@shared/context'
 import type { InfoResponseModel } from '@shared/api'
 

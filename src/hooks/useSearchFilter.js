@@ -77,6 +77,7 @@ const parseSearch = (search) =>
 // Returns [inputValue, setInputValue, filteredData].
 // The input value updates right away; filtering (and the url, when `id` is set) follows once typing
 // pauses, so large lists are filtered once per pause instead of once per key.
+/** @type {<T>(fields: string[], data: T[], id?: string) => [string, (search: string) => void, T[]]} */
 const useSearchFilter = (fields = [], data = [], id) => {
   let key = 'search'
   id && (key += '-' + id)

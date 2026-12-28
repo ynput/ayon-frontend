@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import clsx from 'clsx'
-import { coerce } from 'semver'
+import coerce from 'semver/functions/coerce'
 import compare from 'semver/functions/compare'
 
 import {

@@ -1,5 +1,4 @@
-import { gqlApi, usersApi } from '@shared/api/generated'
-import type { GetCurrentUserApiResponse } from '@shared/api/generated'
+import { gqlApi } from '@shared/api/generated'
 import type {
   GetActiveUsersCountQuery,
   GetAllAssigneesQuery,
@@ -7,7 +6,7 @@ import type {
 } from '@shared/api/generated'
 import { DefinitionsFromApi, OverrideResultType, TagTypesFromApi } from '@reduxjs/toolkit/query'
 import type { EnumItem } from '@shared/api/generated'
-import { parseJSONField } from '../overview'
+import { parseJSONField } from '../overview/parseJSONField'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { enumOptionsQueries, USERS_ENUM_TAGS } from '../enums'
 
@@ -105,33 +104,6 @@ const enumItemToAssignee = (item: EnumItem): AssigneeOption => {
     hidden: item.hidden,
   }
 }
-
-interface GetCurrentUserResult extends GetCurrentUserApiResponse {
-  uiExposureLevel: number
-}
-
-type RestDefinitions = DefinitionsFromApi<typeof usersApi>
-type RestTagTypes = TagTypesFromApi<typeof usersApi>
-// update the definitions to include the new types
-type RestUpdatedDefinitions = Omit<RestDefinitions, 'getCurrentUser'> & {
-  getCurrentUser: OverrideResultType<RestDefinitions['getCurrentUser'], GetCurrentUserResult>
-}
-
-const enhancedApi = usersApi.enhanceEndpoints<RestTagTypes, RestUpdatedDefinitions>({
-  endpoints: {
-    getCurrentUser: {
-      providesTags: [{ type: 'user', id: 'LIST' }],
-    },
-    getUser: {
-      providesTags: (res) =>
-        res ? [{ type: 'user', id: res.name }] : [{ type: 'user', id: 'LIST' }],
-    },
-    getUserSessions: {
-      transformResponse: (res: any) => res?.sessions,
-      providesTags: (_res, _g, { userName }) => [{ type: 'session', id: userName }],
-    },
-  },
-})
 
 const injectedApi = gqlApi.injectEndpoints({
   endpoints: (build) => ({
@@ -305,5 +277,4 @@ export const {
   useGetUsersAssigneeQuery,
 } = gqlUsers
 
-export const { useGetUserSessionsQuery, useGetCurrentUserQuery, useGetUserQuery } = enhancedApi
 export default injectedApi

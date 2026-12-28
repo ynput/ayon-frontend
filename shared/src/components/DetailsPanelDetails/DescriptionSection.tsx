@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react'
 import { Button, BorderedSection } from '@ynput/ayon-react-components'
 import clsx from 'clsx'
-import { MarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
+import { LazyMarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
 import {
   StyledContent,
   StyledEditor,
@@ -93,15 +93,15 @@ export const DescriptionSection: React.FC<DescriptionSectionProps> = ({
     <BorderedSection
       title="Description"
       showHeader={!isEditing}
-      enableHover={!isEditing}
-      onClick={!isEditing ? handleStartEditing : undefined}
+      enableHover={!isEditing && enableEditing}
+      onClick={!isEditing && enableEditing ? handleStartEditing : undefined}
       // the large layout only once there is text: an empty one stays a one line prompt
       description={isLarge && (!!description || isEditing)}
     >
       <StyledContent className={clsx({ editing: isEditing })} onClick={handleContentClick}>
         <StyledEditor className="block-shortcuts">
           {/* remount between viewing and editing: view shows the saved value, edit the draft */}
-          <MarkdownEditor
+          <LazyMarkdownEditor
             key={isEditing ? 'edit' : 'view'}
             className="description-editor"
             value={isEditing ? editorValue : description || ''}
@@ -109,7 +109,9 @@ export const DescriptionSection: React.FC<DescriptionSectionProps> = ({
             placeholder={
               isEditing
                 ? 'Describe it, or type / to add headings, lists, mentions, code and more...'
-                : 'Add a description...'
+                : enableEditing
+                ? 'Add a description...'
+                : 'No description'
             }
             mentions={isEditing ? mentions : undefined}
             onMentionClick={onMentionClick}

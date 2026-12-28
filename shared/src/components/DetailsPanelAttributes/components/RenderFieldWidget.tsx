@@ -4,7 +4,6 @@ import { getMixedCounts, type MixedChange } from '@ynput/ayon-react-components'
 import type { CellValue } from '@shared/containers/ProjectTreeTable/widgets/CellWidget'
 import {
   TextWidget,
-  MarkdownWidget,
   BooleanWidget,
   DateWidget,
   EnumWidget,
@@ -13,6 +12,14 @@ import {
 import { useScopedStatuses } from '@shared/hooks/useScopedStatuses'
 import { useScopedTypes } from '@shared/hooks/useScopedTypes'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the markdown field brings the rich text editor: load it with the first one shown
+const MarkdownWidget = lazyComponent(() =>
+  import('@shared/containers/ProjectTreeTable/widgets/MarkdownWidget').then(
+    (m) => m.MarkdownWidget,
+  ),
+)
 import { getEnumErrorText, hasEnumOptions, toDropdownErrorText } from '@shared/util/attributeEnum'
 // Import AttributeField as a type to avoid runtime circular dependency with DetailsPanelAttributesEditor
 import type { AttributeField } from '../DetailsPanelAttributesEditor'

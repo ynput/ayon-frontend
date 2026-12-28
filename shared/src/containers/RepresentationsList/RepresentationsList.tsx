@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import styled from 'styled-components'
-import { Button, Dropdown, Icon, TablePanel } from '@ynput/ayon-react-components'
-
-import { TreeTable } from 'primereact/treetable'
-import { Column } from 'primereact/column'
+import type { ExpandedState } from '@tanstack/react-table'
+import { Button, Dropdown, Icon } from '@ynput/ayon-react-components'
 
 import { copyToClipboard, replaceRoot } from '@shared/util'
 import { useLocalStorage } from '@shared/hooks'
-import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
+import SimpleTable, {
+  SimpleTableCellTemplate,
+  SimpleTableProvider,
+  type SimpleTableRow,
+  type SimpleTableRowContextMenuBuilder,
+} from '@shared/containers/SimpleTable'
+import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder'
 import { DetailsDialog } from '@shared/components/DetailsDialog/DetailsDialog'
 import versionsToRepresentations from './versionsToRepresentations'
 import { useGetProjectAnatomyQuery } from '@shared/api'
@@ -67,34 +71,9 @@ const StyledType = styled.span`
   font-size: 12px;
 `
 
-const StyledGroup = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: var(--base-gap-small);
-  min-width: 0;
-  /* leave room for the expand toggler so the path shrinks instead of the whole label */
-  max-width: calc(100% - 40px);
-  vertical-align: middle;
-  font-weight: 500;
-
-  /* rows inside a group are indented one more level */
-  &.child {
-    max-width: calc(100% - 56px);
-    font-weight: normal;
-  }
-
-  .path {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .version {
-    flex-shrink: 0;
-    color: var(--md-sys-color-outline);
-  }
-`
-
 type RepContext = { folderName?: string; productName?: string; productType?: string }
+
+type Representation = ReturnType<typeof versionsToRepresentations>[number]
 
 type GroupBy = 'version' | 'name'
 
@@ -107,20 +86,26 @@ const CONTEXT_FIELDS = ['folderName', 'productName', 'productType'] as const
 
 const contextPath = (r: RepContext) => [r.folderName, r.productName].filter(Boolean).join(' / ')
 
-// label for a version: only the context that differs between the selected versions, plus its name
-const VersionLabel = ({ data, isChild }: { data: any; isChild?: boolean }) => {
-  const path = contextPath(data)
-  return (
-    <StyledGroup
-      className={isChild ? 'child' : undefined}
-      title={[path, data.versionName].filter(Boolean).join(' · ')}
-    >
-      {path && <span className="path">{path}</span>}
-      <span className="version">{data.versionName}</span>
-      {data.productType && <StyledType>{data.productType}</StyledType>}
-    </StyledGroup>
-  )
+// a version's row: the context that differs between the selected versions, then its name
+const versionRow = (context: RepContext, versionName: string, badges: ReactNode[] = []) => {
+  const path = contextPath(context)
+  return {
+    name: [path, versionName].filter(Boolean).join(' · '),
+    label: path || versionName,
+    icon: 'layers',
+    badge: (
+      <>
+        {path && <span>{versionName}</span>}
+        {context.productType && <StyledType>{context.productType}</StyledType>}
+        {badges}
+      </>
+    ),
+  }
 }
+
+const FileCount = ({ count = 0 }: { count?: number }) => (
+  <span>{`${count} file${count === 1 ? '' : 's'}`}</span>
+)
 
 type Props = {
   entities: DetailsPanelEntityData[]
@@ -135,7 +120,7 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
   const [showDetail, setShowDetail] = useState<false | string>(false)
   const showDetailProjectName = representations.find((rep) => rep.id === showDetail)?.projectName
 
-  const [selected, setSelected] = useState<string[]>([])
+  const [selected, setSelected] = useState<string>()
 
   // folder / product / product type that every representation shares are shown
   // once above the table; only the parts that differ are shown per version group
@@ -157,11 +142,21 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
   )
 
   // one version -> flat list; several versions -> grouped by version or by representation name
-  const data = useMemo(() => {
-    if (!isMultiVersion) return representations.map((rep) => ({ key: rep.id, data: rep }))
+  const rows = useMemo((): SimpleTableRow[] => {
+    const representationRow = (rep: Representation): SimpleTableRow => ({
+      id: rep.id,
+      name: rep.name,
+      label: rep.name,
+      icon: 'description',
+      badge: <FileCount count={rep.fileCount} />,
+      subRows: [],
+      data: { id: rep.id },
+    })
+
+    if (!isMultiVersion) return representations.map(representationRow)
 
     // only keep context fields that differ between the selected versions
-    const ownContext = (rep: (typeof representations)[number]) => {
+    const ownContext = (rep: Representation) => {
       const own: RepContext = {}
       for (const field of CONTEXT_FIELDS) {
         if (sharedContext?.[field] === undefined) own[field] = rep[field]
@@ -169,71 +164,49 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
       return own
     }
 
-    const groupKey = (rep: (typeof representations)[number]) =>
-      (groupBy === 'name' ? rep.name : rep.versionId) || ''
-    const groups = new Map<string, typeof representations>()
+    const groups = new Map<string, Representation[]>()
     for (const rep of representations) {
-      const key = groupKey(rep)
+      const key = (groupBy === 'name' ? rep.name : rep.versionId) || ''
       groups.set(key, [...(groups.get(key) || []), rep])
     }
 
     return [...groups.entries()].map(([key, reps]) => {
-      const first = reps[0]
+      const [first] = reps
+      const id = `group-${groupBy}-${key}`
+      if (groupBy === 'version') {
+        return {
+          id,
+          ...versionRow(ownContext(first), first.versionName),
+          subRows: reps.map(representationRow),
+          data: { id },
+        }
+      }
+      // grouped by name, each child is a version: label it with what differs between versions
       return {
-        key: `group-${groupBy}-${key}`,
-        data:
-          groupBy === 'name'
-            ? { isGroup: true, name: first.name, count: reps.length }
-            : { isGroup: true, ...ownContext(first), versionName: first.versionName },
-        // grouped by name, each child is a version: label it with what differs between versions
-        children: reps.map((rep) => ({
-          key: rep.id,
-          data:
-            groupBy === 'name'
-              ? {
-                  ...rep,
-                  // drop the context shared by all versions; it is already shown above the table
-                  folderName: undefined,
-                  productName: undefined,
-                  productType: undefined,
-                  ...ownContext(rep),
-                  isVersionRow: true,
-                }
-              : rep,
+        ...representationRow(first),
+        id,
+        badge: String(reps.length),
+        subRows: reps.map((rep) => ({
+          ...representationRow(rep),
+          ...versionRow(ownContext(rep), rep.versionName, [
+            <FileCount key="files" count={rep.fileCount} />,
+          ]),
         })),
+        data: { id },
       }
     })
   }, [representations, sharedContext, isMultiVersion, groupBy])
 
-  const isGrouped = data.some((row: any) => row.children)
+  const isGrouped = rows.some((row) => row.subRows.length)
 
   // groups start expanded; re-expand when the selection changes
-  const [expandedKeys, setExpandedKeys] = useState<Record<string, boolean>>({})
-  useEffect(() => {
-    setExpandedKeys(
-      Object.fromEntries(data.filter((row: any) => row.children).map((row) => [row.key, true])),
-    )
-  }, [data])
+  const [expanded, setExpanded] = useState<ExpandedState>(true)
+  useEffect(() => setExpanded(true), [rows])
 
-  const groupKeys = useMemo(
-    () => data.filter((row: any) => row.children).map((row) => row.key),
-    [data],
-  )
-  const allExpanded = groupKeys.length > 0 && groupKeys.every((key) => expandedKeys[key])
-  const toggleAll = () =>
-    setExpandedKeys(allExpanded ? {} : Object.fromEntries(groupKeys.map((key) => [key, true])))
+  const allExpanded =
+    expanded === true || rows.every((row) => !row.subRows.length || expanded[row.id])
 
   const sharedPath = sharedContext ? contextPath(sharedContext) : ''
-
-  const onRepSelectionChange = (entityId: string) => {
-    // set focused state
-    setSelected([entityId])
-  }
-
-  const onRowClick = (e: any) => {
-    if (e.node.data.isGroup) return
-    onRepSelectionChange(e.node.data.id)
-  }
 
   const projectName = representations[0]?.projectName
 
@@ -257,34 +230,27 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
     copyToClipboard(resolved, true)
   }
 
-  const ctxMenuItems = (id: string) => [
-    {
-      label: 'Representation detail',
-      command: () => setShowDetail(id),
-      icon: 'database',
-    },
-    {
-      label: 'Copy path',
-      icon: 'content_copy',
-      items: [
-        { label: 'Copy Windows path', command: () => copyRepPath(id, 'windows') },
-        { label: 'Copy Mac path', command: () => copyRepPath(id, 'darwin') },
-        { label: 'Copy Linux path', command: () => copyRepPath(id, 'linux') },
-      ],
-    },
-  ]
+  const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId: id, row }) => {
+    // a group has no menu
+    if (row.getCanExpand()) return []
+    setSelected(id)
 
-  const [ctxMenuShow] = useCreateContextMenu([])
-
-  const handleContextMenu = (e: any) => {
-    const id = e.node.data.id
-
-    if (id) {
-      // update focused representations
-      onRepSelectionChange(id)
-      // open context menu
-      ctxMenuShow(e.originalEvent, ctxMenuItems(id))
-    }
+    return [
+      {
+        label: 'Representation detail',
+        command: () => setShowDetail(id),
+        icon: 'database',
+      },
+      {
+        label: 'Copy path',
+        icon: 'content_copy',
+        items: [
+          { label: 'Copy Windows path', command: () => copyRepPath(id, 'windows') },
+          { label: 'Copy Mac path', command: () => copyRepPath(id, 'darwin') },
+          { label: 'Copy Linux path', command: () => copyRepPath(id, 'linux') },
+        ],
+      },
+    ]
   }
 
   return (
@@ -311,7 +277,7 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
               <Button
                 variant="text"
                 icon={allExpanded ? 'unfold_less' : 'unfold_more'}
-                onClick={toggleAll}
+                onClick={() => setExpanded(allExpanded ? {} : true)}
                 data-tooltip={allExpanded ? 'Collapse all groups' : 'Expand all groups'}
                 data-tooltip-delay={0}
               />
@@ -329,48 +295,34 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
           {sharedContext?.productType && <StyledType>{sharedContext.productType}</StyledType>}
         </StyledContext>
       )}
-      <TablePanel>
-        <TreeTable
-          scrollable
-          scrollHeight="100%"
-          resizableColumns
-          columnResizeMode="fit"
-          value={data}
-          emptyMessage="No representation found"
-          selectionMode="single"
-          selectionKeys={selected[0]}
-          onRowClick={onRowClick}
-          onContextMenu={handleContextMenu}
-          expandedKeys={expandedKeys}
-          onToggle={(e) => setExpandedKeys(e.value as Record<string, boolean>)}
+      {rows.length ? (
+        <SimpleTableProvider
+          rowSelection={selected ? { [selected]: true } : {}}
+          onRowSelectionChange={(selection) => setSelected(Object.keys(selection)[0])}
+          expanded={expanded}
+          setExpanded={setExpanded}
         >
-          <Column
-            field="name"
-            header="Name"
-            expander={isGrouped}
-            style={{ minWidth: 120 }}
-            body={(node: any) => {
-              const { data } = node
-              if (data.isVersionRow) return <VersionLabel data={data} isChild />
-              if (!data.isGroup) return data.name
-              if (groupBy === 'name')
-                return (
-                  <StyledGroup title={data.name}>
-                    <span className="path">{data.name}</span>
-                    <span className="version">{data.count}</span>
-                  </StyledGroup>
-                )
-              return <VersionLabel data={data} />
-            }}
-          />
-          <Column
-            field="fileCount"
-            header="Files"
-            style={{ width: 60 }}
-            body={(node: any) => (node.data.isGroup ? null : node.data.fileCount)}
-          />
-        </TreeTable>
-      </TablePanel>
+          <SimpleTable
+            data={rows}
+            isLoading={false}
+            isExpandable={isGrouped}
+            isMultiSelect={false}
+            enableClickToDeselect={false}
+            rowContextMenuBuilders={[getMenuItems]}
+          >
+            {(props, row) => (
+              <SimpleTableCellTemplate
+                {...props}
+                pt={{ text: { title: row.original.name } }}
+                // a group opens and closes
+                onClick={row.getCanExpand() ? props.onExpandClick : props.onClick}
+              />
+            )}
+          </SimpleTable>
+        </SimpleTableProvider>
+      ) : (
+        <EmptyPlaceholder message="No representations found" icon="description" />
+      )}
 
       {showDetail && (
         <DetailsDialog

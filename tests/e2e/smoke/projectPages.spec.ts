@@ -56,10 +56,7 @@ test.describe('smoke: project pages', () => {
       fixme:
         'workfiles queries project "null" before ProjectPage sets the project name (fixed in ynput/ayon-frontend#2418)',
       ready: async (page, d) => {
-        await visible(
-          page.getByPlaceholder('Filter folders'),
-          new WorkfilesPage(page).row(d.folder.name),
-        )
+        await visible(new WorkfilesPage(page).slicer.row(d.folder.name))
       },
     },
     // FLAG: there is no default page; ProjectPage redirects to the overview after a 5 s timeout

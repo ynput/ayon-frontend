@@ -2,7 +2,7 @@
 // The splash used to always be the sales dialog, which told studios with a valid
 // subscription to subscribe when the addon was only missing from their bundle.
 
-import { valid } from 'semver'
+import valid from 'semver/functions/valid'
 import { useListAddonsQuery } from '@shared/api'
 import { useGetBundleAddon } from '@shared/hooks'
 import { useInstalledAddonLicense } from '@/remote/useInstalledAddonLicense'

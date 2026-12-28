@@ -87,12 +87,13 @@ export interface ProjectContextValue extends ProjectModelWithProducts {
 //
 
 interface ProjectProviderProps {
-  projectName: string
+  // without a project the context has an empty one
+  projectName?: string
   children: React.ReactNode
 }
 
 export const ProjectContextProvider: React.FC<ProjectProviderProps> = ({
-  projectName,
+  projectName = '',
   children,
 }: ProjectProviderProps) => {
   // PROJECT

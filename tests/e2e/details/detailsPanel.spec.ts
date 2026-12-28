@@ -3,6 +3,7 @@ import { dialog, menuItem } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { requireAddon } from '../support/addons'
+import { clickCalendarDay } from '../support/calendar'
 import { OverviewPage } from '../pages/OverviewPage'
 
 const setup = async (api: AyonApi, projectName: string) => {
@@ -208,5 +209,143 @@ test.describe('details panel', () => {
     await expect(panel.subtask('Shadow on the car')).toBeHidden()
     await expect(panel.subtask('Car paint too red')).toBeVisible()
     await expect(panel.subtask('Sky is flat')).toBeVisible()
+  })
+
+  test('set and clear the dates of a subtask in the calendar', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'planner')
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'layout',
+      taskType: 'Layout',
+      data: { subtasks: [{ name: 'sky', label: 'Sky is flat' }] },
+    })
+    const savedDates = async () => {
+      const [subtask] = (await api.getTask(projectName, task.id)).data.subtasks
+      return [subtask.start_date ?? null, subtask.end_date ?? null]
+    }
+    const calendar = page.getByRole('dialog', { name: 'Choose dates' })
+    // FLAG: opening Subtasks before the planner module has loaded shows the planner upsell and returns to the feed
+    const plannerLoaded = page.waitForResponse((res) => res.url().includes('/SubtasksManager-'))
+    const { panel } = await openTask(page, projectName)
+    await plannerLoaded
+    await panel.openTab('subtasks')
+    const dates = panel.subtaskDates('Sky is flat')
+
+    await dates.click()
+    await clickCalendarDay(calendar, '2026-11-17')
+    // one day is not a range yet
+    await expect(calendar).toBeVisible()
+    await clickCalendarDay(calendar, '2026-11-19')
+
+    await expect(calendar).toBeHidden()
+    await expect(dates).toHaveText(/Nov 17 - Nov 19/)
+    await expect
+      .poll(savedDates)
+      .toEqual([
+        expect.stringMatching(/^2026-11-17T00:00:00/),
+        expect.stringMatching(/^2026-11-19T00:00:00/),
+      ])
+
+    // Escape closes only the calendar
+    await dates.click()
+    await page.keyboard.press('Escape')
+    await expect(calendar).toBeHidden()
+    await expect(dates).toHaveText(/Nov 17 - Nov 19/)
+
+    await dates.click()
+    await calendar.getByRole('button', { name: 'Clear dates' }).click()
+    await expect(calendar).toBeHidden()
+    await expect(dates).toHaveAccessibleName('Set dates')
+    await expect.poll(savedDates).toEqual([null, null])
+  })
+
+  test('set and clear only the start or only the end date of a subtask', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'planner')
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'layout',
+      taskType: 'Layout',
+      data: { subtasks: [{ name: 'sky', label: 'Sky is flat' }] },
+    })
+    const savedDays = async () => {
+      const [subtask] = (await api.getTask(projectName, task.id)).data.subtasks
+      return [subtask.start_date, subtask.end_date].map((date) => date?.slice(0, 10) ?? null)
+    }
+    const calendar = page.getByRole('dialog', { name: 'Choose dates' })
+    const side = (name: string) => calendar.getByRole('button', { name: new RegExp(`^${name}`) })
+    const plannerLoaded = page.waitForResponse((res) => res.url().includes('/SubtasksManager-'))
+    const { panel } = await openTask(page, projectName)
+    await plannerLoaded
+    await panel.openTab('subtasks')
+    const dates = panel.subtaskDates('Sky is flat')
+
+    // only the start: closing the calendar keeps it
+    await dates.click()
+    await expect(side('Start')).toHaveAttribute('aria-pressed', 'true')
+    await clickCalendarDay(calendar, '2026-11-17')
+    await expect(side('End')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+    await expect(dates).toHaveAccessibleName('Dates: Nov 17')
+    await expect.poll(savedDays).toEqual(['2026-11-17', null])
+
+    // only the end is missing, so the next click sets that one
+    await dates.click()
+    await clickCalendarDay(calendar, '2026-11-19')
+    await expect(calendar).toBeHidden()
+    await expect.poll(savedDays).toEqual(['2026-11-17', '2026-11-19'])
+
+    // clear the start, the end stays
+    await dates.click()
+    await calendar.getByRole('button', { name: 'Clear start date' }).click()
+    await page.keyboard.press('Escape')
+    await expect(dates).toHaveAccessibleName('Dates: Nov 19')
+    await expect.poll(savedDays).toEqual([null, '2026-11-19'])
+
+    // only the end, from nothing
+    await dates.click()
+    await calendar.getByRole('button', { name: 'Clear dates' }).click()
+    await expect.poll(savedDays).toEqual([null, null])
+    await dates.click()
+    await side('End').click()
+    await clickCalendarDay(calendar, '2026-11-20')
+    await expect(calendar).toBeHidden()
+    await expect.poll(savedDays).toEqual([null, '2026-11-20'])
+  })
+
+  test('set the dates of a subtask in its table cell', async ({ page, api, projectName }) => {
+    await requireAddon(api, 'planner')
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'layout',
+      taskType: 'Layout',
+      data: { subtasks: [{ name: 'sky', label: 'Sky is flat' }] },
+    })
+    await api.setWorkingViewColumns('overview', projectName, ['name', 'subtasks'])
+    const plannerLoaded = page.waitForResponse((res) => res.url().includes('/SubtasksManager-'))
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+    await plannerLoaded
+    await overview.cell('layout', 'subtasks').dblclick()
+    const popup = page.locator('.links-widget-popup')
+    const calendar = page.getByRole('dialog', { name: 'Choose dates' })
+
+    await popup.getByRole('button', { name: 'Set dates' }).click()
+    await clickCalendarDay(calendar, '2026-11-17')
+    await clickCalendarDay(calendar, '2026-11-19')
+
+    // the clicks in the calendar don't close the subtasks
+    await expect(popup.getByRole('button', { name: 'Dates: Nov 17 - Nov 19' })).toBeVisible()
   })
 })

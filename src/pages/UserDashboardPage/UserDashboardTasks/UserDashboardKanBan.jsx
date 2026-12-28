@@ -28,9 +28,9 @@ const UserDashboardKanBan = ({
   isLoading,
   statusesOptions,
   disabledStatuses,
-  disabledProjectUsers = [],
+  disabledProjectUsers = /** @type {import('@shared/api').KanbanProjectUserNode[]} */ ([]),
   priorities,
-  projectUsers = [],
+  projectUsers = /** @type {import('@shared/api').KanbanProjectUserNode[]} */ ([]),
   isLoadingProjectUsers,
 }) => {
   const dispatch = useDispatch()

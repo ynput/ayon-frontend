@@ -4,8 +4,9 @@ import { DetailsPanel } from '../pages/DetailsPanel'
 import { addToList, ListsPage } from '../pages/ListsPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
-import { dialog, menuItem } from '@ynput/ayon-e2e'
+import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { readBreakdown, readMainCount } from '../support/summary'
 
 const seedTaskList = async (api: AyonApi, projectName: string) => {
@@ -112,6 +113,49 @@ test.describe('list items', () => {
     await expect
       .poll(async () => (await api.getEntityList(projectName, listId)).items.map((i) => i.entityId))
       .toEqual([light.id, comp.id, anim.id])
+  })
+
+  test('removing items asks first, from the menu and the toolbar', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { listId, comp, anim, light } = await seedTaskList(api, projectName)
+    const listed = async () =>
+      (await api.getEntityList(projectName, listId)).items.map((i) => i.entityId)
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    await lists.openList('Client picks')
+    const changes = recordChanges(page, new RegExp(`/lists/${listId}/items`))
+
+    await lists.askRemoveItem('anim')
+    await expectConfirm(page, {
+      header: /remove 1 item from list$/,
+      cancel: 'Cancel',
+      confirm: 'Remove',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expect(lists.itemNameCells()).toHaveText([/comp$/, /anim$/, /light$/])
+    // the item is still selected, so the toolbar's button acts on it and on one more
+    await expect(lists.itemNameCell('anim')).toHaveClass(/selected/)
+    await lists.itemNameCell('light').click({ modifiers: ['Shift'] })
+    await lists.removeItemsButton.click()
+    await expectConfirm(page, {
+      header: /remove 2 items from list$/,
+      cancel: 'Cancel',
+      confirm: 'Remove',
+    })
+    await answerConfirm(page, 'Escape')
+    expect(await listed()).toEqual([comp.id, anim.id, light.id])
+    expect(changes).toEqual([])
+
+    await lists.removeItemsButton.click()
+    await answerConfirm(page, 'Remove')
+
+    await expect(toast(page, 'Deleted 2 items from list')).toBeVisible()
+    await expect(lists.itemNameCells()).toHaveText([/comp$/])
+    await expect.poll(listed).toEqual([comp.id])
+    expect(changes).toHaveLength(1)
   })
 
   test('undo removing an item', async ({ page, api, projectName }) => {

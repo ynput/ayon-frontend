@@ -164,7 +164,7 @@ deliberately unusual steps.
 - **Accessible names.** Material icon ligatures are not `aria-hidden`, so a button's name is
   `"<icon> <label>"`, e.g. `"add Create"`. `menuItem(page, label)` handles both menu implementations.
 - **Switches and selection.** `InputSwitch` hides its checkbox: click `switchBody(scope)`. primereact
-  table rows have no `aria-selected`: use `expectRowSelection`.
+  table rows have no `aria-selected`: use `expectRowSelection`, which reads both kinds of table.
 - **Transient states.** Saved views and live updates briefly show the old (or a correct-looking) state.
   Before asserting that something is absent, wait for a stable signal: the API has saved it, a reload, or
   other content showing.
