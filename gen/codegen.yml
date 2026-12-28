@@ -26,7 +26,11 @@ generates:
              * for this file to be re-created
              */
             // @ts-nocheck
-      - typescript-operations
+      - typescript-operations:
+          # the typescript plugin above already writes the input types and enums into this file:
+          # without this they are declared twice, which Vite's dependency scan rejects
+          importSchemaTypesFrom: ../shared/src/api/generated/graphql.ts
+          namespacedImportName: ''
       - typescript-rtk-query:
           importBaseApiFrom: '@shared/api/base'
           importBaseApiAlternateName: 'api'
