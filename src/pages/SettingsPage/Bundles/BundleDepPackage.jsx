@@ -21,9 +21,11 @@ const BundleDepPackage = ({ row, platform, platformLabel, onEdit }) => {
             distro={platform ? null : parts?.distro}
           />
         </span>
-        <span className="label">{label}</span>
-        <span className={clsx('value', { muted: !row.isOwnPackage || row.warning })}>
-          {row.text}
+        <span className="text">
+          <span className="label">{label}</span>
+          <span className={clsx('value', { muted: !row.isOwnPackage || row.warning })}>
+            {row.text}
+          </span>
         </span>
       </span>
       {row.warning && <Icon icon="warning" className="warning" data-tooltip={row.warning} />}

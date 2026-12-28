@@ -28,8 +28,21 @@ export const Row = styled.div`
     background-color: var(--md-sys-color-surface-container-high);
   }
 
+  /* the package under the name, so long file names fit */
   &.variant {
+    height: 44px;
     padding-left: 48px;
+
+    .text {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0;
+    }
+
+    .value {
+      flex: none;
+      text-align: left;
+    }
   }
 
   .chevron {
@@ -38,6 +51,14 @@ export const Row = styled.div`
   }
 
   .info {
+    display: flex;
+    align-items: center;
+    gap: var(--base-gap-medium);
+    flex: 1;
+    min-width: 0;
+  }
+
+  .text {
     display: flex;
     align-items: center;
     gap: var(--base-gap-medium);
