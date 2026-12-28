@@ -93,12 +93,6 @@ const Attributes = () => {
     return !isEqual(data, attributes)
   }, [data, attributes])
 
-  useUnsavedChangesPrompt(
-    isChanges,
-    undefined,
-    'The attributes have unsaved changes. Leave the page and lose them?',
-  )
-
   // marks the rows with unsaved changes. Moving one row shifts the position of others: only the
   // dragged ones are marked, and only while they are away from their saved place
   const changedNames = useMemo(() => {
@@ -162,6 +156,11 @@ const Attributes = () => {
     setClearCount((count) => count + 1)
     resetSave()
   }
+
+  useUnsavedChangesPrompt(isChanges, {
+    onLeave: onClear,
+    message: 'The attributes have unsaved changes. Leave the page and lose them?',
+  })
 
   const onNewAttribute = () => setShowCreate(true)
 
