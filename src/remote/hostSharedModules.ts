@@ -1,4 +1,8 @@
 import { registerShared } from '@module-federation/enhanced/runtime'
+import * as react from 'react'
+import * as jsxRuntime from 'react/jsx-runtime'
+import * as reactDom from 'react-dom'
+import * as reactDomClient from 'react-dom/client'
 import * as reduxToolkit from '@reduxjs/toolkit'
 import * as reactRedux from 'react-redux'
 import * as reactToastify from 'react-toastify'
@@ -7,10 +11,12 @@ import * as addonApi from '@ynput/ayon-addon'
 import { dependencies } from '../../package.json'
 import { version } from '../../shared/package.json'
 import { version as addonApiVersion } from '../../addon/package.json'
+import { version as arcVersion } from '@ynput/ayon-react-components/package.json'
 import { routerExports } from './hostRouterExports'
 
-// Addons import @ynput/ayon-frontend-shared, @reduxjs/toolkit, react-redux, react-router,
-// react-toastify, primereact/confirmdialog and @ynput/ayon-addon. Providing the host's own modules
+// Addons import react, @ynput/ayon-react-components, @ynput/ayon-frontend-shared,
+// @reduxjs/toolkit, react-redux, react-router, react-toastify, primereact/confirmdialog and
+// @ynput/ayon-addon. Providing the host's own modules
 // under those names makes addons that share them use the host's instances: one RTK Query api and
 // cache, one root reducer, the same React contexts, the host's router, its toast container, its
 // confirm dialog and one slot registry.
@@ -18,8 +24,12 @@ import { routerExports } from './hostRouterExports'
 
 const PACKAGE = '@ynput/ayon-frontend-shared'
 
-// The shared entries, all in one lazy module (hostSharedEntries.ts)
-const loadEntries = () => import('./hostSharedEntries').then((module) => module.entries)
+// The shared entries are in one lazy module (hostSharedEntries.ts). The parts of the markdown editor
+// are apart: they bring the whole editor, and few addons need them.
+const loadEntry = async (entry: string): Promise<unknown> =>
+  entry === 'MarkdownEditor'
+    ? import('@shared/components/MarkdownEditor/index')
+    : (await import('./hostSharedEntries')).entries[entry]
 const ENTRY_NAMES = [
   'index',
   'api',
@@ -41,6 +51,7 @@ const ENTRY_NAMES = [
   'ListPicker',
   'ListTable',
   'NewEntity',
+  'MarkdownEditor',
 ]
 
 // __esModule: @module-federation/vite before 1.14 reads shared modules as CommonJS and takes
@@ -62,8 +73,14 @@ const share = (pkgVersion: string, get: () => Promise<() => unknown>) => ({
 // Must run before any remote is registered.
 export const shareHostModules = () =>
   registerShared({
-    // already in the main bundle. Not in the federation plugin's shared config, which would
-    // put every host import of them behind an async share load at startup.
+    react: share(dependencies.react, async () => asLib(react)),
+    'react/jsx-runtime': share(dependencies.react, async () => asLib(jsxRuntime)),
+    'react-dom': share(dependencies['react-dom'], async () => asLib(reactDom)),
+    'react-dom/client': share(dependencies['react-dom'], async () => asLib(reactDomClient)),
+    // whole, for the first addon that asks: the app itself loads only the components it uses
+    '@ynput/ayon-react-components': share(arcVersion, async () =>
+      asLib(await import('./shared/arc')),
+    ),
     '@reduxjs/toolkit': share(dependencies['@reduxjs/toolkit'], async () => asLib(reduxToolkit)),
     'react-redux': share(dependencies['react-redux'], async () => asLib(reactRedux)),
     // the router contexts live in react-router, react-router-dom re-exports them
@@ -82,7 +99,7 @@ export const shareHostModules = () =>
     ...Object.fromEntries(
       ENTRY_NAMES.map((entry) => [
         entry === 'index' ? PACKAGE : `${PACKAGE}/${entry}`,
-        share(version, () => loadEntries().then((entries) => asLib(entries[entry]))),
+        share(version, async () => asLib(await loadEntry(entry))),
       ]),
     ),
   })

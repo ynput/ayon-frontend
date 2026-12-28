@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useCallback, useId, useMemo, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
-import emoji from 'remark-emoji'
 import remarkGfm from 'remark-gfm'
 import remarkDirective from 'remark-directive'
 import remarkDirectiveRehype from 'remark-directive-rehype'
@@ -16,6 +15,7 @@ import { getTextRefs } from './getTextRefs'
 import * as Styled from './ActivityComment.styled'
 import CommentWrapper from './CommentWrapper'
 import remarkLiteralDirectives from './remarkLiteralDirectives'
+import { useRemarkEmoji } from './useRemarkEmoji'
 import { isFilePreviewable } from '../FileUploadPreview'
 import {
   getProjectFileId,
@@ -236,6 +236,7 @@ const ActivityComment = ({
 
   // comments written with the legacy editor use `&nbsp;` spacer paragraphs, show them like new ones
   const displayBody = useMemo(() => normalizeLegacyMarkdown(body || ''), [body])
+  const remarkEmoji = useRemarkEmoji(displayBody)
 
   // the frame (range) this comment is linked to, if any
   const frameLink = useMemo(() => getActivityFrameLink(activity), [activity])
@@ -328,7 +329,7 @@ const ActivityComment = ({
                 <ReactMarkdown
                   remarkPlugins={[
                     remarkGfm,
-                    emoji,
+                    ...(remarkEmoji ? [remarkEmoji] : []),
                     remarkDirective,
                     remarkLiteralDirectives,
                     remarkDirectiveRehype,

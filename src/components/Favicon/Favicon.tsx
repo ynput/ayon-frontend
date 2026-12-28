@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useGetInboxHasUnreadQuery } from '@queries/inbox/getInbox'
+import { useGetInboxHasUnreadQuery } from '@queries/inbox/getInboxHasUnread'
 import { useAppSelector } from '@state/store'
 
 // the icons index.html links to, by selector: base path and extension
@@ -13,7 +13,10 @@ const ICONS = [
 // switches the favicon to the one with a dot while the inbox has unread messages
 const Favicon = () => {
   const user = useAppSelector((state) => state.user)
-  const { data: hasUnread } = useGetInboxHasUnreadQuery({}, { skip: !user, refetchOnFocus: true })
+  const { data: hasUnread } = useGetInboxHasUnreadQuery(undefined, {
+    skip: !user,
+    refetchOnFocus: true,
+  })
 
   useEffect(() => {
     const suffix = hasUnread ? '-new' : ''

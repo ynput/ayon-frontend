@@ -69,6 +69,7 @@ export default defineConfig({
         ListPicker: resolve(__dirname, 'src/containers/ListPicker/index.ts'),
         ListTable: resolve(__dirname, 'src/containers/ListTable/index.ts'),
         NewEntity: resolve(__dirname, 'src/containers/NewEntity/index.ts'),
+        MarkdownEditor: resolve(__dirname, 'src/components/MarkdownEditor/index.ts'),
       },
       name: 'AyonFrontendShared',
       formats: ['es'],

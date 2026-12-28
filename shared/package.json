@@ -90,6 +90,10 @@
       "types": "./dist/types/NewEntity.d.ts",
       "import": "./dist/NewEntity.es.js"
     },
+    "./MarkdownEditor": {
+      "types": "./dist/types/MarkdownEditor.d.ts",
+      "import": "./dist/MarkdownEditor.es.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [

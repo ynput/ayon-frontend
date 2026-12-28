@@ -1,6 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import getInitialStateLocalStorage from './middleware/getInitialStateLocalStorage'
-import { cloneDeep, get, set } from 'lodash'
 
 interface PreviewFile {
   id: string
@@ -100,7 +99,18 @@ const localStorageKeys = [
   'selectedVersions', //
 ]
 
-const initialStateWithLocalStorage = cloneDeep(initialState)
+// 'focused.folders' in the state or a payload
+const get = (object: any, path: string): any =>
+  path.split('.').reduce((value, key) => value?.[key], object)
+
+const set = (object: any, path: string, value: unknown) => {
+  const keys = path.split('.')
+  const last = keys.pop()!
+  const parent = keys.reduce((value, key) => (value[key] ??= {}), object)
+  parent[last] = value
+}
+
+const initialStateWithLocalStorage: ContextState = JSON.parse(JSON.stringify(initialState))
 
 // replace initialState key values with localStorageKeys
 localStorageKeys.forEach((key) => {
