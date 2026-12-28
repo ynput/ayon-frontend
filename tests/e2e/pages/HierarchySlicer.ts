@@ -1,4 +1,5 @@
 import { expect, Locator, Page } from '@playwright/test'
+import { menuItem } from '@ynput/ayon-e2e'
 
 /**
  * The hierarchy slicer: the folder tree on the left of project pages (overview, products, ...).
@@ -47,5 +48,15 @@ export class HierarchySlicer {
   async closeSearch() {
     await this.searchButton().click()
     await expect(this.searchInput()).toBeHidden()
+  }
+
+  async chooseMenuItem(label: string) {
+    await this.header.locator('.slicer-menu').click()
+    await menuItem(this.page, label).click()
+  }
+
+  // a header button for a pinned menu item
+  pinned(id: string) {
+    return this.header.locator(`[data-pin-id="${id}"]`)
   }
 }

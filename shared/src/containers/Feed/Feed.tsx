@@ -4,7 +4,7 @@ import ActivityItem from './components/ActivityItem'
 import CommentInput from './components/CommentInput/CommentInput'
 import { VersionReviewFeedback, type CommentDuplicate } from './components/CommentInput/types'
 import * as Styled from './Feed.styled'
-import useCommentMutations, { Activity } from './hooks/useCommentMutations'
+import useCommentMutations, { Activity, type CommentTarget } from './hooks/useCommentMutations'
 import useTransformActivities from './hooks/useTransformActivities'
 import { InView } from 'react-intersection-observer'
 import useSaveScrollPos from './hooks/useSaveScrollPos'
@@ -18,11 +18,12 @@ import EmptyPlaceholder from '@shared/components/EmptyPlaceholder'
 import { FEED_NEW_COMMENT, useFeedContext } from './context/feed'
 import { Status } from '../ProjectTreeTable/types/project'
 import { useDetailsPanelContext, getActivityFrameLink, type FeedFrameLink } from '@shared/context'
-import { useGetMyProjectPermissionsQuery } from '@shared/api'
+import { useGetEntityListQuery, useGetMyProjectPermissionsQuery } from '@shared/api'
 import type { DetailsPanelEntityType } from '@shared/api'
 import mergeAnnotationAttachments from './helpers/mergeAnnotationAttachments'
 import type { SavedAnnotationMetadata } from './index'
 import FeedSearchFilter from './components/FeedSearchFilter'
+import { FeedHeaderItems } from './components/FeedHeaderItems'
 import { PanelTabHeader } from '@shared/components/PanelTabs'
 import { useLastVersionReview } from './hooks/useLastVersionReview'
 import { isValid } from 'date-fns'
@@ -30,6 +31,8 @@ import { formatDateTime } from '@shared/util/formatDate'
 import { UserImage } from '@shared/components/UserImage/UserImage'
 import * as CreationStyled from './components/ActivityAssigneeChange/ActivityAssigneeChange.styled'
 import { useOriginFrameStarts } from './hooks/useOriginFrameStarts'
+
+export type { CommentTarget }
 
 // number of activities to get
 export const activitiesLast = 30
@@ -45,6 +48,13 @@ export type FeedProps = {
   versionReview?: boolean
   // keep drafts of new comments in local storage
   saveCommentDrafts?: boolean
+  /** no box to write a comment, for a feed that is only looked at */
+  noCommentInput?: boolean
+  /**
+   * where a new comment goes, when not on the feed's entities: e.g. a product's feed shows its
+   * versions' activity, and a comment goes on the product (which the feed's entities include)
+   */
+  commentTarget?: CommentTarget
 }
 
 export const Feed = ({
@@ -56,6 +66,8 @@ export const Feed = ({
   isSlideOut,
   versionReview = false,
   saveCommentDrafts = true,
+  noCommentInput = false,
+  commentTarget,
 }: FeedProps) => {
   const {
     projectName,
@@ -104,6 +116,14 @@ export const Feed = ({
   )
 
   const supportsReviewSession = entityType === 'version' || entityType === 'folder'
+  // the open list can be any list: only a review session is "This review session" in the filter
+  const { data: openList } = useGetEntityListQuery(
+    { projectName, entityListId: entityListId || '', metadataOnly: true },
+    { skip: !projectName || !entityListId || !supportsReviewSession },
+  )
+  const reviewSessionId =
+    entityListId && openList?.entityListType === 'review-session' ? openList.id : undefined
+
   const createdFolder = entityType === 'folder' && entities.length === 1 ? entities[0] : null
   const creator = users.find((user) => user.name === createdFolder?.createdBy)
 
@@ -118,7 +138,8 @@ export const Feed = ({
     !projectPermissions?.activities?.activities?.includes('comment')
 
   // hide comment input for specific filters or when restricted by permissions
-  const hideCommentInput = isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
+  const hideCommentInput =
+    noCommentInput || isCommentRestricted || (hasActiveFilters && !hasCommentLikeFilter)
 
   const activitiesWithMergedAnnotations = useMemo(
     () => mergeAnnotationAttachments(activitiesData),
@@ -232,6 +253,7 @@ export const Feed = ({
     projectName,
     entityType: entityType,
     entities,
+    commentTarget,
     filter: feedFilter,
     entityListId,
   })
@@ -368,7 +390,10 @@ export const Feed = ({
       setFeedFilter={setFeedFilter}
       users={users}
       categories={categories}
+      // useTransformActivities hides a version's related activity (of its task)
+      supportsRelated={entityType !== 'version'}
       supportsReviewSession={supportsReviewSession}
+      reviewSessionId={reviewSessionId}
       isLoading={isLoadingNew}
       onSearchTextChange={setSearchText}
       checklistCount={checklistCount}
@@ -390,6 +415,15 @@ export const Feed = ({
         {title ? (
           <PanelTabHeader
             title={title}
+            menu={
+              <FeedHeaderItems
+                projectName={projectName}
+                entityType={entityType}
+                entities={entities}
+                filter={feedFilter}
+                entityListId={entityListId}
+              />
+            }
             search={searchFilter}
             searchActive={!!feedFilter.conditions?.length || !!searchText}
           />
@@ -404,8 +438,8 @@ export const Feed = ({
                   key={activity.activityId}
                   activity={activity}
                   annotationFrameStart={originFrameStarts[activity.origin?.id]}
-                  onCheckChange={handleCommentChecked}
-                  onDelete={deleteComment}
+                  onCheckChange={readOnly ? undefined : handleCommentChecked}
+                  onDelete={readOnly ? undefined : deleteComment}
                   onUpdate={async (value, files, _refs, data) =>
                     await updateComment(activity, value, files, data)
                   }
@@ -413,7 +447,7 @@ export const Feed = ({
                   projectInfo={projectInfo}
                   projectName={projectName}
                   entityType={entityType}
-                  onReferenceClick={handleRefClick}
+                  onReferenceClick={readOnly ? undefined : handleRefClick}
                   createdAts={entities.map((e) => e.createdAt)}
                   onFileExpand={handleFileExpand}
                   showOrigin={entities.length > 1}

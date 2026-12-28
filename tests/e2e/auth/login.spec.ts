@@ -50,6 +50,70 @@ test.describe('login', () => {
     ).toBeVisible()
   })
 
+  test('a token link keeps showing the loading page until sign-in finishes', async ({ page }) => {
+    const login = new LoginPage(page)
+    let release!: () => void
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/api/auth/tokenauth*', async (route) => {
+      await released
+      await route.fulfill({ status: 400, json: { detail: 'Invalid or expired token' } })
+    })
+
+    const info = page.waitForResponse('**/api/info?full=true')
+    const signIn = page.waitForRequest('**/api/auth/tokenauth*')
+    try {
+      await page.goto('/login/_token?q=synthetic')
+      await (await info).finished()
+      await signIn
+      // Let the site info render while the token response is still pending.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          ),
+      )
+      await expect(page.locator('[data-loading-page]')).toBeVisible()
+      await expect(login.usernameInput).toBeHidden()
+    } finally {
+      release()
+    }
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Invalid or expired token' }),
+    ).toBeVisible()
+    await expect(login.usernameInput).toBeVisible()
+  })
+
+  for (const isGuest of [false, true]) {
+    const account = isGuest ? 'a guest' : 'a signed-in user'
+    test(`a Review open link is ${
+      isGuest ? 'discarded' : 'kept in the tab'
+    } for ${account}`, async ({ page }) => {
+      const path = '/projects/Test/reviews/synthetic'
+      const token = 'review.Test.example'
+      await page.route('**/api/info?full=true', (route) => route.fulfill({ json: {} }))
+      await page.route('**/api/auth/tokenauth*', (route) =>
+        route.fulfill({
+          json: {
+            user: { name: 'alex', data: { isGuest } },
+            token: 'synthetic-session',
+            redirectUrl: path,
+          },
+        }),
+      )
+      // Stop before the addon consumes the link.
+      await page.route(`**${path}`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
+      )
+
+      await page.goto(`/login/_token?q=${token}`)
+      await expect(page).toHaveURL(path)
+      const link = await page.evaluate(() => sessionStorage.getItem('ayon-review-open-link'))
+      if (isGuest) expect(link).toBeNull()
+      else expect(JSON.parse(link ?? 'null')).toMatchObject({ path, user: 'alex', token })
+    })
+  }
+
   test('opening a deep link while signed out returns there after login', async ({
     page,
     api,
@@ -65,5 +129,22 @@ test.describe('login', () => {
     await login.login(user.name, user.password)
 
     await expect(page).toHaveURL(new RegExp(`/projects/${projectName}/overview`))
+  })
+
+  test('signed-out deep links keep their query parameters when SSO is enabled', async ({
+    page,
+  }) => {
+    await page.route('**/api/info?full=true', (route) =>
+      route.fulfill({
+        json: {
+          ssoOptions: [{ name: 'Example', url: '/example', redirectKey: 'redirect_uri' }],
+        },
+      }),
+    )
+
+    const path = '/projects/Test/reviews/synthetic?tab=details'
+    await page.goto(path)
+    await expect(page.getByRole('link', { name: /Login with Example/ })).toBeVisible()
+    await expect(page).toHaveURL(path)
   })
 })

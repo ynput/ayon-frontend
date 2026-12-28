@@ -30,7 +30,9 @@ import buildTreeTableColumns, {
   DefaultColumns,
   getColumnIcon,
   getNameColumnLabel,
+  getParentColumnId,
   isEntityExpandable,
+  isParentColumnReadOnly,
   TreeTableExtraColumn,
 } from './buildTreeTableColumns'
 import { insertExtraColumns } from './utils/insertExtraColumns'
@@ -57,6 +59,7 @@ import {
   useProjectContext,
   usePowerpack,
   setDetailsPanelTabForScope,
+  useGlobalContext,
 } from '@shared/context'
 import {
   ROW_SELECTION_COLUMN_ID,
@@ -82,7 +85,7 @@ import { useProjectDataContext } from './context/project-data'
 
 // Utility function imports
 import { isGroupId } from './hooks/useBuildGroupByTableData'
-import { CellId, getCellId, parseCellId } from './utils/cellUtils'
+import { CellId, getCellId, parseCellId, parseScopedColumnId } from './utils/cellUtils'
 import { generateLoadingRows, generateDummyAttributes } from './utils/loadingUtils'
 import { isEntityRestricted, isTargetReadOnly } from './utils/restrictedEntity'
 import { createPortal } from 'react-dom'
@@ -133,7 +136,7 @@ import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { EDIT_TRIGGER_CLASS } from './widgets/CellWidget'
 import { toast } from 'react-toastify'
 import { ColumnsConfig, getColumnConfig } from './types/columnConfig'
-import { getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import { getEnumOptionVisual, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
 import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
@@ -149,7 +152,8 @@ import type { ProjectTablePage } from '@ynput/ayon-addon'
 
 type CellUpdate = (
   entity: Omit<EntityUpdate, 'id'> & { id?: string },
-  config?: { selection?: string[]; listChange?: ListChange },
+  // columnId: the edited column when it is not the field's own column (folder_attrib_* on products)
+  config?: { selection?: string[]; listChange?: ListChange; columnId?: string },
 ) => Promise<void>
 
 // rendered while the powerpack summaries remote is unavailable (no license / old addon)
@@ -328,6 +332,7 @@ export const ProjectTreeTable = ({
     fetchNextPage,
     scopes, // or entityTypes
     getEntityById,
+    getRowById,
     onResetView,
     overrideGroupBy,
     loadingLinksEntityIds,
@@ -394,6 +399,15 @@ export const ProjectTreeTable = ({
     [users, statuses, folderTypes, taskTypes, scopes, tags],
   )
 
+  // Power Pack before #141 reads assignee avatars as url strings
+  const summaryFieldOptions: BuiltInFieldOptions = useMemo(
+    () => ({
+      ...options,
+      assignee: options.assignee.map((o) => ({ ...o, icon: getEnumOptionVisual(o).img ?? o.icon })),
+    }),
+    [options],
+  )
+
   //The virtualizer needs to know the scrollable container element
   const tableContainerRef = useRef<HTMLDivElement>(null)
   // reference of how many rows are currently rendered in the table
@@ -425,7 +439,18 @@ export const ProjectTreeTable = ({
     () => getReadOnlyLists(attribFields, writableFields, readOnly),
     [attribFields, writableFields, readOnly],
   )
+  // paste skips the read-only attributes and parent columns
+  const pasteReadOnly = useMemo(
+    () => [
+      ...readOnlyAttribs,
+      ...(parentColumns || [])
+        .filter((definition) => isParentColumnReadOnly(definition, readOnlyColumns))
+        .map(getParentColumnId),
+    ],
+    [readOnlyAttribs, parentColumns, readOnlyColumns],
+  )
 
+  const isAdmin = !!useGlobalContext().user?.data?.isAdmin
   // attributes that can't be edited on this row's entity, whatever the column
   const isAttribLocked: IsAttribLocked = useCallback(
     (entityType, attribName) =>
@@ -433,8 +458,9 @@ export const ProjectTreeTable = ({
       isEntityAttribLocked(
         entityType,
         attribFields.find((attrib) => attrib.name === attribName),
+        isAdmin,
       ),
-    [ignoreEntityAttribLocks, attribFields],
+    [ignoreEntityAttribLocks, attribFields, isAdmin],
   )
 
   const { selectedCells } = useSelectionCellsContext()
@@ -442,14 +468,18 @@ export const ProjectTreeTable = ({
 
   const handleCellUpdate: CellUpdate = useCallback(
     async (entity, config) => {
-      const { selection = [], listChange } = config || {}
+      const { selection = [], listChange, columnId } = config || {}
       const { field, value, isAttrib } = entity
-      const fieldColumnId = isAttrib
-        ? `attrib_${field}`
-        : ['folderType', 'taskType', 'productType'].includes(field)
-        ? 'subType'
-        : field
+      const fieldColumnId =
+        columnId ||
+        (isAttrib
+          ? `attrib_${field}`
+          : ['folderType', 'taskType', 'productType'].includes(field)
+          ? 'subType'
+          : field)
       const isFieldColumn = (colId?: string) => colId === fieldColumnId
+      // a parent column (folder_status, folder_attrib_*) edits the row's parent, not the row's entity
+      const { scope } = parseScopedColumnId(fieldColumnId)
       // an editor closed by clicking another cell saves after that click has moved the selection,
       // so the edit only applies to the selection while the edited cell is still part of it
       const isEditedCellSelected = [...selectedCells].some((cellId) => {
@@ -457,24 +487,28 @@ export const ProjectTreeTable = ({
         return rowId === entity.rowId && isFieldColumn(colId)
       })
       const entitiesToUpdate: EntityUpdate[] = []
+      // the entity a selected cell edits, once each (rows under the same parent share it)
+      const updatedIds = new Set<string>()
+      const getCellTarget = (rowId: string) => {
+        const parent = scope === 'primary' ? undefined : getRowById(rowId)?.parents?.[scope]
+        const own = scope === 'primary' ? getEntityById(rowId) : undefined
+        const data = parent || own
+        const id = parent ? parent.id : own?.entityId
+        if (!data || !id || updatedIds.has(id)) return undefined
+        if (isAttrib && isAttribLocked(data.entityType, field)) return undefined
+        updatedIds.add(id)
+        return { data, update: { rowId, id, type: data.entityType, entityData: parent } }
+      }
       if (listChange) {
         // each cell keeps its own values, plus or minus the changed ones
         for (const cellId of listChange.cellIds) {
           const { rowId } = parseCellId(cellId) || {}
-          const cellEntity = getEntityById(rowId || '')
-          if (!rowId || !cellEntity) continue
-          if (isAttrib && isAttribLocked(cellEntity.entityType, field)) continue
-          const currentValue = getEntityListValue(cellEntity, fieldColumnId)
+          const target = rowId ? getCellTarget(rowId) : undefined
+          if (!target) continue
+          const currentValue = getEntityListValue(target.data, fieldColumnId)
           const nextValue = applyMixedChange(currentValue, listChange)
           if (isEqual(currentValue, nextValue)) continue
-          entitiesToUpdate.push({
-            field,
-            rowId,
-            id: cellEntity.entityId,
-            value: nextValue,
-            isAttrib,
-            type: cellEntity.entityType,
-          })
+          entitiesToUpdate.push({ ...target.update, field, value: nextValue, isAttrib })
         }
       } else if (!selection?.length || !isEditedCellSelected) {
         entitiesToUpdate.push({ ...entity, id: entity.id || entity.rowId })
@@ -482,27 +516,9 @@ export const ProjectTreeTable = ({
         // update all the selected cells with the same columnId
         for (const cellId of selectedCells) {
           const { colId, rowId } = parseCellId(cellId) || {}
-
-          // ignore row selection column
-          if (colId === ROW_SELECTION_COLUMN_ID) continue
-
-          const entity = getEntityById(rowId || '')
-          if (!entity) {
-            console.warn(`Entity with ID ${rowId} not found for cell update.`)
-            continue
-          }
-
-          if (isAttrib && isAttribLocked(entity.entityType, field)) continue
-          if (isFieldColumn(colId) && rowId) {
-            entitiesToUpdate.push({
-              field: field,
-              rowId: rowId,
-              id: entity.entityId,
-              value: value,
-              isAttrib: isAttrib,
-              type: entity.entityType,
-            })
-          }
+          if (!rowId || !isFieldColumn(colId)) continue
+          const target = getCellTarget(rowId)
+          if (target) entitiesToUpdate.push({ ...target.update, field, value, isAttrib })
         }
       }
 
@@ -514,7 +530,7 @@ export const ProjectTreeTable = ({
 
       await updateEntities(entitiesToUpdate, true)
     },
-    [updateEntities, getEntityById, selectedCells, isAttribLocked],
+    [updateEntities, getEntityById, selectedCells, isAttribLocked, getRowById],
   )
 
   const columnAttribs = useMemo(
@@ -925,7 +941,7 @@ export const ProjectTreeTable = ({
     <ClipboardProvider
       entitiesMap={entitiesMap}
       columnEnums={{ ...options, ...attribByField }}
-      columnReadOnly={readOnlyAttribs}
+      columnReadOnly={pasteReadOnly}
       isAttribLocked={isAttribLocked}
       visibleColumns={visibleColumns}
     >
@@ -1021,7 +1037,7 @@ export const ProjectTreeTable = ({
                     hiddenItems={columnSummaryHidden[columnId]}
                     onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
                     mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
+                    fieldOptions={summaryFieldOptions}
                     parentScopeApplicable={parentScopeApplicable}
                     selectedCount={selectedRowCount}
                     mainBreakdownFields={mainBreakdownFields}

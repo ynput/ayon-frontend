@@ -57,7 +57,9 @@ What the module does, and what core gives it:
   (each `useListsViewSettings` call keeps its own pending copy). `editsEntities` is what the module
   then does with the entities' attributes (an older module ignores the setting): it turns on the
   per-row attribute locks of the entities (`ignoreEntityAttribLocks`), and switching it clears the undo
-  history, which would otherwise replay an edit to the other target.
+  history, which would otherwise replay an edit to the other target. The admins' warning before
+  changing a version's built-in attributes asks per edit, `CellEditingProvider.writesEntityAttrib`
+  (`listValueTarget` or `readsEntityValue`), so list value edits never warn.
 - `useCompareView(host)` (called in `ListItemsDataContext`) owns the compare choice, loads the compared
   list through `host.useListItems` (`useListItemsForListValues`, the page's RTK cache) whole and once,
   not filtered to the rows on screen (that would be a new request for every page), and returns the

@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react'
+import { isEqual } from 'lodash'
 
 /**
  * Hook that tracks when query arguments change and only shows loading state
@@ -18,11 +19,9 @@ export const useQueryArgumentChangeLoading = <T extends Record<string, any>>(
   useEffect(() => {
     const prevArgs = prevArgsRef.current
 
-    // Check if arguments have changed by comparing all properties
-    const argsChanged =
-      !prevArgs ||
-      Object.keys(args).some((key) => prevArgs[key] !== args[key]) ||
-      Object.keys(prevArgs).some((key) => prevArgs[key] !== args[key])
+    // Compare by value, like RTK Query's cache key: a rebuilt but equal array (e.g. `folderIds: []`)
+    // is the same query, so its refetch must not show the loading state
+    const argsChanged = !prevArgs || !isEqual(prevArgs, args)
 
     if (argsChanged) {
       // Arguments changed or this is the initial load, update the ref first

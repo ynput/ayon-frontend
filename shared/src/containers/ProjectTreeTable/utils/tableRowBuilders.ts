@@ -12,6 +12,7 @@ export const buildFolderTableRow = (node: MatchingFolder): TableRow => ({
   primary: {
     id: node.id,
     entityType: 'folder',
+    parentId: node.parentId,
     name: node.name || '',
     label: node.label || node.name || '',
     path: node.path,

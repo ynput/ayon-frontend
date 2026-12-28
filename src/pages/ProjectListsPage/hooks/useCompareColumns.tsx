@@ -8,7 +8,7 @@ import {
   type TreeTableExtraColumn,
 } from '@shared/containers/ProjectTreeTable'
 import { isEntityRestricted } from '@shared/containers/ProjectTreeTable/utils/restrictedEntity'
-import { useProjectContext } from '@shared/context'
+import { useGlobalContext, useProjectContext } from '@shared/context'
 import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { toDropdownErrorText } from '@shared/util/attributeEnum'
 import { isEntityAttribLocked } from '@shared/util'
@@ -36,6 +36,7 @@ const useCompareColumns = ({
   defaultColumnVisibility,
 }: Props) => {
   const { projectName } = useProjectContext()
+  const isAdmin = !!useGlobalContext().user?.data?.isAdmin
   const comparedAttribs = useMemo(
     () =>
       compareValues
@@ -88,7 +89,7 @@ const useCompareColumns = ({
           }
 
           const isReadOnly =
-            !withEntities || isEntityAttribLocked(entityType, attrib) || !!attrib.readOnly
+            !withEntities || isEntityAttribLocked(entityType, attrib, isAdmin) || !!attrib.readOnly
           return (
             <CellWidget
               rowId={row.id}
@@ -131,7 +132,7 @@ const useCompareColumns = ({
         },
       },
     }))
-  }, [resolvedAttribs, compareValues, compareLabel, withEntities, entityType])
+  }, [resolvedAttribs, compareValues, compareLabel, withEntities, entityType, isAdmin])
 
   const compareColumnIds = useMemo(
     () => compareColumns.map(({ column }) => column.id as string),

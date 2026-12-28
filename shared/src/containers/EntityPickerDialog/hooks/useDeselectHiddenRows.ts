@@ -9,6 +9,8 @@ interface UseDeselectHiddenRowsProps {
   rowSelection: PickerSelection
   setEntityRowSelection: (selection: RowSelectionState, entityType: PickerEntityType) => void
   initialSelection?: Partial<PickerSelection>
+  searchedIds?: string[] // search picks and their parents, kept like loaded rows
+  paused?: boolean // the tables are replaced by search results
 }
 
 const selectedIdsOf = (selection: RowSelectionState = {}) =>
@@ -24,11 +26,14 @@ export const useDeselectHiddenRows = ({
   rowSelection,
   setEntityRowSelection,
   initialSelection,
+  searchedIds,
+  paused,
 }: UseDeselectHiddenRowsProps) => {
   // the initial ids that aren't loaded yet, by type; set on the first run
   const waitingRef = useRef<Partial<Record<PickerEntityType, Set<string>>> | null>(null)
 
   useEffect(() => {
+    if (paused) return
     const waiting = (waitingRef.current ??= Object.fromEntries(
       entityHierarchy.map((type) => [type, new Set(selectedIdsOf(initialSelection?.[type]))]),
     ))
@@ -42,7 +47,7 @@ export const useDeselectHiddenRows = ({
 
       const selection = rowSelection[type] || {}
       const selectedIds = selectedIdsOf(selection)
-      const loadedIds = new Set(data.map((entity) => entity.id))
+      const loadedIds = new Set([...data.map((entity) => entity.id), ...(searchedIds ?? [])])
 
       // an initial id stops waiting once it has loaded, or once the user deselected it
       const waitingIds = waiting[type] ?? new Set<string>()
@@ -67,5 +72,13 @@ export const useDeselectHiddenRows = ({
         type,
       )
     }
-  }, [entityHierarchy, entityData, rowSelection, setEntityRowSelection, initialSelection])
+  }, [
+    entityHierarchy,
+    entityData,
+    rowSelection,
+    setEntityRowSelection,
+    initialSelection,
+    searchedIds,
+    paused,
+  ])
 }

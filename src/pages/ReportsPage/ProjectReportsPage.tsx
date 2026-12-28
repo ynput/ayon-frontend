@@ -36,7 +36,7 @@ const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
           bullet: 'Track historical changes and see progress over time.',
         },
         hierarchySlicer: {
-          icon: 'filter_list',
+          icon: 'filter_alt',
           bullet: 'Filter by project hierarchy, assignee, status, or task type.',
         },
         exportReports: {

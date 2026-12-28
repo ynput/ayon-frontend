@@ -5,13 +5,12 @@ import { Column } from 'primereact/column'
 import { Section, TablePanel, Button } from '@ynput/ayon-react-components'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { Badge, BadgeWrapper, EmptyPlaceholder } from '@shared/components'
-import { useURIContext } from '@shared/context'
 
-const SettingsChangesTable = ({ changes, unpins, onRevert }) => {
+// onFocus({ addonName, addonVersion, variant, projectKey, siteId, path }) shows the clicked change
+const SettingsChangesTable = ({ changes, unpins, onRevert, onFocus }) => {
   const [expandedKeys, setExpandedKeys] = useState({})
   const [selectedKeys, setSelectedKeys] = useState({})
   const [knownAddonKeys, setKnownAddonKeys] = useState({})
-  const { setUri } = useURIContext()
 
   useEffect(() => {
     const newExpandedKeys = {}
@@ -134,31 +133,25 @@ const SettingsChangesTable = ({ changes, unpins, onRevert }) => {
     return <Button variant="text" icon="delete" onClick={delChange} />
   }
 
-  const handleSelectionChange = (e) => {
-    if (!(e.value in selectedKeys)) {
-      setSelectedKeys(e.value)
-    }
+  const handleSelectionChange = (e) => setSelectedKeys(e.value)
 
-    if (Object.keys(e.value).length != 1) return
+  // every click on a change, also on the one already selected, brings the editor to it
+  const handleRowClick = ({ originalEvent, node }) => {
+    const { addonKey, path, isKey } = node.data
+    if (!isKey || !onFocus) return
+    // ctrl / shift build a selection for the context menu, the trash button reverts the change
+    if (originalEvent.metaKey || originalEvent.ctrlKey || originalEvent.shiftKey) return
+    if (originalEvent.target.closest('button')) return
 
-    for (const addonKey in changes) {
-      for (const change of changes[addonKey]) {
-        const key = `${addonKey}|${change.join('|')}`
-        if (key in selectedKeys) {
-          const [addonName, addonVersion, variant, _siteName, _projectName] = addonKey.split('|')
-          let uri = `ayon+settings://${addonName}`
-          //if (addon.version) uri += `:${addon.version}`
-          uri += `/${change.join('/')}`
-          const params = new URLSearchParams()
-          if (_projectName && _projectName !== '_') params.set('project', _projectName)
-          if (_siteName && _siteName !== '_') params.set('site', _siteName)
-          const query = params.toString()
-          if (query) uri += `?${query}`
-          setUri(uri)
-          return
-        }
-      }
-    }
+    const [addonName, addonVersion, variant, siteName, projectKey] = addonKey.split('|')
+    onFocus({
+      addonName,
+      addonVersion,
+      variant,
+      projectKey,
+      siteId: siteName === '_' ? undefined : siteName,
+      path,
+    })
   }
 
   return (
@@ -174,6 +167,7 @@ const SettingsChangesTable = ({ changes, unpins, onRevert }) => {
             selectionKeys={selectedKeys}
             onSelectionChange={handleSelectionChange}
             onContextMenuSelectionChange={handleSelectionChange}
+            onRowClick={handleRowClick}
             onContextMenu={(event) => ctxMenuShow(event.originalEvent)}
             scrollable="true"
             scrollHeight="100%"

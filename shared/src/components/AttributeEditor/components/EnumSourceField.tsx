@@ -11,13 +11,9 @@ import type { SimpleFormValueDict } from '@shared/components/SimpleForm'
 import { useListEnumsQuery } from '@shared/api'
 import type { AttributeData, EnumResolverInfo, SimpleFormField } from '@shared/api'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
-import {
-  getEnumContextParams,
-  getEnumItemIcon,
-  getSelectableEnumItems,
-} from '@shared/util/attributeEnum'
+import { getEnumContextParams, getSelectableEnumItems } from '@shared/util/attributeEnum'
 import type { EnumContextParam } from '@shared/util/attributeEnum'
-import { EnumItemIcon } from './EnumItemRow'
+import { EnumItemChip } from './EnumItemRow'
 import { EnumItemRow } from './EnumItemRow.styled'
 import { EnumDebugDialog } from './EnumDebugDialog'
 
@@ -145,17 +141,13 @@ const EnumResolverPreview: FC<EnumResolverPreviewProps> = ({
     )
 
   const remaining = options.length - PREVIEW_LIMIT
-  const preview = options
-    .slice(0, PREVIEW_LIMIT)
-    .map((option) => ({ option, icon: getEnumItemIcon(option.icon) }))
-  const hasIcons = preview.some(({ icon }) => !!icon)
+  const preview = options.slice(0, PREVIEW_LIMIT)
 
   return (
     <Preview>
-      {preview.map(({ option, icon }) => (
+      {preview.map((option) => (
         <EnumItemRow key={String(option.value)}>
-          <EnumItemIcon icon={icon} color={option.color} reserveSpace={hasIcons} />
-          <span className="label">{option.label}</span>
+          <EnumItemChip item={option} />
         </EnumItemRow>
       ))}
       {remaining > 0 && (
@@ -174,6 +166,8 @@ export interface EnumSourceFieldProps {
   onChangeEnum: (value: NormalizedData[] | undefined) => void
   onChangeResolver: (name: string | undefined) => void
   onChangeResolverSettings: (settings: Record<string, any> | undefined) => void
+  /** false: the host does not store resolver settings, so resolvers run with their defaults */
+  allowResolverSettings?: boolean
 }
 
 export const EnumSourceField: FC<EnumSourceFieldProps> = ({
@@ -183,6 +177,7 @@ export const EnumSourceField: FC<EnumSourceFieldProps> = ({
   onChangeEnum,
   onChangeResolver,
   onChangeResolverSettings,
+  allowResolverSettings = true,
 }) => {
   const { data: resolvers = [], isLoading, isError } = useListEnumsQuery()
   const [isDebugOpen, setIsDebugOpen] = useState(false)
@@ -198,7 +193,7 @@ export const EnumSourceField: FC<EnumSourceFieldProps> = ({
 
   const selectedSource = enumResolver || CUSTOM_ENUM_SOURCE
   const selectedResolver = resolvers.find((resolver) => resolver.name === enumResolver)
-  const settingsFields = selectedResolver?.settingsForm || EMPTY_FIELDS
+  const settingsFields = (allowResolverSettings && selectedResolver?.settingsForm) || EMPTY_FIELDS
   const settings = (enumResolverSettings as SimpleFormValueDict) || {}
   const contextMessage = getEnumContextParams(selectedResolver?.acceptedParams)
     .map((name) => CONTEXT_PARAM_MESSAGES[name])
