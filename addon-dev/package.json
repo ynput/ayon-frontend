@@ -40,7 +40,7 @@
     "@tanstack/react-table": "^8.21.3"
   },
   "peerDependencies": {
-    "@module-federation/vite": ">=1.14",
+    "@module-federation/vite": ">=1.26",
     "@ynput/ayon-addon": "2.6.0",
     "vite": ">=6",
     "@ynput/ayon-frontend-shared": ">=3.7.0",

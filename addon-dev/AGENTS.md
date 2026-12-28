@@ -17,9 +17,18 @@ export default defineConfig({ plugins: [react(), ayonAddon({ name: 'my_addon' })
   (`{"my_addon": ["manifest"]}`), and the build goes to `dist/modules/<name>`.
 - It exposes `./manifest` (`src/manifest.ts`, or `manifest`), plus `exposes` if the addon keeps
   keyword modules for older AYON versions.
-- It shares everything AYON provides (React, the store, the router, toasts, every
-  `@ynput/ayon-frontend-shared` entry) as singletons, and `@ynput/ayon-addon` with `import: false`:
-  the addon never bundles a copy of it.
+- It takes everything AYON provides from AYON (React, the component library, the store, the router,
+  toasts, every `@ynput/ayon-frontend-shared` entry, `@ynput/ayon-addon`). The build has no copy of
+  them (`import: false`), so the addon needs an AYON that provides what it imports: keep
+  `ayon_server_version` in `package.py` at or above the release with the
+  `@ynput/ayon-frontend-shared` exports you use. An import that AYON doesn't have is `undefined`.
+- Only React and styled-components stay in the build. Packages you add with `shared` do too: AYON may
+  not have them.
+- An addon with a Vite config of its own (several remotes, another folder layout) uses only the
+  federation part: `ayonFederation({ name, exposes, root?, shared? })`, from the same entry. It has to
+  come from here: it also works around a bug in the federation plugin that made addons which start
+  together fail now and then. "The React shared entries are not coherent" in the build's output is
+  expected.
 
 ## CLI: `ayon-addon`
 

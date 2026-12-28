@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { readFileSync } from 'fs'
 import path from 'path'
+import { FALLBACK_PACKAGES, HOST_PACKAGES } from '../../addon-dev/src/packages'
 
 const read = (file: string) => readFileSync(path.join(__dirname, '../..', file), 'utf8')
 
-// An entry the host doesn't provide falls back to the addon's own copy, which brings its own
-// api and contexts with it, so every published entry has to be provided.
+// Addons are built without a copy of these entries (ayonAddon() in addon-dev), so every published
+// entry has to be provided.
 test('the host provides every published @ynput/ayon-frontend-shared entry', () => {
   const libEntries = [
     ...read('shared/vite.config.ts').matchAll(/(\w+): resolve\(__dirname, 'src\/([\w/]+)\.ts'\)/g),
@@ -36,6 +37,19 @@ test('the host provides every published @ynput/ayon-frontend-shared entry', () =
   expect(libEntries.length).toBeGreaterThan(0)
   expect(hostEntries).toEqual(libEntries)
   expect(registeredNames).toEqual(libEntries.map(([name]) => name))
+})
+
+// The same for the packages: ayonAddon() leaves them out of the build, except FALLBACK_PACKAGES.
+test('the host provides every package addons are built without', () => {
+  const provided = [
+    ...(read('src/remote/hostSharedModules.ts') + read('src/remote/hostRouterExports.ts')).matchAll(
+      /^\s+'?([\w@/-]+)'?: (?:share\(|\{)/gm,
+    ),
+  ].map(([, name]) => name)
+  const leftOut = HOST_PACKAGES.filter((name) => !FALLBACK_PACKAGES.includes(name))
+
+  expect(leftOut).toContain('@ynput/ayon-react-components')
+  expect(leftOut.filter((name) => !provided.includes(name))).toEqual([])
 })
 
 // Addons that share react-router render their routes in the host's router, e.g. Reports pages
