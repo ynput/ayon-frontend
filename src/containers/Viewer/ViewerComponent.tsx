@@ -10,6 +10,8 @@ import { useDetailsPanelContext } from '@shared/context'
 interface ViewerProps {
   projectName: string | null
   productId: string | null
+  folderId?: string
+  taskId?: string
   reviewables: ReviewableResponse[]
   selectedReviewable: ReviewableResponse | undefined
   selectedVersionId?: string
@@ -23,6 +25,8 @@ interface ViewerProps {
 const ViewerComponent = ({
   projectName,
   productId,
+  folderId,
+  taskId,
   reviewables,
   selectedReviewable,
   versionIds,
@@ -57,6 +61,8 @@ const ViewerComponent = ({
       <>
         <ViewerPlayer
           projectName={projectName}
+          folderId={folderId}
+          taskId={taskId}
           reviewable={selectedReviewable}
           onUpload={onUpload(true)}
           autoplay={autoPlay}

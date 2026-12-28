@@ -116,10 +116,10 @@ export const LoginPage = ({ onLogin, loading = null, isFirstTime = false }: Logi
   } // handleSubmit
 
   const handleSSOCallback = async (ssoOptions?: SsoOption[]) => {
-    // First we check if there's a provider name in the URL
-    // And abort if there isn't
-    const provider = window.location.pathname.split('/')[2]
-    if (!provider) return
+    // A signed-out deep link also renders LoginPage. Only a login callback
+    // should consume the query string.
+    const [, route, provider] = window.location.pathname.split('/')
+    if (route !== 'login' || !provider) return
     console.debug('handleSSOCallback', provider)
 
     // If we don't have any SSO options, we can't proceed. Abort

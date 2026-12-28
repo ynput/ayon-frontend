@@ -151,6 +151,12 @@ const ProjectPageProviders = ({
     Object.fromEntries((initialSelection || []).map((id) => [id, true])),
   )
   const controlled = initialSelection?.length ? { rowSelection, setRowSelection } : {}
+  // the shell has no saved views: keep the slicer's settings (panels, slice types) in state so
+  // changing a slice type or splitting the slicer works here too
+  const [slicerSettings, setSlicerSettings] = useState<Record<string, unknown>>({})
+  const updateSlicerSettings = useCallback(async (settings: Record<string, unknown>) => {
+    setSlicerSettings((current) => ({ ...current, ...settings }))
+  }, [])
   return (
     <ViewsProvider viewType={viewType} projectName={projectName} dispatch={dispatch}>
       <EntityUpdatesProvider projectNames={[projectName]}>
@@ -158,9 +164,9 @@ const ProjectPageProviders = ({
           {...controlled}
           page={page}
           projectName={projectName}
-          viewSettings={undefined}
+          viewSettings={slicerSettings}
           isLoadingViews={false}
-          updateViewSettings={async () => {}}
+          updateViewSettings={updateSlicerSettings}
         >
           {/* the slicer's "new folder" actions */}
           <NewEntityProvider>{children}</NewEntityProvider>
@@ -454,7 +460,8 @@ const HeaderStage = ({ selection }: StageProps) => {
   )
 }
 
-// detailsPanel.tab and detailsPanel.menuItem: AYON's details panel for the picked entities
+// detailsPanel.tab, detailsPanel.menuItem and activityFeed.headerItem: AYON's details panel for the
+// picked entities
 const DetailsPanelStage = ({ selection }: StageProps) => {
   const projectName = selection.projectName!
   const { entities, entityType = 'task' } = selection
@@ -465,6 +472,9 @@ const DetailsPanelStage = ({ selection }: StageProps) => {
   const tabContext = useMemo<Context>(() => ({ ...menuContext, scope: DETAILS_SCOPE }), [menuContext])
   useSlotReport('detailsPanel.tab', tabContext)
   useSlotReport('detailsPanel.menuItem', menuContext)
+  // the feed starts unfiltered
+  const feedContext = useMemo<Context>(() => ({ ...menuContext, filter: {} }), [menuContext])
+  useSlotReport('activityFeed.headerItem', feedContext)
   useStageReady(!!project && entities.length > 0)
 
   if (!project) return <Hint>Loading {projectName}…</Hint>

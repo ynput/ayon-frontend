@@ -10,6 +10,7 @@ import useTableLoadingData from '@hooks/useTableLoadingData'
 import { useURIContext } from '@shared/context'
 import { AddonSettingsItemModel } from '@shared/api'
 import { EmptyPlaceholder } from '@shared/components'
+import { getRequestErrorString } from '@shared/util'
 
 interface Addon extends AddonSettingsItemModel {
   key?: string
@@ -52,7 +53,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   projectName,
   siteId,
 }) => {
-  const { data, isLoading, isError } = useGetAddonSettingsListQuery({
+  const { data, isLoading, isError, error } = useGetAddonSettingsListQuery({
     projectName,
     siteId,
     variant,
@@ -168,6 +169,16 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
 
   if (isError) tableData = []
 
+  // the server answers "Bundle not found" when no bundle is set to the variant
+  // (dev bundles come in as the variant and keep the server's message)
+  const errorMessage =
+    !bundleName &&
+    ['production', 'staging'].includes(variant) &&
+    (error as { status?: unknown })?.status === 404 &&
+    getRequestErrorString(error) === 'Bundle not found'
+      ? `No bundle set to ${variant}`
+      : getRequestErrorString(error) || 'Unable to load addons'
+
   const formatVersion = (rowData: Addon) => {
     let v = rowData.version
     if ((data?.inheritedAddons || []).includes(rowData.name)) v = `${v} (Inherited)`
@@ -214,7 +225,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
           <EmptyPlaceholder
             className="compact"
             icon={isError ? 'warning' : 'extension_off'}
-            message={isError ? `No bundle set to ${variant}` : 'No addons found'}
+            message={isError ? errorMessage : 'No addons found'}
           />
         )}
       </TablePanel>

@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import styled from 'styled-components'
 import { wrapMode } from './wrapMode'
 import { getPillColors, type PillStyle } from '@shared/util/pillColors'
+import { getEnumIconVisual } from '@shared/util/attributeEnum'
 // Inline the edit trigger class to avoid runtime import and circular dependency with CellWidget
 const EDIT_TRIGGER_CLASS = 'edit-trigger'
 
@@ -203,7 +204,7 @@ export const EnumCellValue = ({
   const { style: closeStyle, className: closeClassName, ...closeRest } = ptClose
 
   // Check if all options have icons
-  const allOptionsHaveIcon = selectedOptions.every((option) => option.icon)
+  const allOptionsHaveIcon = selectedOptions.every((option) => !!getEnumIconVisual(option.icon))
 
   // Determine if we should show labels based on the requirements
   const showLabels = !hasMultipleValues || !allOptionsHaveIcon
@@ -239,29 +240,30 @@ export const EnumCellValue = ({
             option.color && !themeColor && !iconOnlyColor
               ? getPillColors(option.color, (!isMultiSelect && pillStyle) || 'tinted')
               : undefined
+          const visual = getEnumIconVisual(option.icon)
           return (
             <StyledValueWrapper
               key={option.value.toString() + i}
-              className={clsx({ 'has-img': checkForImgSrc(option.icon), pill })}
+              className={clsx({ 'has-img': visual?.kind === 'image', pill })}
               style={pill}
             >
-              {option.icon && checkForImgSrc(option.icon) ? (
+              {visual?.kind === 'image' ? (
                 <StyledImg
-                  src={option.icon}
-                  className={clsx({ avatar: checkAvatarImg(option.icon) }, imgClassName)}
+                  src={visual.src}
+                  className={clsx({ avatar: visual.shape === 'circle' }, imgClassName)}
                   style={imgStyle}
                   data-tooltip={option.label}
                   {...imgRest}
                 />
-              ) : option.icon ? (
+              ) : visual ? (
                 <Icon
-                  icon={option.icon}
+                  icon={visual.name}
                   style={{
                     color: pill
                       ? pill.color
                       : iconOnlyColor || themeColor
-                      ? option.color ?? undefined
-                      : undefined,
+                      ? option.color ?? visual.color
+                      : visual.color,
                     // filled on a pill, as in the table, the header and the feed
                     ...(pill && { fontVariationSettings: "'FILL' 1" }),
                     ...iconStyle,
@@ -271,7 +273,7 @@ export const EnumCellValue = ({
                 />
               ) : null}
 
-              {(showLabels || !option.icon) && (
+              {(showLabels || !visual) && (
                 <StyledValue
                   style={{
                     ...(!pill && getValueColors(!!backgroundColor, themeColor)),
@@ -318,16 +320,3 @@ const getValueColors = (isChip: boolean, themeColor?: string): React.CSSProperti
   isChip
     ? { backgroundColor: 'var(--md-sys-color-surface-container)', color: themeColor }
     : { backgroundColor: 'transparent', color: themeColor }
-
-// Helper functions to check if the icon is a valid image source
-const checkForImgSrc = (icon: string | undefined = ''): boolean => {
-  return (
-    icon.startsWith('/') ||
-    icon.startsWith('./') ||
-    icon.startsWith('../') ||
-    icon.startsWith('http://') ||
-    icon.startsWith('https://')
-  )
-}
-
-const checkAvatarImg = (src: string): boolean => src.includes('avatar')

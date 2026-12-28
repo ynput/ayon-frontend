@@ -1,5 +1,6 @@
 import { Button } from '@ynput/ayon-react-components'
 import styled, { keyframes } from 'styled-components'
+import { MENU_SECTION_RESULT_CLASS } from './menuSections'
 
 // the dialog starts below the app header, so menus positioned above it are clipped and unscrollable
 export const DIALOG_TOP_OFFSET = 42
@@ -198,6 +199,12 @@ export const Item = styled.li`
 
   .more {
     margin-left: auto;
+  }
+
+  &.${MENU_SECTION_RESULT_CLASS} > span:last-of-type {
+    margin-left: auto;
+    padding-left: 16px;
+    color: var(--md-sys-color-outline);
   }
 
   /* highlighted item */

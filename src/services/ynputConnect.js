@@ -11,10 +11,10 @@ const ynputConnect = api.injectEndpoints({
       transformResponse: (response) => response,
     }),
     connectYnput: build.mutation({
-      query: ({ key }) => ({
+      query: ({ key, code }) => ({
         url: `/api/connect`,
         method: 'POST',
-        body: { key },
+        body: { key, code },
       }),
       transformResponse: (response) => response,
       invalidatesTags: ['connections'],

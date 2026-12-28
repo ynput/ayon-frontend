@@ -5,24 +5,7 @@ export const EnumItemRow = styled.div`
   align-items: center;
   gap: var(--base-gap-small);
   overflow: hidden;
-  height: 20px;
+  /* a chip's height */
+  height: 24px;
   flex: none;
-
-  .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  img {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-
-  .icon-slot {
-    flex: none;
-    width: 20px;
-  }
 `
