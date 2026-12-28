@@ -3,14 +3,29 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'url'
 import path from 'path'
 import { existsSync, realpathSync } from 'fs'
+import { directImports } from './vite-plugins/directImports'
 import { groupPageChunks, type PageVisit } from './vite-plugins/groupChunks'
 import { iconFont } from './vite-plugins/iconFont'
 import { lodashEs } from './vite-plugins/lodashEs'
 import { minifyTemplates } from './vite-plugins/minifyTemplates'
+import { prismLanguages } from './vite-plugins/prismLanguages'
 import { pureModules } from './vite-plugins/pureModules'
 import { redirectImports } from './vite-plugins/redirectImports'
+import { sharedFromSource } from './vite-plugins/sharedFromSource'
 import { splitModules } from './vite-plugins/splitModules'
 import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
+
+// the entries of @ynput/ayon-frontend-shared that packages in node_modules import (the player)
+const SHARED_ENTRIES = Object.fromEntries(
+  Object.entries({
+    ContextMenu: './shared/src/containers/ContextMenu',
+    Feed: './shared/src/containers/Feed',
+    api: './shared/src/api',
+    components: './shared/src/components',
+    context: './shared/src/context',
+    hooks: './shared/src/hooks',
+  }).map(([entry, dir]) => [entry, fileURLToPath(new URL(dir, import.meta.url))]),
+)
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -132,6 +147,8 @@ export default ({ mode }) => {
     plugins: [
       // @rjsf's ES modules import `lodash/get`
       lodashEs(['src', 'shared/src'], [/\/@rjsf\/\w+\/lib\//]),
+      directImports(['src', 'shared/src', 'addon/src']),
+      prismLanguages(),
       pureModules(['src', 'shared/src', 'addon/src']),
       minifyTemplates(),
       splitPrimeReactCss(),
@@ -166,6 +183,9 @@ export default ({ mode }) => {
       react(),
       pageChunks.plugin,
     ],
+    optimizeDeps: {
+      rolldownOptions: { plugins: [sharedFromSource(SHARED_ENTRIES)] },
+    },
     experimental: {
       // URLs in js (module preload lists, imported assets) resolve against import.meta.url
       renderBuiltUrl: (_filename: string, { hostType }: { hostType: string }) =>
@@ -180,6 +200,10 @@ export default ({ mode }) => {
       modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
+        // Rolldown puts chunks that pages share into the chunk of one of them otherwise
+        experimental: {
+          chunkOptimization: { mergeCommonChunks: false, avoidRedundantChunkLoads: true },
+        },
         treeshake: { propertyReadSideEffects: false, unknownGlobalSideEffects: false },
         output: pageChunks.output,
       },
@@ -228,32 +252,10 @@ export default ({ mode }) => {
         },
         // @ynput/ayon-player externalises these — point them at the local shared source
         // so the player shares our React contexts instead of getting a second copy
-        {
-          find: '@ynput/ayon-frontend-shared/ContextMenu',
-          replacement: fileURLToPath(
-            new URL('./shared/src/containers/ContextMenu', import.meta.url),
-          ),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/Feed',
-          replacement: fileURLToPath(new URL('./shared/src/containers/Feed', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/api',
-          replacement: fileURLToPath(new URL('./shared/src/api', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/components',
-          replacement: fileURLToPath(new URL('./shared/src/components', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/context',
-          replacement: fileURLToPath(new URL('./shared/src/context', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/hooks',
-          replacement: fileURLToPath(new URL('./shared/src/hooks', import.meta.url)),
-        },
+        ...Object.entries(SHARED_ENTRIES).map(([entry, dir]) => ({
+          find: `@ynput/ayon-frontend-shared/${entry}`,
+          replacement: dir,
+        })),
       ],
       // @ynput/ayon-player asks for a newer styled-components, which yarn installs nested —
       // two stylesheet managers on the same data-styled attribute break rehydration

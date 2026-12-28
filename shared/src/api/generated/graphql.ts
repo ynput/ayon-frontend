@@ -1754,34 +1754,6 @@ export type WorkfilesConnection = {
   pageInfo: PageInfo;
 };
 
-export type AttributeFilterInput = {
-  name: string;
-  values: Array<string>;
-};
-
-export type MetricTargetInput = {
-  /** List of statistical calculations to run */
-  aggregations: Array<StatsOperation>;
-  /** The attribute path, e.g., 'attrib.fps' */
-  field: string;
-};
-
-export type StatsOperation =
-  | 'AVG'
-  | 'CHECKED'
-  | 'COUNT'
-  | 'DISTRIBUTION'
-  | 'FILLED'
-  | 'MAX'
-  | 'MIN'
-  | 'NOT_CHECKED'
-  | 'NOT_FILLED'
-  | 'PERCENTAGE_CHECKED'
-  | 'PERCENTAGE_FILLED'
-  | 'PERCENTAGE_NOT_CHECKED'
-  | 'PERCENTAGE_NOT_FILLED'
-  | 'SUM';
-
 export type ActivityFragmentFragment = { activityId: string, activityType: string, activityData: string, referenceType: string, referenceId: string, entityId: string | null, body: string, createdAt: unknown, updatedAt: unknown, author: { name: string, deleted: boolean, active: boolean, attrib: unknown } | null, files: Array<{ id: string, name: string | null, size: string, mime: string | null, mediaInfo: unknown }>, origin: { id: string, name: string, label: string | null, type: string } | null, reactions: Array<{ fullName: string | null, userName: string, reaction: string, timestamp: unknown }>, version: { thumbnailHash: string, status: string, attrib: unknown } | null };
 
 export type GetLauncherActionsQueryVariables = Exact<{

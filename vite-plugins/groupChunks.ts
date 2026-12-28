@@ -1,13 +1,12 @@
-import type { OutputBundle, OutputChunk, OutputOptions } from 'rollup'
-import type { Plugin } from 'vite'
+import type { Plugin, Rolldown } from 'vite'
 
 /**
  * Puts the small chunks of the production build together by what the pages load.
  *
- * Rollup makes a chunk for every set of lazy parts that share some code. With our many dialogs,
+ * Rolldown makes a chunk for every set of lazy parts that share some code. With our many dialogs,
  * tabs and panels that is about 500 chunks, 200 for one page, and a browser asks for six at a time.
- * Its own option (`experimentalMinChunkSize`) only looks at the size of a chunk, not at which pages
- * would load it for nothing.
+ * Its own options (`codeSplitting.minSize`, `chunkOptimization`) only look at sizes and entries, not
+ * at which pages would load a chunk for nothing.
  *
  * So the app is written twice. The first time shows which chunks each visit loads. Then
  * `groupChunks` puts two chunks together as long as the requests that saves are worth more than the
@@ -154,6 +153,20 @@ interface GroupPageChunksOptions {
   requestCost: number
 }
 
+/** Stops the build when chunks import each other in a circle: one could run before what it needs. */
+const checkCircles = (bundle: Rolldown.OutputBundle) => {
+  const done = new Set<string>()
+  const visit = (name: string, path: string[]) => {
+    if (path.includes(name))
+      throw new Error(`groupPageChunks: circular chunks ${[...path, name].join(' -> ')}`)
+    const file = bundle[name]
+    if (done.has(name) || file?.type !== 'chunk') return
+    file.imports.forEach((next) => visit(next, [...path, name]))
+    done.add(name)
+  }
+  Object.keys(bundle).forEach((name) => visit(name, []))
+}
+
 export const groupPageChunks = ({
   pages,
   startWeight,
@@ -161,10 +174,12 @@ export const groupPageChunks = ({
   requestCost,
 }: GroupPageChunksOptions) => {
   const groupOf = new Map<string, string>()
+  // turns over with every output written
+  let isSecondTime = true
 
-  const readBundle = (bundle: OutputBundle) => {
+  const readBundle = (bundle: Rolldown.OutputBundle) => {
     const chunks = Object.values(bundle).filter(
-      (file): file is OutputChunk => file.type === 'chunk',
+      (file): file is Rolldown.OutputChunk => file.type === 'chunk',
     )
     const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]))
     const load = (names: string[]) => {
@@ -174,7 +189,7 @@ export const groupPageChunks = ({
       return loaded
     }
     const start = load(chunks.filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName))
-    const isPartOf = (chunk: OutputChunk, module: string) =>
+    const isPartOf = (chunk: Rolldown.OutputChunk, module: string) =>
       chunk.isDynamicEntry &&
       chunk.moduleIds.some((id) => id.replace(/\.\w+$/, '').endsWith(module))
     const visits: Visit[] = [
@@ -219,23 +234,28 @@ export const groupPageChunks = ({
     name: 'ayon:group-page-chunks',
     apply: 'build',
     enforce: 'post',
-    // Warns that chunks may import each other in a circle, for every barrel two of them share. The
-    // groups rule that out, and Rollup still warns with `CIRCULAR_CHUNK` when it does happen.
-    onLog: (_, { code }) => (code === 'CYCLIC_CROSS_CHUNK_REEXPORT' ? false : undefined),
     generateBundle: {
       order: 'post',
-      handler({ manualChunks }, bundle) {
-        // the second time
-        if (typeof manualChunks === 'function') return
+      handler(_, bundle) {
+        isSecondTime = !isSecondTime
+        if (isSecondTime) return checkCircles(bundle)
         groupOf.clear()
         readBundle(bundle)
         for (const file in bundle) delete bundle[file]
       },
     },
   }
-  const output: OutputOptions[] = [
+  const output: Rolldown.OutputOptions[] = [
     {},
-    { manualChunks: (id) => groupOf.get(id), onlyExplicitManualChunks: true },
+    {
+      codeSplitting: {
+        // the groups hold every module already. With this on, a group takes what it imports from
+        // the other groups. (Its docs ask for `strictExecutionOrder`: that makes the start up code
+        // five times as large, `checkCircles` is there instead.)
+        includeDependenciesRecursively: false,
+        groups: [{ name: (id) => groupOf.get(id) ?? null }],
+      },
+    },
   ]
   return { plugin, output }
 }

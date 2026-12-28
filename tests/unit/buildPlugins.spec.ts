@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { rollup } from 'rollup'
-import { parseAst } from 'rollup/parseAst'
+import { rolldown } from 'rolldown'
+import { parseAst } from 'rolldown/parseAst'
+import { readBarrel } from '../../vite-plugins/directImports'
 import { minifyTemplates } from '../../vite-plugins/minifyTemplates'
 import { PART, splitModule } from '../../vite-plugins/splitModules'
 
@@ -22,7 +23,7 @@ const bundle = async (
     files.subject = split!.facade
     split!.parts.forEach((part, k) => (files[`subject${PART}${k}`] = part))
   }
-  const build = await rollup({
+  const build = await rolldown({
     input: 'entry',
     plugins: [{ name: 'files', resolveId: (id) => id, load: (id) => files[id] }],
   })
@@ -140,4 +141,30 @@ test('GraphQL documents lose their indentation, not the one in a block string', 
   )
   const block = `query A {\n  a(text: """\n    one\n      two\n  """)\n}`
   expect(document(block)).toContain(block)
+})
+
+test('imports skip a file that only passes exports on', () => {
+  const barrel = readBarrel(
+    parseAst(`
+      import Default from './Default'
+      export * from './all'
+      export { a as b } from './named'
+      export { Default }
+    `) as any,
+  )
+  expect(barrel?.stars).toEqual(['./all'])
+  expect(Object.fromEntries(barrel!.passedOn)).toEqual({
+    b: { source: './named', name: 'a' },
+    Default: { source: './Default', name: 'default' },
+  })
+})
+
+// queries add tags and optimistic updates to generated endpoints and pass the hooks on
+test('imports do not skip a file that also does something', () => {
+  for (const code of [
+    `import { api } from './generated'; api.enhanceEndpoints({}); export { useGet } from './generated'`,
+    `import './setup'; export * from './all'`,
+    `export * from './all'; export const own = 1`,
+  ])
+    expect(readBarrel(parseAst(code) as any), code).toBeNull()
 })
