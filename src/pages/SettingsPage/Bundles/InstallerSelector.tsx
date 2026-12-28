@@ -2,7 +2,7 @@ import { DefaultValueTemplate, Dropdown } from '@ynput/ayon-react-components'
 import React, { ReactNode } from 'react'
 import * as Styled from './Bundles.styled'
 import styled, { css } from 'styled-components'
-import { getPlatformTagLabel, getPlatformTagShortLabel } from '@helpers/platformTags'
+import { getInstallerVariantLabel } from '@helpers/platformTags'
 
 // platform tag, e.g. windows, darwin-arm64, linux-rocky9-x86_64
 type PlatformTagValue = string
@@ -47,27 +47,52 @@ const DefaultItemStyled = styled.span<{ $isSelected?: boolean }>`
     `}
 `
 
+const SelectedVersion = styled.span`
+  flex: 1;
+`
+
+// One tag per platform, so the version stays readable however many variants it has.
+// The tooltip names the variants.
+const PlatformTags: React.FC<{ platforms?: PlatformTagValue[] }> = ({ platforms = [] }) => {
+  const groups = new Map<string, PlatformTagValue[]>()
+  for (const tag of platforms) {
+    const platform = tag.split('-')[0]
+    groups.set(platform, [...(groups.get(platform) || []), tag])
+  }
+
+  return (
+    <>
+      {[...groups].map(([platform, tags]) => (
+        <Styled.PlatformTag
+          key={platform}
+          $platform={platform}
+          data-tooltip={tags.map(getInstallerVariantLabel).join(', ')}
+        >
+          {platform === 'darwin' ? 'macOS' : platform}
+          {tags.length > 1 && ` (${tags.length})`}
+        </Styled.PlatformTag>
+      ))}
+    </>
+  )
+}
+
 const VersionAndPlatformTemplate: React.FC<{
   version?: string[]
   platforms?: PlatformTagValue[]
 }> = ({ version = [], platforms = [] }) => {
-  const PlatformTag: any = Styled.PlatformTag
   return (
     <DefaultValueTemplate
       value={version}
-      childrenCustom={platforms?.map((platform, i) => (
-        // styled in JS file; cast to any to allow transient prop
-        <PlatformTag
-          key={platform + '-' + i}
-          $platform={platform.split('-')[0]}
-          data-tooltip={getPlatformTagLabel(platform)}
-        >
-          {getPlatformTagShortLabel(platform)}
-        </PlatformTag>
-      ))}
-    >
-      {version}
-    </DefaultValueTemplate>
+      // replaces the whole value, left out without a version to keep the placeholder
+      childrenCustom={
+        version.length ? (
+          <>
+            <SelectedVersion>{version}</SelectedVersion>
+            <PlatformTags platforms={platforms} />
+          </>
+        ) : undefined
+      }
+    />
   )
 }
 
@@ -89,22 +114,13 @@ const InstallerSelector: React.FC<InstallerSelectorProps> = ({
         <VersionAndPlatformTemplate version={value} platforms={selectedOption?.platforms} />
       )}
       itemTemplate={(option: InstallerOption, isActive: boolean): ReactNode => {
-        const PlatformTag: any = Styled.PlatformTag
         return (
           <DefaultItemStyled
             $isSelected={isActive}
             data-testid={`installer-option-${option.version}`}
           >
             <span>{option.version}</span>
-            {option?.platforms?.map((platform, i) => (
-              <PlatformTag
-                key={platform + '-' + i}
-                $platform={platform.split('-')[0]}
-                data-tooltip={getPlatformTagLabel(platform)}
-              >
-                {getPlatformTagShortLabel(platform)}
-              </PlatformTag>
-            ))}
+            <PlatformTags platforms={option.platforms} />
           </DefaultItemStyled>
         )
       }}

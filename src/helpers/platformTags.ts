@@ -187,12 +187,6 @@ export const INSTALLER_CHOICE_HINTS: Record<string, string> = {
   windows: 'Pick the build for your processor.',
 }
 
-// compact label for small tags, e.g. "macOS arm64", "linux rocky9 x86_64"
-export const getPlatformTagShortLabel = (tag: string): string => {
-  const [platform, ...rest] = tag.split('-')
-  return [platform === 'darwin' ? 'macOS' : platform, ...rest].join(' ')
-}
-
 // sort tags by platform (windows, darwin, linux), then alphabetically (generic tag first)
 const PLATFORM_ORDER: Record<string, number> = { windows: 0, darwin: 1, linux: 2 }
 export const comparePlatformTags = (a: string, b: string): number => {
