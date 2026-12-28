@@ -13,6 +13,7 @@ export type {
 export { EXPOSURE } from './exposure'
 export type { SlotDeclaration } from './slots'
 export {
+  activityFeedHeaderItem,
   addonSettingsSection,
   addonSettingsTab,
   appService,

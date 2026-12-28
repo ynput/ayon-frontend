@@ -94,6 +94,8 @@ export type BuildFilterOptions = {
     productBaseTypes?: ProductType[]
   }
   columnOrder?: ColumnOrderState
+  /** the attributes to offer in place of the project's, e.g. an addon's own */
+  attributes?: AttributeModel[]
   config?: FilterConfig
   power?: boolean
 }
@@ -122,6 +124,7 @@ export const useBuildFilterOptions = ({
   scope,
   scopes: customScopes,
   data,
+  attributes: customAttributes,
   config,
   power,
 }: BuildFilterOptions): { options: Option[]; groupOptions: SearchFilterGroupOption[] } => {
@@ -184,7 +187,9 @@ export const useBuildFilterOptions = ({
   const { attributes: globalAttributes } = useGlobalContext()
   // project attributes are already filtered by the user's read permissions
   const projectData = useContext(ProjectDataContext)
-  const attributes = projectData?.attribFields?.length ? projectData.attribFields : globalAttributes
+  const attributes =
+    customAttributes ??
+    (projectData?.attribFields?.length ? projectData.attribFields : globalAttributes)
   const attributeScopeCounts = new Map<string, number>()
   scopesWithTypes.forEach(({ scope: currentScope, filterTypes }) => {
     if (!filterTypes.includes('attributes')) return

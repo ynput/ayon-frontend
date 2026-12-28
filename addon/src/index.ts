@@ -111,6 +111,7 @@ export type {
   ProjectScope,
   RouteMeta,
   SlicerScope,
+  SlicerPanel,
   SlicerSelection,
   TableFilterEntity,
   TableGroupBy,

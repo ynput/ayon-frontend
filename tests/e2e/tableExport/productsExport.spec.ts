@@ -32,8 +32,11 @@ const publish = async (api: AyonApi, projectName: string) => {
 const names = (rows: string[][]) => rows.slice(1).map((row) => row[0])
 
 test.describe('products table export', () => {
-  test.beforeEach(async ({ api }) => {
+  test.beforeEach(async ({ api, projectName }) => {
     await requireTableExport(api)
+    // FLAG: a project's products page without a working view of its own takes the studio's default
+    // view, which can be the grid: each test starts from AYON's default table
+    await api.setWorkingViewSettings('versions', projectName, {})
   })
 
   test('the version list exports in the view sort order, as CSV with semicolons', async ({

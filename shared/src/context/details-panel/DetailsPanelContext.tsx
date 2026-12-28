@@ -12,7 +12,7 @@ import {
   isDetailsPanelTab,
   TABS_BY_SCOPE_KEY,
 } from './DetailsPanelContextInstance'
-import { BundleMode, getBundleModeFromUser } from '@shared/util'
+import { BundleMode, ENTITY_LINK_STATE, getBundleModeFromUser } from '@shared/util'
 
 // High-level tabs for the details panel: built-in ones and addon tabs (`<addon>.<id>`,
 // detailsPanel.tab slot)
@@ -270,16 +270,33 @@ export const DetailsPanelProvider: React.FC<DetailsPanelProviderProps> = ({
   const type = searchParams.get('type')
   const id = searchParams.get('id')
   const activity = searchParams.get('activity')
+  // the page the app opened on: a uri handed over with its params (breadcrumbs "go to URI") wins over them
+  const location = forwardedProps.useLocation()
+  const locationKey = location.key
+  const [openedOnKey] = useState(locationKey)
+  // each navigation with ENTITY_LINK_STATE opens its entity, also when the params are the same
+  const entityLinkKey = (location.state as typeof ENTITY_LINK_STATE | null)?.entityLink
+    ? locationKey
+    : undefined
+
+  const handledParams = useRef<string>()
 
   // on first load or URL param change, check if there is a uri or URL params and open details panel if present
   useEffect(() => {
+    // the same params again only for a new entity link, not when a later navigation drops its state
+    const params = `${project}/${type}/${id}`
+    if (!entityLinkKey && handledParams.current === params) return
+    handledParams.current = params
+
     // closing the panel deletes these params; bail so the stale uri state below can't reopen it
     if (!project && !type && !id) return
 
     // the uri is the panel's copy of the entity it shows. URL params for another entity (navigateToEntity)
-    // win over it: clear it first, or the old entity's uri would reopen it before the new one loads
+    // win over it: clear it first, or the old entity's uri would reopen it before the new one loads.
+    // Params after a navigation come from a link, also when the panel shows a selection
+    const fromLink = locationKey !== openedOnKey
     const urlEntityChanged =
-      !!entities && !!project && !!type && !!id && entities.entities[0]?.id !== id
+      !!project && !!type && !!id && (fromLink || (!!entities && entities.entities[0]?.id !== id))
     if (urlEntityChanged) setUri('')
 
     // Priority 1: Check for 'uri' parameter (ayon+entity://...)
@@ -336,7 +353,7 @@ export const DetailsPanelProvider: React.FC<DetailsPanelProviderProps> = ({
 
       setEntities(newEntities)
     }
-  }, [project, type, id])
+  }, [project, type, id, entityLinkKey])
 
   // an activity param highlights that comment in the feed and opens the feed tab (activity is shown by default).
   // Its own effect: navigating to the same entity with another activity only changes the URL

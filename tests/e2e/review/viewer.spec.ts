@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures'
+import { menuItem } from '@ynput/ayon-e2e'
 import { MEDIA } from '../media'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { ProductsPage } from '../pages/ProductsPage'
@@ -6,6 +7,80 @@ import { ViewerPage } from '../pages/ViewerPage'
 import { seedReviewVersions } from './seed'
 
 test.describe('viewer', () => {
+  test('sets the frame thumbnail only on the chosen entities', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'layout',
+      taskType: 'Layout',
+    })
+    const product = await api.createProduct(projectName, {
+      folderId: folder.id,
+      name: 'renderMain',
+    })
+    const version = await api.createVersion(projectName, { productId: product.id, taskId: task.id })
+    const { fileId } = await api.uploadReviewable(projectName, version.id, MEDIA.navyVideo.path)
+    const versionWithoutTask = await api.createVersion(projectName, {
+      productId: product.id,
+      version: 2,
+    })
+    const secondFile = await api.uploadReviewable(
+      projectName,
+      versionWithoutTask.id,
+      MEDIA.navyVideo.path,
+    )
+
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.openInViewer('renderMain - v001')
+    const viewer = new ViewerPage(page)
+    await viewer.expectVideo(fileId, MEDIA.navyVideo)
+    await viewer.pause()
+    await viewer.goToFrame(87)
+
+    const thumbnailIds = async () => ({
+      version: (await api.getVersion(projectName, version.id)).thumbnailId,
+      folder: (await api.getFolder(projectName, folder.id)).thumbnailId,
+      task: (await api.getTask(projectName, task.id)).thumbnailId,
+    })
+    let before = await thumbnailIds()
+    for (const [label, updated] of [
+      ['Version', { version: true, folder: false, task: false }],
+      ['Folder', { version: false, folder: true, task: false }],
+      ['Task', { version: false, folder: false, task: true }],
+      ['Version, Folder and Task', { version: true, folder: true, task: true }],
+    ] as const) {
+      await viewer.root.locator('.video-wrapper').click({ button: 'right' })
+      await expect(menuItem(page, 'Set thumbnail')).not.toHaveClass(/p-disabled/)
+      await menuItem(page, 'Set thumbnail').hover()
+      await menuItem(page, label).click()
+      if (label === 'Version')
+        await expect(page.getByText('Thumbnail set from frame 87')).toBeVisible()
+      await expect
+        .poll(async () => {
+          const after = await thumbnailIds()
+          return {
+            version: after.version !== before.version,
+            folder: after.folder !== before.folder,
+            task: after.task !== before.task,
+          }
+        })
+        .toEqual(updated)
+      before = await thumbnailIds()
+    }
+
+    await viewer.selectVersion('v002')
+    await viewer.expectVideo(secondFile.fileId, MEDIA.navyVideo)
+    await viewer.root.locator('.video-wrapper').click({ button: 'right' })
+    await menuItem(page, 'Set thumbnail').hover()
+    await expect(menuItem(page, 'Task')).toHaveClass(/p-disabled/)
+    await expect(menuItem(page, 'Version, Folder and Task')).toHaveClass(/p-disabled/)
+  })
+
   test('a version opens in the viewer from the products page and its video plays', async ({
     page,
     api,
