@@ -86,8 +86,8 @@ export class SearchFilterBar {
     await this.chip(label).click()
   }
 
-  /** picks a value in the open value list of a chip */
-  async pick(value: string) {
+  /** picks another value in the open value list of a chip (`edit`) */
+  async pickInstead(value: string) {
     // a chip with a typed value opens with that text, which narrows the list
     await this.root.locator('.search-filter-item input').fill('')
     await this.option(value).click()
