@@ -10,7 +10,7 @@ import SearchInput from '@components/SearchInput'
 import { useGetFolderHierarchyQuery } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { useTableKeyboardNavigation, extractIdFromClassList } from '@shared/containers/Feed'
-import { setFocusedFolders, setExpandedFolders, setSelectedVersions } from '@state/context'
+import { setFocusedFolders, setExpandedFolders } from '@state/context'
 import HierarchyExpandFolders from './HierarchyExpandFolders'
 import { FlatHeaderTablePanel } from './FlatHeaderTablePanel.styled'
 import { openViewer } from '@/features/viewer'
@@ -366,13 +366,6 @@ const Hierarchy = (props) => {
         hidden: !canCompare || selected.length !== 2,
       },
       {
-        label: 'Upload version',
-        icon: 'upload',
-        command: () => props.onOpenVersionUpload?.({ folderId: selected[0] }),
-        disabled: selected.length !== 1,
-        hidden: !props.onOpenVersionUpload,
-      },
-      {
         label: 'Add to list (deprecated)',
         icon: 'list_alt_add',
         disabled: true,
@@ -381,11 +374,6 @@ const Hierarchy = (props) => {
         label: 'Detail',
         command: () => setShowDetail(true),
         icon: 'database',
-      },
-      {
-        label: 'View all versions as latest',
-        command: () => dispatch(setSelectedVersions({})),
-        icon: 'upgrade',
       },
     ]
   }

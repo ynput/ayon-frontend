@@ -35,7 +35,6 @@ import ProjectReportsPage from '@pages/ReportsPage/ProjectReportsPage'
 import SchedulerSplashscreen from '../BookingsPage/SchedulerSplashscreen'
 import { AddonProjectPage } from '@/remote/AddonPages'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
-import BrowserPage from '@pages/BrowserPage'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
 import { ViewPinsProvider } from '@shared/containers/Views'
@@ -54,7 +53,6 @@ import { SimpleTableRow } from '@shared/containers/SimpleTable'
 import { OnAddToList, OnOpenViewer } from '@shared/containers/Slicer'
 import { ProjectNewEntityHost } from './ProjectNewEntityHost'
 import {
-  BROWSER_FLAG,
   PROJECT_BUILT_IN_MODULES,
   findActiveItem,
   isHiddenOwnedPage,
@@ -183,8 +181,6 @@ const ProjectPageInner = () => {
    */
   const { siteInfo } = useGlobalContext()
   const { uiExposureLevel = 0 } = siteInfo || {}
-  // null in the generated type, a default value only covers undefined
-  const frontendFlags = siteInfo?.frontendFlags ?? []
   const {
     projectName,
     name: loadedProjectName,
@@ -332,10 +328,8 @@ const ProjectPageInner = () => {
         <Navigate to={`/projects/${projectName}/${TASK_PROGRESS_VIEW.module}?${query}`} replace />
       )
     } else if (module === 'browser') {
-      if (!frontendFlags.includes(BROWSER_FLAG)) {
-        component = <Navigate to={`/projects/${projectName}/overview`} />
-      }
-      component = <BrowserPage projectName={projectName} />
+      // the version browser is gone, its products are on the Products page: old links open it
+      component = <Navigate to={`/projects/${projectName}/products${search}`} replace />
     } else if (module === 'products') {
       component = <VersionsProductsPage projectName={projectName} />
     } else if (module === 'lists') {

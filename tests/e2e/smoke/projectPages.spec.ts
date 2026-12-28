@@ -118,6 +118,19 @@ test.describe('smoke: deep links', () => {
         await new DetailsPanel(page).expectOpenFor('v001')
       },
     },
+    // the old address of the version browser: its products are on the Products page
+    {
+      name: 'an old version browser link opens products with the details of a version',
+      path: project(
+        'browser',
+        details('version', (d) => d.version.id),
+      ),
+      ready: async (page, d) => {
+        await expect(page).toHaveURL(new RegExp(`/projects/${d.projectName}/products\\?`))
+        await visible(new ProductsPage(page).row(d.product.name))
+        await new DetailsPanel(page).expectOpenFor('v001')
+      },
+    },
     {
       name: 'dashboard with the details of a task',
       path: (d) => `/dashboard/tasks${details('task', (d) => d.task.id)(d)}`,
