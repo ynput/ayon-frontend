@@ -4,9 +4,7 @@
 
 import { FC } from 'react'
 import ReportsPage from './ReportsPage'
-import LoadingPage from '@pages/LoadingPage'
 import SplashWrapperPage from '@components/SplashWrapperPage'
-import { useGetBundleAddon } from '@shared/hooks'
 import { useRemoteModules } from '@shared/context'
 
 interface ProjectReportsPageProps {
@@ -14,21 +12,13 @@ interface ProjectReportsPageProps {
 }
 
 const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
-  const { getBundleAddonVersion, isLoading } = useGetBundleAddon()
   const { modules } = useRemoteModules()
 
-  if (isLoading) return <LoadingPage />
-
-  // the legacy page only for a reports version that has it; a newer one without its
-  // project.page gets the splash's "did not load" notice, not the legacy page's fallback
+  // the bundle's reports addon still has the legacy page
   const reportsRemote = modules.find((m) => m.addonName === 'reports')
   const hasLegacyPage = !!reportsRemote?.modules.reports?.includes('Reports')
 
-  if (getBundleAddonVersion('reports') && hasLegacyPage) {
-    return <ReportsPage projectName={projectName} />
-  }
-
-  return (
+  const splash = (
     <SplashWrapperPage
       label="Reports & Insights"
       splashImage="/splash/reports-splash.png"
@@ -58,6 +48,10 @@ const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
       }}
     />
   )
+
+  if (hasLegacyPage) return <ReportsPage projectName={projectName} unavailable={splash} />
+
+  return splash
 }
 
 export default ProjectReportsPage
