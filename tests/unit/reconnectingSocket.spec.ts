@@ -3,6 +3,7 @@ import {
   CONNECT_TIMEOUT,
   createReconnectingSocket,
   MAX_RETRY_DELAY,
+  MAX_SILENCE_LIMIT,
   PROBE_GRACE,
   PROBE_TIMEOUT,
   ReadyState,
@@ -260,6 +261,124 @@ test('keeps a connection that only looked silent because the computer slept', ()
   expect(messages).toEqual(['update'])
   expect(page.opened).toBe(1)
   expect(live()).toEqual([sockets[0]])
+})
+
+test('a connection that closes during a check is replaced by the check, which loses nothing', () => {
+  const { sockets, last, advance, live, messages, page, states, timers } = connected()
+  advance(SILENCE_LIMIT)
+  last().open()
+  last().receive('one')
+  last().receive('two')
+  sockets[0].drop()
+
+  expect(messages).toEqual(['one', 'two'])
+  expect(live()).toEqual([sockets[1]])
+  expect(page.opened).toBe(2)
+  // only the next look at the silence: no retry, and the check is over
+  expect(timers.size).toBe(1)
+  last().receive('three')
+  advance(PROBE_GRACE)
+  expect(messages).toEqual(['one', 'two', 'three'])
+  expect(sockets).toHaveLength(2)
+  expect(page.opened).toBe(2)
+  expect(states).toEqual([ReadyState.OPEN])
+})
+
+test('a check that is open but heard nothing yet also replaces a connection that closes', () => {
+  const { sockets, last, advance, live, messages, page } = connected()
+  advance(SILENCE_LIMIT)
+  last().open()
+  sockets[0].drop()
+  last().receive('update')
+  advance(PROBE_TIMEOUT)
+
+  expect(messages).toEqual(['update'])
+  expect(live()).toEqual([sockets[1]])
+  expect(sockets).toHaveLength(2)
+  expect(page.opened).toBe(2)
+})
+
+test('a connection that closes before its check is open is retried', () => {
+  const { sockets, advance, live, last } = connected()
+  advance(SILENCE_LIMIT)
+  sockets[0].drop()
+  expect(live()).toHaveLength(0)
+  advance(RETRY_DELAY)
+  expect(sockets).toHaveLength(3)
+  expect(live()).toEqual([last()])
+})
+
+test('a check that closes after it heard something loses nothing and leads to a new connection', () => {
+  const { sockets, last, advance, live, messages, page, states } = connected()
+  advance(SILENCE_LIMIT)
+  last().open()
+  last().receive('one')
+  last().receive('two')
+  last().drop()
+  // the first connection is not used any more, so it can't deliver them again
+  sockets[0].receive('one')
+
+  expect(messages).toEqual(['one', 'two'])
+  expect(states[states.length - 1]).toBe(ReadyState.CLOSED)
+  expect(live()).toHaveLength(0)
+
+  advance(RETRY_DELAY)
+  expect(live()).toEqual([sockets[2]])
+  last().open()
+  last().receive('three')
+  advance(PROBE_GRACE)
+  expect(messages).toEqual(['one', 'two', 'three'])
+  expect(page.opened).toBe(2)
+})
+
+// an hour on a healthy server that sends no heartbeats, only `burst` messages every `seconds`
+for (const { seconds, burst } of [
+  { seconds: 45, burst: 1 },
+  { seconds: 60, burst: 1 },
+  { seconds: 60, burst: 3 },
+  { seconds: 90, burst: 1 },
+]) {
+  test(`${burst} message(s) every ${seconds} s don't have the connection replaced again and again`, () => {
+    const { last, live, advance, sockets, page, messages } = connected()
+    for (let second = 1; second <= 3600; second++) {
+      advance(1000)
+      if (last().readyState === 0) last().open()
+      if (second % seconds) continue
+      for (let i = 0; i < burst; i++) live().forEach((socket) => socket.receive('update'))
+    }
+    // it takes a check or two to learn how quiet the server is
+    expect(sockets.length).toBeLessThanOrEqual(4)
+    expect(page.opened).toBeLessThanOrEqual(3)
+    expect(messages).toHaveLength(Math.floor(3600 / seconds) * burst)
+  })
+}
+
+test('a dead connection is still replaced after sparse traffic, and sooner once heartbeats are back', () => {
+  const { sockets, last, advance, live, messages, page } = connected()
+  for (let i = 0; i < 180; i++) {
+    advance(1000)
+    if (last().readyState === 0) last().open()
+    if (i % 60 === 59) live().forEach((socket) => socket.receive('update'))
+  }
+  const replaceDead = (limit: number) => {
+    const { length } = sockets
+    const opened = page.opened
+    advance(limit + 10_000)
+    expect(sockets).toHaveLength(length + 1)
+    last().open()
+    last().receive('missed by the dead one')
+    advance(PROBE_GRACE)
+    expect(live()).toEqual([last()])
+    expect(page.opened).toBe(opened + 1)
+    expect(messages[messages.length - 1]).toBe('missed by the dead one')
+  }
+  replaceDead(MAX_SILENCE_LIMIT)
+
+  for (let waited = 0; waited <= MAX_SILENCE_LIMIT; waited += 6000) {
+    advance(6000)
+    last().receive()
+  }
+  replaceDead(SILENCE_LIMIT)
 })
 
 test('a server too busy to talk to it gets one connection at a time, checked less often', () => {

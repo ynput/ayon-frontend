@@ -70,9 +70,11 @@ export const createReconnectingSocket = (
   let connectTimer: any
   let watchTimer: any
   let lastHeard = 0
+  // since when this connection has had no silence of SILENCE_LIMIT
+  let steadySince = 0
   let silenceLimit = SILENCE_LIMIT
   let refusedProbes = 0
-  let probe: { socket: WebSocket; held: MessageEvent[]; timer: any } | null = null
+  let probe: { socket: WebSocket; held: MessageEvent[]; timer: any; use: () => void } | null = null
 
   const setReadyState = (state: ReadyState) => {
     if (state === readyState) return
@@ -109,20 +111,36 @@ export const createReconnectingSocket = (
   }
 
   const lost = () => {
+    // the check has a working connection already
+    if (probe?.socket.readyState === ReadyState.OPEN) return probe.use()
+    // only the check heard these, and the next connection won't get them again
+    const held = probe?.held ?? []
     env.clearTimeout(connectTimer)
     env.clearTimeout(watchTimer)
     stopProbe()
     discard(socket)
     setReadyState(ReadyState.CLOSED)
-    if (!options.shouldReconnect()) return
-    const delay = Math.min(RETRY_DELAY * 2 ** retries, MAX_RETRY_DELAY)
-    retries++
-    connectTimer = env.setTimeout(connect, delay * (1 - env.random() / 2))
+    if (options.shouldReconnect()) {
+      const delay = Math.min(RETRY_DELAY * 2 ** retries, MAX_RETRY_DELAY)
+      retries++
+      connectTimer = env.setTimeout(connect, delay * (1 - env.random() / 2))
+    }
+    held.forEach(options.onMessage)
+  }
+
+  const allowMoreSilence = () => {
+    silenceLimit = Math.min(silenceLimit * 2, MAX_SILENCE_LIMIT)
   }
 
   const heard = (message: MessageEvent) => {
-    lastHeard = env.now()
-    silenceLimit = SILENCE_LIMIT
+    const now = env.now()
+    // it was only quiet, not dead
+    if (probe) allowMoreSilence()
+    // A message now and then doesn't mean that the heartbeats are back: with the short limit again,
+    // a quiet client would be checked, and replaced, after every message.
+    if (now - lastHeard >= SILENCE_LIMIT) steadySince = now
+    else if (now - steadySince >= MAX_SILENCE_LIMIT) silenceLimit = SILENCE_LIMIT
+    lastHeard = now
     refusedProbes = 0
     // not on open: the server accepts a client before it checks (and maybe rejects) its token
     retries = 0
@@ -135,7 +153,7 @@ export const createReconnectingSocket = (
     socket = ws
     ws.onmessage = heard
     ws.onclose = lost
-    lastHeard = env.now()
+    lastHeard = steadySince = env.now()
     refusedProbes = 0
     env.clearTimeout(watchTimer)
     watchTimer = env.setTimeout(watch, WATCH_INTERVAL)
@@ -155,19 +173,23 @@ export const createReconnectingSocket = (
     if (env.now() - lastHeard < silenceLimit) return
 
     const ws = env.createSocket(options.url)
+    // the probe becomes the connection in use, with what it heard in the meantime
     const useProbe = () => {
+      env.clearTimeout(current.timer)
       probe = null
       discard(socket)
       adopt(ws)
+      current.held.forEach(heard)
     }
     const current = {
       socket: ws,
       held: [] as MessageEvent[],
+      use: useProbe,
       timer: env.setTimeout(() => {
         // the server can't be reached
         if (ws.readyState !== ReadyState.OPEN) return lost()
         // both silent: a busy server, or the first one is dead. Only the probe is known to work.
-        silenceLimit = Math.min(silenceLimit * 2, MAX_SILENCE_LIMIT)
+        allowMoreSilence()
         useProbe()
       }, PROBE_TIMEOUT),
     }
@@ -176,17 +198,15 @@ export const createReconnectingSocket = (
     ws.onmessage = (message) => {
       if (current.held.push(message) > 1) return
       env.clearTimeout(current.timer)
-      current.timer = env.setTimeout(() => {
-        // the server talks to the probe only: use it, with what it heard in the meantime
-        useProbe()
-        current.held.forEach(heard)
-      }, PROBE_GRACE)
+      // the server talks to the probe only
+      current.timer = env.setTimeout(useProbe, PROBE_GRACE)
     }
-    // refused once can be a passing problem of the probe's own, twice in a row isn't
+    // Refused once can be a passing problem of the probe's own, twice in a row isn't. One that heard
+    // something the first connection didn't leaves no connection to trust.
     ws.onclose = () => {
-      if (++refusedProbes > 1) return lost()
+      if (current.held.length || ++refusedProbes > 1) return lost()
       stopProbe()
-      lastHeard = env.now()
+      lastHeard = steadySince = env.now()
     }
   }
 

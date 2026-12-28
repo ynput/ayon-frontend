@@ -10,6 +10,8 @@ type Connection = { route: WebSocketRoute; auth: Auth[] }
 // The app's main websocket, passed on to the server until a test breaks it.
 class MainSocket {
   readonly open = new Set<Connection>()
+  silent?: Connection
+  forwardedStatus?: Connection
   // false: the server is down, or restarting
   serverUp = true
 
@@ -32,7 +34,10 @@ class MainSocket {
           server.send(message)
         })
         server.onMessage((message) => {
-          if (this.serverUp) route.send(message)
+          if (!this.serverUp || connection === this.silent) return
+          route.send(message)
+          if (this.silent && String(message).includes('entity.folder.status_changed'))
+            this.forwardedStatus = connection
         })
         route.onClose(() => {
           this.open.delete(connection)
@@ -52,7 +57,7 @@ class MainSocket {
     await Promise.all(dropped.map(({ route }) => route.close()))
   }
 
-  async expectSubscribed(topic: string, project: string) {
+  async expectSubscribed(topic: string, project: string, count = 1) {
     await expect
       .poll(
         () =>
@@ -60,9 +65,12 @@ class MainSocket {
             const last = auth[auth.length - 1]
             return last.project === project && last.subscribe.some((t) => topic.startsWith(t))
           }),
-        { message: `one connection, subscribed to ${topic} events of ${project}`, timeout: 30_000 },
+        {
+          message: `${count} connection(s), subscribed to ${topic} events of ${project}`,
+          timeout: 30_000,
+        },
       )
-      .toEqual([true])
+      .toEqual(Array(count).fill(true))
   }
 }
 
@@ -87,6 +95,36 @@ test.describe('websocket connection', () => {
 
     await expect(overview.cell('sh010', 'status')).toContainText('On hold', LIVE_UPDATE)
   })
+
+  for (const closing of ['primary', 'probe'] as const) {
+    test(`a live update survives the ${closing} closing during recovery`, async ({
+      page,
+      api,
+      projectName,
+    }) => {
+      test.slow()
+      await page.clock.install()
+      const { folder, socket, overview } = await openOverview(page, api, projectName)
+      const [primary] = socket.open
+      // Leave the TCP connection open but stop delivering its messages.
+      socket.silent = primary
+      await page.clock.fastForward(40_000)
+      await socket.expectSubscribed('entity.folder.status_changed', projectName, 2)
+      const [, probe] = socket.open
+
+      await api.updateFolder(projectName, folder.id, { status: 'On hold' })
+      await expect.poll(() => socket.forwardedStatus === probe).toBe(true)
+      const dropped = closing === 'primary' ? primary : probe
+      socket.open.delete(dropped)
+      await dropped.route.close()
+      await expect(overview.cell('sh010', 'status')).toContainText('On hold', LIVE_UPDATE)
+
+      // Recovery must also leave one working subscription for subsequent changes.
+      await socket.expectSubscribed('entity.folder.status_changed', projectName)
+      await api.updateFolder(projectName, folder.id, { status: 'Not ready' })
+      await expect(overview.cell('sh010', 'status')).toContainText('Not ready', LIVE_UPDATE)
+    })
+  }
 
   test('a server restart covers the page until the server is back, then it loads again', async ({
     page,
