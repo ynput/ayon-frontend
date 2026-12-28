@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Id, toast } from 'react-toastify'
-import { Button, Section, Toolbar } from '@ynput/ayon-react-components'
+import { Button, Section, Spacer, Toolbar } from '@ynput/ayon-react-components'
 // Comps
 import SetPasswordDialog from './SetPasswordDialog'
 import RenameUserDialog from './RenameUserDialog'
@@ -225,8 +225,19 @@ const UsersSettingsContent = () => {
 
       <main>
         <Section>
-          {/* on narrow screens the totals go to a second row */}
-          <Toolbar style={{ flexWrap: 'wrap' }}>
+          <Toolbar>
+            <UsersOverview />
+            <Spacer />
+            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
+            <TableExportButton onImport={() => openImportDialog('user')} />
+            <UsersExportSource
+              usersArgs={usersArgs}
+              selectedUsers={selectedUsers}
+              tableState={tableState}
+            />
+            <CustomizeButton />
+          </Toolbar>
+          <Toolbar>
             <Button
               onClick={openNewUser}
               label="Add new user"
@@ -236,21 +247,6 @@ const UsersSettingsContent = () => {
             />
             <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
             <UsersSearchFilter filter={filter} onChange={setFilter} />
-            <UsersOverview />
-            <Button
-              onClick={() => setShowInviteUser(true)}
-              label="Send invite"
-              icon="mail"
-              disabled={!selectedUsers.length}
-            />
-            <TableExportButton onImport={() => openImportDialog('user')} />
-            <UsersExportSource
-              usersArgs={usersArgs}
-              selectedUsers={selectedUsers}
-              tableState={tableState}
-            />
-            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
-            <CustomizeButton />
           </Toolbar>
           <Splitter
             style={{ width: '100%', height: '100%' }}

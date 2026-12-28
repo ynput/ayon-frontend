@@ -10,11 +10,6 @@ const Totals = styled.div`
   background-color: var(--md-sys-color-surface-container-low);
   border-radius: var(--border-radius-m);
   overflow: hidden;
-
-  /* where the toolbar doesn't fit in one row, the totals go below it instead of the last button */
-  @media (max-width: 1680px) {
-    order: 1;
-  }
 `
 
 const Total = styled.div`
