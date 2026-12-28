@@ -99,6 +99,17 @@ export const ShowAll = styled.div`
   }
 `
 
+export const Note = styled.p`
+  margin: 0 0 16px;
+  text-align: center;
+  ${theme.bodyMedium}
+
+  a {
+    color: var(--md-sys-color-tertiary);
+    text-decoration: underline;
+  }
+`
+
 export const MoreButton = styled(Button)`
   background-color: var(--md-sys-color-tertiary);
   color: var(--md-sys-color-on-tertiary);

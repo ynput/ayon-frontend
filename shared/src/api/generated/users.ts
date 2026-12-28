@@ -431,6 +431,8 @@ export type ProjectManagementPermissions = {
   access?: number
   /** Allow users to view or edit the project addon settings */
   settings?: number
+  /** Allow users to delete folders that contain products, together with all their products and versions */
+  force_delete?: boolean
 }
 export type FolderAccess = {
   access_type?: string
@@ -560,6 +562,8 @@ export type UserSessionModel = {
   isService: boolean
   lastUsed: number
   clientInfo?: ClientInfo | null
+  /** The session making this request */
+  isCurrent?: boolean
 }
 export type UserSessionsResponseModel = {
   sessions: UserSessionModel[]

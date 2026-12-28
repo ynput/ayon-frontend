@@ -7,16 +7,9 @@ import SourceCommentReference from './SourceCommentReference'
 import RelativeLink from './RelativeLink'
 import { getActivityLink } from '../../helpers/getActivityLink'
 
-export const allowedRefTypes = [
-  'user',
-  'team',
-  'task',
-  'folder',
-  'version',
-  'representation',
-  'workfile',
-  'product',
-]
+import { allowedRefTypes } from './allowedRefTypes'
+
+export { allowedRefTypes }
 const sanitizeURL = (url = '') => {
   // ensure that the url is valid https url
   // or a valid {type}:{id} reference
@@ -50,7 +43,7 @@ interface ATagOptions {
   projectName?: string
   userName?: string
   userTeamNames?: string[]
-  onReferenceClick: (data: {
+  onReferenceClick?: (data: {
     entityId: string
     entityType: string
     projectName?: string
@@ -175,7 +168,7 @@ export const aTag = (
       variant={isHighlighted ? 'filled' : 'surface'}
       onClick={() => {
         if (type !== 'user' && type !== 'team') {
-          onReferenceClick({ entityId: id, entityType: type, projectName, activityId })
+          onReferenceClick?.({ entityId: id, entityType: type, projectName, activityId })
         }
       }}
       onMouseEnter={(e, pos) => onReferenceTooltip({ type, id: domSafeId, label, name: id, pos })}
@@ -207,6 +200,7 @@ export const inputTag = (
     return (
       <ActivityCheckbox
         checked={!!checked}
+        disabled={!onCheckChange}
         onChange={(e) => onCheckChange && onCheckChange(e, activity)}
       />
     )
@@ -216,7 +210,7 @@ export const inputTag = (
 }
 
 import { BlockCode, InlineCode, QuoteLine } from './ActivityComment.styled'
-import { highlightCode } from '@shared/components/MarkdownEditor/code/prism'
+import { usePrism } from '@shared/components/MarkdownEditor/code/loadPrism'
 // eslint-disable-next-line
 interface CodeTagProps {
   node: any
@@ -231,10 +225,34 @@ export const codeTag = ({ node, className, children }: CodeTagProps): JSX.Elemen
     (node?.position && node.position.start.line !== node.position.end.line)
   if (!isBlock) return <InlineCode>{children}</InlineCode>
 
-  // syntax highlighting with the same prism setup as the editor
   const language = className?.replace(/^language-/, '')
   const code = typeof children === 'string' ? children.replace(/\n$/, '') : null
-  const html = code !== null ? highlightCode(code, language) : null
+  if (language && code !== null) {
+    return (
+      <HighlightedCodeBlock code={code} language={language} className={className}>
+        {children}
+      </HighlightedCodeBlock>
+    )
+  }
+  return <BlockCode>{children}</BlockCode>
+}
+
+interface HighlightedCodeBlockProps {
+  code: string
+  language: string
+  className?: string
+  children: React.ReactNode
+}
+
+// syntax highlighting with the same prism setup as the editor, plain until prism has loaded
+const HighlightedCodeBlock = ({
+  code,
+  language,
+  className,
+  children,
+}: HighlightedCodeBlockProps) => {
+  const prism = usePrism()
+  const html = prism ? prism.highlightCode(code, language) : null
   if (html !== null) {
     return (
       <BlockCode>

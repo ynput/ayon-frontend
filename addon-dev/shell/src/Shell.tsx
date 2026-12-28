@@ -13,7 +13,6 @@ import {
 import { ToastContainer } from 'react-toastify'
 import { QueryParamProvider } from 'use-query-params'
 import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
 import { createStandaloneStore, useGetCurrentUserQuery, useListProjectsQuery } from '@ynput/ayon-frontend-shared/api'
 import {
   DeleteEntitiesProvider,
@@ -32,9 +31,12 @@ import type { RemoteModulesContextType } from '@ynput/ayon-frontend-shared/conte
 import { ContextMenuProvider, GlobalContextMenu } from '@ynput/ayon-frontend-shared/ContextMenu'
 import { ProjectDataProvider } from '@ynput/ayon-frontend-shared/ProjectTreeTable'
 import {
+  AddonDialogOutlet,
   AddonServices,
   LoginPage,
   setSlotInspectorAvailable,
+  Splitter,
+  SplitterPanel,
   SplitterStyles,
 } from '@ynput/ayon-frontend-shared/components'
 import { storeAccessToken } from '@ynput/ayon-frontend-shared/util'
@@ -259,6 +261,8 @@ const Workbench = ({ options, mode }: { options: ShellOptions; mode: 'live' | 'p
     <>
       {/* the addon's services, once for the whole shell as in AYON; not remounted per selection */}
       <AddonServices projectName={selection.projectName ?? null} />
+      {/* preview renders the contribution alone, without the project's requests */}
+      <AddonDialogOutlet withProject={mode === 'live'} />
       <Splitter
         className={`ayon-shell${panelOpen ? '' : ' left-collapsed'}`}
         stateKey="ayon-addon-shell"
@@ -335,6 +339,7 @@ export const Shell = ({ options, mode }: { options: ShellOptions; mode: 'live' |
   }, [])
   return (
     <Provider store={store}>
+      {/* for addons that still render primereact's Splitter */}
       <SplitterStyles />
       <BrowserRouter>
         {/* as AYON's (app.tsx): useQueryParam from @ynput/ayon-addon reads it */}

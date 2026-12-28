@@ -1,5 +1,6 @@
 import { Button, Dropdown, FormRow, SaveButton } from '@ynput/ayon-react-components'
 import React, { useMemo } from 'react'
+import { isManifestCompatibleWithKey } from '@helpers/platformTags'
 
 const BundleDepsPicker = ({
   packages = [],
@@ -8,22 +9,24 @@ const BundleDepsPicker = ({
   onChange,
   isUpdating,
   onSubmit,
+  onRemove,
   onCancel,
 }) => {
   const options = useMemo(
     () =>
       [...packages]
-        .filter((p) => p.platform === value?.platform)
+        // value.platform is a platform tag, show packages that can be used for it
+        .filter((p) => value?.platform && isManifestCompatibleWithKey(p, value.platform))
         .map((p) => ({ label: p.filename, value: p.filename }))
         .sort((a, b) => b.label.localeCompare(a.label)),
-    [packages],
+    [packages, value?.platform],
   )
 
   const disabled = !options.length
 
   return (
     <>
-      <FormRow label={value?.platform}>
+      <FormRow label={value?.label}>
         <Dropdown
           options={options}
           value={[value?.file]}
@@ -43,6 +46,17 @@ const BundleDepsPicker = ({
           marginTop: 16,
         }}
       >
+        {initPackage && (
+          <Button
+            icon="delete"
+            variant="text"
+            onClick={onRemove}
+            disabled={isUpdating}
+            style={{ marginRight: 'auto' }}
+          >
+            Remove package
+          </Button>
+        )}
         <Button onClick={onCancel}>Cancel</Button>
         <SaveButton active={value?.file !== initPackage} saving={isUpdating} onClick={onSubmit}>
           Update Bundle Package

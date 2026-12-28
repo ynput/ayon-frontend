@@ -1,7 +1,7 @@
 import { FC } from 'react'
 import * as Styled from '@shared/containers/Views/Views.styled'
 import { useViewsContext } from '../context'
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 import { usePowerpack } from '@shared/context'
 import { SectionHeader } from '@shared/containers/Views/ViewsMenu/SectionHeader'
 import { useLocalStorage } from '@shared/hooks/useLocalStorage'

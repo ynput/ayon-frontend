@@ -8,6 +8,7 @@ import {
   useSelectionCellsContext,
   useProjectTableContext,
   getEntityViewierIds,
+  isProductWithoutVersion,
   useAddonEntityMenuItems,
 } from '@shared/containers'
 import { useProjectTableState } from '@shared/containers/ProjectTreeTable'
@@ -16,6 +17,8 @@ import { useEntityListsContext } from '@pages/ProjectListsPage/context'
 import { useVersionUploadContext } from '@shared/components'
 import { versionNodeToEditorVersionNode } from '../util'
 import { useProjectContext, useDeleteEntitiesContext, type DeletableEntity } from '@shared/context'
+import { useLazyGetProductVersionsQuery } from '@shared/api'
+import useOpenListItemFolder from '@pages/ProjectListsPage/hooks/useOpenListItemFolder'
 
 // prefer the cell selection; fall back to checkbox/row selection only when no body cells
 // are selected, then the clicked cell — so a stray row-selection isn't swept in alongside
@@ -39,6 +42,7 @@ const resolveSelectedEntityIds = (meta: any, cell: any): string[] => {
 export interface VPContextMenuItems {
   showDetailsItem: ContextMenuItemConstructor
   openViewerItem: ContextMenuItemConstructor
+  openInOverviewItem: ContextMenuItemConstructor
   uploadVersionItem: ContextMenuItemConstructor
   addToListItem: ContextMenuItemConstructor
   productDetailItem: ContextMenuItemConstructor
@@ -61,6 +65,43 @@ export const useVPContextMenu = (callbacks?: {
   const { projectName } = useProjectContext()
   const { deleteEntities } = useDeleteEntitiesContext()
   const { onOpenVersionUpload } = useVersionUploadContext()
+  const { getFolderLink } = useOpenListItemFolder()
+
+  const [getProductVersions] = useLazyGetProductVersionsQuery()
+
+  // once the versions are gone, offer to delete their products that have no version left.
+  // Asked from the server: the page can show only some of a product's versions
+  const offerEmptyProductsDelete = useCallback(
+    async (products: Map<string, { name: string; folder?: string }>) => {
+      const emptyProducts = await Promise.all(
+        [...products].map(async ([id, { name, folder }]) => {
+          try {
+            const res = await getProductVersions({ projectName, productId: id }).unwrap()
+            const product = res.project.product
+            return product && product.versionList.length === 0 ? { id, name, folder } : null
+          } catch {
+            return null
+          }
+        }),
+      )
+      const empty = emptyProducts.filter((p) => !!p)
+      if (empty.length === 0) return
+
+      // product names repeat across folders: name the folder too
+      const names = empty
+        .map((p) => (p.folder ? `"${p.name}" in "${p.folder}"` : `"${p.name}"`))
+        .join(', ')
+      const message =
+        empty.length === 1
+          ? `Product ${names} has no versions left. Do you want to delete the product too? This action cannot be undone.`
+          : `Products ${names} have no versions left. Do you want to delete these products too? This action cannot be undone.`
+      const entities = empty.map(
+        ({ id, name }): DeletableEntity => ({ id, name, entityType: 'product', projectName }),
+      )
+      deleteEntities(entities, { message })
+    },
+    [deleteEntities, getProductVersions, projectName],
+  )
 
   // Shared delete version handler — delegates to the standardized delete flow
   const handleDeleteVersion = useCallback(
@@ -73,9 +114,21 @@ export const useVPContextMenu = (callbacks?: {
           projectName,
         }),
       )
-      deleteEntities(entities)
+      // products of the deleted versions, by id
+      const products = new Map<string, { name: string; folder?: string }>()
+      for (const id of versionIds) {
+        const entity = entitiesMap.get(id)
+        if (entity?.entityType === 'version' && entity.product?.id) {
+          const folder = entity.product.folder
+          products.set(entity.product.id, {
+            name: entity.product.name,
+            folder: folder?.label || folder?.name,
+          })
+        }
+      }
+      deleteEntities(entities, { onSuccess: () => void offerEmptyProductsDelete(products) })
     },
-    [deleteEntities, projectName],
+    [deleteEntities, entitiesMap, offerEmptyProductsDelete, projectName],
   )
 
   // Shared delete product handler — delegates to the standardized delete flow
@@ -120,6 +173,7 @@ export const useVPContextMenu = (callbacks?: {
         }
       },
       hidden: meta.selectedRows.length > 1 || cell.isGroup,
+      disabled: isProductWithoutVersion(cell.data),
     }),
     [setSelectedCells, selectCell, selectedCells],
   )
@@ -161,6 +215,24 @@ export const useVPContextMenu = (callbacks?: {
       }
     },
     [entitiesMap, onOpenPlayer],
+  )
+
+  // the product's or version's shot on the Overview page
+  const openInOverviewItem: ContextMenuItemConstructor = useCallback(
+    (_e: any, cell: any, _selected: any, meta: any) => {
+      if (meta.selectedRows.length > 1 || cell.isGroup) return undefined
+      const entity = entitiesMap.get(meta.selectedRows[0] || cell.entityId) as any
+      const folderId: string | undefined =
+        entity?.entityType === 'product'
+          ? entity.folderId
+          : entity?.entityType === 'version'
+          ? entity.product?.folder?.id
+          : undefined
+      const link = folderId && getFolderLink(folderId, 'overview')
+      if (!link) return undefined
+      return { label: 'Open in overview', icon: 'open_in_new', href: link.href, command: link.command }
+    },
+    [entitiesMap, getFolderLink],
   )
 
   // Upload version context menu item
@@ -428,6 +500,7 @@ export const useVPContextMenu = (callbacks?: {
   return {
     showDetailsItem,
     openViewerItem,
+    openInOverviewItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,

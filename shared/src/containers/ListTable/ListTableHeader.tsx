@@ -107,6 +107,15 @@ export function SortableTHComponent<TData extends RowData>({
       })}
       {...(enabled ? { ...attributes, ...listeners } : {})}
       role="columnheader"
+      aria-sort={
+        canSort
+          ? isSorted === 'asc'
+            ? 'ascending'
+            : isSorted === 'desc'
+            ? 'descending'
+            : 'none'
+          : undefined
+      }
     >
       <Styled.THContent>
         {header.isPlaceholder
@@ -123,7 +132,7 @@ export function SortableTHComponent<TData extends RowData>({
               icon="sort"
               className={clsx('sort-button', { visible: !!isSorted })}
               style={{
-                transform: isSorted === 'desc' ? 'rotate(180deg) scaleX(-1)' : 'none',
+                transform: isSorted === 'asc' ? 'rotate(180deg) scaleX(-1)' : 'none',
               }}
               onClick={column.getToggleSortingHandler()}
               selected={!!isSorted}

@@ -13,8 +13,10 @@ export interface SlotDoc {
     | 'first click'
     | 'menu open / click'
     | 'first click (component: with the page)'
+    | 'first click (component: with the tab)'
     | 'key press'
     | 'at startup'
+    | 'when the route opens'
 }
 
 export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
@@ -27,6 +29,16 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     helper: 'studioPage',
     where: "a tab on the dashboard, /dashboard/<id>",
     loads: 'first shown',
+  },
+  'project.route': {
+    helper: 'projectRoute',
+    where: "a full-page view of a project, /projects/<project>/<path>, without AYON's header",
+    loads: 'when the route opens',
+  },
+  'studio.route': {
+    helper: 'studioRoute',
+    where: "a full-page view at studio level, /<path>, without AYON's header",
+    loads: 'when the route opens',
   },
   'header.item': {
     helper: 'headerItem',
@@ -48,6 +60,11 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "an item in the details panel's more menu",
     loads: 'menu open / click',
   },
+  'activityFeed.headerItem': {
+    helper: 'activityFeedHeaderItem',
+    where: "a button in the header of the details panel's Activity tab, for the entity types listed",
+    loads: 'first click (component: with the tab)',
+  },
   tableColumn: {
     helper: 'tableColumn',
     where: "a read-only column in the Overview, Products and Lists tables",
@@ -63,9 +80,14 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     where: "an item in the project list's right-click menu and/or more dropdown",
     loads: 'menu open / click',
   },
+  'lists.menuItem': {
+    helper: 'listsMenuItem',
+    where: "an item in the lists panel's right-click menu and/or more dropdown, for its list types",
+    loads: 'menu open / click',
+  },
   'slicer.menuItem': {
     helper: 'slicerMenuItem',
-    where: "an item in the slicer's right-click menu and/or panel dropdown",
+    where: "an item in the slicer's right-click menu and/or panel more dropdown",
     loads: 'menu open / click',
   },
   'projectTable.toolbarItem': {
@@ -108,6 +130,30 @@ export const SLOT_DOCS: { readonly [S in SlotName]: SlotDoc } = {
     helper: 'profileSection',
     where:
       "a section on the signed-in user's profile page (Account → Profile), next to AYON's profile form (below it on narrow screens)",
+    loads: 'first shown',
+  },
+  'addonSettings.section': {
+    helper: 'addonSettingsSection',
+    where:
+      'a section above the settings in the settings editor (Studio settings, Project settings)',
+    loads: 'first shown',
+  },
+  'addonSettings.tab': {
+    helper: 'addonSettingsTab',
+    where:
+      "a tab in the settings editor's side panel (Studio settings, Project settings), after its Changes tab",
+    loads: 'first shown',
+  },
+  'bundles.section': {
+    helper: 'bundlesSection',
+    where:
+      'a section on the Bundles page (Studio settings → Bundles): a row below the toolbar of the selected bundle',
+    loads: 'with the page',
+  },
+  'projectSearch.pick': {
+    helper: 'projectSearchPick',
+    where:
+      "the entity picker's search bar, and its results in place of the picker's columns while there is a query",
     loads: 'first shown',
   },
 }

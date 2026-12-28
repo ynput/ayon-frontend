@@ -51,7 +51,8 @@ export interface SimpleTableCellTemplateProps extends React.HTMLAttributes<HTMLD
   isRowExpanded?: boolean
   isTableExpandable?: boolean
   enableNonFolderIndent?: boolean
-  onExpandClick?: () => void
+  // with alt the row opens or closes with everything below it
+  onExpandClick?: (event?: { altKey: boolean }) => void
   //  when used as a template
   startContent?: React.ReactNode
   endContent?: React.ReactNode
@@ -216,7 +217,7 @@ export const SimpleTableCellTemplate = forwardRef<HTMLDivElement, SimpleTableCel
             <Spacer className="spacer" />
             {badge?.toString() && (
               <div className="badges">
-                {typeof badge === 'string' ? <span>{badge}</span> : badge}
+                {typeof badge === 'string' ? <span className="badge-text">{badge}</span> : badge}
               </div>
             )}
             {actions && (

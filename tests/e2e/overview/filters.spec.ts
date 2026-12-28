@@ -1,3 +1,4 @@
+import { dialog } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { OverviewPage } from '../pages/OverviewPage'
@@ -60,6 +61,68 @@ test.describe('overview filters', () => {
     ])
   })
 
+  test('typed text in an enum filter matches the labels of its items', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, priority] of [
+      ['anim', 'urgent'],
+      ['comp', 'low'],
+    ]) {
+      await api.createTask(projectName, {
+        folderId: folder.id,
+        name,
+        taskType: 'Animation',
+        attrib: { priority },
+      })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    await overview.filters.addTypedText('Task', 'Priority', 'rush')
+
+    await overview.expand('sh010')
+    await expect(overview.row('anim')).toBeVisible()
+    await expect(overview.row('comp')).toBeHidden()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+    await expect
+      .poll(savedFilter(api, projectName))
+      .toEqual([{ key: 'task_attrib.priority', value: ['urgent'], operator: 'in' }])
+
+    await page.reload()
+    await overview.filters.expectChip('Task Priority', 'Rush job')
+  })
+
+  test('an enum item is listed when its stored value is typed', async ({ page, projectName }) => {
+    // an enum item's label can differ from its stored value: relabel one for this page only
+    await page.route('**/api/info?full=true', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const priority = json.attributes?.find((a: any) => a.name === 'priority')
+      const urgent = priority?.data.enum?.find((item: any) => item.value === 'urgent')
+      if (urgent) urgent.label = 'Rush job'
+      await route.fulfill({ response, json })
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    const values = await overview.filters.typeValue('Task', 'Priority', 'urgent')
+
+    await expect(values.filter({ hasText: 'Rush job' })).toBeVisible()
+    await expect(values.filter({ hasText: 'Low' })).toHaveCount(0)
+  })
+
   test('removing a filter shows all rows again', async ({ page, api, projectName }) => {
     await createShot(api, projectName, [
       ['anim', 'Animation', 'In progress'],
@@ -83,6 +146,35 @@ test.describe('overview filters', () => {
     await expect(overview.row('anim')).toBeVisible()
     await expect(overview.row('comp')).toBeVisible()
     await expect.poll(savedFilter(api, projectName)).toEqual([])
+  })
+
+  test('filter by a custom date range', async ({ page, api, projectName }) => {
+    // the range calendar opens on this month
+    const month = new Date().toISOString().slice(0, 8)
+    for (const [name, day] of Object.entries({ early: '05', middle: '15', late: '25' }))
+      await api.createFolder(projectName, {
+        name,
+        attrib: { startDate: `${month}${day}T00:00:00Z` },
+      })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await expect(overview.row('early')).toBeVisible()
+
+    await overview.addFilter('Folder', 'Start date', 'Custom range...')
+    const range = dialog(page, 'Start date')
+    const day = (name: RegExp) => range.getByRole('grid').first().getByRole('gridcell', { name })
+    await day(/ 10th, /).click()
+    await day(/ 20th, /).click()
+    await range.getByRole('button', { name: 'Confirm' }).click()
+
+    await expect(range).toBeHidden()
+    await expect(overview.nameCells()).toHaveText([/middle$/])
+    // clicking the chip opens the range again; Escape closes only the dialog
+    await overview.filters.chip('Folder Start date').click()
+    await expect(day(/ 10th, /)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('Escape')
+    await expect(range).toBeHidden()
+    await expect(overview.nameCells()).toHaveText([/middle$/])
   })
 
   test('selecting a folder in the hierarchy sidebar shows only its content', async ({

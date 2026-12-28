@@ -2,15 +2,20 @@ import clsx from 'clsx'
 import { toast } from 'react-toastify'
 import { useMemo } from 'react'
 import { upperFirst } from 'lodash'
-import ReactMarkdown from 'react-markdown'
 import SettingsPanel from '../SettingsPanel'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 
 import { Badge, BadgeWrapper } from '@shared/components'
-import { copyToClipboard } from '@shared/util'
+import { copyToClipboard, lazyComponent } from '@shared/util'
 import { $Any } from '@types'
 import { ObjectFieldTemplateProps } from '@rjsf/utils'
 import { matchesFilterKeys } from './searchMatcher'
+
+// only for groups with a description, which shows as plain text until this is there
+const Markdown = lazyComponent(
+  () => import('react-markdown').then((m) => m.default),
+  ({ children }) => <>{children}</>,
+)
 
 const arrayStartsWith = (arr1: $Any, arr2: $Any) => {
   // return true, if first array starts with second array
@@ -63,7 +68,7 @@ function ObjectFieldTemplate(props: { id: string } & ObjectFieldTemplateProps) {
     if (!props.schema.description) return null
     return (
       <div className="form-object-field-help">
-        <ReactMarkdown>{props.schema.description}</ReactMarkdown>
+        <Markdown>{props.schema.description}</Markdown>
       </div>
     )
   }, [props.schema.description])

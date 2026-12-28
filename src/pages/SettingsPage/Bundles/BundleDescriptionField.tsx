@@ -1,6 +1,6 @@
 import React from 'react'
 import { BorderedSection } from '@ynput/ayon-react-components'
-import { MarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
+import { LazyMarkdownEditor, DESCRIPTION_TOOLBAR } from '@shared/components/MarkdownEditor'
 import { StyledEditor } from '@shared/components/DetailsPanelDetails/DescriptionSection.styles'
 
 type BundleDescriptionFieldProps = {
@@ -11,7 +11,7 @@ type BundleDescriptionFieldProps = {
 const BundleDescriptionField: React.FC<BundleDescriptionFieldProps> = ({ value, onChange }) => (
   <BorderedSection title="Description" autoHeight showHeader>
     <StyledEditor className="block-shortcuts">
-      <MarkdownEditor
+      <LazyMarkdownEditor
         value={value || ''}
         onChange={onChange}
         placeholder="Describe it, or type / to add headings, lists, code and more..."

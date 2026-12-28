@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures'
 import { confirmDeleteCounts, OverviewPage } from '../pages/OverviewPage'
 import { dialog, toast } from '@ynput/ayon-e2e'
+import { graphqlOperation } from '../support/graphql'
 
 test.describe('project overview', () => {
   test('create a root folder', async ({ page, api, projectName }) => {
@@ -29,6 +30,27 @@ test.describe('project overview', () => {
     await expect
       .poll(async () => (await api.listFolders(projectName)).find((f) => f.name === 'sh010'))
       .toMatchObject({ parentId: parent.id, folderType: 'Shot' })
+  })
+
+  test('the new folder dialog names the parent of a task in the folder picked in the hierarchy', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const root = await api.createFolder(projectName, { name: 'rootf', label: 'Root Label' })
+    await api.createFolder(projectName, { name: 'childf', parentId: root.id })
+    await api.createTask(projectName, { folderId: root.id, name: 'editorial', taskType: 'Edit' })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    // the table then shows the folder's content, not the folder itself
+    await overview.toggleSidebarFolder('Root Label')
+    await overview.selectRow('editorial')
+    await overview.openCreate('folder')
+
+    const createDialog = overview.createDialog()
+    await expect(createDialog).toContainText('Add New Folder - Root Label')
+    await expect(createDialog).not.toContainText(root.id)
   })
 
   test('create a task in the selected folder', async ({ page, api, projectName }) => {
@@ -209,7 +231,7 @@ test.describe('project overview', () => {
     const released = new Promise<void>((resolve) => (release = resolve))
     let held = false
     await page.route('**/graphql', async (route) => {
-      if (!held && route.request().postDataJSON()?.operationName === 'GetTasksByParent') {
+      if (!held && graphqlOperation(route.request()) === 'GetTasksByParent') {
         held = true
         await released
       }
@@ -217,9 +239,7 @@ test.describe('project overview', () => {
     })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
-    const firstTasks = page.waitForRequest(
-      (r) => r.url().includes('/graphql') && r.postDataJSON()?.operationName === 'GetTasksByParent',
-    )
+    const firstTasks = page.waitForRequest((r) => graphqlOperation(r) === 'GetTasksByParent')
     await overview.expand('sh010')
     await firstTasks
 

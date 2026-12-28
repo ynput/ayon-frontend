@@ -25,7 +25,7 @@ test.describe('list CSV import', () => {
     api,
     projectName,
   }) => {
-    await requireAddon(api, 'powerpack', { license: true, minVersion: '1.6.8' })
+    await requireAddon(api, 'powerpack', { license: true, minVersion: '1.8.2' })
     const { sh010, sh020 } = await seedShots(api, projectName, ['sh010', 'sh020'])
     const comp = await api.createTask(projectName, {
       folderId: sh010.id,
@@ -65,6 +65,7 @@ test.describe('list CSV import', () => {
     await expect(lists.listRow('Client review')).toBeVisible()
     await expect(lists.itemNameCells()).toHaveText([/comp$/, /anim$/, /comp$/])
     await lists.showItemColumn('Start frame', 'Task attributes')
+    await lists.showListValues()
     await expect(await lists.stableItemCell('anim', 'attrib_frameStart')).toHaveText('1201')
     const list = await findList(api, projectName, 'Client review')
     expect(list).toMatchObject({ entityType: 'task', entityIds: [comp.id, anim.id, comp2.id] })

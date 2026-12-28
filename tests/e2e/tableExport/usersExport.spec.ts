@@ -236,15 +236,25 @@ test.describe('users table export', () => {
   })
 
   test('an older Power Pack asks for an update before opening user export', async ({ page }) => {
+    let installed = ''
     await page.route('**/api/frontendModules*', async (route) => {
       const response = await route.fetch()
       const modules = await response.json()
       await route.fulfill({
         response,
-        json: modules.map((m: any) =>
-          m.addonName === 'powerpack' ? { ...m, addonVersion: '1.7.0' } : m,
-        ),
+        json: modules.map((m: any) => {
+          if (m.addonName !== 'powerpack') return m
+          installed = m.addonVersion
+          return { ...m, addonVersion: '1.7.0' }
+        }),
       })
+    })
+    await page.route('**/addons/powerpack/1.7.0/frontend/modules/**', async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replace('/addons/powerpack/1.7.0/', `/addons/powerpack/${installed}/`)
+      await route.fulfill({ response: await route.fetch({ url }) })
     })
     const users = new UsersSettingsPage(page)
     await users.goto()
@@ -254,5 +264,30 @@ test.describe('users table export', () => {
       page.getByRole('alert').filter({ hasText: 'Update to Power Pack 1.7.1' }),
     ).toBeVisible()
     await expect(new ExportDialog(page).root).toBeHidden()
+  })
+  test('Export is not marked as locked in a menu opened while the license is checked', async ({
+    page,
+    createUser,
+  }) => {
+    const user = await createUser()
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    // the Power Pack module that checks the license
+    await page.route('**/addons/powerpack/*/frontend/modules/license/**', async (route) => {
+      await released
+      await route.continue()
+    })
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.row(user.name).click({ button: 'right' })
+    const item = menuItem(page, 'Export')
+    const mark = item.getByText('bolt', { exact: true })
+    await expect(item).toBeVisible()
+    await expect(mark).toHaveCount(0)
+
+    release()
+    await item.click()
+    const exporter = new ExportDialog(page)
+    await expect(exporter.option('Selected rows')).toContainText('1')
   })
 })

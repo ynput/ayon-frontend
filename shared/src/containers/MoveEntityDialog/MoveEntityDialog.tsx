@@ -1,5 +1,5 @@
 import { FC } from 'react'
-import { EntityPickerDialog } from '@shared/containers/EntityPickerDialog/EntityPickerDialog'
+import { EntityPickerDialog } from '@shared/containers/EntityPickerDialog'
 import { useMoveEntities } from '@shared/containers/ProjectTreeTable/hooks/useMoveEntities'
 import type { EntityMoveData, MultiEntityMoveData, OnMoveComplete } from './types'
 

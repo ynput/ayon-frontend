@@ -1,5 +1,10 @@
 import { useMemo } from 'react'
-import { transformAddonsTable, transformBundlesTable, transformVersionsTable } from './helpers'
+import {
+  transformAddonsTable,
+  transformBundlesTable,
+  transformVersionsTable,
+  type AddonsVersionsBundles,
+} from './helpers'
 
 // Type definitions for the hook parameters and return values
 interface TableDataItem {
@@ -14,41 +19,28 @@ interface UseGetTableDataReturn {
   addonsTableData: TableDataItem[]
   versionsTableData: TableDataItem[]
   bundlesTableData: TableDataItem[]
-  filteredVersionsMap: Map<string, any>
+  filteredVersionsMap: ReturnType<typeof transformVersionsTable>[0]
   versionSort: (sortOrder: number) => (a: TableDataItem, b: TableDataItem) => number
 }
 
 const useGetTableData = (
-  addonsVersionsBundles: any,
+  addonsVersionsBundles: AddonsVersionsBundles,
   selectedAddons: string[],
   selectedVersions: string[],
   deletedVersions: string[] = [],
 ): UseGetTableDataReturn => {
   const addonsTableData = useMemo(
-    () => transformAddonsTable(addonsVersionsBundles) as TableDataItem[],
+    () => transformAddonsTable(addonsVersionsBundles),
     [addonsVersionsBundles],
   )
 
-  const [filteredVersionsMap, versionsTableData, versionSort] = useMemo(() => {
-    const result = transformVersionsTable(
-      addonsVersionsBundles,
-      selectedAddons,
-      deletedVersions,
-    ) as [
-      Map<string, any>,
-      TableDataItem[],
-      (sortOrder: number) => (a: TableDataItem, b: TableDataItem) => number,
-    ]
-    return result
-  }, [selectedAddons, addonsVersionsBundles, deletedVersions])
+  const [filteredVersionsMap, versionsTableData, versionSort] = useMemo(
+    () => transformVersionsTable(addonsVersionsBundles, selectedAddons, deletedVersions),
+    [selectedAddons, addonsVersionsBundles, deletedVersions],
+  )
 
   const bundlesTableData = useMemo(
-    () =>
-      transformBundlesTable(
-        addonsVersionsBundles,
-        selectedAddons,
-        selectedVersions,
-      ) as TableDataItem[],
+    () => transformBundlesTable(addonsVersionsBundles, selectedAddons, selectedVersions),
     [addonsVersionsBundles, selectedAddons, selectedVersions],
   )
 

@@ -1,6 +1,6 @@
 import {
   hasEnumOptions,
-  isEnumIconImage,
+  getEnumOptionVisual,
   getAttributeIcon,
   getEntityTypeIcon,
   getSelectableEnumItems,
@@ -26,6 +26,7 @@ import {
   SearchFilterGroupOption,
 } from '@ynput/ayon-react-components'
 import { customRangeOption, generateDatePresetOptions } from './filterDates'
+import type { EnumFilterOption } from './resolveEnumCustomValues'
 import { isEmpty, upperFirst } from 'lodash'
 import type { SliceFilter } from '@shared/containers/Slicer/types'
 import { FEATURED_VERSION_TYPES } from '../FeaturedVersionOrder'
@@ -34,7 +35,14 @@ import { useFetchAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOpti
 import { useGlobalContext } from '@shared/context'
 import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
 
-type ScopeType = 'folder' | 'product' | 'task' | 'user' | 'version' | 'representation'
+type ScopeType =
+  | 'folder'
+  | 'product'
+  | 'task'
+  | 'user'
+  | 'version'
+  | 'representation'
+  | 'workfile'
 type Scope = ScopeType | ScopeType[]
 
 export type ScopeWithFilterTypes = {
@@ -93,6 +101,8 @@ export type BuildFilterOptions = {
     productBaseTypes?: ProductType[]
   }
   columnOrder?: ColumnOrderState
+  /** the attributes to offer in place of the project's, e.g. an addon's own */
+  attributes?: AttributeModel[]
   config?: FilterConfig
   power?: boolean
 }
@@ -121,6 +131,7 @@ export const useBuildFilterOptions = ({
   scope,
   scopes: customScopes,
   data,
+  attributes: customAttributes,
   config,
   power,
 }: BuildFilterOptions): { options: Option[]; groupOptions: SearchFilterGroupOption[] } => {
@@ -183,7 +194,9 @@ export const useBuildFilterOptions = ({
   const { attributes: globalAttributes } = useGlobalContext()
   // project attributes are already filtered by the user's read permissions
   const projectData = useContext(ProjectDataContext)
-  const attributes = projectData?.attribFields?.length ? projectData.attribFields : globalAttributes
+  const attributes =
+    customAttributes ??
+    (projectData?.attribFields?.length ? projectData.attribFields : globalAttributes)
   const attributeScopeCounts = new Map<string, number>()
   scopesWithTypes.forEach(({ scope: currentScope, filterTypes }) => {
     if (!filterTypes.includes('attributes')) return
@@ -633,7 +646,7 @@ export const useBuildFilterOptions = ({
           (isListOf || isDate || isText || isNumber) && !alwaysResolvesToValue
         const enableRelativeValues = supportsNullness ? config?.enableRelativeValues : false
         // for the attribute, get the option root
-        const option = getAttributeFieldOptionRoot(
+        const option: EnumFilterOption = getAttributeFieldOptionRoot(
           attribute,
           {
             ...config,
@@ -644,6 +657,9 @@ export const useBuildFilterOptions = ({
           entityType,
           (attributeScopeCounts.get(attribute.name) || 0) > 1,
         )
+        if (enums?.length && !attribute.data.enumResolver) {
+          option.enumValues = enums.map((item) => item.value.toString())
+        }
         if (attribute.data.enumResolver) {
           const attributeData = attribute.data
           // resolvers are project scoped; a multi project filter uses the first project
@@ -669,7 +685,12 @@ export const useBuildFilterOptions = ({
         // if the attribute type is in the suggestValuesForTypes, get the options based on real values
         if (suggestValuesForTypes.includes(type)) {
           const options = getAttributeOptions(realData, enums, type)
-          optionValues.push(...options)
+          // enum items can also be found by their stored value, as committed typed text is
+          optionValues.push(
+            ...options.map((o) =>
+              option.enumValues?.includes(o.id) ? { ...o, searchTerms: [o.id] } : o,
+            ),
+          )
         }
 
         // if the attribute type is boolean, add yes/no options
@@ -1183,16 +1204,15 @@ const getAttributeOptions = (
     const usedValues = (values || []).flatMap((value) => (Array.isArray(value) ? value : [value]))
     getSelectableEnumItems(enums, usedValues as (string | number | boolean)[]).forEach(
       (enumItem) => {
-        const icon = enumItem.icon as string | undefined
-        const isImage = isEnumIconImage(icon)
+        const { icon, img, color } = getEnumOptionVisual(enumItem)
         enumOptions.push({
           id: enumItem.value.toString(),
           type: type,
           label: enumItem.label,
           values: [],
-          icon: isImage ? null : icon,
-          img: isImage ? icon : undefined,
-          color: enumItem.color,
+          icon: icon ?? null,
+          img,
+          color,
           pt: {
             style: { color: 'inherit' },
           },
@@ -1365,6 +1385,7 @@ export const splitFiltersByScope = (
     user: { conditions: [], operator: combinedFilter?.operator || 'and' },
     version: { conditions: [], operator: combinedFilter?.operator || 'and' },
     representation: { conditions: [], operator: combinedFilter?.operator || 'and' },
+    workfile: { conditions: [], operator: combinedFilter?.operator || 'and' },
     unscoped: { conditions: [], operator: combinedFilter?.operator || 'and' },
   }
 
@@ -1401,6 +1422,7 @@ export const splitFiltersByScope = (
       user: [],
       version: [],
       representation: [],
+      workfile: [],
       unscoped: [],
     }
 
@@ -1495,6 +1517,7 @@ export const splitClientFiltersByScope = (
     user: [],
     version: [],
     representation: [],
+    workfile: [],
     unscoped: [],
   }
 

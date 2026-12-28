@@ -19,6 +19,7 @@ import { VPContextMenuItems } from '../../hooks/useVPContextMenu'
 import { useProjectContext } from '@shared/context'
 
 const GridContainer = styled.div`
+  position: relative;
   width: 100%;
   background-color: var(--md-sys-color-surface-container-low);
   padding: 0 var(--padding-m);
@@ -41,7 +42,7 @@ interface VPGridProps {
 }
 
 const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
-  const { productTypes, projectName, ...projectInfo } = useProjectContext()
+  const { projectName, getProductType, ...projectInfo } = useProjectContext()
   const {
     productsMap,
     versionsMap,
@@ -88,9 +89,9 @@ const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
         versionsMap,
         showProducts: showProducts,
         projectName,
-        productTypes,
+        getProductType,
       }),
-    [productsMap, versionsMap, showProducts, projectName],
+    [productsMap, versionsMap, showProducts, projectName, getProductType],
   )
 
   // Build grouped data structure
@@ -396,7 +397,10 @@ const VPGrid: FC<VPGridProps> = ({ contextMenuItems }) => {
   if (!gridData.length && !groupBy) {
     return (
       <GridContainer>
-        <EmptyPlaceholder message="No versions or products found" />
+        <EmptyPlaceholder
+          style={{ left: '50%', transform: 'translate(-50%, -50%)' }}
+          message="No versions or products found"
+        />
       </GridContainer>
     )
   }

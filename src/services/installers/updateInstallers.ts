@@ -1,5 +1,5 @@
 import api from './getInstallers'
-import queryUpload from '../queryUpload'
+import queryUpload, { type UploadArg, type UploadResult } from '../queryUpload'
 
 const updateInstallersApi = api.enhanceEndpoints({
   endpoints: {
@@ -14,7 +14,7 @@ const updateInstallersApi = api.enhanceEndpoints({
 
 const updateInstallersApiInjected = updateInstallersApi.injectEndpoints({
   endpoints: (build) => ({
-    uploadInstallers: build.mutation({
+    uploadInstallers: build.mutation<UploadResult[], UploadArg>({
       queryFn: (arg, api) => queryUpload(arg, api, { endpoint: '/api/desktop/installers' }),
     }),
   }),

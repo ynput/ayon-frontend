@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { Option } from '@ynput/ayon-react-components'
 import { AttributeData, EnumItem, EntityList, useGetAttributeListQuery } from '@shared/api'
 import { useProjectContext } from '@shared/context'
-import { getAttributeIcon } from '@shared/util'
+import { getAttributeIcon, getEnumOptionVisual } from '@shared/util'
 import { useListsDataContext } from '../context'
 import { entityTypeOptions } from '../util/listEntityTypes'
 
@@ -19,13 +19,15 @@ const getAttributeValuesFromLists = (
   // add the enum values first
   if (enums) {
     enums.forEach((enumItem) => {
+      const { icon, img, color } = getEnumOptionVisual(enumItem)
       enumOptions.push({
         id: enumItem.value.toString(),
         type: type,
         label: enumItem.label,
         values: [],
-        icon: enumItem.icon,
-        color: enumItem.color,
+        icon: icon ?? null,
+        img,
+        color,
       })
     })
   }

@@ -4,7 +4,7 @@ import { getHost } from './hostBridge'
 import type { SlotMap } from './slots'
 
 /** The slots whose contributions are panel tabs: a button in a panel's tabs and the tab itself. */
-export type PanelTabSlotName = 'detailsPanel.tab' | 'listDetails.tab'
+export type PanelTabSlotName = 'detailsPanel.tab' | 'listDetails.tab' | 'addonSettings.tab'
 
 export interface ContributionTabProps<S extends PanelTabSlotName> {
   contribution: Contribution<S>

@@ -20,11 +20,15 @@ const icon = 'extension'
 export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'project.page': { title: 'Example page', component: exampleView },
   'studio.page': { title: 'Example page', component: exampleView },
+  'project.route': { path: 'example-route', component: exampleView },
+  'studio.route': { path: 'example-route', component: exampleView },
   'header.item': { label: 'Example header item', icon, placement: 'right', run: exampleRun },
   'detailsPanel.tab': { label: 'Example tab', icon, component: exampleView },
   'detailsPanel.menuItem': { label: 'Example menu item', icon, run: exampleRun },
+  'activityFeed.headerItem': { label: 'Example', icon, run: exampleRun },
   'listDetails.tab': { label: 'Example tab', icon, component: exampleView },
   'projectList.menuItem': { label: 'Example menu item', icon, run: exampleRun },
+  'lists.menuItem': { label: 'Example menu item', icon, run: exampleRun },
   'slicer.menuItem': { label: 'Example menu item', icon, run: exampleRun },
   entityMenuItem: { label: 'Example menu item', icon, run: exampleRun },
   'projectTable.toolbarItem': { label: 'Example', icon, run: exampleRun },
@@ -35,7 +39,11 @@ export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'userDetails.section': { title: 'Example section', serviceUsers: true, component: exampleView },
   'userDetails.menuItem': { label: 'Example menu item', icon, run: exampleRun },
   'profile.section': { title: 'Example section', component: exampleView },
+  'addonSettings.section': { component: exampleInline },
+  'addonSettings.tab': { label: 'Example tab', icon, component: exampleView },
+  'bundles.section': { component: exampleInline },
   'app.service': { component: exampleService },
+  'projectSearch.pick': { component: exampleInline },
 }
 
 /** What a slot's example is filled in from: the parts of its definition or declaration it needs. */

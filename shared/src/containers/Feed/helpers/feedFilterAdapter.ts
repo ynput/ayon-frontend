@@ -10,15 +10,14 @@ import { tryMergeDatetimeRange } from '@shared/containers/ProjectTreeTable/utils
 import { convertDateFilterToQueryFilter } from '@shared/containers/ProjectTreeTable/utils/clientFilterToQueryFilter'
 
 // On/off filters stored as boolean conditions ({ key, eq, true }). Activity-type
-// keys drive getFilterActivityTypes; has_attachments / in_review_session are
-// translated by buildBackendFilter. All shown as dropdown chips.
+// keys drive getFilterActivityTypes; has_attachments is translated by
+// buildBackendFilter. All shown as dropdown chips.
 export const FEED_BOOLEAN_KEYS = [
   'comments',
   'versions',
   'updates',
   'checklists',
   'has_attachments',
-  'in_review_session',
 ]
 
 const isCondition = (c: QueryCondition | QueryFilter): c is QueryCondition => !!c && 'key' in c

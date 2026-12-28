@@ -181,6 +181,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
 - A component gets its slot's context as props (\`SlotProps<'<slot>'>\`); components below it call
   \`useSlot('<slot>')\` (or a list of slots). It throws when rendered in another slot.
 - Menu items have a \`run\` piece: a function that gets the context (\`SlotContext<'<slot>'>\`) on click.
+  \`entityMenuItem\`, \`detailsPanel.menuItem\` and \`slicer.menuItem\` can open a \`dialog\` instead (AYON
+  opens its dialog around your content, which gets the context and \`close\`); set exactly one.
 - Header and toolbar items set exactly one action: \`to\` (navigate), \`run\`, \`dialog\` (AYON opens
   its dialog around your content, which gets \`close\`), \`menu\` (a function returning the items),
   \`popover\` (AYON opens a popover under the button with your content, which gets \`close\`) or
@@ -211,7 +213,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   \`\`\`
 - A studio page's \`<ProjectList allProjects />\` has an "All projects" row at the top, selected by
   default: \`selectedProjects\` is empty while it is selected.
-- Links to an entity come from \`entityUrl(entity, { activity? })\`, never a hand-built URL: the page
+- Links to an entity come from \`entityUrl(entity, { activity?, page? })\`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), \`undefined\` for types without a page (e.g. \`workfile\`).
   \`navigateToEntity(entity)\` goes there without reloading, also from \`run\` pieces; it returns
@@ -339,12 +341,50 @@ projectTableColumnMenuItem({
 })
 \`\`\`
 
+## Full-page views: \`projectRoute\`, \`studioRoute\`
+
+A view that needs the whole window (an editor, a player) is a route, not a page: AYON shows no
+header and no tabs on it, so the component is all there is. Don't render a \`projectPage\` with
+\`position: fixed\` over AYON's UI.
+
+\`\`\`ts
+projectRoute({
+  id: 'editor',
+  // /projects/<project>/storyboards/<sessionId>
+  path: 'storyboards/:sessionId',
+  component: () => import('./EditorRoute'),
+})
+\`\`\`
+
+- \`path\` is below \`/projects/<project>/\` (\`projectRoute\`) or from the root, \`/\`
+  (\`studioRoute\`), in React Router's syntax. Read its params with \`useParams\` (\`projectName\`
+  too, in a project route). Its first part is a name: in a project route usually your own page's
+  id, so the route sits under your page (\`storyboards\` and \`storyboards/:sessionId\`); in a
+  studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
+  a project, and AYON's own URLs at the root (\`dashboard\`, \`projects\`, \`settings\`, \`api\`, ...)
+  are not shown.
+- The component fills the window with \`height: 100%\` (or \`flex: 1\`). Link back to a page with
+  \`Link\` or \`navigate\`: there is no header to leave by.
+- A project route has the project page's providers around it, without its tabs: the project, its
+  folders, the slicer's selection, lists, uploads and the details panel's entities; the context
+  is a \`projectPage\`'s without \`views\`. A studio route has the dashboard's: \`<StudioPageLayout>\`
+  and \`<ProjectList>\` work, and \`selectedProjects\` is its list's selection.
+- Its code loads as soon as the route opens. A project route is for users from \`EXPOSURE.user\`
+  up, as AYON's project pages; lower ones are sent home. Set \`minExposureLevel: EXPOSURE.guest\`
+  to open it to guests (a review session a guest was invited to): \`project\` stays \`undefined\`
+  when they can't read the project, and your server checks what they may see.
+
 ## Dialogs without AYON's header: \`dialogHeader: false\`
 
 A \`dialog\` piece (\`header.item\`, \`projectTable.toolbarItem\`, \`projectTable.columnMenuItem\`,
-\`table.shortcut\`) sits in AYON's dialog with a header: the title and a close button. With
+\`table.shortcut\`, \`entityMenuItem\`, \`detailsPanel.menuItem\`, \`activityFeed.headerItem\`,
+\`slicer.menuItem\`) sits in AYON's dialog with a header: the title and a close button. With
 \`dialogHeader: false\` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling \`close\`. Escape and a click outside still close it.
+
+AYON opens every \`dialog\` in one place outside the page, so it stays open when the menu, row or
+header cell that opened it goes away, and closes when the page changes. Read the project and
+the rest from the slot's context, not \`useParams()\`, and navigate to absolute paths.
 
 ## Who sees a contribution: \`minExposureLevel\`
 
@@ -386,6 +426,7 @@ Look in the browser console first: every message starts with \`[addon <name>]\`.
 | \`… must be a loader: () => import('./File')\` | A piece is a component or a static import. Pieces are dynamic imports of local files |
 | \`duplicate id in slot "…"\` | Ids are unique within a slot, across the whole addon |
 | \`page "x" (project.page) is not shown: …\` | The page id or \`viewType\` is one AYON, a legacy page or an earlier addon page already uses |
+| \`route "x" (project.route) is not shown: …\` | The first part of its \`path\` is one of AYON's tabs or another addon's page id, or an earlier route has the same path |
 | \`useSlot(…) was called in a component rendered in slot '…'\` or \`… outside any addon slot\` | The component is used in a slot you did not name: \`useSlot(['a', 'b'])\` names every slot it is used in. Outside a slot it has no context at all |
 | \`the file has no default export\` / \`"run" has no default export function\` | A piece's file must \`export default\` its component or function |
 | \`x (addon): <message>\` toast, and \`[addon <name>] … failed\` in the console | A \`run\`, \`menu\` or dialog piece threw. \`… crashed\` is a component that threw while rendering: it stays inside its own area |
@@ -932,10 +973,9 @@ const openContextMenu = useContextMenu()
 
 Inputs, buttons and form rows are AYON's component library,
 [\`@ynput/ayon-react-components\`](https://github.com/ynput/ayon-react-components), not part of this
-package. Install it with its peer \`react-datepicker\`:
-\`yarn add -D @ynput/ayon-react-components react-datepicker@4\`. \`ayonAddon()\` shares it like React,
-so in AYON the addon gets AYON's copy, styles included. Import it as it is, don't wrap or re-export
-it. What AYON itself uses:
+package. Install it with \`yarn add -D @ynput/ayon-react-components\` (before 1.37.0 it also needs its
+peer \`react-datepicker@9\`). \`ayonAddon()\` shares it like React, so in AYON the addon gets AYON's
+copy, styles included. Import it as it is, don't wrap or re-export it. What AYON itself uses:
 
 \`\`\`tsx
 import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTextarea, SaveButton } from '@ynput/ayon-react-components'
@@ -981,11 +1021,13 @@ import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTex
   \`Panel\` / \`Section\` (\`direction\`), \`ScrollPanel\` (scrolls its children), \`TableRow\` (a \`name\` /
   \`value\` row, \`onCopy\`). Entities in a table: \`EntityTable\`. Icons: \`<Icon icon="..." />\`.
   Confirmations: \`Dialog\` (\`isOpen\`, \`onClose\`, \`header\`, \`footer\`, \`size\`).
-- \`react-datepicker\` is imported as soon as the library loads: without it, any import of the
-  library fails to bundle (\`Could not resolve "react-datepicker"\`), in the dev shell and the build.
-- Avoid \`InputDate\`: it is \`react-datepicker\` itself, and its props type comes from
-  \`@types/react-datepicker\`, which nothing installs (AYON's own uses cast it). Use the native date
-  input above. The library's other peers (React, \`styled-components\`) are AYON's shared ones.
+- The library's date fields use its own calendar from 1.37.0 on. Before that they are
+  \`react-datepicker\`, imported as soon as the library loads: without it, any import of the library
+  fails to bundle (\`Could not resolve "react-datepicker"\`), in the dev shell and the build.
+- Avoid \`InputDate\` before 1.37.0, where it is untyped: use the native date input above. An addon
+  gets the copy of the AYON it runs in, so don't style or select the calendar by its class names:
+  \`react-datepicker__*\` in an older AYON, \`date-calendar__*\` from 1.37.0 on.
+- The library's other peers (React, \`styled-components\`) are AYON's shared ones.
 
 ## Slot contexts: one shape
 

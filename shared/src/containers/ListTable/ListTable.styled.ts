@@ -141,6 +141,23 @@ export const TDInner = styled.div`
   min-width: 0;
 `
 
+export const RowDragHandle = styled.span`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  color: var(--md-sys-color-outline);
+  border-radius: var(--border-radius-m);
+  touch-action: none;
+
+  &:hover {
+    color: var(--md-sys-color-on-surface);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--md-sys-color-primary);
+  }
+`
+
 export const PlaceholderRowContent = styled.div`
   display: flex;
   align-items: center;
@@ -217,6 +234,8 @@ export const TableContainer = styled.div`
   outline: none;
   background-color: var(--md-sys-color-surface-container-low);
   border-radius: var(--border-radius-m);
+  /* the header, and the buttons that cover its titles */
+  --list-header-bg: var(--md-sys-color-surface-container-low);
 
   &[data-hover-frozen] .th-actions {
     visibility: hidden !important;
@@ -236,6 +255,7 @@ export const TableContainer = styled.div`
 
   &.data {
     padding: 0;
+    --list-header-bg: var(--md-sys-color-surface-container);
 
     table {
       min-width: max-content;
@@ -243,7 +263,6 @@ export const TableContainer = styled.div`
 
     thead {
       min-height: ${DATA_HEADER_HEIGHT}px;
-      background-color: var(--md-sys-color-surface-container);
       border-bottom: 1px solid var(--md-sys-color-outline-variant);
     }
 
@@ -260,14 +279,20 @@ export const TableContainer = styled.div`
       background-color: var(--md-sys-color-outline-variant);
     }
 
+    /* without padding a handle past the last column makes the table scroll sideways */
+    th:last-child .resize-handle {
+      right: 0;
+    }
+
     .table-list-row {
-      height: ${DATA_ROW_HEIGHT}px;
+      height: var(--data-row-height);
       border-radius: 0;
 
       td .inner-td {
         left: 0 !important;
         gap: var(--base-gap-small);
         border: 0;
+        border-bottom: var(--data-row-divider, 0);
         border-radius: 0;
         background-color: transparent;
       }
@@ -279,8 +304,14 @@ export const TableContainer = styled.div`
 
       &.selected td .inner-td {
         border: 0;
+        border-bottom: var(--data-row-divider, 0);
         background-color: var(--md-sys-color-primary-container);
         color: var(--md-sys-color-on-primary-container);
+      }
+
+      /* a row with unsaved changes */
+      &.changed td:first-child .inner-td {
+        box-shadow: inset 3px 0 0 0 var(--color-changed);
       }
     }
   }
@@ -300,7 +331,7 @@ export const THead = styled.thead`
   top: 0;
   min-height: 34px;
   z-index: 10;
-  background-color: var(--md-sys-color-surface-container-low);
+  background-color: var(--list-header-bg);
 `
 
 export const HeaderTR = styled.tr`
@@ -387,7 +418,7 @@ export const SortableTHStyled = styled.th`
   &.menu-open .th-actions {
     visibility: visible;
     pointer-events: auto;
-    background-color: var(--md-sys-color-surface-container-low);
+    background-color: var(--list-header-bg);
   }
 
   &:hover .resize-handle {
@@ -471,10 +502,7 @@ export const DraggedColumnHeader = styled.th`
   height: 30px;
 `
 
-export const THContent = styled.span`
-  display: flex;
-  align-items: center;
-  gap: 4px;
+export const THContent = styled.span.attrs({ className: 'th-content' })`
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;

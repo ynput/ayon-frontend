@@ -15,6 +15,7 @@ import {
   GetTasksListQueryVariables,
 } from '@shared/api/generated'
 import PubSub from '@shared/util/pubsub'
+import { parseJSONField } from './parseJSONField'
 import {
   createRealtimeBatcher,
   getSupportedEntityPatch,
@@ -34,21 +35,6 @@ import { normalizeQueryError } from '@shared/api/base/queryError'
 import { getCachedGroupItems } from '../actions/getCachedGroupItems'
 
 const CACHE_TIME = 10 // seconds
-
-// parse attribs JSON string to object
-export const parseJSONField = (allAttrib: string | null | undefined): Record<string, any> => {
-  if (!allAttrib) return {}
-  try {
-    const parsed: unknown = JSON.parse(allAttrib)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, any>)
-      : {}
-  } catch (e) {
-    return {}
-  }
-}
-// backwards compatibility for old API
-export const parseAllAttribs = parseJSONField
 
 const transformFilteredEntitiesByParent = (response: GetTasksByParentQuery): EditorTaskNode[] => {
   if (!response.project) {
@@ -312,8 +298,14 @@ const injectedApi = enhancedApi.injectEndpoints({
           // 4. Only mark folders as queried if the network loops complete successfully
           markFoldersAsQueried(cacheKey, newFolderIds)
 
+          // read the cache again: its tasks may have been patched (e.g. an edit) while fetching
+          const latestCache = (injectedApi.endpoints as any).getOverviewTasksByFolders.select(
+            cacheArgs,
+          )(getState())
+          const latestTasks: EditorTaskNode[] = latestCache?.data || cacheData
+
           // 5. Append new tasks to the existing flat array cache with task ID deduplication
-          const finalTasks = [...cacheData, ...allNewTasks]
+          const finalTasks = [...latestTasks, ...allNewTasks]
           const uniqueTasksMap = new Map(finalTasks.map((task) => [task.id, task]))
 
           return {
@@ -866,7 +858,12 @@ const injectedApi = enhancedApi.injectEndpoints({
 
           // read the cache again: reused groups may have been patched while fetching
           const latestGroups = cachedGroups.size
-            ? getCachedGroupItems<EditorTaskNode>(api.getState(), 'getGroupedTasksList', args, (data) => data?.tasks)
+            ? getCachedGroupItems<EditorTaskNode>(
+                api.getState(),
+                'getGroupedTasksList',
+                args,
+                (data) => data?.tasks,
+              )
             : cachedGroups
           const tasks = groups.flatMap(
             ({ value }) =>

@@ -1,9 +1,14 @@
 import { Dialog, Button, Spacer, SaveButton } from '@ynput/ayon-react-components'
 import { FC } from 'react'
 import { useVersionUploadContext } from '../context/version-upload'
-import { UploadVersionForm } from './UploadVersionForm'
 import styled from 'styled-components'
 import { getRequestErrorString } from '@shared/util'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the form (entity picker, uploader) loads when the dialog opens
+const UploadVersionForm = lazyComponent(() =>
+  import('./UploadVersionForm').then((m) => m.UploadVersionForm),
+)
 
 const toVersionString = (number: number) => {
   // Convert the number to a string

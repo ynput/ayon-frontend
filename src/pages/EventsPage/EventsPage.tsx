@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import { Button, Icon } from '@ynput/ayon-react-components'
 import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder'
 import { useLocalStorage } from '@shared/hooks'
@@ -190,7 +190,7 @@ const EventsPageContent = () => {
                 <Styled.MainColumn>
                   <Styled.Toolbar>
                     <Button
-                      icon={filtersOpen ? 'left_panel_close' : 'filter_list'}
+                      icon={filtersOpen ? 'left_panel_close' : 'filter_alt'}
                       variant="text"
                       onClick={toggleFilters}
                       aria-expanded={filtersOpen}
