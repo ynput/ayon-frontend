@@ -1,6 +1,6 @@
 import { Button, Dropdown, FormRow, SaveButton } from '@ynput/ayon-react-components'
 import React, { useMemo } from 'react'
-import { getPlatformTagLabel, isManifestCompatibleWithKey } from '@helpers/platformTags'
+import { isManifestCompatibleWithKey } from '@helpers/platformTags'
 
 const BundleDepsPicker = ({
   packages = [],
@@ -9,6 +9,7 @@ const BundleDepsPicker = ({
   onChange,
   isUpdating,
   onSubmit,
+  onRemove,
   onCancel,
 }) => {
   const options = useMemo(
@@ -25,7 +26,7 @@ const BundleDepsPicker = ({
 
   return (
     <>
-      <FormRow label={value?.platform ? getPlatformTagLabel(value.platform) : ''}>
+      <FormRow label={value?.label}>
         <Dropdown
           options={options}
           value={[value?.file]}
@@ -45,6 +46,17 @@ const BundleDepsPicker = ({
           marginTop: 16,
         }}
       >
+        {initPackage && (
+          <Button
+            icon="delete"
+            variant="text"
+            onClick={onRemove}
+            disabled={isUpdating}
+            style={{ marginRight: 'auto' }}
+          >
+            Remove package
+          </Button>
+        )}
         <Button onClick={onCancel}>Cancel</Button>
         <SaveButton active={value?.file !== initPackage} saving={isUpdating} onClick={onSubmit}>
           Update Bundle Package

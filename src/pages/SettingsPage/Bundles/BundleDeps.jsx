@@ -1,4 +1,4 @@
-import { BorderedSection, FormLayout, Dialog } from '@ynput/ayon-react-components'
+import { BorderedSection, Dialog, Icon } from '@ynput/ayon-react-components'
 import React, { useMemo, useState } from 'react'
 import BundleDepPackage from './BundleDepPackage'
 import { useUpdateBundleMutation } from '@shared/api'
@@ -7,30 +7,15 @@ import { getRequestErrorString } from '@shared/util'
 import { useListDependencyPackagesQuery } from '@queries/dependencyPackages/getDependencyPackages'
 import { useListInstallersQuery } from '@queries/installers/getInstallers'
 import BundleDepsPicker from './BundleDepsPicker'
-import {
-  comparePlatformTags,
-  getInstallerVariantLabel,
-  getManifestPlatformTag,
-  getPlatformTagLabel,
-  isGenericPlatformTag,
-  resolveBundleDependencyPackage,
-  sortPlatformTags,
-} from '@helpers/platformTags'
-import styled from 'styled-components'
-
-const Message = styled.span`
-  color: var(--md-sys-color-outline);
-`
-
-const GroupTitle = styled.span`
-  margin-top: var(--base-gap-large);
-  font-size: 12px;
-  color: var(--md-sys-color-outline);
-`
+import { isGenericPlatformTag } from '@helpers/platformTags'
+import PlatformVariantIcon from '@components/InstallerDownload/PlatformVariantIcon'
+import { getBundleDepGroups } from '@helpers/bundleDepGroups'
+import * as Styled from './BundleDeps.styled'
 
 const BundleDeps = ({ bundle, onChange }) => {
   const initPackageForm = {
     platform: null,
+    label: '',
     file: null,
   }
   const [updatePackageForm, setUpdatePackageForm] = useState(initPackageForm)
@@ -86,84 +71,23 @@ const BundleDeps = ({ bundle, onChange }) => {
     [bundle?.dependencyPackages],
   )
 
-  // a row for each installer (platform, distribution, architecture) of the bundle's launcher
-  // version with the package it gets: its own key, or the first fallback key with a package
-  // built for it (keys with a package of another distribution or architecture are skipped)
-  const launcherRows = useMemo(() => {
-    const rows = new Map()
-    for (const installer of installers) {
-      if (!installerVersion || installer.version !== installerVersion) continue
-      const tag = getManifestPlatformTag(installer)
-      if (!rows.has(tag)) rows.set(tag, { tag, installer: installer.filename })
-    }
-    return [...rows.values()]
-      .sort((a, b) => comparePlatformTags(a.tag, b.tag))
-      .map((row) => {
-        const { match, skipped } = resolveBundleDependencyPackage(
-          row.tag,
-          dependencyPackages,
-          packages,
-        )
-        return { ...row, resolved: match, skipped }
-      })
-  }, [installers, installerVersion, dependencyPackages, packages])
-
-  // keys with a package that are not a launcher's own key: fallback keys used by some
-  // launchers (plain platform keys are also read by older launchers) and unused keys (warning)
-  const otherRows = useMemo(() => {
-    const launcherTags = launcherRows.map((row) => row.tag)
-    const launcherPlatforms = launcherTags.map((tag) => tag.split('-')[0])
-    const rows = []
-    for (const tag of sortPlatformTags(Object.keys(dependencyPackages))) {
-      if (!dependencyPackages[tag] || launcherTags.includes(tag)) continue
-      const usedBy = launcherRows
-        .filter((row) => row.resolved?.key === tag)
-        .map((row) => getInstallerVariantLabel(row.tag))
-      const forOlderLaunchers = isGenericPlatformTag(tag) && launcherPlatforms.includes(tag)
-      // the panel is narrow: count in the row, names in the tooltip
-      const users =
-        usedBy.length === 1 ? [usedBy[0]] : usedBy.length ? [`${usedBy.length} variants`] : []
-      if (forOlderLaunchers) users.push('older launchers')
-      const allUsers = [...usedBy, ...(forOlderLaunchers ? ['older launchers'] : [])]
-      rows.push({
-        tag,
-        packageName: dependencyPackages[tag],
-        note: users.length ? `For ${users.join(', ')}` : 'Not used',
-        noteTooltip: allUsers.length ? `Used by ${allUsers.join(', ')}` : '',
-        isUsed: usedBy.length > 0 || forOlderLaunchers,
-      })
-    }
-    return rows
-  }, [launcherRows, dependencyPackages])
-
-  // packages of fallback keys built for another variant, the launcher does not use them
-  const getSkippedWarning = (skipped) =>
-    skipped.length
-      ? skipped
-          .map(
-            ({ key, packageTag }) =>
-              `Package of ${getPlatformTagLabel(
-                key,
-              )} is skipped, it is built for ${getPlatformTagLabel(packageTag)}`,
-          )
-          .join('. ')
-      : undefined
-
-  const editPackage = (tag) =>
-    setUpdatePackageForm({ platform: tag, file: dependencyPackages[tag] || null })
-
-  const renderKeyRow = (row, warning) => (
-    <BundleDepPackage
-      key={row.tag}
-      tag={row.tag}
-      packageName={row.packageName}
-      note={row.note}
-      noteTooltip={row.noteTooltip}
-      warning={warning}
-      onEdit={() => editPackage(row.tag)}
-      onRemove={() => setBundleDepPackage(row.tag, null)}
-    />
+  // a line for each platform, with a row for each launcher variant when there are more of them
+  const groups = useMemo(
+    () => getBundleDepGroups({ installers, installerVersion, dependencyPackages, packages }),
+    [installers, installerVersion, dependencyPackages, packages],
   )
+  const hasInstallers = installers.some(
+    (installer) => installerVersion && installer.version === installerVersion,
+  )
+
+  const [openPlatforms, setOpenPlatforms] = useState([])
+  const togglePlatform = (platform) =>
+    setOpenPlatforms((open) =>
+      open.includes(platform) ? open.filter((p) => p !== platform) : [...open, platform],
+    )
+
+  const editPackage = (tag, label) =>
+    setUpdatePackageForm({ platform: tag, label, file: dependencyPackages[tag] || null })
 
   return (
     <>
@@ -181,46 +105,58 @@ const BundleDeps = ({ bundle, onChange }) => {
           onChange={(v) => setUpdatePackageForm({ ...updatePackageForm, file: v[0] || null })}
           isUpdating={isUpdating}
           onSubmit={() => setBundleDepPackage(updatePackageForm?.platform, updatePackageForm?.file)}
+          onRemove={() => setBundleDepPackage(updatePackageForm?.platform, null)}
           onCancel={handleCloseForm}
         />
       </Dialog>
       <BorderedSection title="Dependency packages" autoHeight showHeader withPadding>
         {bundle && (
-          <FormLayout>
-            {!launcherRows.length && (
-              <Message>
+          <Styled.List>
+            {!hasInstallers && (
+              <Styled.Message>
                 {installerVersion
                   ? `No installers of launcher ${installerVersion} found.`
                   : 'Select a launcher version to set its dependency packages.'}
-              </Message>
+              </Styled.Message>
             )}
-            {launcherRows.map(({ tag, installer, resolved, skipped }) => {
-              const isOwn = resolved?.key === tag
+            {groups.map(({ platform, label, summary, rows, single }) => {
+              if (single) {
+                return (
+                  <BundleDepPackage
+                    key={platform}
+                    row={single}
+                    platform={platform}
+                    platformLabel={label}
+                    onEdit={() => editPackage(single.tag, label)}
+                  />
+                )
+              }
+              const isOpen = openPlatforms.includes(platform)
               return (
-                <BundleDepPackage
-                  key={tag}
-                  tag={tag}
-                  installer={installer}
-                  packageName={resolved?.packageName}
-                  packageSource={resolved && !isOwn ? getPlatformTagLabel(resolved.key) : null}
-                  warning={getSkippedWarning(skipped)}
-                  onEdit={() => editPackage(tag)}
-                  onRemove={isOwn ? () => setBundleDepPackage(tag, null) : undefined}
-                />
+                <React.Fragment key={platform}>
+                  <Styled.GroupHeader
+                    onClick={() => togglePlatform(platform)}
+                    aria-expanded={isOpen}
+                  >
+                    <Icon icon={isOpen ? 'expand_more' : 'chevron_right'} className="chevron" />
+                    <span className="platform-icon">
+                      <PlatformVariantIcon platform={platform} />
+                    </span>
+                    <span className="label">{label}</span>
+                    <span className="value">{summary}</span>
+                  </Styled.GroupHeader>
+                  {isOpen &&
+                    rows.map((row) => (
+                      <BundleDepPackage
+                        key={row.tag}
+                        row={row}
+                        onEdit={() => editPackage(row.tag, row.label)}
+                      />
+                    ))}
+                </React.Fragment>
               )
             })}
-            {!!otherRows.length && <GroupTitle>Others</GroupTitle>}
-            {otherRows.map((row) =>
-              renderKeyRow(
-                row,
-                row.isUsed
-                  ? undefined
-                  : installerVersion
-                  ? `No installer of launcher ${installerVersion} uses this key`
-                  : 'No launcher version selected',
-              ),
-            )}
-          </FormLayout>
+          </Styled.List>
         )}
       </BorderedSection>
     </>
