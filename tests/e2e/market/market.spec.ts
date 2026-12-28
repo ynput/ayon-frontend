@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test'
+import type { Page, WebSocketRoute } from '@playwright/test'
 import { expect, test } from '../fixtures'
 
 const marketAddon = (name: string, title: string, flags: string[]) => ({
@@ -52,5 +52,62 @@ test.describe('market', () => {
     await expect(page.getByText('Pro', { exact: true })).toBeVisible()
     await expect(page.getByText('Studio', { exact: true })).toBeVisible()
     await expect(page.getByText('Studio only', { exact: true })).toHaveCount(0)
+  })
+
+  test('open addon details reflect versions installed and removed while browsing', async ({
+    page,
+  }) => {
+    const addon = {
+      ...marketAddon('e2e_updates', 'E2E Updates', []),
+      latestVersion: '2.0.0',
+      currentProductionVersion: '1.0.0',
+    }
+    let installed = ['1.0.0']
+    const marketState = () => ({
+      ...addon,
+      currentLatestVersion: installed[0],
+      isOutdated: !installed.includes(addon.latestVersion),
+    })
+
+    await page.route('**/api/connect', (route) => route.fulfill({ json: { connected: true } }))
+    await page.route('**/api/market/addons', (route) =>
+      route.fulfill({ json: { addons: [marketState()] } }),
+    )
+    await page.route(`**/api/market/addons/${addon.name}`, (route) =>
+      route.fulfill({ json: { ...marketState(), versions: [] } }),
+    )
+    await page.route(
+      (url) => url.pathname === '/api/addons',
+      async (route) => {
+        const response = await route.fetch()
+        const data = await response.json()
+        const versions = Object.fromEntries(installed.map((version) => [version, {}]))
+        await route.fulfill({ json: { addons: [...data.addons, { ...addon, versions }] } })
+      },
+    )
+    let socket: WebSocketRoute | undefined
+    await page.routeWebSocket('**/ws', (route) => {
+      socket = route
+    })
+
+    await page.goto(`/market?filter=updates&selected=${addon.name}`)
+    const downloaded = page.getByText('Downloaded versions', { exact: true }).locator('..')
+    const update = page.getByRole('button', { name: 'Update', exact: true })
+    await expect(downloaded).toContainText('1.0.0')
+    await expect(page.getByRole('link', { name: /^Bundle\b/ })).toBeVisible()
+    await expect(update).toBeVisible()
+    await expect.poll(() => !!socket).toBe(true)
+
+    installed = ['2.0.0', '1.0.0']
+    socket?.send(JSON.stringify({ topic: 'addon.hot_load', status: 'finished' }))
+    await expect(update).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Use 2.0.0' })).toBeVisible()
+    await expect(downloaded).toContainText('2.0.0')
+
+    installed = ['1.0.0']
+    socket?.send(JSON.stringify({ topic: 'addon.hot_unload', status: 'finished' }))
+    await expect(page.getByRole('link', { name: /^Bundle\b/ })).toBeVisible()
+    await expect(downloaded).toContainText('1.0.0')
+    await expect(downloaded).not.toContainText('2.0.0')
   })
 })

@@ -13,6 +13,13 @@ test('folders and tasks open on the overview', () => {
   }
 })
 
+test('a shot can open on Products while other entities keep their own page', () => {
+  expect(entityUrl(ref('folder'), { page: 'products' })).toBe(
+    `/projects/demo/products?project=demo&type=folder&id=${id}`,
+  )
+  expect(entityUrl(ref('task'), { page: 'products' })).toBe(entityUrl(ref('task')))
+})
+
 test('products, versions and representations open on the products page', () => {
   for (const entityType of ['product', 'version', 'representation']) {
     expect(entityUrl(ref(entityType))).toBe(

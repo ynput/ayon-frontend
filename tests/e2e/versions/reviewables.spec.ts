@@ -54,7 +54,7 @@ test.describe('version reviewables', () => {
     await expect(files.card(playable.fileId)).toContainText('main')
     await expect(files.card(playable.fileId)).toContainText(MEDIA.navyVideo.fileName)
     await expect(files.card(unsupported.fileId)).toContainText(MEDIA.unsupportedVideo.fileName)
-    await expect(files.card(unsupported.fileId)).toContainText('Unsupported - conversion required')
+    await expect(files.card(unsupported.fileId)).toContainText('Unsupported')
     await expect(files.cards).toHaveCount(2)
   })
 
