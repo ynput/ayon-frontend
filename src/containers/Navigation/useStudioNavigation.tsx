@@ -19,7 +19,8 @@ import { withPinnedTabs } from './pins/PinnedViews'
 import { builtInPinPages, PINNED_PAGES, type PinPage } from './pins/types'
 
 // pages rendered by this repo, they don't need to wait for addon remote modules to load
-export const STUDIO_BUILT_IN_MODULES = ['tasks', 'projects']
+import { BUILT_IN_MODULES as STUDIO_BUILT_IN_MODULES } from '@pages/UserDashboardPage/UserDashboardPageHelpers'
+export { STUDIO_BUILT_IN_MODULES }
 
 export interface DashboardAddon {
   name: string
@@ -32,7 +33,7 @@ export interface DashboardAddon {
 }
 
 /**
- * Everything Home's pages come from (built-in pages, the planner splash, classic dashboard addons,
+ * Everything Home's pages come from (built-in pages, classic dashboard addons,
  * legacy Studio modules and studio.page contributions) and the sidebar items built from them.
  */
 export const useStudioNavigation = () => {
@@ -53,7 +54,6 @@ export const useStudioNavigation = () => {
     skip: false,
   })
 
-  const hasPlanner = !!getBundleAddonVersion('planner')
   // why an addon whose place the sidebar keeps isn't usable here
   const unavailable = useAddonAvailability()
   const { getAddonBundle } = useRemoteBundle()
@@ -65,7 +65,6 @@ export const useStudioNavigation = () => {
     studioPageContributions,
     [
       ...STUDIO_BUILT_IN_MODULES,
-      'planner',
       ...dashboardAddons.map((a) => a.name),
       ...remotePages.map((p) => p.module),
     ],
@@ -118,20 +117,6 @@ export const useStudioNavigation = () => {
     }
 
     const entries: PageEntry[] = [
-      // the planner splash when the addon is missing; its own pages handle Home otherwise
-      ...(!hasPlanner
-        ? [
-            {
-              id: 'planner',
-              tab: {
-                name: 'Planner',
-                path: '/dashboard/planner',
-                module: 'planner',
-                accessLevels: [],
-              },
-            },
-          ]
-        : []),
       ...dashboardAddons
         .filter((addon) => {
           if (addon?.settings?.admin && !isAdmin) return false
@@ -183,7 +168,6 @@ export const useStudioNavigation = () => {
     return withPinnedTabs(items, pinned)
   }, [
     pinned,
-    hasPlanner,
     unavailable,
     dashboardAddons,
     remotePages,
@@ -201,7 +185,6 @@ export const useStudioNavigation = () => {
     isLoadingRemotePages,
     addonStudioPages,
     isLoadingContributions,
-    hasPlanner,
     pinnedViews,
   }
 }

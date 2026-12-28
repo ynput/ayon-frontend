@@ -31,11 +31,8 @@ main.center {
   align-items: center;
   justify-content: center;
 }
-.ayon-shell.p-splitter {
+.ayon-shell.splitter {
   height: 100%;
-  border: none;
-  border-radius: 0;
-  background: none;
 }
 .ayon-shell-panel {
   display: flex;
@@ -73,16 +70,13 @@ main.center {
   color: var(--md-sys-color-outline);
 }
 /* AYON's gutters are transparent: the darker background behind them sets the halves apart */
-.ayon-shell-panel-split.p-splitter {
+.ayon-shell-panel-split.splitter {
   flex: 1;
   min-height: 0;
-  border: none;
-  border-radius: 0;
   background: var(--md-sys-color-surface-container-lowest);
 }
-/* each half scrolls on its own; a long half scrolls instead of squeezing its parts
-   (.p-splitter: AYON's theme makes splitter panels transparent) */
-.p-splitter > .ayon-shell-section {
+/* each half scrolls on its own; a long half scrolls instead of squeezing its parts */
+.splitter > .ayon-shell-section {
   background: var(--md-sys-color-surface-container-low);
 }
 .ayon-shell-section {
@@ -549,27 +543,25 @@ div.ayon-shell-no-preview[data-shell-surface='service'] {
 }
 
 /* the panels: "," folds the developer panel away, "/" Context down to its header */
-.ayon-shell.left-collapsed > .p-splitter-panel:first-child {
+.ayon-shell.left-collapsed > .splitter-panel:first-child {
   flex: 0 0 0 !important;
   overflow: hidden;
 }
-.ayon-shell.left-collapsed > .p-splitter-gutter {
+.ayon-shell.left-collapsed > .splitter-gutter {
   display: none;
 }
-.ayon-shell-column.p-splitter {
+.ayon-shell-column.splitter {
   flex: 1;
   min-height: 0;
-  border: none;
-  border-radius: 0;
   background: var(--md-sys-color-surface-container-lowest);
 }
-.ayon-shell-column.inputs-collapsed > .p-splitter-panel:first-child {
+.ayon-shell-column.inputs-collapsed > .splitter-panel:first-child {
   flex: 1 1 0 !important;
 }
-.ayon-shell-column.inputs-collapsed > .p-splitter-panel:last-child {
+.ayon-shell-column.inputs-collapsed > .splitter-panel:last-child {
   flex: 0 0 37px !important; /* the header (36px) and its top border */
 }
-.ayon-shell-column.inputs-collapsed > .p-splitter-gutter {
+.ayon-shell-column.inputs-collapsed > .splitter-gutter {
   display: none;
 }
 .ayon-shell-icon-button.button,

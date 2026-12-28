@@ -150,16 +150,12 @@ export const VPViewsProvider: FC<VersionsViewsProviderProps> = ({ children }) =>
   if (seenKey !== controlledKey) {
     setSeenKey(controlledKey)
     setLocalFilters(null)
-    setLocalColumns(null)
-    setLocalViewGroupBy(null)
-    setLocalShowGrid(null)
     setLocalGridHeight(null)
     setLocalGridHeightImmediate(null)
     setLocalRowHeight(null)
     setLocalFeaturedVersionOrder(null)
     setLocalShowEmptyGroups(null)
     setLocalLatestPerFolder(null)
-    setLocalSorting(null)
   }
 
   // Sync local state with server when viewSettings change

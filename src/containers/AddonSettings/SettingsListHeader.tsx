@@ -3,12 +3,13 @@ import sh from 'searchhash'
 
 import SearchDropdown from '@components/SearchDropdown/SearchDropdown'
 import { SearchField } from '@components/SearchInput/SearchInput.styled'
-import { Button, Icon, Spacer, Toolbar } from '@ynput/ayon-react-components'
+import { Button, Icon } from '@ynput/ayon-react-components'
 import { useEffect, useState } from 'react'
 import { escapeRegExp } from 'lodash'
 import styled from 'styled-components'
 import { $Any } from '@types'
 import { generateResultsAndFilterIds } from './searchTools'
+import * as Styled from './AddonSettingsSlots.styled'
 
 // the shared search field look around the dropdown search; the icon sits above its raised input
 const SettingsSearchField = styled(SearchField)`
@@ -24,7 +25,7 @@ type AddonData = {
   version: string
   variant: string
   title: string
-  settings: $Any
+  settings?: $Any
 }
 type Props = {
   showHelp: boolean
@@ -82,7 +83,7 @@ const SettingsListHeader = ({
   }
 
   return (
-    <Toolbar>
+    <Styled.Toolbar>
       <SettingsSearchField>
         <Icon icon="search" className="search-icon" />
         <SearchDropdown
@@ -104,8 +105,6 @@ const SettingsListHeader = ({
         />
       </SettingsSearchField>
 
-      <Spacer />
-
       <Button
         onClick={() => {
           setShowHelp(!showHelp)
@@ -114,7 +113,7 @@ const SettingsListHeader = ({
         data-tooltip="Show help descriptions"
         selected={showHelp}
       />
-    </Toolbar>
+    </Styled.Toolbar>
   )
 }
 

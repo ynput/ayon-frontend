@@ -88,6 +88,7 @@ export type {
   BundlesPageBundle,
   BundlesContext,
   BundlesSectionMeta,
+  StudioRouteContext,
 } from './slots'
 export type {
   Access,
@@ -109,7 +110,9 @@ export type {
   QueryCondition,
   QueryFilter,
   ProjectScope,
+  RouteMeta,
   SlicerScope,
+  SlicerPanel,
   SlicerSelection,
   TableFilterEntity,
   TableGroupBy,

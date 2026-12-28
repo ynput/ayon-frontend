@@ -25,6 +25,7 @@ export const useAdvancedFilterEditor = ({ skip = false } = {}): AdvancedFilterEd
       addon: 'powerpack',
       remote: 'views',
       module: 'AdvancedFilter',
+      requireListed: true,
       fallback: null,
       minVersion: ADVANCED_FILTER_MIN_VERSION,
       skip: skip || !powerLicense,

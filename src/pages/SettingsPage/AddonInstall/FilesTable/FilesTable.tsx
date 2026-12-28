@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
 import clsx from 'clsx'
-import { coerce } from 'semver'
+import coerce from 'semver/functions/coerce'
 import compare from 'semver/functions/compare'
 
 import {
@@ -19,7 +19,7 @@ import {
 import { getFileSizeString, Icon } from '@ynput/ayon-react-components'
 
 import { $Any } from '@types'
-import { capitalizeFirstLetter } from '@helpers/string'
+import { getPlatformTagLabel } from '@helpers/platformTags'
 import BundleStatus from '@pages/SettingsPage/AddonsManager/BundleStatus/BundleStatus'
 import { UploadedFile } from '../hooks/useFetchManagerData'
 
@@ -100,9 +100,9 @@ const FilesTable: React.FC<Props> = ({
           compare(coerce(a.original.version) || '', coerce(b.original.version) || ''),
       },
       {
-        accessorKey: 'platform',
+        accessorKey: 'platformTag',
         cell: (info) => {
-          return capitalizeFirstLetter(info.getValue() as string)
+          return getPlatformTagLabel(info.getValue() as string)
         },
         header: () => 'Platform',
       },

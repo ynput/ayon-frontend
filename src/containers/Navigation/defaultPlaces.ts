@@ -71,7 +71,6 @@ export const DEFAULT_STUDIO_PLACES: DefaultPlace[] = [
     icon: 'event_note',
     section: 'plan',
     order: 10,
-    splash: true,
   },
   {
     id: 'addon:timetracker/time',

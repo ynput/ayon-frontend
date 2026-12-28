@@ -69,7 +69,8 @@ export const useReleaseForm = ({
           if (installerVersion) {
             const { installers = [] } =
               (await getInstallers({ version: installerVersion }).unwrap()) || {}
-            return installers.map((i: any) => i.platform)
+            // unique platforms, all variants of a platform are installed with it
+            return Array.from(new Set(installers.map((i: any) => i.platform as string)))
           } else {
             const guess = guessPlatform()
             return guess ? [guess] : []

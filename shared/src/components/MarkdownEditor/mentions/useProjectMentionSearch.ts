@@ -189,6 +189,7 @@ export const useProjectMentions = ({
     addon: 'powerpack',
     remote: 'powerpack',
     module: 'mentionSearch',
+    requireListed: true,
     fallback: null,
     skip: !hasPowerLicense,
   })

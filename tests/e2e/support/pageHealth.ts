@@ -8,6 +8,7 @@ import {
   Response,
   test,
 } from '@playwright/test'
+import { graphqlOperation } from './graphql'
 
 export type NoiseKind = 'pageerror' | 'console' | 'response' | 'graphql'
 
@@ -128,7 +129,7 @@ export class PageHealth {
           .then((response) => (response?.status() === 200 ? response.json() : undefined))
           .then((body) => {
             for (const error of body?.errors ?? []) {
-              const operation = request.postDataJSON()?.operationName ?? 'anonymous'
+              const operation = graphqlOperation(request) ?? 'anonymous'
               this.add('graphql', `GraphQL ${operation}: ${error.message}`)
             }
           })

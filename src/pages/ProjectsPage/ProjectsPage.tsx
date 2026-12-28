@@ -21,9 +21,8 @@ import {
 } from '@shared/containers/ListTable'
 import * as Styled from './ProjectsPage.styled'
 import { Button, SortCardType, SortingDropdown, Toolbar } from '@ynput/ayon-react-components'
-import { ProjectDetailsPanel } from './components/ProjectDetailsPanel/ProjectDetailsPanel'
 import { ProjectsPageTableSettings } from './components/ProjectsPageTableSettings'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 import useShortcuts from '@hooks/useShortcuts'
 import { SettingsPanelProvider, usePowerpack, useSettingsPanel } from '@shared/context'
@@ -34,6 +33,12 @@ import { ProjectFolderFormDialog, useProjectMenuController } from '@shared/conta
 import { useProjectsListAppProps } from '@containers/ProjectsList/useProjectsListAppProps'
 import { getMaxDepth } from './utils'
 import { mergeQueryFilters } from '@shared/containers/ProjectTreeTable'
+import { lazyComponent } from '@shared/util/lazyComponent'
+
+// the project panel (description editor, activity) loads when a project is selected
+const ProjectDetailsPanel = lazyComponent(() =>
+  import('./components/ProjectDetailsPanel/ProjectDetailsPanel').then((m) => m.ProjectDetailsPanel),
+)
 
 interface ProjectsPageProps {
   onNewProject: () => void
@@ -140,8 +145,11 @@ const ProjectsPageContent: FC<ProjectsPageProps> = ({ onNewProject }) => {
   const { isPanelOpen } = useSettingsPanel()
 
   // CONTEXT: build context menu for project and folder rows
-  const { onOpenProject: openProject, onManageProject, canCreateProject: userCanCreateProject } =
-    useProjectsListAppProps()
+  const {
+    onOpenProject: openProject,
+    onManageProject,
+    canCreateProject: userCanCreateProject,
+  } = useProjectsListAppProps()
   const {
     canCreateProject,
     buildListTableContextMenuItems,

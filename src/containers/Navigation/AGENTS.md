@@ -103,7 +103,10 @@ project" on Home is a plain button (review, 2026-12-03).
   The pages a view pins from lead their tab with that page's icon; a pinned tab has the same icon,
   smaller and dimmed, so it still says which page it opens wherever it is moved, and its name as
   any tab's (Milan, 2026-11-26: a lighter name was too quiet).
-- **Addon routes** (`Route` keyword modules: review and storyboard sessions) add `addon-route` to
+- **Full-page addon routes** (`project.route`, `studio.route`) hide the sidebar, header and trial
+  banner through `HideOnAddonRoute` in `app.tsx`. Project routes use the same providers as tabs
+  without the tab row or pinned views.
+- **Legacy addon routes** (`Route` keyword modules) add `addon-route` to
   `#root`: the sidebar hides and the wrappers (`.app-body`, `.app-main`, `.app-page`) are
   `display: contents`, so the page lays out as before the sidebar existed. The review player is `position: fixed` without offsets: it relies on that.
 

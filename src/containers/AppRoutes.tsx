@@ -16,8 +16,16 @@ const ServicesPage = lazy(() => import('@pages/ServicesPage'))
 const UserDashboardPage = lazy(() => import('@pages/UserDashboardPage'))
 const ErrorPage = lazy(() => import('@pages/ErrorPage'))
 const EditorPlaygroundPage = lazy(() => import('@pages/EditorPlaygroundPage'))
+const AddonProjectRoute = lazy(() =>
+  import('@/remote/AddonRoutes').then((m) => ({ default: m.AddonProjectRoute })),
+)
+const AddonStudioRoute = lazy(() =>
+  import('@/remote/AddonRoutes').then((m) => ({ default: m.AddonStudioRoute })),
+)
 
 import { useLoadRemotePages } from '../remote/useLoadRemotePages'
+import { useAddonRoutes } from '../remote/AddonRoutesHelpers'
+import { EXPOSURE } from '@ynput/ayon-addon'
 
 import LoadingPage from '@pages/LoadingPage'
 import { RemoteAddon, useGlobalContext } from '@shared/context'
@@ -57,7 +65,7 @@ const AddonRouteLayout = ({ children }: { children: ReactNode }) => {
 
 const AppRoutes: FC<AppRoutesProps> = () => {
   const { user } = useGlobalContext()
-  const { uiExposureLevel: level = 0 } = user || {}
+  const level = user?.uiExposureLevel ?? 0
   // dynamically import routes
   // these are added as they load, the built in routes don't wait for them
   const [loadRemoteRoutes, setLoadRemoteRoutes] = useState(false)
@@ -67,18 +75,23 @@ const AppRoutes: FC<AppRoutesProps> = () => {
     skip: !loadRemoteRoutes,
   }) as { remotePages: RemoteAddon[]; isLoading: boolean }
 
-  // addon routes are rarely the page being opened, so they are loaded a little after start up
-  // to keep their (large) bundles from competing with the page that is loading
+  // full-page addon routes from the manifests (project.route, studio.route): never deferred,
+  // their component loads when the route opens
+  const { projectRoutes, studioRoutes, isLoading: isLoadingAddonRoutes } = useAddonRoutes()
+
+  // legacy addon routes are rarely the page being opened, so they are loaded once the page has
+  // rendered (this effect runs after the page's lazy chunk has resolved) to keep their (large)
+  // bundles from competing with it
   useEffect(() => {
-    if (loadRemoteRoutes) return
+    if (loadRemoteRoutes || !user) return
     return afterStartup(requestRemoteRoutes)
-  }, [loadRemoteRoutes, requestRemoteRoutes])
+  }, [loadRemoteRoutes, requestRemoteRoutes, user])
 
   if (!user) {
     return <LoadingPage />
   }
 
-  const isLoadingRemoteRoutes = !loadRemoteRoutes || isLoadingModules
+  const isLoadingRemoteRoutes = !loadRemoteRoutes || isLoadingModules || isLoadingAddonRoutes
 
   return (
     <Routes>
@@ -96,6 +109,30 @@ const AppRoutes: FC<AppRoutesProps> = () => {
               />
             </AddonRouteLayout>
           }
+        />
+      ))}
+      {/* before AYON's routes: of two routes with the same path (reviews/:sessionId below), the first wins */}
+      {projectRoutes.map(({ contribution, path }) => (
+        <Route
+          key={`project.route:${contribution.key}`}
+          path={path}
+          element={
+            // users from level user, as the project pages, unless the route opens to lower levels
+            // (Review's sessions to guests); the registry has already hidden it from lower ones
+            <ProtectedRoute
+              isAllowed={level >= (contribution.minExposureLevel ?? EXPOSURE.user)}
+              redirectPath="/"
+            >
+              <AddonProjectRoute contribution={contribution} />
+            </ProtectedRoute>
+          }
+        />
+      ))}
+      {studioRoutes.map(({ contribution, path }) => (
+        <Route
+          key={`studio.route:${contribution.key}`}
+          path={path}
+          element={<AddonStudioRoute contribution={contribution} />}
         />
       ))}
       <Route path="/" element={<Navigate replace to="/dashboard/tasks" />} />
@@ -136,13 +173,18 @@ const AppRoutes: FC<AppRoutesProps> = () => {
       <Route
         path={'/projects/:projectName/:module/*'}
         element={
-          <ProtectedRoute
-            isAllowed={level >= 500}
-            redirectPath="/"
-            preserveParams={['uri', 'type', 'project', 'id', 'activity']}
-          >
-            <ProjectPage />
-          </ProtectedRoute>
+          // A guest-accessible route can still arrive before the manifests finish loading.
+          level < EXPOSURE.user && isLoadingAddonRoutes ? (
+            <LoadingPage />
+          ) : (
+            <ProtectedRoute
+              isAllowed={level >= EXPOSURE.user}
+              redirectPath="/"
+              preserveParams={['uri', 'type', 'project', 'id', 'activity']}
+            >
+              <ProjectPage />
+            </ProtectedRoute>
+          )
         }
       />
       <Route

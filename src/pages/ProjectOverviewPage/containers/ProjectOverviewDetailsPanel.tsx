@@ -1,7 +1,10 @@
 // this is a wrapper around the DetailsPanel
 // we do this so that focused changes do not re-render the entire page
 
-import { DetailsPanel, DetailsPanelSlideOut } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
 import type { DetailsPanelEntityData, ProjectModel } from '@shared/api'
 import {

@@ -34,7 +34,7 @@ import {
 } from "../common.styled"
 import MapperRow, { TARGET_OPTION_MAPPING_SEPARATOR } from "../MapperRow"
 import { MappingState } from "../MapperRowHelpers"
-import { confirmDialog } from "primereact/confirmdialog"
+import { confirmDialog } from "@shared/components/ConfirmDialog"
 import usePreset from "@containers/ImportDialog/hooks/usePreset"
 import useMultiSelect from "@containers/ImportDialog/hooks/useMultiSelect"
 import { inferErrorHandling, inferMapping } from "./inferMapping"

@@ -3,13 +3,11 @@ import { arrangeTabs } from '@containers/Navigation/arrange'
 import { useNavArrangement, useTabRowEdit } from '@containers/Navigation/NavArrangement'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import UserTasksContainer from './UserDashboardTasks/UserTasksContainer'
 import { Section } from '@ynput/ayon-react-components'
 import { useDispatch } from 'react-redux'
 import { onProjectSelected } from '@state/dashboard'
 import { useGetProjectsInfoQuery } from '@shared/api'
-import { useGlobalContext } from '@shared/context'
-import DashboardAddon from './DashboardAddon'
+import { useGlobalContext, type ProjectModelWithProducts } from '@shared/context'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
@@ -31,17 +29,14 @@ import PageSkeleton from '@components/PageSkeleton'
 import { ViewType } from '@shared/containers'
 import { ViewPinsProvider } from '@shared/containers/Views'
 import { PageViews, usePinnedTabRow } from '@containers/Navigation/pins/PinnedViews'
-import { ProjectsPage } from '@pages/ProjectsPage'
-import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
 import {
   STUDIO_BUILT_IN_MODULES,
   findActiveItem,
   useStudioNavigation,
 } from '@containers/Navigation'
 
-interface ProjectInfo {
+type ProjectInfo = ProjectModelWithProducts & {
   projectNames: Array<{ id: string; name: string }>
-  [key: string]: any
 }
 
 // what renders for a module; its tab comes from the navigation registry
@@ -63,6 +58,13 @@ const UserDashboardNoProjects = lazy(
   () => import('./UserDashboardNoProjects/UserDashboardNoProjects'),
 )
 
+// each tab's page loads when it is opened
+const UserTasksContainer = lazy(() => import('./UserDashboardTasks/UserTasksContainer'))
+const ProjectsPage = lazy(() =>
+  import('@pages/ProjectsPage/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+)
+const DashboardAddon = lazy(() => import('./DashboardAddon'))
+
 const UserDashboardPage: React.FC = () => {
   const { module, addonName } = useParams<{ module?: string; addonName?: string }>()
   const user = useAppSelector((state: any) => state.user)
@@ -76,7 +78,6 @@ const UserDashboardPage: React.FC = () => {
     isLoadingRemotePages,
     addonStudioPages,
     isLoadingContributions,
-    hasPlanner,
     pinnedViews,
   } = useStudioNavigation()
 
@@ -123,7 +124,7 @@ const UserDashboardPage: React.FC = () => {
   const projectsInfoWithProjects = useMemo(() => {
     const projectsInfoWithProjects: Record<string, ProjectInfo> = {}
     for (const key in projectsInfo) {
-      const projectInfo = projectsInfo[key]
+      const projectInfo = projectsInfo[key] as ProjectModelWithProducts
       projectsInfoWithProjects[key] = { ...projectInfo, projectNames: [{ id: key, name: key }] }
     }
     return projectsInfoWithProjects
@@ -153,18 +154,6 @@ const UserDashboardPage: React.FC = () => {
         showProjectList: false,
         requiresProjects: true,
       },
-      // Show bookings splash when planner addon is not installed;
-      // when installed the remote page from the planner addon handles /dashboard/bookings
-      ...(!hasPlanner
-        ? [
-            {
-              module: 'planner',
-              path: '/dashboard/planner',
-              component: <BookingsSplashscreen />,
-              showProjectList: false,
-            },
-          ]
-        : []),
       // legacy dashboard addons
       ...dashboardAddons.map((addon) => ({
         module: addon.name,
@@ -221,7 +210,6 @@ const UserDashboardPage: React.FC = () => {
       projectsInfoWithProjects,
       isLoadingInfo,
       selectedProjects,
-      hasPlanner,
     ],
   )
 
@@ -339,7 +327,7 @@ const UserDashboardPage: React.FC = () => {
                     )
                   }
                 >
-                  {moduleComponent}
+                  <Suspense fallback={<PageSkeleton />}>{moduleComponent}</Suspense>
                 </StudioPageLayoutHost>
               </Section>
             </PageViews>

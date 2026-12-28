@@ -3,10 +3,12 @@ import { useAppDispatch, useAppSelector } from '@state/store'
 import { closeViewer } from '@state/viewer'
 import { useEffect } from 'react'
 import { useRef } from 'react'
-import Viewer from './Viewer'
 import styled from 'styled-components'
-import { isHTMLElement } from '@shared/util'
+import { isHTMLElement, lazyComponent } from '@shared/util'
 import { useDetailsPanelContext } from '@shared/context'
+
+// the viewer (player, details panel, feed) loads when it first opens
+const Viewer = lazyComponent(() => import('./Viewer').then((m) => m.default))
 
 const StyledDialog = styled(Dialog)`
   /* dnd overlay must offset this 32px by 16px */

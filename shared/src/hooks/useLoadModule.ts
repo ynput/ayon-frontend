@@ -1,7 +1,7 @@
 import { useRemoteModules } from '@shared/context'
-import { loadRemote } from '@module-federation/enhanced/runtime'
+import { loadRemote } from '@shared/util/remoteRuntime'
 import { useEffect, useRef, useState } from 'react'
-import semver from 'semver'
+import { isVersionAtLeast } from '@shared/util/versions'
 
 interface Props<T> {
   addon: string
@@ -10,6 +10,8 @@ interface Props<T> {
   fallback: T
   debug?: boolean
   minVersion?: string // minimum version required for this module
+  // Some older remotes expose modules under names different from the ones they list.
+  requireListed?: boolean
   skip?: boolean // skip loading if module is provided externally
   defer?: boolean // don't load yet (reported as loading), e.g. until the module is needed
 }
@@ -20,6 +22,7 @@ export const useLoadModule = <T>({
   module,
   fallback,
   minVersion,
+  requireListed = false,
   skip = false,
   defer = false,
 }: Props<T>): [
@@ -57,7 +60,7 @@ export const useLoadModule = <T>({
     const remoteVersion = initializedRemote.addonVersion.split('+')[0]
     if (
       minVersion &&
-      !semver.gte(remoteVersion, minVersion) &&
+      !isVersionAtLeast(remoteVersion, minVersion) &&
       minVersion + '-dev' !== remoteVersion
     ) {
       console.log('remote version does not meet minimum requirement', {
@@ -78,7 +81,7 @@ export const useLoadModule = <T>({
     setIsOutdated(false)
     const initializedModule = initializedRemote.modules[remote]
 
-    if (!initializedModule) {
+    if (!initializedModule || (requireListed && !initializedModule.includes(module))) {
       setIsLoading(false)
       return console.log('module not found', { addon, remote, module })
     }
@@ -102,7 +105,18 @@ export const useLoadModule = <T>({
         setIsLoading(false)
         console.error('error loading remote', remote, module, e)
       })
-  }, [isLoaded, remotesInitialized, modules, addon, remote, module, minVersion, skip, defer])
+  }, [
+    isLoaded,
+    remotesInitialized,
+    modules,
+    addon,
+    remote,
+    module,
+    minVersion,
+    requireListed,
+    skip,
+    defer,
+  ])
 
   return [
     loadedRemote.current,

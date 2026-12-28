@@ -1,4 +1,4 @@
-import React, { useRef, useState, ReactNode, RefObject } from 'react'
+import React, { useRef, useState, ReactNode, MutableRefObject } from 'react'
 import { CONTEXT_MENU_TARGET_ATTR, ContextMenuContext } from './ContextMenuContextInstance'
 
 interface ContextMenuItem {
@@ -13,7 +13,7 @@ export interface ContextMenuContextType {
   openContext: (event: React.MouseEvent, model: ContextMenuItem[]) => void
   closeContext: () => void
   clearContextTarget: () => void
-  ref: RefObject<any>
+  ref: MutableRefObject<any>
   model: ContextMenuItem[]
   isContextOpen: boolean
   setIsContextOpen: React.Dispatch<React.SetStateAction<boolean>>

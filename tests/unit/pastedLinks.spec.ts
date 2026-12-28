@@ -79,12 +79,15 @@ test.describe('links to comments on this server', () => {
   const entityId = 'b'.repeat(32)
   const globals = globalThis as { window?: unknown }
 
+  let previousWindow: unknown
   // parseActivityLink compares with window.location.origin, which does not exist in node
   test.beforeAll(() => {
+    previousWindow = globals.window
     globals.window = { location: { origin } }
   })
   test.afterAll(() => {
-    delete globals.window
+    if (previousWindow === undefined) delete globals.window
+    else globals.window = previousWindow
   })
 
   test('a copied comment link is parsed and labelled as a comment', () => {

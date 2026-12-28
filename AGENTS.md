@@ -24,6 +24,7 @@ Some parts of the codebase have their own `AGENTS.md` next to the code. It expla
 - A package used by `shared/src` goes in both `package.json` files, at the same version: the root one installs it, and `shared/package.json` declares it for the published `@ynput/ayon-frontend-shared`. Build tools for `yarn build:shared` go in the root `devDependencies`.
 - Never run `yarn install` inside `shared/`. The dev server warns when `shared/node_modules` exists.
 - Worktrees can symlink the root `node_modules` to the main checkout's.
+- `yarn typecheck` and `npx tsc` are TypeScript 7 (the `typescript-7` package). `typescript` 5.9 stays for the tools that use its API: ESLint and the type declarations of `yarn build:shared`. `develop` has about 390 type errors: compare with it and add none.
 
 ## Load performance
 Every page load waits on `/api/info`, then the route's own queries. Keep anything else off that path, and check changes with the page load benchmarks (`yarn perf:build`, see the guide).
@@ -32,6 +33,10 @@ Every page load waits on `/api/info`, then the route's own queries. Keep anythin
 - `useLoadModule`: `skip` means the module is provided elsewhere (reported as not loading), `defer` means don't load it yet (reported as loading).
 - Browsers run 6 requests per host at once over HTTP/1.1. Don't add start up requests that duplicate a cached query under another cache key (e.g. different args for the same endpoint).
 - Load heavy libraries that are only used in some places (code editors, markdown/HTML parsers, dialogs) with `lazy()` / `import()`, so they stay out of the main bundle.
+- `lazyComponent` (`@shared/util`) is `lazy()` with its own Suspense boundary, a ref and `preload()`. Use it for dialogs, menus and pickers.
+- The build drops code nobody uses per statement, not per file (`vite-plugins/splitModules.ts`, `pureModules.ts`), and `directImports.ts` skips the barrels, so importing one small thing from a barrel is fine. A module with a top level call the build doesn't know stays whole; if the call only works out a value, add it to `PURE_CALL_ROOTS`.
+- Rolldown's many small chunks are put together by what the pages load (`vite-plugins/groupChunks.ts`). A new page or tab that people open often goes into `PAGE_VISITS` in `vite.config.ts`. The build stops when a listed file is gone.
+- The first page shows with a small icon font (`src/assets/iconFont`), the full one loads after it. New icon names in the code: run `yarn icon-font` now and then, until then they show a moment later.
 - `index.html` starts `/api/info?full=true` before the bundle loads (`src/helpers/earlySiteInfo.ts`). Keep its request in sync with the `getSiteInfo` call in `src/app.tsx`.
 
 ## Hot reload

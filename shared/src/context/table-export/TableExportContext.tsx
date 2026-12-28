@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'react-toastify'
-import semver from 'semver'
+import { getReleaseVersion, isVersionAtLeast } from '@shared/util'
 import { usePowerpack } from '../powerpack/PowerpackContextInstance'
 import { useRemoteModules } from '../remote-modules/RemoteModulesContextInstance'
 import {
@@ -46,7 +46,7 @@ export const TableExportProvider = ({ children }: { children: ReactNode }) => {
       const isOutdated =
         !installedVersion ||
         (!!minVersion &&
-          !semver.gte(semver.coerce(installedVersion.addonVersion) || '0.0.0', minVersion))
+          !isVersionAtLeast(getReleaseVersion(installedVersion.addonVersion), minVersion))
       if (isOutdated)
         return void toast.error(
           `Update to Power Pack ${minVersion || PP_VERSION} to export ${

@@ -35,8 +35,6 @@ const PLANNER_GROUP = { addon: 'planner', id: 'planner', title: 'Planner' }
 export const KNOWN_STUDIO_PAGES: Record<string, KnownPlacement> = {
   bookings: { section: 'plan', icon: 'event_note', group: PLANNER_GROUP, order: 10 },
   resources: { section: 'plan', icon: 'groups', group: PLANNER_GROUP, order: 10 },
-  // the splash AYON shows on Home when the planner addon is missing, in the planner's place
-  planner: { section: 'plan', icon: 'event_note', group: PLANNER_GROUP, order: 10 },
   time: { section: 'plan', icon: 'timer', order: 20 },
   channels: { section: 'other', icon: 'forum' },
 }

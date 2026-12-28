@@ -1,0 +1,26 @@
+import type { FC } from 'react'
+import { HelpMenu, UserMenu } from '@components/Menu'
+import { MenuContainer } from '@shared/components'
+import type { RootState } from '@state/store'
+
+interface HeaderMenusProps {
+  user: RootState['user']
+  helpButton: HTMLElement | null
+  userButton: HTMLElement | null
+}
+
+// the menus of the header's right hand buttons, each shown while it is the app's open menu
+const HeaderMenus: FC<HeaderMenusProps> = ({ user, helpButton, userButton }) => (
+  <>
+    {!user.data.isGuest && (
+      <MenuContainer id="help" target={helpButton} size="large">
+        <HelpMenu user={user} />
+      </MenuContainer>
+    )}
+    <MenuContainer id="user" target={userButton} size="large">
+      <UserMenu user={user} />
+    </MenuContainer>
+  </>
+)
+
+export default HeaderMenus

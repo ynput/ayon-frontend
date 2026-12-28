@@ -274,6 +274,7 @@ export type EntityListNodeItemsArgs = {
   before?: InputMaybe<Scalars['String']['input']>;
   calculateSpecificStatistics?: InputMaybe<Array<MetricTargetInput>>;
   calculateStatistics?: Scalars['Boolean']['input'];
+  featuredOnly?: InputMaybe<Array<Scalars['String']['input']>>;
   filter?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   last?: InputMaybe<Scalars['Int']['input']>;
@@ -1216,6 +1217,7 @@ export type QueryUserArgs = {
 export type QueryUsersArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   before?: InputMaybe<Scalars['String']['input']>;
+  calculateSpecificStatistics?: InputMaybe<Array<MetricTargetInput>>;
   emails?: InputMaybe<Array<Scalars['String']['input']>>;
   first?: InputMaybe<Scalars['Int']['input']>;
   isSupport?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1224,6 +1226,8 @@ export type QueryUsersArgs = {
   names?: InputMaybe<Array<Scalars['String']['input']>>;
   projectName?: InputMaybe<Scalars['String']['input']>;
   projects?: InputMaybe<Array<Scalars['String']['input']>>;
+  search?: InputMaybe<Scalars['String']['input']>;
+  sortBy?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type RepresentationEdge = {
@@ -1751,35 +1755,14 @@ export type WorkfilesConnection = {
   pageInfo: PageInfo;
 };
 
-export type AttributeFilterInput = {
-  name: string;
-  values: Array<string>;
-};
-
-export type MetricTargetInput = {
-  /** List of statistical calculations to run */
-  aggregations: Array<StatsOperation>;
-  /** The attribute path, e.g., 'attrib.fps' */
-  field: string;
-};
-
-export type StatsOperation =
-  | 'AVG'
-  | 'CHECKED'
-  | 'COUNT'
-  | 'DISTRIBUTION'
-  | 'FILLED'
-  | 'MAX'
-  | 'MIN'
-  | 'NOT_CHECKED'
-  | 'NOT_FILLED'
-  | 'PERCENTAGE_CHECKED'
-  | 'PERCENTAGE_FILLED'
-  | 'PERCENTAGE_NOT_CHECKED'
-  | 'PERCENTAGE_NOT_FILLED'
-  | 'SUM';
-
 export type ActivityFragmentFragment = { activityId: string, activityType: string, activityData: string, referenceType: string, referenceId: string, entityId: string | null, body: string, createdAt: unknown, updatedAt: unknown, author: { name: string, deleted: boolean, active: boolean, attrib: unknown } | null, files: Array<{ id: string, name: string | null, size: string, mime: string | null, mediaInfo: unknown }>, origin: { id: string, name: string, label: string | null, type: string } | null, reactions: Array<{ fullName: string | null, userName: string, reaction: string, timestamp: unknown }>, version: { thumbnailHash: string, status: string, attrib: unknown } | null };
+
+export type GetLauncherActionsQueryVariables = Exact<{
+  user: string;
+}>;
+
+
+export type GetLauncherActionsQuery = { events: { edges: Array<{ node: { hash: string, status: string } }> } };
 
 export type GetActivitiesByIdQueryVariables = Exact<{
   projectName: string;
@@ -1889,6 +1872,7 @@ export type GetListItemsQueryVariables = Exact<{
   sortBy?: Array<string> | string | null | undefined;
   filter?: string | null | undefined;
   search?: string | null | undefined;
+  featuredOnly?: Array<string> | string | null | undefined;
   showComments?: boolean;
 }>;
 
@@ -1907,6 +1891,7 @@ export type GetListItemsColumnStatsQueryVariables = Exact<{
   listId: string;
   filter?: string | null | undefined;
   search?: string | null | undefined;
+  featuredOnly?: Array<string> | string | null | undefined;
   targets?: Array<MetricTargetInput> | MetricTargetInput | null | undefined;
 }>;
 
@@ -2823,6 +2808,19 @@ export const MessageFragmentFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"MessageFragment"});
+export const GetLauncherActionsDocument = new TypedDocumentString(`
+    query GetLauncherActions($user: String!) {
+  events(last: 50, topics: ["action.launcher"], users: [$user]) {
+    edges {
+      node {
+        hash
+        status
+      }
+    }
+  }
+}
+    `);
+
 export const GetActivitiesByIdDocument = new TypedDocumentString(`
     query GetActivitiesById($projectName: String!, $entityIds: [String!]!, $activityIds: [String!]) {
   project(name: $projectName) {
@@ -3250,7 +3248,7 @@ export const GetProductVersionsDocument = new TypedDocumentString(`
 }
     `);
 export const GetListItemsDocument = new TypedDocumentString(`
-    query GetListItems($projectName: String!, $listId: String!, $first: Int, $after: String, $before: String, $last: Int, $sortBy: [String!], $filter: String, $search: String, $showComments: Boolean! = false) {
+    query GetListItems($projectName: String!, $listId: String!, $first: Int, $after: String, $before: String, $last: Int, $sortBy: [String!], $filter: String, $search: String, $featuredOnly: [String!], $showComments: Boolean! = false) {
   project(name: $projectName) {
     entityLists(ids: [$listId]) {
       pageInfo {
@@ -3269,6 +3267,7 @@ export const GetListItemsDocument = new TypedDocumentString(`
             sortBy: $sortBy
             filter: $filter
             search: $search
+            featuredOnly: $featuredOnly
           ) {
             pageInfo {
               hasNextPage
@@ -3405,14 +3404,19 @@ fragment SubTaskFragment on SubTaskNode {
   isDone
 }`);
 export const GetListItemsColumnStatsDocument = new TypedDocumentString(`
-    query GetListItemsColumnStats($projectName: String!, $listId: String!, $filter: String, $search: String, $targets: [MetricTargetInput!]) {
+    query GetListItemsColumnStats($projectName: String!, $listId: String!, $filter: String, $search: String, $featuredOnly: [String!], $targets: [MetricTargetInput!]) {
   project(name: $projectName) {
     name
     entityLists(ids: [$listId]) {
       edges {
         node {
           id
-          items(filter: $filter, search: $search, calculateSpecificStatistics: $targets) {
+          items(
+            filter: $filter
+            search: $search
+            featuredOnly: $featuredOnly
+            calculateSpecificStatistics: $targets
+          ) {
             fieldStats {
               ...ColumnStatsFragment
             }
@@ -4620,6 +4624,9 @@ export const GetInstallEventsDocument = new TypedDocumentString(`
 
 const injectedRtkApi = api.injectEndpoints({
   endpoints: (build) => ({
+    GetLauncherActions: build.query<GetLauncherActionsQuery, GetLauncherActionsQueryVariables>({
+      query: (variables) => ({ document: GetLauncherActionsDocument as unknown as string, variables })
+    }),
     GetActivitiesById: build.query<GetActivitiesByIdQuery, GetActivitiesByIdQueryVariables>({
       query: (variables) => ({ document: GetActivitiesByIdDocument as unknown as string, variables })
     }),

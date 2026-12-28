@@ -1,5 +1,5 @@
 // libraries
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { FC, useCallback, useMemo } from 'react'
 import styled from 'styled-components'
 

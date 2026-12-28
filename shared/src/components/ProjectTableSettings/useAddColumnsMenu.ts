@@ -9,9 +9,15 @@ interface UseAddColumnsMenuProps {
   columns: AddColumnItem[]
   scopes?: string[]
   extraItems?: MenuItemType[]
+  flatAttributes?: boolean
 }
 
-export const useAddColumnsMenu = ({ columns, scopes, extraItems }: UseAddColumnsMenuProps) => {
+export const useAddColumnsMenu = ({
+  columns,
+  scopes,
+  extraItems,
+  flatAttributes,
+}: UseAddColumnsMenuProps) => {
   const { columnVisibility, defaultColumnVisibility, updateColumnVisibility } =
     useColumnSettingsContext()
 
@@ -64,6 +70,7 @@ export const useAddColumnsMenu = ({ columns, scopes, extraItems }: UseAddColumns
         onDragStart: handleDragStart,
         scopes,
         extraItems,
+        flatAttributes,
       }),
     // displayVisibility drives the checkmarks, including the preview while painting
     [
@@ -75,6 +82,7 @@ export const useAddColumnsMenu = ({ columns, scopes, extraItems }: UseAddColumns
       handleDragStart,
       scopes,
       extraItems,
+      flatAttributes,
     ],
   )
 

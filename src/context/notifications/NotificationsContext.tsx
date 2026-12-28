@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'react-toastify'
-import RemoveMarkdown from 'remove-markdown'
 import usePubSub from '@hooks/usePubSub'
 import { Icon } from '@ynput/ayon-react-components'
 import { useAppSelector } from '@state/store'
@@ -94,7 +93,7 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
   //   subscribe to inbox.message topic
   usePubSub(
     'inbox.message',
-    (_topic: string, message: InboxNotificationMessage) => {
+    async (_topic: string, message: InboxNotificationMessage) => {
       // the server can decide for this user (desktopEnabled), by default
       // only important messages are shown
       const { isImportant = false, desktopEnabled, origin, parents } = message.summary || {}
@@ -106,7 +105,8 @@ function NotificationsProvider({ children }: { children: ReactNode }) {
       if (!notifications) return
 
       // remove markdown from the message description
-      const body = RemoveMarkdown(message?.description)
+      const { default: removeMarkdown } = await import('remove-markdown')
+      const body = removeMarkdown(message?.description)
       const title = getNotificationTitle(message.project, origin, parents)
 
       // check if window is already focused

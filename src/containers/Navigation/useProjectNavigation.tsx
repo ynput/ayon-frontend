@@ -22,18 +22,11 @@ import { withPinnedTabs } from './pins/PinnedViews'
 import { pinnedViewPath } from './pins/pins'
 import { builtInPinPages, PINNED_PAGES, TASK_PROGRESS_VIEW } from './pins/types'
 
-// modules rendered by this repo, they don't need to wait for addon remote modules to load
-// (`tasks`: the Task progress page's address, which opens the Overview's Task progress view;
-// `browser`: the removed version browser's address, which opens Products)
-export const PROJECT_BUILT_IN_MODULES = [
-  'overview',
-  'tasks',
-  'browser',
-  'products',
-  'lists',
-  'reviews',
-  'workfiles',
-]
+import {
+  BUILT_IN_MODULES as PROJECT_BUILT_IN_MODULES,
+  PROJECT_TAB_OWNERS,
+} from '@pages/ProjectPage/ProjectPageHelpers'
+export { PROJECT_BUILT_IN_MODULES }
 
 /**
  * Tabs AYON always shows for an addon: its project.page with this id (or its legacy remote) fills
@@ -47,8 +40,13 @@ export interface OwnedProjectPage {
 }
 
 export const OWNED_PROJECT_PAGES: OwnedProjectPage[] = [
-  { name: 'Schedule', module: 'scheduler', viewType: 'scheduler', addon: 'planner' },
-  { name: 'Reports', module: 'reports', viewType: 'reports', addon: 'reports' },
+  {
+    name: 'Schedule',
+    module: 'scheduler',
+    viewType: 'scheduler',
+    addon: PROJECT_TAB_OWNERS.scheduler,
+  },
+  { name: 'Reports', module: 'reports', viewType: 'reports', addon: PROJECT_TAB_OWNERS.reports },
 ]
 
 const OWNED_PAGES = OWNED_PROJECT_PAGES.map(({ module, viewType, addon }) => ({

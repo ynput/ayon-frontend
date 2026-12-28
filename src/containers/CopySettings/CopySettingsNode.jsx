@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { isEqual } from 'lodash'
+import { getRequestErrorString } from '@shared/util'
 
 import { Icon, InputSwitch } from '@ynput/ayon-react-components'
 
@@ -230,6 +231,20 @@ const CopySettingsNode = ({
       })
     }
 
+    const failed = [
+      sourceOverrides,
+      targetOverrides,
+      sourceSettings,
+      targetSettings,
+      sourceParentSettings,
+    ].find((result) => result?.error)
+    if (failed) {
+      setNodeData({ message: getRequestErrorString(failed.error), enabled: false })
+      setLoading(false)
+      setNodeState('empty')
+      return
+    }
+
     const allIds = [
       ...new Set([...Object.keys(sourceOverrides.data), ...Object.keys(targetOverrides.data)]),
     ]
@@ -357,6 +372,8 @@ const CopySettingsNode = ({
         addonVersion={sourceVersion}
         setAddonVersion={setSourceVersion}
         disabled={forcedSourceVersion && !isDev}
+        includeStoredVersions
+        projectName={sourceProjectName}
       />
 
       {sourceProjectName && (

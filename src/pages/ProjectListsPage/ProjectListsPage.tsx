@@ -6,7 +6,7 @@ import {
 } from '@shared/containers/ProjectTreeTable'
 import { FC, useCallback, useEffect, useMemo, useRef } from 'react'
 import { ListsProvider, useListsContext } from './context'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { Icon, Section, Spacer, Toolbar } from '@ynput/ayon-react-components'
 import styled from 'styled-components'
 import { ListsDataProvider } from './context/lists-data'
@@ -106,7 +106,7 @@ const ProviderFill = styled.div`
   width: 100%;
 
   /* not the table splitter, the only child too while no list is selected (no toolbar) */
-  & > *:only-child:not(.p-splitter) {
+  & > *:only-child:not(.splitter) {
     display: flex;
     flex-direction: column;
     flex: 1;

@@ -4,6 +4,7 @@ import path from 'path'
 import dts from 'unplugin-dts/vite'
 import { resolve } from 'path'
 import { readFileSync } from 'fs'
+import { shortHookTypes } from '../vite-plugins/shortHookTypes'
 
 // Extract peerDependencies from package.json to automatically externalize them
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)).toString())
@@ -38,6 +39,7 @@ export default defineConfig({
       clearPureImport: false,
       // a peer package: its types stay imports of @ynput/ayon-addon, not paths into ../addon
       aliasesExclude: [/^@ynput\/ayon-addon(\/|$)/],
+      beforeWriteFile: (_filePath, content) => ({ content: shortHookTypes(content) }),
     }),
   ],
   resolve: {
@@ -69,6 +71,7 @@ export default defineConfig({
         ListPicker: resolve(__dirname, 'src/containers/ListPicker/index.ts'),
         ListTable: resolve(__dirname, 'src/containers/ListTable/index.ts'),
         NewEntity: resolve(__dirname, 'src/containers/NewEntity/index.ts'),
+        MarkdownEditor: resolve(__dirname, 'src/components/MarkdownEditor/index.ts'),
       },
       name: 'AyonFrontendShared',
       formats: ['es'],

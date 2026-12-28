@@ -1,6 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import getInitialStateLocalStorage from './middleware/getInitialStateLocalStorage'
-import { cloneDeep, get, set } from 'lodash'
 
 interface PreviewFile {
   id: string
@@ -15,8 +14,6 @@ interface ShareState {
 }
 
 export interface ContextState {
-  // by folder id
-  expandedFolders: Record<string, boolean>
   focused: {
     type: string | null
     subTypes: (string | null | undefined)[]
@@ -48,7 +45,6 @@ interface FocusPayload {
 }
 
 const initialState: ContextState = {
-  expandedFolders: {},
   focused: {
     type: null,
     subTypes: [],
@@ -76,7 +72,6 @@ const initialState: ContextState = {
 // all the keys that are stored in local storage
 // TODO: remove focus local keys marked with // as they are not used anymore
 const localStorageKeys = [
-  'expandedFolders',
   'focused.type', //
   'focused.subTypes', //
   'focused.folders', //
@@ -88,7 +83,18 @@ const localStorageKeys = [
   'selectedVersions', //
 ]
 
-const initialStateWithLocalStorage = cloneDeep(initialState)
+// 'focused.folders' in the state or a payload
+const get = (object: any, path: string): any =>
+  path.split('.').reduce((value, key) => value?.[key], object)
+
+const set = (object: any, path: string, value: unknown) => {
+  const keys = path.split('.')
+  const last = keys.pop()!
+  const parent = keys.reduce((value, key) => (value[key] ??= {}), object)
+  parent[last] = value
+}
+
+const initialStateWithLocalStorage: ContextState = JSON.parse(JSON.stringify(initialState))
 
 // replace initialState key values with localStorageKeys
 localStorageKeys.forEach((key) => {
@@ -109,9 +115,6 @@ interface StateUpdate {
 // each reducer defined how a specific key is updated, using the payload or a specific value
 const reducers: Record<string, Record<string, StateUpdate>> = {
   selectProject: {
-    expandedFolders: {
-      value: initialState.expandedFolders,
-    },
     selectedVersions: {
       value: initialState.selectedVersions,
     },
@@ -141,11 +144,6 @@ const reducers: Record<string, Record<string, StateUpdate>> = {
     },
     'focused.workfiles': {
       value: initialState.focused.workfiles,
-    },
-  },
-  setExpandedFolders: {
-    expandedFolders: {
-      payload: true,
     },
   },
   setFocusedFolders: {
@@ -290,17 +288,10 @@ const contextSlice = createSlice({
     selectProject: (state) => {
       updateStateWithReducer(reducers.selectProject, state)
     },
-    setExpandedFolders: (state, action: PayloadAction<ContextState['expandedFolders']>) => {
-      updateStateWithReducer(reducers.setExpandedFolders, state, action)
-    },
     setFocusedFolders: (state, action: PayloadAction<FocusPayload>) => {
       updateStateWithReducer(reducers.setFocusedFolders, state, action)
     },
-    setFocusedTasks: (
-      state,
-      // the task progress page sends an empty list, which changes nothing
-      action: PayloadAction<(FocusPayload & { names?: string[] }) | never[]>,
-    ) => {
+    setFocusedTasks: (state, action: PayloadAction<FocusPayload & { names?: string[] }>) => {
       updateStateWithReducer(reducers.setFocusedTasks, state, action)
     },
     setFocusedWorkfiles: (state, action: PayloadAction<string[]>) => {
@@ -404,7 +395,6 @@ export const {
   setFocusedTasks,
   setFocusedWorkfiles,
   setSelectedVersions,
-  setExpandedFolders,
   setPairing,
   setReload,
   setUri,

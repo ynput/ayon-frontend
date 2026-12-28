@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useState, useRef } from 'react'
 import { Icon } from '@ynput/ayon-react-components'
 import * as Styled from './Breadcrumbs.styled'
 
-import { upperFirst } from 'lodash'
 import { toast } from 'react-toastify'
 import { copyToClipboard, parseUri } from '@shared/util'
 import { URL_PARAM_ID, useURIContext } from '@shared/context'
@@ -10,6 +9,8 @@ import { useGetProjectQuery } from '@shared/api'
 import { Module, ModulePath } from '@pages/ProjectManagerPage/mappers'
 import { PROJECT_ICON } from '@pages/ProjectsPage/constants'
 import clsx from 'clsx'
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 const parseQueryParams = (query: string): Record<string, string> => {
   if (!query) return {}
