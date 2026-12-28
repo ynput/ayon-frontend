@@ -4,14 +4,14 @@ import { BooleanValue } from '@shared/components'
 
 import './users.scss'
 
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { ColumnDef } from '@tanstack/react-table'
 import styled from 'styled-components'
 import { RecordsTable } from '@shared/containers'
 import { useTableExportContext } from '@shared/context'
 import clsx from 'clsx'
 import { useGetUserPoolsQuery } from '@shared/api'
-import { getUserComparators, USERS_TABLE_STATE_KEY } from './tableSorting'
+import { getUserComparators, migrateUsersTableState, USERS_TABLE_STATE_KEY } from './tableSorting'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState } from './InvitationStatusHelpers'
 import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
@@ -71,6 +71,9 @@ const UserList = ({
   selfName,
   managerDisabled,
 }: UserListProps) => {
+  // before the table below reads its state
+  useState(migrateUsersTableState)
+
   // GET LICENSE USER POOLS
   const { data: userPools } = useGetUserPoolsQuery()
   const tableExport = useTableExportContext()

@@ -295,6 +295,58 @@ test.describe('users settings', () => {
     await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
   })
 
+  test('the table keeps the widths, order and sort from before it was replaced', async ({
+    page,
+    createUser,
+  }) => {
+    const prefix = uniqueName('old')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b })
+    // what the old table saved: fields for columns, and the widths in the order they were shown
+    await page.addInitScript(() => {
+      if (localStorage.getItem('users-table')) return
+      localStorage.setItem(
+        'users-datatable',
+        JSON.stringify({
+          sortField: 'name',
+          sortOrder: -1,
+          columnOrder: [
+            'attrib.email',
+            'name',
+            'attrib.fullName',
+            'userPool',
+            'accessLevel',
+            'defaultAccessGroups',
+            'hasPassword',
+            'active',
+            'inviteSentAt',
+          ],
+          columnWidths: '333,222,180,150,120,190,120,80,210',
+          tableWidth: '1605px',
+        }),
+      )
+    })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+
+    await expect
+      .poll(async () => (await users.columnNames()).slice(0, 2))
+      .toEqual(['Email', 'Username'])
+    // Z to A by username; the first column shows the emails now
+    await expect
+      .poll(() => users.visibleNames())
+      .toEqual([expect.stringContaining(b), expect.stringContaining(a)])
+    await expect.poll(() => users.columnWidth('Email')).toBe(333)
+    expect(await page.evaluate(() => localStorage.getItem('users-datatable'))).toBeNull()
+
+    // from here on it is the new table's own
+    await users.resizeColumn('Email', 40)
+    await expect.poll(() => users.columnWidth('Email')).toBe(373)
+    await page.reload()
+    await expect.poll(() => users.columnWidth('Email')).toBe(373)
+  })
+
   test.describe('with thousands of users', () => {
     const COUNT = 3000
     const bulkName = (i: number) => `bulk_${String(i).padStart(4, '0')}`
