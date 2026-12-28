@@ -6,6 +6,19 @@ import { existsSync, realpathSync } from 'fs'
 import { federation } from '@module-federation/vite'
 import { dependencies } from './package.json'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { sharedFromSource } from './vite-plugins/sharedFromSource'
+
+// the entries of @ynput/ayon-frontend-shared that packages in node_modules import (the player)
+const SHARED_ENTRIES = Object.fromEntries(
+  Object.entries({
+    ContextMenu: './shared/src/containers/ContextMenu',
+    Feed: './shared/src/containers/Feed',
+    api: './shared/src/api',
+    components: './shared/src/components',
+    context: './shared/src/context',
+    hooks: './shared/src/hooks',
+  }).map(([entry, dir]) => [entry, fileURLToPath(new URL(dir, import.meta.url))]),
+)
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -133,6 +146,7 @@ export default ({ mode }) => {
       // as ESM during the scan, which forces an extra full reload once the real optimization finishes.
       // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
       needsInterop: ['react', 'react-dom'],
+      rolldownOptions: { plugins: [sharedFromSource(SHARED_ENTRIES)] },
     },
     build: {
       target: 'chrome89',
@@ -190,32 +204,10 @@ export default ({ mode }) => {
         },
         // @ynput/ayon-player externalises these — point them at the local shared source
         // so the player shares our React contexts instead of getting a second copy
-        {
-          find: '@ynput/ayon-frontend-shared/ContextMenu',
-          replacement: fileURLToPath(
-            new URL('./shared/src/containers/ContextMenu', import.meta.url),
-          ),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/Feed',
-          replacement: fileURLToPath(new URL('./shared/src/containers/Feed', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/api',
-          replacement: fileURLToPath(new URL('./shared/src/api', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/components',
-          replacement: fileURLToPath(new URL('./shared/src/components', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/context',
-          replacement: fileURLToPath(new URL('./shared/src/context', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/hooks',
-          replacement: fileURLToPath(new URL('./shared/src/hooks', import.meta.url)),
-        },
+        ...Object.entries(SHARED_ENTRIES).map(([entry, dir]) => ({
+          find: `@ynput/ayon-frontend-shared/${entry}`,
+          replacement: dir,
+        })),
       ],
       // @ynput/ayon-player asks for a newer styled-components, which yarn installs nested —
       // two stylesheet managers on the same data-styled attribute break rehydration

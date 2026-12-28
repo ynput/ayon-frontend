@@ -145,20 +145,24 @@ export interface ContractPreviews {
  */
 export const stubModule = (): unknown => {
   const children = new Map<PropertyKey, unknown>()
-  const stub: unknown = new Proxy(function () {}, {
-    get: (target, key) => {
-      if (key === '__esModule') return true
-      // not a promise, and no primitive value: `${stub}` is ''
-      if (key === 'then' || typeof key === 'symbol') return undefined
-      if (key === 'toString' || key === 'valueOf') return () => ''
-      if (key === 'prototype') return Reflect.get(target, key)
-      if (!children.has(key)) children.set(key, stubModule())
-      return children.get(key)
-    },
+  const get = (target: object, key: PropertyKey) => {
+    if (key === '__esModule') return true
+    // not a promise, and no primitive value: `${stub}` is ''
+    if (key === 'then' || typeof key === 'symbol') return undefined
+    if (key === 'toString' || key === 'valueOf') return () => ''
+    if (key === 'prototype') return Reflect.get(target, key)
+    if (!children.has(key)) children.set(key, stubModule())
+    return children.get(key)
+  }
+  // Vite 8 (Rolldown) reads a required module through a copy: its own properties, of which a
+  // stand-in has none, on an object with the module's prototype
+  const prototype = new Proxy({}, { get })
+  return new Proxy(function () {}, {
+    get,
+    getPrototypeOf: () => prototype,
     apply: () => stubModule(),
     construct: () => stubModule() as object,
   })
-  return stub
 }
 
 /**
