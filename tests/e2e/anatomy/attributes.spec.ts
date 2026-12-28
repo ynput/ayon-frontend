@@ -441,6 +441,11 @@ test.describe('attribute library', () => {
     await expect(page).toHaveURL(/\/settings\/attributes(\?|$)/)
     await library.expectUnsaved('unsavedCheck')
 
+    // the next page loads slowly: this one stays until it is there, and must not ask again
+    await page.route('**/assets/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000))
+      await route.continue()
+    })
     await bundles.click()
     await prompt.getByRole('button', { name: 'Leave' }).click()
     await expect(page).toHaveURL(/\/settings\/bundles(\?|$)/)
