@@ -45,6 +45,10 @@ export const getAttributeColumns = (attributes: AttributeModel[]): AddColumnItem
     attrib: { builtin, scope },
   }))
 
+/** Whether the table can show the values as they are */
+export const isTextAttribute = ({ data }: AttributeModel) =>
+  !data.enum?.length && data.type !== 'boolean' && data.type !== 'datetime'
+
 /** Column ids as the keys of the server's `sortBy`, with their `-` for descending */
 export const toServerSort = (sortBy?: string[]) =>
   sortBy?.map((key) => key.replace(/^(-?)attrib_/, `$1${ATTRIBUTE_KEY}`))

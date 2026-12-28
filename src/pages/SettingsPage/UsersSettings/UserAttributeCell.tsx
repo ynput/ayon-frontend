@@ -35,7 +35,4 @@ const UserAttributeCell = ({ attribute, value }: UserAttributeCellProps) => {
   )
 }
 
-export const isTextAttribute = ({ data }: AttributeModel) =>
-  !data.enum?.length && data.type !== 'boolean' && data.type !== 'datetime'
-
 export default UserAttributeCell

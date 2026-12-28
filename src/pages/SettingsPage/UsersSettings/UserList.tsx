@@ -13,13 +13,18 @@ import { useTableExportContext } from '@shared/context'
 import clsx from 'clsx'
 import { useGetUserPoolsQuery } from '@shared/api'
 import type { AttributeModel, UserAttribModel } from '@shared/api'
-import UserAttributeCell, { isTextAttribute } from './UserAttributeCell'
+import UserAttributeCell from './UserAttributeCell'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState } from './InvitationStatusHelpers'
 import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import type { SettingsUser } from './UsersSettings.types'
-import { getAttributeColumnId, getUserColumnLabel, type UserColumnId } from './usersColumns'
+import {
+  getAttributeColumnId,
+  getUserColumnLabel,
+  isTextAttribute,
+  type UserColumnId,
+} from './usersColumns'
 
 const StyledTable = styled(RecordsTable<SettingsUser>)`
   .inactive .user-image {

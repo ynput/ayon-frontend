@@ -117,8 +117,11 @@ export const tryMergeDatetimeRange = (
   const lteCondition = conditions.find((c) => c.operator === 'lte')
   if (!gteCondition && !lteCondition) return null
 
-  const rawStartValue = gteCondition?.value as string | undefined
-  const rawEndValue = lteCondition?.value as string | undefined
+  // an excluded range is stored as before its start or after its end
+  const [startCondition, endCondition] =
+    nestedFilter.operator === 'or' ? [lteCondition, gteCondition] : [gteCondition, lteCondition]
+  const rawStartValue = startCondition?.value as string | undefined
+  const rawEndValue = endCondition?.value as string | undefined
   const startISO =
     rawStartValue && isRelativeDateValue(rawStartValue)
       ? resolveRelativeValue(rawStartValue)

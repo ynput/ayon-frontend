@@ -354,7 +354,8 @@ test.describe('users settings', () => {
       start: { title: `Start ${id}`, type: 'datetime' },
       tags: { title: `Skills ${id}`, type: 'list_of_strings' },
     }
-    const attributeName = (key: string) => `e2e${key}${id}`
+    // "tags": the type tells how to filter, not the name
+    const attributeName = (key: string) => `e2etags${key}${id}`
     const prefix = uniqueName('attrib')
     const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
     const values = {
@@ -482,6 +483,26 @@ test.describe('users settings', () => {
       await users.filterBar.remove(date.title)
 
       await users.filterBar.addTyped(rate.title, '1.5')
+      await users.filterBar.close()
+      await expect.poll(() => users.visibleNames()).toEqual([early])
+
+      // an excluded range (Power Pack) of a saved view stays the same when another filter is added
+      const outside = {
+        operator: 'or',
+        conditions: [
+          { key: `attrib.${date.name}`, operator: 'lte', value: `${month}10T00:00:00.000Z` },
+          { key: `attrib.${date.name}`, operator: 'gte', value: `${month}20T00:00:00.000Z` },
+        ],
+      }
+      await api.post('/api/views/users', {
+        label: 'Working',
+        working: true,
+        settings: { filter: { operator: 'and', conditions: [outside] } },
+      })
+      await page.reload()
+      await users.expectLoaded()
+      await expect(users.filterBar.chip(date.title)).toBeVisible()
+      await users.filterBar.search(prefix)
       await users.filterBar.close()
       await expect.poll(() => users.visibleNames()).toEqual([early])
     } finally {

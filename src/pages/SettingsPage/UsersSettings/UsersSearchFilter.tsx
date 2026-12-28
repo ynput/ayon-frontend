@@ -130,13 +130,19 @@ const useUserFilterOptions = (): Option[] => {
 
 const NUMBER_TYPES = ['integer', 'float', 'list_of_integers']
 
+const isValidNumber = (text: string, type?: string) =>
+  text.trim() !== '' &&
+  (type === 'float' ? Number.isFinite(Number(text)) : Number.isInteger(Number(text)))
+
 // text typed into a filter by a number can't match anything, the server refuses it
 const withoutInvalidNumbers = (filters: Filter[]) =>
   filters.map((filter) =>
     NUMBER_TYPES.includes(filter.type ?? '')
       ? {
           ...filter,
-          values: filter.values?.filter(({ id, isCustom }) => !isCustom || !isNaN(parseFloat(id))),
+          values: filter.values?.filter(
+            ({ id, isCustom }) => !isCustom || isValidNumber(id, filter.type),
+          ),
         }
       : filter,
   )
@@ -176,6 +182,8 @@ const UsersSearchFilter = ({ filter, onChange, attributes }: UsersSearchFilterPr
   const options = [...userOptions, ...attributeOptions]
   const searchFilterRef = useRef<SearchFilterRef>(null)
   const dateRange = useDateRangeFilter()
+  // the bar has no input any more once a range of dates closed it: a new one has
+  const [barKey, setBarKey] = useState(0)
   const filters = queryFilterToClientFilter(filter, options)
   // the filters while they are being edited
   const [localFilters, setLocalFilters] = useState<Filter[]>(filters)
@@ -194,6 +202,7 @@ const UsersSearchFilter = ({ filter, onChange, attributes }: UsersSearchFilterPr
   return (
     <Wrapper>
       <SearchFilter
+        key={barKey}
         ref={searchFilterRef}
         options={options}
         filters={localFilters}
@@ -233,7 +242,15 @@ const UsersSearchFilter = ({ filter, onChange, attributes }: UsersSearchFilterPr
         onStartDateChange={dateRange.setCustomStartDate}
         onEndDateChange={dateRange.setCustomEndDate}
         onApply={() =>
-          dateRange.handleCustomRangeApply(localFilters, options, handleFinish, searchFilterRef)
+          dateRange.handleCustomRangeApply(
+            localFilters,
+            options,
+            (next) => {
+              handleFinish(next)
+              setBarKey((key) => key + 1)
+            },
+            searchFilterRef,
+          )
         }
         onClose={dateRange.handleCustomRangeClose}
       />
