@@ -1,4 +1,4 @@
-import { FC } from 'react'
+import { FC, useMemo } from 'react'
 import { useViewsContext } from '../context'
 import { useLoadModule } from '@shared/hooks/useLoadModule'
 import ViewFormDialogFallback from './ViewFormDialogFallback'
@@ -40,6 +40,15 @@ const ViewsDialogContainer: FC<ViewsDialogContainerProps> = ({}) => {
     skip: !viewType || !powerLicense,
   })
 
+  // the form starts over with a new object
+  const formView = useMemo(
+    () => ({
+      viewId: typeof editingView === 'string' ? editingView : undefined,
+      ...(editingViewData || {}),
+    }),
+    [editingView, editingViewData],
+  )
+
   if (!viewType || !editingView) return null
 
   if (editingView && outdated) {
@@ -57,10 +66,7 @@ const ViewsDialogContainer: FC<ViewsDialogContainerProps> = ({}) => {
 
   return (
     <ViewFormDialog
-      editingView={{
-        viewId: editingView === true ? undefined : editingView,
-        ...(editingViewData || {}),
-      }}
+      editingView={formView}
       isLoading={isLoadingEditingViewData}
       viewSettings={viewSettings}
       setEditingView={setEditingView}

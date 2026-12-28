@@ -117,7 +117,7 @@ test.describe('comment categories', () => {
 
     await page.reload()
     panel = await openTask(page, projectName)
-    if (!(await panel.commentEditor.isVisible())) await panel.openCommentBox()
+    // a kept draft opens the comment box by itself
     await expect(panel.commentEditor).toContainText('Half written note')
     await expect(panel.categoryPicker()).toContainText('Director')
 

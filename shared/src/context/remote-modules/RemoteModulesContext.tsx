@@ -7,13 +7,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
 import { EXPOSURE, setExposureLevel, setManifestsLoading } from '@ynput/ayon-addon/host'
 import { toast } from 'react-toastify'
 import { RefreshToast } from '@shared/components/RefreshToast/RefreshToast'
 import { useListAddonsQuery, useListBundlesQuery, useListFrontendModulesQuery } from '@shared/api'
 import type { FrontendModuleListItem } from '@shared/api'
-import { getBundleModeFromUser } from '@shared/util'
+import { getBundleModeFromUser, lazyComponent } from '@shared/util'
+import { getRemoteRuntime, loadRemote, registerRemotes } from '@shared/util/remoteRuntime'
 import type { BundleMode } from '@shared/util'
 import { useGlobalContext } from '../global/GlobalContextInstance'
 import { RemoteModulesContext } from './RemoteModulesContextInstance'
@@ -27,8 +27,10 @@ import {
   readAddonDevRequests,
 } from './addonDevOverride'
 import type { AddonDevInfo, AddonDevOverride } from './addonDevOverride'
-import { AddonDevBanner } from './AddonDevBanner'
 import { loadManifests } from './loadManifests'
+
+// only with ?addonDev=...
+const AddonDevBanner = lazyComponent(() => import('./AddonDevBanner').then((m) => m.AddonDevBanner))
 
 type Module = {
   remote: string
@@ -99,6 +101,11 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
       skip: skip || isLoadingUser,
     },
   )
+
+  // the federation runtime downloads while the list does
+  useEffect(() => {
+    if (!skip) getRemoteRuntime().catch(() => {})
+  }, [skip])
 
   // the versions of every addon in the bundle, classic addon pages included
   const { data: addonsData, isFetching: isFetchingAddons } = useListAddonsQuery(

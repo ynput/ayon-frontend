@@ -1,6 +1,8 @@
 import { Page } from '@playwright/test'
+import { menuItem } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { OverviewPage } from '../pages/OverviewPage'
 
 /** A shot with one task, opened in the overview details panel */
@@ -67,10 +69,63 @@ test.describe('activity feed', () => {
     await api.createComment(projectName, 'task', task.id, 'Remove this one')
     const panel = await openTask(page, projectName)
 
+    const changes = recordChanges(page, /\/activities\//)
+
+    await panel.askDeleteComment('Remove this one')
+    await expectConfirm(page, {
+      header: /^Delete/,
+      message: 'Are you sure you want to delete this comment?',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Cancel')
+    await expect(panel.comment('Remove this one')).toBeVisible()
+    expect(await api.listActivities(projectName, 'task', task.id)).toHaveLength(2)
+
     await panel.deleteComment('Remove this one')
 
     await expect(panel.comment('Keep this one')).toBeVisible()
     await expect.poll(commentBodies(api, projectName, task.id)).toEqual(['Keep this one'])
+    // cancelling sent nothing: the confirmed delete is the only one
+    expect(changes).toHaveLength(1)
+  })
+
+  test('deleting a review asks first', async ({ page, api, projectName }) => {
+    const { folder, task } = await setup(api, projectName)
+    await api.post(`/api/projects/${projectName}/tasks/${task.id}/activities`, {
+      activityType: 'version.review',
+      body: 'approved',
+      data: { feedback: 'approve' },
+    })
+    await api.createComment(projectName, 'task', task.id, 'Keep this one')
+    const reviews = () =>
+      api.listActivities(projectName, 'task', task.id, ['version.review']).then((r) => r.length)
+    expect(await reviews()).toBe(1)
+    const panel = await openTask(page, projectName)
+    const review = panel.root.locator('.feed .approve.deletable')
+    const changes = recordChanges(page, /\/activities\//)
+
+    await review.click({ button: 'right' })
+    await menuItem(page, 'Delete').click()
+    await expectConfirm(page, {
+      header: /^Delete/,
+      message: 'Are you sure you want to delete this review?',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Escape')
+    await expect(review).toBeVisible()
+    expect(await reviews()).toBe(1)
+
+    await review.click({ button: 'right' })
+    await menuItem(page, 'Delete').click()
+    await answerConfirm(page, 'Delete')
+
+    await expect(review).toBeHidden()
+    await expect(panel.comment('Keep this one')).toBeVisible()
+    await expect.poll(reviews).toBe(0)
+    expect(changes).toHaveLength(1)
+    expect((await api.getTask(projectName, task.id)).folderId).toBe(folder.id)
   })
 
   test('add and remove a reaction on a comment', async ({ page, api, projectName }) => {

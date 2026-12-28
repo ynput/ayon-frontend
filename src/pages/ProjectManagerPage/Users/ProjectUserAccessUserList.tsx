@@ -1,144 +1,87 @@
-import { Column } from 'primereact/column'
-import { Section } from '@ynput/ayon-react-components'
-
-import clsx from 'clsx'
 import { $Any } from '@types'
-import { UserNode } from '@shared/api'
-import { CompactPlaceholder, DataTable } from './ProjectUserAccess.styled'
-import UserCell from './UserCell'
+import { RecordsTable, type RecordsTableProps } from '@shared/containers'
+import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
+import UserCell from '@components/UserCell'
 import AccessGroupsCell from './AccessGroupsCell'
 
+const DEFAULT_SORTING = [{ id: 'user', desc: false }]
+
 type Props = {
-  selectedProjects: string[]
   selectedUsers: string[]
-  tableList: $Any
-  accessGroup?: string
+  tableList: $Any[]
   isLoading: boolean
   readOnly: boolean
-  header?: string
-  emptyMessage: string
-  sortable?: boolean
-  isUnassigned?: boolean
-  showAddButton?: boolean
-  showAddMoreButton?: boolean
-  showAccessGroups?: boolean
-  shimmerEnabled?: boolean
-  onContextMenu?: $Any
-  onSelectUsers?: (selectedUsers: string[]) => void
-  onAdd: ({ accessGroup, users }: { accessGroup?: string; users: string[] }) => void
-  onRemove?: (users?: string[]) => void
+  addButtonDisabled: boolean
+  getMenuItems: (user: string) => ContextMenuItemType[]
+  onSelectUsers: (selectedUsers: string[]) => void
+  onAdd: (user: string) => void
 }
 
+/** All users with their access groups */
 const ProjectUserAccessUserList = ({
-  selectedProjects,
   selectedUsers,
   tableList,
-  accessGroup,
   isLoading,
   readOnly,
-  header,
-  emptyMessage,
-  sortable = false,
-  showAddButton = false,
-  showAddMoreButton = false,
-  showAccessGroups = false,
-  shimmerEnabled = false,
+  addButtonDisabled,
   onAdd,
-  onRemove,
-  onContextMenu,
+  getMenuItems,
   onSelectUsers,
 }: Props) => {
-  const onSelectionChange = (e: $Any) => {
-    const result = e.value.map((user: UserNode) => user.name)
+  const selection: string[] = tableList
+    .map((user) => user.name)
+    .filter((name) => selectedUsers.includes(name))
 
-    onSelectUsers!(result)
-  }
-  const selectedUnassignedUsers = tableList.filter((user: $Any) =>
-    selectedUsers.includes(user.name),
-  )
-  const selectedUnassignedUserNames = selectedUnassignedUsers.map((user: $Any) => user.name)
-  // Render
-
-  if (tableList.length === 0) {
-    return (
-      <CompactPlaceholder>
-        {header && <p className="header">{header}</p>}
-        <p>{emptyMessage}</p>
-      </CompactPlaceholder>
-    )
-  }
+  const columns: RecordsTableProps<$Any>['columns'] = [
+    {
+      id: 'user',
+      header: 'User',
+      accessorFn: (user) => user.attrib?.fullName || user.name,
+      size: 200,
+      cell: ({ row: { original: user } }) => (
+        <UserCell
+          name={user.name}
+          fullName={user.attrib?.fullName}
+          self={user.self}
+          isMissing={user.isMissing}
+        />
+      ),
+    },
+    {
+      id: 'accessGroups',
+      header: 'Project access groups',
+      accessorFn: (user) =>
+        user.assignedAccessGroups?.map((ag: { accessGroup: string }) => ag.accessGroup).join(', '),
+      size: 200,
+      meta: { listTableGrow: true },
+      cell: ({ row: { original: user } }) => (
+        <AccessGroupsCell
+          data={user}
+          readOnly={readOnly}
+          onAdd={onAdd}
+          addButtonDisabled={addButtonDisabled}
+          selected={selection.includes(user.name)}
+        />
+      ),
+    },
+  ]
 
   return (
-    <Section style={{ height: '100%' }}>
-      <div style={{ borderRadius: '4px', height: '100%' }}>
-        <DataTable
-          data-testid={`accessGroupPanel-${header}`}
-          selection={selectedUnassignedUsers}
-          value={tableList}
-          selectionMode="multiple"
-          scrollable={true}
-          scrollHeight="flex"
-          emptyMessage={emptyMessage}
-          dataKey="name"
-          className={clsx('user-list-table', {
-            loading: isLoading,
-            fullBorderRadius: accessGroup === undefined,
-          })}
-          rowClassName={(rowData: $Any) =>
-            clsx({
-              inactive: !rowData.active,
-              loading: isLoading,
-              'shimmer-light': shimmerEnabled && isLoading,
-            })
-          }
-          // fixed: the name column is as wide in the body as in the header, long names are cut
-          tableStyle={{ tableLayout: 'fixed' }}
-          onContextMenu={!readOnly && onContextMenu}
-          onSelectionChange={(selection) => onSelectUsers && onSelectionChange(selection)}
-        >
-          <Column
-            field="name"
-            style={{ width: '200px' }}
-            header={header}
-            headerStyle={header ? { textTransform: 'capitalize' } : { display: 'none' }}
-            body={(rowData) =>
-              !isLoading && (
-                <UserCell
-                  rowData={rowData}
-                  data-testid={`accessGroupUser-${rowData.name}`}
-                  showAddButton={showAddButton}
-                  showAddMoreButton={showAddMoreButton}
-                  readOnly={readOnly}
-                  onAdd={(user: string) => onAdd({ accessGroup, users: [user] })}
-                  onRemove={onRemove && (() => onRemove([rowData.name]))}
-                  showButtonsOnHover={!showAccessGroups && selectedUnassignedUsers.length == 0}
-                  addButtonDisabled={selectedProjects.length === 0}
-                  selected={selectedUnassignedUserNames.includes(rowData.name)}
-                />
-              )
-            }
-            sortable={sortable}
-          />
-          {showAccessGroups && (
-            <Column
-              header="Project access groups"
-              body={(data) =>
-                !isLoading && (
-                  <AccessGroupsCell
-                    data={data}
-                    data-testid={`accessGroupUser-${data.name}`}
-                    readOnly={readOnly}
-                    onAdd={(user: string) => onAdd({ accessGroup, users: [user] })}
-                    addButtonDisabled={selectedProjects.length === 0}
-                    selected={selectedUnassignedUserNames.includes(data.name)}
-                  />
-                )
-              }
-            />
-          )}
-        </DataTable>
-      </div>
-    </Section>
+    <RecordsTable
+      ariaLabel="All users"
+      data={tableList}
+      columns={columns}
+      getRowId={(user) => user.name}
+      isLoading={isLoading}
+      emptyMessage="No users found. Admins and managers are not listed: they can access every project."
+      enableSorting
+      defaultSorting={DEFAULT_SORTING}
+      multiSelection
+      selectedRows={selection}
+      onSelectedRowsChange={onSelectUsers}
+      selectOnContextMenu={false}
+      rowContextMenuBuilders={readOnly ? undefined : [(_e, { rowId }) => getMenuItems(rowId)]}
+    />
   )
 }
 

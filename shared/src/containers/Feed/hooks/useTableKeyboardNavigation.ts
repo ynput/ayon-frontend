@@ -1,4 +1,3 @@
-import { TreeTable } from 'primereact/treetable'
 import { useMemo, useCallback, RefObject } from 'react'
 
 // Utility function to extract ID from a class list
@@ -32,7 +31,8 @@ export const getMultiSelection = (
 
 // Type definitions for props
 export interface UseTableNavigationProps {
-  tableRef: RefObject<TreeTable>
+  // primereact's TreeTable, or anything else with the same rows
+  tableRef: RefObject<{ getElement: () => HTMLElement }>
   treeData: any[]
   selection: Record<string, boolean>
   onSelectionChange: (selection: { array: string[]; object: { [key: string]: boolean } }) => void

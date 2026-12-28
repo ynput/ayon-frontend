@@ -95,7 +95,7 @@ const buildProjectsTableData = (
   ): SimpleTableRow => ({
     id: project.name,
     name: project.name,
-    label: getProjectDisplayName(project),
+    label: getProjectDisplayName(project) + (project.skeleton ? ' (planning)' : ''),
     inactive: !project.active,
     subRows: [],
     data: {

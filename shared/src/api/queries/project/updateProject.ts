@@ -1,4 +1,5 @@
-import projectApi, { getProjectsGraphql } from './getProject'
+import projectApi from './getProject'
+import { getProjectsGraphql } from './getProjects'
 
 const patchProjectFromModel = (
   project: Record<string, any>,

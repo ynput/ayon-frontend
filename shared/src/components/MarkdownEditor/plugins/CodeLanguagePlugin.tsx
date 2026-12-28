@@ -13,7 +13,7 @@ import {
 } from 'lexical'
 import { Dropdown, Icon } from '@ynput/ayon-react-components'
 import { BLOCK_DIALOG_CLOSE_CLASS } from '@shared/components/LinksManager/CellEditingDialog'
-import { CODE_LANGUAGES, getCodeLanguageLabel } from '../code/prism'
+import { CODE_LANGUAGES, getCodeLanguageLabel } from '../code/languages'
 import * as Styled from '../MarkdownEditor.styled'
 
 interface ActiveCode {

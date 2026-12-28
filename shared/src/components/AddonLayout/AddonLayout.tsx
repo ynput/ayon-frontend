@@ -3,7 +3,7 @@
 // pages with a `slicer: { fields }` key render through them too (ProjectPageRemote).
 import { useMemo } from 'react'
 import { Section } from '@ynput/ayon-react-components'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import type { ProjectPageLayoutProps, SlicerProps } from '@ynput/ayon-addon'
 import { Slicer } from '@shared/containers/Slicer/components/Slicer'
 import { defaultSliceOptions } from '@shared/containers/Slicer/hooks/useTableDataBySlice'

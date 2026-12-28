@@ -2,6 +2,7 @@ import path from 'path'
 import { expect, test } from '../fixtures'
 import { csvFile } from '../pages/ImportDialog'
 import { OverviewPage } from '../pages/OverviewPage'
+import { answerConfirm, expectConfirm } from '../support/confirm'
 import type { AyonApi } from '../support/api'
 
 const HIERARCHY_CSV = path.join(__dirname, 'fixtures/hierarchy.csv')
@@ -186,6 +187,49 @@ test.describe('overview import', () => {
     await expect(overview.cell('sh020', 'status')).toContainText('Approved')
     await expect(overview.cell('sh020', 'attrib_frameStart')).toHaveText('1001')
     await expect(overview.cell('comp', 'subType')).toContainText('Compositing')
+  })
+
+  test('moving a mapping from another column asks first', async ({ page, api, projectName }) => {
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const wizard = await overview.openImport()
+    await wizard.upload(
+      csvFile('shots.csv', [
+        ['path', 'entity_type', 'folder_type', 'Cut in', 'First Frame'],
+        ['sh010', 'folder', 'Shot', 1001, 990],
+      ]),
+    )
+    await wizard.mapColumn('Cut in', 'Start frame')
+    await wizard.mapColumn('First Frame', 'End frame')
+    const target = (source: string) => wizard.mapperRow(source).getByRole('cell').nth(1)
+
+    await wizard.askMoveTarget('First Frame', 'Start frame')
+    await expectConfirm(page, {
+      header: /^"Start frame.* already has a mapping from "Cut in"$/,
+      message: 'the mapping will be removed from "Cut in"',
+      cancel: 'No',
+      confirm: 'Yes',
+    })
+    await answerConfirm(page, 'No')
+    await expect(wizard.root).toBeVisible()
+    await expect(target('Cut in')).toContainText('Start frame')
+    await expect(target('First Frame')).toContainText('End frame')
+
+    // FLAG (app bug): asking for the same column and target again after "No" does nothing, the dropdown thinks it is picked
+    await wizard.askMoveTarget('Cut in', 'End frame')
+    await answerConfirm(page, 'Yes')
+    await expect(target('Cut in')).toContainText('End frame')
+    await expect(target('First Frame')).not.toContainText('End frame')
+
+    // the import follows: the frame comes from the column that has the mapping now
+    await wizard.skipColumn('First Frame')
+    await wizard.continueToValues()
+    await wizard.continueToPreview({ created: 1, errors: 0 })
+    await wizard.importData({ created: 1, errors: 0 })
+    await wizard.close()
+    await expect
+      .poll(async () => (await getFolderByPath(api, projectName, 'sh010')).attrib.frameEnd)
+      .toBe(1001)
   })
 
   // FLAG (app bug): getHierarchyRowFilter (src/containers/ImportDialog/steps/hierarchy.ts) switches on the file column's name, not its target, so a Folder type column not named "folder_type" lists only the task rows' values

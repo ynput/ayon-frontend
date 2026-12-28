@@ -57,7 +57,7 @@ export const ViewsMenuContainer: FC = () => {
         .querySelector('.' + VIEWS_DIALOG_CLASS)
         ?.contains(target)
       const clickInsideDropdown = document.querySelector('.options')?.contains(target)
-      const clickInsideConfirmDialog = document.querySelector('.p-confirm-dialog')?.contains(target)
+      const clickInsideConfirmDialog = document.querySelector('.confirm-dialog')?.contains(target)
 
       if (
         !clickInsideMenu &&

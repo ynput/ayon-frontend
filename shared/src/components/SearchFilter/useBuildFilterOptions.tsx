@@ -35,7 +35,14 @@ import { useFetchAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOpti
 import { useGlobalContext } from '@shared/context'
 import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
 
-type ScopeType = 'folder' | 'product' | 'task' | 'user' | 'version' | 'representation'
+type ScopeType =
+  | 'folder'
+  | 'product'
+  | 'task'
+  | 'user'
+  | 'version'
+  | 'representation'
+  | 'workfile'
 type Scope = ScopeType | ScopeType[]
 
 export type ScopeWithFilterTypes = {
@@ -1378,6 +1385,7 @@ export const splitFiltersByScope = (
     user: { conditions: [], operator: combinedFilter?.operator || 'and' },
     version: { conditions: [], operator: combinedFilter?.operator || 'and' },
     representation: { conditions: [], operator: combinedFilter?.operator || 'and' },
+    workfile: { conditions: [], operator: combinedFilter?.operator || 'and' },
     unscoped: { conditions: [], operator: combinedFilter?.operator || 'and' },
   }
 
@@ -1414,6 +1422,7 @@ export const splitFiltersByScope = (
       user: [],
       version: [],
       representation: [],
+      workfile: [],
       unscoped: [],
     }
 
@@ -1508,6 +1517,7 @@ export const splitClientFiltersByScope = (
     user: [],
     version: [],
     representation: [],
+    workfile: [],
     unscoped: [],
   }
 

@@ -98,7 +98,7 @@ test.describe('addon page without its addon', () => {
 
     await page.getByRole('button', { name: 'Open Bundles' }).click()
     await expect(page).toHaveURL(/\/settings\/bundles/)
-    await expect(page.getByRole('row', { name: /planner/ })).toHaveClass(/p-highlight|selected/)
+    await expect(page.getByRole('row', { name: /planner/ })).toHaveClass(/selected/)
   })
 
   for (const [name, path] of [

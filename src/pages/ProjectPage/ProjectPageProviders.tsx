@@ -7,8 +7,11 @@ import { openViewer } from '@state/viewer'
 import { setOpenProject } from '@state/project'
 import { productSelected } from '@state/context'
 import { SlicerProvider } from '@shared/containers/Slicer'
-import type { OnAddToList, OnOpenViewer } from '@shared/containers/Slicer'
+import type { OnAddToList, OnOpenViewer, SlicerViewSettings } from '@shared/containers/Slicer'
 import { useViewsContext, useViewUpdateHelper } from '@shared/containers/Views'
+import type { ViewSettings } from '@shared/containers/Views/context'
+import type { UpdateViewSettingsFn } from '@shared/containers/Views/utils/viewUpdateHelper'
+import { useSessionStorage } from '@shared/hooks/useSessionStorage'
 import { EntityListsProvider, useEntityListsContext } from '@pages/ProjectListsPage/context'
 import NewListFromContext from '@pages/ProjectListsPage/components/NewListDialog/NewListFromContext'
 import {
@@ -34,8 +37,17 @@ const ProjectSlicerWithViews = ({
   page: string
   projectName: string
 }) => {
-  const { viewSettings, isLoadingViews } = useViewsContext()
+  const { viewType, viewSettings, isLoadingViews } = useViewsContext()
   const { updateViewSettings } = useViewUpdateHelper()
+  // a page without views (classic addon pages) keeps the slicer's sort and filter for the session
+  const [localSettings, setLocalSettings] = useSessionStorage<SlicerViewSettings>(
+    `slicer-settings-${projectName}-${page}`,
+    {},
+  )
+  const updateLocalSettings = useCallback<UpdateViewSettingsFn>(
+    async (changed) => setLocalSettings((settings) => ({ ...settings, ...changed })),
+    [setLocalSettings],
+  )
   const { buildReviewContextMenu } = useEntityListsContext()
   const dispatch = useAppDispatch()
 
@@ -66,9 +78,9 @@ const ProjectSlicerWithViews = ({
     <SlicerProvider
       page={page}
       projectName={projectName}
-      viewSettings={viewSettings}
+      viewSettings={viewType ? viewSettings : (localSettings as ViewSettings)}
       isLoadingViews={isLoadingViews}
-      updateViewSettings={updateViewSettings}
+      updateViewSettings={viewType ? updateViewSettings : updateLocalSettings}
       onOpenViewer={onOpenViewer}
       onAddToList={onAddToList}
     >
