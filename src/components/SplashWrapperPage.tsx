@@ -41,13 +41,16 @@ export const SplashWrapperPage: FC<SplashWrapperPageProps> = ({
   children,
   ...dialogProps
 }) => {
-  // the sales dialog only when the addon isn't installed: a studio with the addon installed
-  // but missing from its bundle has nothing to buy
+  // the sales dialog only when the addon isn't installed or has no license: a licensed studio with
+  // the addon missing from its bundle has nothing to buy
   const addonState = useAddonSplashState(dialogProps.addon?.name)
   const { data: currentUser } = useGetCurrentUserQuery()
 
   const renderDialog = () => {
     if (addonState.status === 'loading') return null
+    if (addonState.status === 'notLicensed') {
+      return <PowerpackDialog isCloseable={false} {...dialogProps} />
+    }
     if (dialogProps.addon && addonState.status !== 'notInstalled') {
       return (
         <AddonUnavailableDialog
@@ -57,7 +60,7 @@ export const SplashWrapperPage: FC<SplashWrapperPageProps> = ({
         />
       )
     }
-    // only the addon's own code knows the license, so a studio that has one is told what to do too
+    // only the addon's own code knows the license, and it isn't here to ask
     const note = dialogProps.addon && (
       <>
         Already subscribed?{' '}

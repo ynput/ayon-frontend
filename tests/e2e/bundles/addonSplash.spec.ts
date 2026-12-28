@@ -52,6 +52,16 @@ const asManager = (page: Page) =>
     await route.fulfill({ response, json: info })
   })
 
+// the installed addon's files, with a `checkLicense` module that answers `licensed`
+const fakeLicenseCheck = (page: Page, name: string, licensed: boolean) =>
+  page.route(isPath(`/addons/${name}/1.0.0/frontend/modules/${name}/remoteEntry.js`), (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `export const init = () => {}
+        export const get = async () => () => ({ default: ({ siteInfo }) => !!siteInfo && ${licensed} })`,
+    }),
+  )
+
 const subscription = (page: Page) => page.getByText('Premium Addons')
 
 test.describe('addon page without its addon', () => {
@@ -90,6 +100,30 @@ test.describe('addon page without its addon', () => {
     await expect(page).toHaveURL(/\/settings\/bundles/)
     await expect(page.getByRole('row', { name: /planner/ })).toHaveClass(/p-highlight|selected/)
   })
+
+  for (const [name, path] of [
+    ['planner', 'scheduler'],
+    ['review', 'reviews'],
+    ['reports', 'reports'],
+  ]) {
+    test(`${name} installed but not in the bundle: the addon knows the license`, async ({
+      page,
+      projectName,
+    }) => {
+      await fakeAddon(page, name, { installed: '1.0.0' })
+      await fakeLicenseCheck(page, name, true)
+      await page.goto(`/projects/${projectName}/${path}`)
+
+      await expect(page.getByText(`The ${name} addon is not active in the`)).toBeVisible()
+      await expect(page.getByText('This addon needs an AYON subscription.')).toBeHidden()
+      await expect(subscription(page)).toBeHidden()
+
+      await fakeLicenseCheck(page, name, false)
+      await page.reload()
+      await expect(subscription(page)).toBeVisible()
+      await expect(page.getByText('Already subscribed?')).toBeHidden()
+    })
+  }
 
   test('installed but not in the bundle: other users are sent to an admin', async ({
     page,

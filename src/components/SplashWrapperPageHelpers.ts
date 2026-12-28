@@ -2,8 +2,11 @@
 // The splash used to always be the sales dialog, which told studios with a valid
 // subscription to subscribe when the addon was only missing from their bundle.
 
+import { valid } from 'semver'
 import { useListAddonsQuery } from '@shared/api'
 import { useGetBundleAddon } from '@shared/hooks'
+import { useInstalledAddonLicense } from '@/remote/useInstalledAddonLicense'
+import getLatestSemver from '@pages/SettingsPage/Bundles/getLatestSemver'
 
 export type AddonSplashState =
   // still loading: show no dialog yet, so the sales dialog doesn't flash
@@ -13,8 +16,11 @@ export type AddonSplashState =
   | { status: 'lookupFailed'; bundleVariant: string; retry: () => void }
   // not installed on this server: the sales dialog
   | { status: 'notInstalled' }
-  // installed on the server, but the bundle in use doesn't include it
-  | { status: 'notInBundle'; bundleVariant: string; installedVersions: string[] }
+  // installed, but without a license, so adding it to the bundle wouldn't help: the sales dialog
+  | { status: 'notLicensed' }
+  // installed on the server, but the bundle in use doesn't include it.
+  // isLicensed: undefined when the installed version can't tell
+  | { status: 'notInBundle'; bundleVariant: string; isLicensed?: boolean }
   // in the bundle, but its page still isn't there (older version, page failed to load)
   | { status: 'pageUnavailable'; bundleVariant: string; version: string }
 
@@ -27,10 +33,20 @@ export const useAddonSplashState = (addonName?: string): AddonSplashState => {
     refetch: refetchAddons,
   } = useListAddonsQuery({}, { skip: !addonName })
 
+  const bundleVersion = addonName && getBundleAddonVersion(addonName)
+  const installed = addonList?.addons.find((addon) => addon.name === addonName)
+  const installedVersions = Object.keys(installed?.versions ?? {})
+  // an addon in the bundle checks its license itself, on its page
+  const { isLoading: isLoadingLicense, isLicensed } = useInstalledAddonLicense(
+    addonName,
+    isLoadingBundle || bundleVersion
+      ? undefined
+      : getLatestSemver(installedVersions.filter((version) => valid(version))),
+  )
+
   if (!addonName) return { status: 'notInstalled' }
   if (isLoadingBundle) return { status: 'loading' }
 
-  const bundleVersion = getBundleAddonVersion(addonName)
   if (bundleVersion) {
     return { status: 'pageUnavailable', bundleVariant, version: bundleVersion }
   }
@@ -42,13 +58,10 @@ export const useAddonSplashState = (addonName?: string): AddonSplashState => {
       : { status: 'loading' }
   }
 
-  const installed = addonList.addons.find((addon) => addon.name === addonName)
-  const installedVersions = Object.keys(installed?.versions ?? {})
-  if (installedVersions.length) {
-    return { status: 'notInBundle', bundleVariant, installedVersions }
-  }
-
-  return { status: 'notInstalled' }
+  if (!installedVersions.length) return { status: 'notInstalled' }
+  if (isLoadingLicense) return { status: 'loading' }
+  if (isLicensed === false) return { status: 'notLicensed' }
+  return { status: 'notInBundle', bundleVariant, isLicensed }
 }
 
 type UnavailableState = Extract<

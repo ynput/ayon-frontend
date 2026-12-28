@@ -1,8 +1,8 @@
 // Shown on an addon's splash screen when the addon is installed on the server but its page
 // isn't available: it is missing from the bundle in use, or its page did not load. Also when
 // the installed addons couldn't be listed, so AYON can't tell whether the addon is there.
-// Unlike the PowerpackDialog it doesn't sell a subscription: the studio may well have one, only the
-// addon's own code knows. So it just says that one is needed before the addon is put in a bundle.
+// Unlike the PowerpackDialog it doesn't sell a subscription: the studio has one, or the installed
+// version can't tell (useInstalledAddonLicense). Then it says that one is needed.
 
 import { FC } from 'react'
 import { Link } from 'react-router-dom'
@@ -47,7 +47,9 @@ export const AddonUnavailableDialog: FC<AddonUnavailableDialogProps> = ({
       <Styled.FeaturesList>
         <h3>{explanation}</h3>
         <h3>{nextStep}</h3>
-        {state.status === 'notInBundle' && <h3>This addon needs an AYON subscription.</h3>}
+        {state.status === 'notInBundle' && state.isLicensed === undefined && (
+          <h3>This addon needs an AYON subscription.</h3>
+        )}
       </Styled.FeaturesList>
 
       {isAdmin && state.status === 'notInBundle' && (
