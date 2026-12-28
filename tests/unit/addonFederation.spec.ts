@@ -27,6 +27,53 @@ const buildAddon = async (
   return [result].flat().flatMap((bundle) => ('output' in bundle ? bundle.output : []))
 }
 
+type Output = Awaited<ReturnType<typeof buildAddon>>
+
+/** A page with the addon's files on `http://addon.test/`. Returns the files it asks for. */
+const serveAddon = async (page: Page, output: Output) => {
+  const loaded: string[] = []
+  await page.route('http://addon.test/**', (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1)
+    const file = output.find((file) => file.fileName === name)
+    if (!file) return route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+    loaded.push(name)
+    const body = file.type === 'chunk' ? file.code : file.source.toString()
+    return route.fulfill({ contentType: 'text/javascript', body })
+  })
+  await page.goto('http://addon.test/')
+  return loaded
+}
+
+/**
+ * Starts the addon with AYON's react-dom and component library. The library is slow: it arrives with
+ * `window.deliver()`, and `window.asked` tells whether the addon wants it.
+ */
+const startWithSlowLibrary = (page: Page) =>
+  page.evaluate(async () => {
+    const share = (get: () => Promise<() => object>) => ({
+      '99.0.0': {
+        version: '99.0.0',
+        from: 'host',
+        scope: ['default'],
+        shareConfig: { singleton: true, requiredVersion: false },
+        loaded: true,
+        get,
+      },
+    })
+    const library = new Promise<() => object>((resolve) =>
+      Object.assign(window, { asked: false, deliver: () => resolve(() => ({ Button: 'button' })) }),
+    )
+    const remote = await import('http://addon.test/remoteEntry.js' as string)
+    Object.assign(window, { remote })
+    await remote.init({
+      'react-dom': share(async () => () => ({ createPortal: () => null })),
+      '@ynput/ayon-react-components': share(() => {
+        Object.assign(window, { asked: true })
+        return library
+      }),
+    })
+  })
+
 test('an addon is built without a copy of the packages AYON provides', async () => {
   const output = await buildAddon()
   const packages = new Set(
@@ -77,6 +124,28 @@ test('an addon waits for a package another addon is loading', async () => {
   expect(await ask({ import: false }, () => true)).toBe(1)
 })
 
+// AYON loads every manifest at startup, for the tabs. What the addon's other modules need from AYON
+// is more than a megabyte.
+test("a manifest doesn't wait for the packages of the addon's other modules", async ({ page }) => {
+  const output = await buildAddon({
+    exposes: { './manifest': './src/plain.ts', './panel': './src/manifest.ts' },
+  })
+  await serveAddon(page, output)
+  await startWithSlowLibrary(page)
+  const get = (module: string) =>
+    page.evaluate(async (module) => {
+      const loaded = (await (window as any).remote.get(module))()
+      return { type: typeof loaded.default, asked: (window as any).asked }
+    }, module)
+
+  expect(await get('./manifest')).toEqual({ type: 'object', asked: false })
+
+  const panel = get('./panel')
+  await page.waitForFunction(() => (window as any).asked)
+  await page.evaluate(() => (window as any).deliver())
+  expect(await panel).toEqual({ type: 'function', asked: true })
+})
+
 // A package added with `shared`: the addon's copy, unless AYON has one.
 test.describe('a package AYON may not have', () => {
   const build = () =>
@@ -88,16 +157,7 @@ test.describe('a package AYON may not have', () => {
     output: Awaited<ReturnType<typeof build>>,
     isProvided = false,
   ) => {
-    const loaded: string[] = []
-    await page.route('http://addon.test/**', (route) => {
-      const name = new URL(route.request().url()).pathname.slice(1)
-      const file = output.find((file) => file.fileName === name)
-      if (!file) return route.fulfill({ contentType: 'text/html', body: '<html></html>' })
-      loaded.push(name)
-      const body = file.type === 'chunk' ? file.code : file.source.toString()
-      return route.fulfill({ contentType: 'text/javascript', body })
-    })
-    await page.goto('http://addon.test/')
+    const loaded = await serveAddon(page, output)
     await page.evaluate(async (isProvided) => {
       const provided = {
         version: '10.1.0',
@@ -141,6 +201,23 @@ test.describe('a package AYON may not have', () => {
     expect(atStart).not.toContain(copy)
     expect(afterwards).toContain(copy)
     expect(component).toBe('Markdown')
+  })
+
+  // both are big: one after the other, the page opens later than it has to
+  test("the addon's copy downloads while AYON's packages still do", async ({ page }) => {
+    const output = await build()
+    const [copy] = copiesIn(output)
+    const loaded = await serveAddon(page, output)
+    await startWithSlowLibrary(page)
+    const component = page.evaluate(async () => {
+      const addon = (await (window as any).remote.get('./late'))()
+      return (await addon.openButtonPage()).component
+    })
+
+    await page.waitForFunction(() => (window as any).asked)
+    await expect.poll(() => loaded).toContain(copy)
+    await page.evaluate(() => (window as any).deliver())
+    expect(await component).toEqual(['Markdown', 'button'])
   })
 
   test("AYON's package is used when it has one", async ({ page }) => {
