@@ -1,6 +1,11 @@
 // Need to use the React-specific entry point to allow generating React hooks
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react'
-import type { BaseQueryApi, BaseQueryFn, FetchBaseQueryError } from '@reduxjs/toolkit/query'
+import type {
+  BaseQueryApi,
+  BaseQueryFn,
+  FetchArgs,
+  FetchBaseQueryError,
+} from '@reduxjs/toolkit/query'
 import type {
   BaseQueryArg,
   BaseQueryError,
@@ -236,7 +241,15 @@ const polymorphBaseQuery = combineBaseQueries(baseQuery, {
   predicate: (args: any) => !!args?.document,
 })
 
-const baseQueryWithRedirect: typeof polymorphBaseQuery = async (args, api, extraOptions) => {
+// An interface, so the published types name it instead of writing it out for every endpoint.
+export interface ApiBaseQuery
+  extends BaseQueryFn<
+    string | FetchArgs | { document: unknown; variables?: unknown },
+    unknown,
+    FetchBaseQueryError
+  > {}
+
+const baseQueryWithRedirect: ApiBaseQuery = async (args, api, extraOptions) => {
   const url = window.location.pathname
   const requestUrl: string = (typeof args === 'string' ? args : (args as any)?.url) || ''
   const shouldRedirectToLogin = () => {

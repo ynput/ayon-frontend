@@ -4,7 +4,7 @@ export { api }
 
 // graphql
 export * from './graphql'
-export { api as gqlApi } from './graphql'
+export * from './gqlApi'
 
 // graphqlLinks
 export { api as gqlLinksApi } from './graphqlLinks'
