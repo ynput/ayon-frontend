@@ -15,36 +15,44 @@ import {
 } from '@shared/util'
 import { readLocalStorage } from '@shared/hooks/useLocalStorage'
 import type { UsersViewSettings } from '../UsersSettings.types'
-import { USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
+import { isAttributeColumn, USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
 
 const NO_FILTER: QueryFilter = { conditions: [] }
 
 // where the browser kept the layout before the page had views
 const LEGACY_TABLE_KEY = 'users-table'
 
-const isKnown = ({ id }: { id: string }) => USER_COLUMN_IDS.includes(id)
+const isLegacyColumn = ({ id }: { id: string }) => USER_COLUMN_IDS.includes(id)
 
-const toViewColumns = ({ order = [], sizing = {}, visibility = {} }: RecordsTableState) =>
+const toViewColumns = (
+  { order = [], sizing = {}, visibility = {} }: RecordsTableState,
+  columnIds: string[],
+) =>
   convertTanstackStatesToColumnConfig(
     {
       columnOrder: order,
       columnSizing: sizing,
-      // the table only lists the columns that differ from the default, which is visible
+      // the table only lists the columns that differ from the default
       columnVisibility: Object.fromEntries(
-        USER_COLUMN_IDS.map((id) => [id, visibility[id] ?? true]),
+        columnIds.map((id) => [id, visibility[id] ?? !isAttributeColumn(id)]),
       ),
       columnPinning: {},
     },
-    USER_COLUMN_IDS,
+    columnIds,
   ).columns
 
-/** The filter, sort and table layout of the users page, saved in the selected view */
-export const useUsersViewState = () => {
+/**
+ * The filter, sort and table layout of the users page, saved in the selected view.
+ * `attributeColumnIds`: the columns the table has besides the fixed ones.
+ */
+export const useUsersViewState = (attributeColumnIds: string[]) => {
   const { isLoadingViews, workingView, workingSettings, setSelectedView } = useViewsContext()
   const { onCreateView } = useViewUpdateHelper()
   const [filter = NO_FILTER, setFilter] = useViewsState<UsersViewSettings, 'filter'>('filter')
   const [columns, setColumns] = useViewsState<UsersViewSettings, 'columns'>('columns')
   const [sortBy, setSortBy] = useViewsState<UsersViewSettings, 'sortBy'>('sortBy')
+
+  const columnIds = useMemo(() => [...USER_COLUMN_IDS, ...attributeColumnIds], [attributeColumnIds])
 
   const tableState = useMemo((): RecordsTableState => {
     const { columnOrder, columnSizing, columnVisibility } = convertColumnConfigToTanstackStates({
@@ -53,11 +61,14 @@ export const useUsersViewState = () => {
     return {
       order: columnOrder,
       sizing: columnSizing,
-      visibility: columnVisibility,
+      visibility: {
+        ...Object.fromEntries(attributeColumnIds.map((id) => [id, false])),
+        ...columnVisibility,
+      },
       // the server refuses a sort it doesn't know
-      sorting: parseViewSorting(sortBy).filter(isKnown),
+      sorting: parseViewSorting(sortBy).filter(({ id }) => columnIds.includes(id)),
     }
-  }, [columns, sortBy])
+  }, [columns, sortBy, columnIds, attributeColumnIds])
 
   // several changes can come before the next render
   const layoutRef = useRef(tableState)
@@ -68,9 +79,9 @@ export const useUsersViewState = () => {
       if (sorting) setSortBy(serializeViewSorting(sorting))
       if (!Object.keys(layout).length) return
       layoutRef.current = { ...layoutRef.current, ...layout }
-      setColumns(toViewColumns(layoutRef.current))
+      setColumns(toViewColumns(layoutRef.current, columnIds))
     },
-    [setColumns, setSortBy],
+    [setColumns, setSortBy, columnIds],
   )
 
   // the layout this browser saved goes to the working view once, except for what that already has
@@ -83,10 +94,15 @@ export const useUsersViewState = () => {
     const hasColumns = !!order?.length || !!Object.keys(sizing ?? {}).length
     const migrated: UsersViewSettings = {
       ...(hasColumns && !settings?.columns?.length
-        ? { columns: toViewColumns({ order: order?.filter((id) => isKnown({ id })), sizing }) }
+        ? {
+            columns: toViewColumns(
+              { order: order?.filter((id) => isLegacyColumn({ id })), sizing },
+              USER_COLUMN_IDS,
+            ),
+          }
         : {}),
       ...(sorting?.length && !settings?.sortBy?.length
-        ? { sortBy: serializeViewSorting(sorting.filter(isKnown)) }
+        ? { sortBy: serializeViewSorting(sorting.filter(isLegacyColumn)) }
         : {}),
     }
     const migrate = async () => {

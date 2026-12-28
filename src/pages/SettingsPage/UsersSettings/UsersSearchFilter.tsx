@@ -1,7 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import styled from 'styled-components'
-import { Filter, Option, SearchFilter } from '@ynput/ayon-react-components'
+import {
+  Filter,
+  getFilterFromId,
+  Option,
+  SearchFilter,
+  SearchFilterRef,
+} from '@ynput/ayon-react-components'
 import { useGetStudioAccessGroupsQuery, useGetUserPoolsQuery } from '@shared/api'
+import type { AttributeModel } from '@shared/api'
+import {
+  CustomDateRangeDialog,
+  resolveEnumCustomValues,
+  useBuildFilterOptions,
+  useDateRangeFilter,
+} from '@shared/components/SearchFilter'
 import {
   clientFilterToQueryFilter,
   queryFilterToClientFilter,
@@ -115,14 +128,55 @@ const useUserFilterOptions = (): Option[] => {
   }, [userPools, accessGroups, powerLicense])
 }
 
+const NUMBER_TYPES = ['integer', 'float', 'list_of_integers']
+
+// text typed into a filter by a number can't match anything, the server refuses it
+const withoutInvalidNumbers = (filters: Filter[]) =>
+  filters.map((filter) =>
+    NUMBER_TYPES.includes(filter.type ?? '')
+      ? {
+          ...filter,
+          values: filter.values?.filter(({ id, isCustom }) => !isCustom || !isNaN(parseFloat(id))),
+        }
+      : filter,
+  )
+
 interface UsersSearchFilterProps {
   filter: QueryFilter
   onChange: (filter: QueryFilter) => void
+  attributes: AttributeModel[]
 }
 
-const UsersSearchFilter = ({ filter, onChange }: UsersSearchFilterProps) => {
-  const options = useUserFilterOptions()
-  const filters = useMemo(() => queryFilterToClientFilter(filter, options), [filter, options])
+const UsersSearchFilter = ({ filter, onChange, attributes }: UsersSearchFilterProps) => {
+  const { powerLicense, setPowerpackDialog } = usePowerpack()
+  const userOptions = useUserFilterOptions()
+  // their options are already loaded, the filter doesn't have to do it again
+  const loadedAttributes = useMemo(
+    () =>
+      attributes.map((attribute) => ({
+        ...attribute,
+        data: { ...attribute.data, enumResolver: undefined },
+      })),
+    [attributes],
+  )
+  const { options: attributeOptions } = useBuildFilterOptions({
+    scope: 'user',
+    filterTypes: ['attributes'],
+    projectNames: [],
+    data: {},
+    attributes: loadedAttributes,
+    config: {
+      enableExcludes: powerLicense,
+      enableOperatorChange: powerLicense,
+      enableRelativeValues: true,
+      prefixes: { attributes: 'attrib.' },
+    },
+    power: powerLicense,
+  })
+  const options = [...userOptions, ...attributeOptions]
+  const searchFilterRef = useRef<SearchFilterRef>(null)
+  const dateRange = useDateRangeFilter()
+  const filters = queryFilterToClientFilter(filter, options)
   // the filters while they are being edited
   const [localFilters, setLocalFilters] = useState<Filter[]>(filters)
   useEffect(() => {
@@ -130,16 +184,58 @@ const UsersSearchFilter = ({ filter, onChange }: UsersSearchFilterProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(filters)])
 
+  const handleFinish = (next: Filter[]) => {
+    // text typed into the filter by an attribute with options becomes the options it matches
+    const valid = withoutInvalidNumbers(resolveEnumCustomValues(next, options))
+    // an empty filter, not nothing: that would leave the saved one
+    onChange({ conditions: [], ...clientFilterToQueryFilter(valid) })
+  }
+
   return (
     <Wrapper>
       <SearchFilter
+        ref={searchFilterRef}
         options={options}
         filters={localFilters}
-        onChange={setLocalFilters}
-        // an empty filter, not nothing: that would leave the saved one
-        onFinish={(next) => onChange({ conditions: [], ...clientFilterToQueryFilter(next) })}
+        onChange={(next) => dateRange.wrapFilterChange(next, localFilters, setLocalFilters)}
+        onFinish={handleFinish}
         enableMultipleSameFilters={false}
         enableGlobalSearch
+        pt={{
+          searchBar: {
+            onClickCapture: (event) => dateRange.handleSearchBarClickCapture(event, localFilters),
+          },
+          dropdown: {
+            pt: {
+              item: {
+                onClick: (event) => {
+                  const item = (event.target as HTMLElement).closest('li')
+                  // the ready-made date ranges need Power Pack
+                  if (item?.querySelector('span[icon="bolt"]')) {
+                    setPowerpackDialog('advancedFilters')
+                    return false
+                  }
+                  return dateRange.handleDropdownItemClick(event, localFilters, options)
+                },
+              },
+            },
+          },
+        }}
+      />
+      <CustomDateRangeDialog
+        isOpen={!!dateRange.customRangeFilterId}
+        header={
+          options.find(({ id }) => id === getFilterFromId(dateRange.customRangeFilterId ?? ''))
+            ?.label ?? 'Custom range'
+        }
+        startDate={dateRange.customStartDate}
+        endDate={dateRange.customEndDate}
+        onStartDateChange={dateRange.setCustomStartDate}
+        onEndDateChange={dateRange.setCustomEndDate}
+        onApply={() =>
+          dateRange.handleCustomRangeApply(localFilters, options, handleFinish, searchFilterRef)
+        }
+        onClose={dateRange.handleCustomRangeClose}
       />
     </Wrapper>
   )

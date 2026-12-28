@@ -4,13 +4,13 @@ import { useSelector } from 'react-redux'
 import { toast } from 'react-toastify'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { dataImportApi, useGetUserNamesQuery, useGetUserPoolsQuery } from '@shared/api'
-import type { UserPoolModel, UsersPageArgs } from '@shared/api'
+import type { AttributeModel, UserPoolModel, UsersPageArgs } from '@shared/api'
 import { TABLE_EXPORT_SEARCH_PARAM, useTableExportContext } from '@shared/context'
 import type { TableExportOptions, TableExportScope, TableExportSource } from '@shared/context'
 import { isForImport, NOT_IMPORTABLE } from '@shared/containers/TableExport'
 import type { RecordsTableState } from '@shared/containers'
 import { getRequestErrorString } from '@shared/util'
-import { getUserColumnLabel, type UserColumnId } from './usersColumns'
+import { getAttributeColumns, getUserColumnLabel, type UserColumnId } from './usersColumns'
 
 // The export columns of the table's columns (by column id), in the table's default order.
 // Projects access isn't a table column, it follows the default access.
@@ -41,6 +41,8 @@ type UsersExportSourceProps = {
   usersArgs: UsersPageArgs
   selectedUsers: string[]
   tableState: RecordsTableState
+  // the attributes the table has columns for
+  attributes: AttributeModel[]
 }
 
 // Registers the users table for the Power Pack export dialog
@@ -48,6 +50,7 @@ const UsersExportSource: FC<UsersExportSourceProps> = ({
   usersArgs,
   selectedUsers,
   tableState,
+  attributes,
 }) => {
   const tableExport = useTableExportContext()
   const registerSource = tableExport?.registerSource
@@ -92,14 +95,26 @@ const UsersExportSource: FC<UsersExportSourceProps> = ({
     // the table's visible columns in its order
     const { order = [], visibility = {} } = tableState
     const position = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
+    const attributeColumns = getAttributeColumns(attributes).map(({ value, label }, index) => ({
+      id: value,
+      key: `attrib.${attributes[index].name}`,
+      label,
+    }))
+    const exportColumns = [
+      ...EXPORT_COLUMNS.map((column) => ({
+        ...column,
+        label: column.label ?? getUserColumnLabel(column.id),
+      })),
+      ...attributeColumns,
+    ]
     const getColumns = (options: TableExportOptions) =>
-      EXPORT_COLUMNS.filter(
-        ({ id, key }) =>
-          (key !== 'user_pool' || userPools.length) &&
-          // an import finds the users by name
-          (visibility[id] !== false || (key === 'name' && isForImport(options))),
-      )
-        .map(({ id, key, label }) => ({ id, key, label: label ?? getUserColumnLabel(id) }))
+      exportColumns
+        .filter(
+          ({ id, key }) =>
+            (key !== 'user_pool' || userPools.length) &&
+            // an import finds the users by name
+            (visibility[id] !== false || (key === 'name' && isForImport(options))),
+        )
         // sort is stable: columns the table doesn't list keep the default order
         .sort((a, b) => position(a.id) - position(b.id))
 
@@ -129,7 +144,16 @@ const UsersExportSource: FC<UsersExportSourceProps> = ({
         return { users: { names: getNames(scope) }, columns, columnLabels }
       },
     }
-  }, [tableNames, selectedNames, tableState, selectedUsers, userPools, importFields, isAdmin])
+  }, [
+    tableNames,
+    selectedNames,
+    tableState,
+    attributes,
+    selectedUsers,
+    userPools,
+    importFields,
+    isAdmin,
+  ])
 
   // the dialog shows while there is a source; before the paint, so it doesn't flash before the names
   useLayoutEffect(

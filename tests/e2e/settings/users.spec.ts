@@ -342,6 +342,158 @@ test.describe('users settings', () => {
     await users.expectSelected(b)
   })
 
+  test('show, sort and filter by user attributes', async ({ page, api, createUser }) => {
+    const id = randomBytes(4).toString('hex')
+    const attributes = {
+      level: { title: `Level ${id}`, type: 'integer' },
+      site: {
+        title: `Site ${id}`,
+        type: 'string',
+        enum: ['Rome', 'Oslo'].map((label) => ({ value: label.toLowerCase(), label })),
+      },
+      start: { title: `Start ${id}`, type: 'datetime' },
+      tags: { title: `Skills ${id}`, type: 'list_of_strings' },
+    }
+    const attributeName = (key: string) => `e2e${key}${id}`
+    const prefix = uniqueName('attrib')
+    const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
+    const values = {
+      [a]: { level: 10, site: 'oslo', start: '2026-02-01T12:00:00Z', tags: ['comp', 'fx'] },
+      [b]: { level: 9, site: 'rome', start: '2026-01-01T12:00:00Z', tags: ['comp'] },
+      [c]: {},
+    }
+    try {
+      for (const [key, data] of Object.entries(attributes)) {
+        await api.put(`/api/attributes/${attributeName(key)}`, {
+          position: 1000,
+          scope: ['user'],
+          data,
+        })
+      }
+      for (const [name, attrib] of Object.entries(values)) {
+        await createUser({ name })
+        await api.patch(`/api/users/${name}`, {
+          attrib: Object.fromEntries(
+            Object.entries(attrib).map(([key, value]) => [attributeName(key), value]),
+          ),
+        })
+      }
+      const { level, site, start, tags } = attributes
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: prefix })
+
+      // hidden until someone adds them
+      expect(await users.columnNames()).not.toContain(level.title)
+      await users.showAttributeColumns(level.title, site.title, start.title, tags.title)
+      await expect(await users.cell(a, level.title)).toHaveText('10')
+      await expect(await users.cell(a, site.title)).toHaveText('Oslo')
+      await expect(await users.cell(a, start.title)).toContainText('1 Feb 2026')
+      await expect(await users.cell(a, tags.title)).toContainText('comp, fx')
+      await expect(await users.cell(c, site.title)).toHaveText('')
+
+      // numbers as numbers, options in their order, no value last
+      await users.sort(level.title, 'ascending')
+      await expect.poll(() => users.visibleNames()).toEqual([b, a, c])
+      await users.sort(level.title, 'descending')
+      await expect.poll(() => users.visibleNames()).toEqual([c, a, b])
+      await users.sort(site.title, 'ascending')
+      await expect.poll(() => users.visibleNames()).toEqual([b, a, c])
+
+      await users.filterBar.add(site.title, 'Oslo')
+      await users.filterBar.close()
+      await users.filterBar.expectChip(site.title, 'Oslo')
+      await expect.poll(() => users.visibleNames()).toEqual([a])
+
+      // the columns, sort and filter are part of the view
+      await expect
+        .poll(async () => {
+          const { settings } = await api.get('/api/views/users/working')
+          return JSON.stringify(settings.filter ?? {}).includes(attributeName('site'))
+        })
+        .toBe(true)
+      await page.reload()
+      await users.expectLoaded()
+      await expect.poll(() => users.visibleNames()).toEqual([a])
+      await users.filterBar.expectChip(site.title, 'Oslo')
+      expect(await users.columnNames()).toContain(level.title)
+      await expect(users.header(site.title)).toHaveAttribute('aria-sort', 'ascending')
+
+      // a view can outlive its attributes
+      await users.filterBar.remove(site.title)
+      await expect.poll(() => users.visibleNames()).toEqual([b, a, c])
+      await users.filterBar.add(site.title, 'Rome')
+      await users.filterBar.close()
+      await expect.poll(() => users.visibleNames()).toEqual([b])
+      await api.delete(`/api/attributes/${attributeName('site')}`)
+      await page.reload()
+      await users.expectLoaded()
+      await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
+      expect(await users.columnNames()).not.toContain(site.title)
+    } finally {
+      const { attributes: existing } = await api.get('/api/attributes')
+      for (const key of Object.keys(attributes)) {
+        if (existing.some(({ name }: any) => name === attributeName(key))) {
+          await api.delete(`/api/attributes/${attributeName(key)}`)
+        }
+      }
+    }
+  })
+
+  test('a custom range of dates and typed numbers filter by user attributes', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const id = randomBytes(4).toString('hex')
+    const date = { name: `e2edate${id}`, title: `Joined ${id}`, type: 'datetime' }
+    const rate = { name: `e2erate${id}`, title: `Rate ${id}`, type: 'float' }
+    const prefix = uniqueName('range')
+    // the range calendar opens on this month
+    const month = new Date().toISOString().slice(0, 8)
+    const [early, middle] = ['early', 'middle'].map((name) => `${prefix}_${name}`)
+    try {
+      for (const { name, title, type } of [date, rate]) {
+        await api.put(`/api/attributes/${name}`, {
+          position: 1000,
+          scope: ['user'],
+          data: { title, type },
+        })
+      }
+      await createUser({ name: early })
+      await createUser({ name: middle })
+      await api.patch(`/api/users/${early}`, {
+        attrib: { [date.name]: `${month}05T12:00:00Z`, [rate.name]: 1.5 },
+      })
+      await api.patch(`/api/users/${middle}`, {
+        attrib: { [date.name]: `${month}15T12:00:00Z`, [rate.name]: 2.5 },
+      })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: prefix })
+      await expect.poll(() => users.visibleNames()).toEqual([early, middle])
+
+      await users.filterBar.add(date.title, 'Custom range...')
+      const range = dialog(page, date.title)
+      const day = (name: RegExp) => range.getByRole('grid').first().getByRole('gridcell', { name })
+      await day(/ 10th, /).click()
+      await day(/ 20th, /).click()
+      await range.getByRole('button', { name: 'Confirm' }).click()
+      await expect(range).toBeHidden()
+      await expect.poll(() => users.visibleNames()).toEqual([middle])
+      await users.filterBar.remove(date.title)
+
+      await users.filterBar.addTyped(rate.title, '1.5')
+      await users.filterBar.close()
+      await expect.poll(() => users.visibleNames()).toEqual([early])
+    } finally {
+      const { attributes: existing } = await api.get('/api/attributes')
+      for (const { name } of [date, rate]) {
+        if (existing.some((attribute: any) => attribute.name === name)) {
+          await api.delete(`/api/attributes/${name}`)
+        }
+      }
+    }
+  })
+
   test('users picked by the url show their details whatever the filter', async ({
     page,
     createUser,

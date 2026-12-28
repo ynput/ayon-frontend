@@ -39,6 +39,14 @@ export class SearchFilterBar {
     await this.page.keyboard.press('Enter')
   }
 
+  /** a free text value of a field, on a bar without scopes */
+  async addTyped(field: string, text: string) {
+    await this.open()
+    await this.option(field).click()
+    await this.root.locator('input:focus').fill(text)
+    await this.page.keyboard.press('Enter')
+  }
+
   /** a search for free text, not limited to a field */
   async search(text: string) {
     await this.open()

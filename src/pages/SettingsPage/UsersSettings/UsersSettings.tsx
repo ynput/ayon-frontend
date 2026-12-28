@@ -39,7 +39,13 @@ import type { UsersPageArgs } from '@shared/api'
 import { useUsersViewState } from './hooks/useUsersViewState'
 import { useUsersData } from './hooks/useUsersData'
 import { useSelectedUsers } from './hooks/useSelectedUsers'
-import { USERS_VIEW_TYPE } from './usersColumns'
+import { useUserAttributes } from './hooks/useUserAttributes'
+import {
+  getAttributeColumnId,
+  toServerSort,
+  USERS_VIEW_TYPE,
+  withoutUnknownAttributes,
+} from './usersColumns'
 
 const UsersSettingsContent = () => {
   // QUERY PARAMS STATE
@@ -75,21 +81,30 @@ const UsersSettingsContent = () => {
   const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const isSelfSelected = selectedUsers.includes(selfName)
 
+  const { attributes, isLoading: isLoadingAttributes } = useUserAttributes()
+  const attributeColumnIds = useMemo(
+    () => attributes.map(({ name }) => getAttributeColumnId(name)),
+    [attributes],
+  )
+
   // the filter, sort and table layout of the selected view
-  const { filter, setFilter, tableState, setTableState, isLoadingViews } = useUsersViewState()
+  const { filter, setFilter, tableState, setTableState, isLoadingViews } =
+    useUsersViewState(attributeColumnIds)
   const { isPanelOpen: isSettingsOpen } = useSettingsPanel()
 
-  const filterKey = JSON.stringify(filter)
+  const knownFilter = withoutUnknownAttributes(filter, attributes)
+  const filterKey = JSON.stringify(knownFilter)
+  const sortKey = JSON.stringify(tableState.sorting)
   const usersArgs = useMemo((): UsersPageArgs => {
-    const { combinedFilters, search } = buildQueryFilters({ queryFilters: filter })
+    const { combinedFilters, search } = buildQueryFilters({ queryFilters: knownFilter })
     return {
       filter: combinedFilters,
       search: search ?? undefined,
-      sortBy: serializeViewSorting(tableState.sorting),
+      sortBy: toServerSort(serializeViewSorting(tableState.sorting)),
     }
     // by content: saving a view hands back an equal object
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filterKey, tableState.sorting])
+  }, [filterKey, sortKey])
 
   const {
     users,
@@ -100,7 +115,7 @@ const UsersSettingsContent = () => {
     isFetchingNextPage,
     fetchNextPage,
     error,
-  } = useUsersData(usersArgs, selfName, isLoadingViews)
+  } = useUsersData(usersArgs, selfName, isLoadingViews || isLoadingAttributes)
 
   useEffect(() => {
     if (error) toast.error(`Unable to load users: ${getRequestErrorString(error)}`)
@@ -234,6 +249,7 @@ const UsersSettingsContent = () => {
               usersArgs={usersArgs}
               selectedUsers={selectedUsers}
               tableState={tableState}
+              attributes={attributes}
             />
             <CustomizeButton />
           </Toolbar>
@@ -246,7 +262,7 @@ const UsersSettingsContent = () => {
               data-shortcut="n"
             />
             <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
-            <UsersSearchFilter filter={filter} onChange={setFilter} />
+            <UsersSearchFilter filter={knownFilter} onChange={setFilter} attributes={attributes} />
           </Toolbar>
           <Splitter
             style={{ width: '100%', height: '100%' }}
@@ -265,6 +281,7 @@ const UsersSettingsContent = () => {
                 <SplitterPanel size={50}>
                   <UserList
                     userList={users}
+                    attributes={attributes}
                     selectedUserList={selectedUserList}
                     onSelectUsers={setSelectedUsers}
                     tableState={tableState}
@@ -311,7 +328,11 @@ const UsersSettingsContent = () => {
             </SplitterPanel>
             {isSettingsOpen ? (
               <SplitterPanel size={18} style={{ minWidth: 260 }}>
-                <UsersTableSettings tableState={tableState} onTableStateChange={setTableState} />
+                <UsersTableSettings
+                  tableState={tableState}
+                  onTableStateChange={setTableState}
+                  attributes={attributes}
+                />
               </SplitterPanel>
             ) : (
               <SplitterPanel style={{ maxWidth: 0 }} />

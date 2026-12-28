@@ -3,19 +3,29 @@ import type { SettingConfig } from '@shared/components/SettingsPanel'
 import { SortSettings } from '@shared/components/SettingsPanel/SortSettings'
 import { ColumnsSettings } from '@shared/components/ProjectTableSettings/ColumnsSettings'
 import { useGetUserPoolsQuery } from '@shared/api'
+import type { AttributeModel } from '@shared/api'
 import type { RecordsTableState } from '@shared/containers'
-import { USER_COLUMNS } from './usersColumns'
+import { getAttributeColumns, USER_COLUMNS } from './usersColumns'
 
 interface UsersTableSettingsProps {
   tableState: RecordsTableState
   onTableStateChange: (change: RecordsTableState) => void
+  attributes: AttributeModel[]
 }
 
 /** What the Customize button opens: the columns and the sort of the users table */
-const UsersTableSettings = ({ tableState, onTableStateChange }: UsersTableSettingsProps) => {
+const UsersTableSettings = ({
+  tableState,
+  onTableStateChange,
+  attributes,
+}: UsersTableSettingsProps) => {
   const { order = [], sizing = {}, visibility = {}, sorting = [] } = tableState
   const { data: userPools } = useGetUserPoolsQuery()
-  const columns = USER_COLUMNS.filter(({ value }) => value !== 'userPool' || userPools?.length)
+  const attributeColumns = getAttributeColumns(attributes)
+  const columns = [
+    ...USER_COLUMNS.filter(({ value }) => value !== 'userPool' || userPools?.length),
+    ...attributeColumns,
+  ]
   const visibleCount = columns.filter(({ value }) => visibility[value] !== false).length
   const [firstSort, ...otherSorts] = sorting
   const firstSortLabel = columns.find(({ value }) => value === firstSort?.id)?.label
@@ -30,7 +40,9 @@ const UsersTableSettings = ({ tableState, onTableStateChange }: UsersTableSettin
         <ColumnsSettings
           columns={columns}
           columnVisibility={visibility}
-          defaultColumnVisibility={Object.fromEntries(columns.map(({ value }) => [value, true]))}
+          defaultColumnVisibility={Object.fromEntries(
+            columns.map((column) => [column.value, !attributeColumns.includes(column)]),
+          )}
           updateColumnVisibility={(visibility) => onTableStateChange({ visibility })}
           columnPinning={{}}
           columnOrder={order}

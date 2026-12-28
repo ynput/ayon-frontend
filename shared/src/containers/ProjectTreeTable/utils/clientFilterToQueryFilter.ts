@@ -266,6 +266,7 @@ const convertValueByType = (value: string, type?: string): string | number | boo
 
   switch (type) {
     case 'integer':
+    case 'list_of_integers':
       return parseInt(value, 10)
     case 'float':
       return parseFloat(value)

@@ -12,12 +12,14 @@ import type { RecordsTableProps, RecordsTableState } from '@shared/containers'
 import { useTableExportContext } from '@shared/context'
 import clsx from 'clsx'
 import { useGetUserPoolsQuery } from '@shared/api'
+import type { AttributeModel, UserAttribModel } from '@shared/api'
+import UserAttributeCell, { isTextAttribute } from './UserAttributeCell'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState } from './InvitationStatusHelpers'
 import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import type { SettingsUser } from './UsersSettings.types'
-import { getUserColumnLabel, type UserColumnId } from './usersColumns'
+import { getAttributeColumnId, getUserColumnLabel, type UserColumnId } from './usersColumns'
 
 const StyledTable = styled(RecordsTable<SettingsUser>)`
   .inactive .user-image {
@@ -53,6 +55,8 @@ interface UserListProps extends PagingProps {
   selectedUserList: SettingsUser[]
   // the loaded users, filtered and sorted by the server
   userList: SettingsUser[]
+  // shown as columns after the fixed ones
+  attributes: AttributeModel[]
   tableState: RecordsTableState
   onTableStateChange: (change: RecordsTableState) => void
   isStale?: boolean
@@ -71,6 +75,7 @@ const UserList = ({
   selectedUsers,
   selectedUserList,
   userList,
+  attributes,
   tableState,
   onTableStateChange,
   isStale,
@@ -202,6 +207,24 @@ const UserList = ({
         cell: ({ row }) => <InvitationStatus user={row.original} plain />,
       },
     ]
+    for (const attribute of attributes) {
+      const getValue = (user: SettingsUser) =>
+        user.attrib?.[attribute.name as keyof UserAttribModel]
+      columns.push({
+        id: getAttributeColumnId(attribute.name),
+        header: attribute.data.title || attribute.name,
+        size: 150,
+        accessorFn: getValue,
+        // the table shows text by itself
+        ...(isTextAttribute(attribute)
+          ? {}
+          : {
+              cell: ({ row }) => (
+                <UserAttributeCell attribute={attribute} value={getValue(row.original)} />
+              ),
+            }),
+      })
+    }
     return columns
       .filter((column) => column !== false)
       .map(
@@ -212,7 +235,7 @@ const UserList = ({
           ...column,
         }),
       )
-  }, [userPools])
+  }, [userPools, attributes])
 
   // Render
   return (

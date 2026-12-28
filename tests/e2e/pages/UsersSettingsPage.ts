@@ -78,6 +78,22 @@ export class UsersSettingsPage {
     await expect(column).toHaveCount(0)
   }
 
+  /** Customize > Columns > Add column > Attributes; leaves the settings panel closed */
+  async showAttributeColumns(...titles: string[]) {
+    const customize = this.page.getByRole('button', { name: 'settings Customize', exact: true })
+    await customize.click()
+    // FLAG: the entries of the settings panel have no role
+    await this.page.locator('.setting-option').filter({ hasText: 'Columns' }).click()
+    await this.page.getByRole('button', { name: 'Add column' }).click()
+    await menuItem(this.page, 'Attributes').hover()
+    for (const title of titles) await menuItem(this.page, title).click()
+    for (const title of titles) await expect(this.header(title)).toBeVisible()
+    // items toggle without closing the menu: Escape closes the submenu, then the menu
+    await this.page.keyboard.press('Escape')
+    await this.page.keyboard.press('Escape')
+    await customize.click()
+  }
+
   // FLAG: the views button is an icon in the page tab, not a button
   private get viewsButton() {
     return this.page.locator('#users-views-portal > *')
