@@ -218,7 +218,7 @@ const UserList = ({
       columns.push({
         id: getAttributeColumnId(attribute.name),
         header: attribute.data.title || attribute.name,
-        size: 150,
+        size: attribute.data.type === 'datetime' ? 180 : 150,
         accessorFn: getValue,
         // the table shows text by itself
         ...(isTextAttribute(attribute)

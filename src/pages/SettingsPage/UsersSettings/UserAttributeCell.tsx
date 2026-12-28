@@ -17,7 +17,9 @@ const UserAttributeCell = ({ attribute, value }: UserAttributeCellProps) => {
     (item) => item !== undefined && item !== null && item !== '',
   )
   if (!values.length) return null
-  if (type === 'datetime') return <>{formatDateTime(String(values[0]))}</>
+  if (type === 'datetime') {
+    return <span className="ellipsis">{formatDateTime(String(values[0]))}</span>
+  }
 
   return (
     <EnumCellValue
