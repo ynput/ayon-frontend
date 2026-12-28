@@ -805,10 +805,9 @@ const openContextMenu = useContextMenu()
 
 Inputs, buttons and form rows are AYON's component library,
 [`@ynput/ayon-react-components`](https://github.com/ynput/ayon-react-components), not part of this
-package. Install it with its peer `react-datepicker`:
-`yarn add -D @ynput/ayon-react-components react-datepicker@4`. `ayonAddon()` shares it like React,
-so in AYON the addon gets AYON's copy, styles included. Import it as it is, don't wrap or re-export
-it. What AYON itself uses:
+package. Install it with `yarn add -D @ynput/ayon-react-components` (before 1.37.0 it also needs its
+peer `react-datepicker@9`). `ayonAddon()` shares it like React, so in AYON the addon gets AYON's
+copy, styles included. Import it as it is, don't wrap or re-export it. What AYON itself uses:
 
 ```tsx
 import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTextarea, SaveButton } from '@ynput/ayon-react-components'
@@ -854,11 +853,13 @@ import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTex
   `Panel` / `Section` (`direction`), `ScrollPanel` (scrolls its children), `TableRow` (a `name` /
   `value` row, `onCopy`). Entities in a table: `EntityTable`. Icons: `<Icon icon="..." />`.
   Confirmations: `Dialog` (`isOpen`, `onClose`, `header`, `footer`, `size`).
-- `react-datepicker` is imported as soon as the library loads: without it, any import of the
-  library fails to bundle (`Could not resolve "react-datepicker"`), in the dev shell and the build.
-- Avoid `InputDate`: it is `react-datepicker` itself, and its props type comes from
-  `@types/react-datepicker`, which nothing installs (AYON's own uses cast it). Use the native date
-  input above. The library's other peers (React, `styled-components`) are AYON's shared ones.
+- The library's date fields use its own calendar from 1.37.0 on. Before that they are
+  `react-datepicker`, imported as soon as the library loads: without it, any import of the library
+  fails to bundle (`Could not resolve "react-datepicker"`), in the dev shell and the build.
+- Avoid `InputDate` before 1.37.0, where it is untyped: use the native date input above. An addon
+  gets the copy of the AYON it runs in, so don't style or select the calendar by its class names:
+  `react-datepicker__*` in an older AYON, `date-calendar__*` from 1.37.0 on.
+- The library's other peers (React, `styled-components`) are AYON's shared ones.
 
 ## Slot contexts: one shape
 

@@ -1,2 +1,6 @@
 export { default as RowsFilter } from './RowsFilter'
 export * from './useRowsFilter'
+export { default as FilterPane } from './FilterPane'
+export type { ListFilterProps } from './FilterPane'
+export * from './useScopeAttributes'
+export * from './useViewFilter'

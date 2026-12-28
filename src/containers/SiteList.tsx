@@ -1,12 +1,7 @@
 import ayonClient from '@/ayon'
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, type CSSProperties } from 'react'
 import { useLocalStorage } from '@shared/hooks'
-import { TableListHeader } from '@shared/components/TableListHeader'
-import SimpleTable, {
-  Container,
-  SimpleTableProvider,
-  type SimpleTableRow,
-} from '@shared/containers/SimpleTable'
+import SearchableList from './SearchableList'
 
 type SiteListProps = { style?: CSSProperties } & (
   | { multiselect: true; value?: string[]; onChange: (siteIds: string[]) => void }
@@ -15,20 +10,9 @@ type SiteListProps = { style?: CSSProperties } & (
 
 const SiteList = ({ style, ...props }: SiteListProps) => {
   const [preferredSite, setPreferredSite] = useLocalStorage<string | null>('prefferedSite', null)
-  const [search, setSearch] = useState<string>()
   const sites = ayonClient.settings.sites
-  const tableData = useMemo(
-    () =>
-      (sites || []).map(
-        ({ id, platform }): SimpleTableRow => ({
-          id,
-          name: id,
-          label: id,
-          badge: platform,
-          subRows: [],
-          data: { id },
-        }),
-      ),
+  const rows = useMemo(
+    () => (sites || []).map(({ id, platform }) => ({ id, label: id, badge: platform })),
     [sites],
   )
   const selection = (props.multiselect ? props.value : props.value && [props.value]) || []
@@ -47,29 +31,18 @@ const SiteList = ({ style, ...props }: SiteListProps) => {
   }, [preferredSite])
 
   return (
-    <SimpleTableProvider
-      rowSelection={Object.fromEntries(selection.map((id) => [id, true]))}
-      onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
-    >
-      <Container style={style}>
-        <TableListHeader
-          title="Sites"
-          searchLabel="Search sites"
-          search={search}
-          onSearch={setSearch}
-        />
-        <SimpleTable
-          ariaLabel="Sites"
-          data={tableData}
-          isLoading={false}
-          globalFilter={search}
-          isMultiSelect={!!props.multiselect}
-          enableClickToDeselect={false}
-          emptyMessage="No sites found"
-          emptyIcon="computer"
-        />
-      </Container>
-    </SimpleTableProvider>
+    <SearchableList
+      title="Sites"
+      searchLabel="Search sites"
+      rows={rows}
+      selection={selection}
+      onSelectionChange={onSelectionChange}
+      isMultiSelect={!!props.multiselect}
+      enableClickToDeselect={false}
+      emptyMessage="No sites found"
+      emptyIcon="computer"
+      style={style}
+    />
   )
 }
 

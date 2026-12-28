@@ -1,6 +1,7 @@
 import { expect, Page } from '@playwright/test'
 import { confirmDialog, dialog, menuItem, runPrefix, toast } from '@ynput/ayon-e2e'
 import { ProjectsList } from './ProjectsList'
+import { SearchFilterBar } from './SearchFilterBar'
 import { SettingsEditor } from './SettingsEditor'
 
 /** /manageProjects — project list on the left, anatomy/settings/permissions tabs on the right */
@@ -53,10 +54,15 @@ export class ProjectsManagerPage {
     await menuItem(this.page, 'Show archived').click()
   }
 
-  /** Projects must be archived before they can be deleted */
-  async deleteProject(name: string) {
+  /** Delete in the menu of an archived project, which asks first */
+  async askDeleteProject(name: string) {
     await this.projects.openContextMenu(name)
     await menuItem(this.page, 'Delete').click()
+  }
+
+  /** Projects must be archived before they can be deleted */
+  async deleteProject(name: string) {
+    await this.askDeleteProject(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(name)
     await confirm.getByRole('button', { name: 'Delete' }).click()
@@ -83,15 +89,57 @@ export class ProjectsManagerPage {
     await expect(toast(this.page, 'Anatomy saved')).toBeVisible()
   }
 
-  /** The access tab with only the users of this run: the table renders the rows in view */
-  async gotoProjectAccess(project: string) {
+  /**
+   * The access tab with only the users of this run: the table renders the rows in view. The filters
+   * that the signed in user saved are left out, unless `savedView` is set.
+   */
+  async gotoProjectAccess(project: string, { savedView = false } = {}) {
+    if (!savedView) {
+      await this.page.route(
+        (url) => /^\/api\/views\/projectAccess\/(working|default|base)$/.test(url.pathname),
+        (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({ status: 404, json: { code: 404, detail: 'View not found' } })
+            : route.fallback(),
+      )
+    }
     await this.goto('projectAccess', project)
     await expect(this.accessUsersTable).toBeVisible()
-    const search = this.page.locator('.search-filter').getByRole('textbox')
-    await search.fill(runPrefix())
-    // Enter keeps the text as a filter and closes the list of options over the table
-    await search.press('Enter')
+    await this.searchAccess('All users', runPrefix())
     await expect(this.accessUserRow(runPrefix()).first()).toBeVisible()
+  }
+
+  /** One of the two tables of the access tab: its header with search, filter and menu */
+  private accessPane(title: 'All users' | 'Access groups') {
+    return this.page
+      .locator('.table-list-header')
+      .filter({ has: this.page.getByText(title, { exact: true }) })
+      .locator('xpath=..')
+  }
+
+  /** An empty text closes the search */
+  async searchAccess(title: 'All users' | 'Access groups', text: string) {
+    const pane = this.accessPane(title)
+    const input = pane.getByPlaceholder('Search', { exact: true })
+    if (!(await input.isVisible()) || !text) await pane.locator('[data-pin-id="search"]').click()
+    if (text) await input.fill(text)
+    else await expect(input).toBeHidden()
+  }
+
+  /** The filter bar of a table, which shows while it filters or after its button is clicked */
+  accessFilter(title: 'All users' | 'Access groups') {
+    return new SearchFilterBar(this.page, this.accessPane(title).locator('.search-filter'))
+  }
+
+  async openAccessFilter(title: 'All users' | 'Access groups') {
+    const filter = this.accessFilter(title)
+    await this.accessPane(title).locator('[data-pin-id$="-filter"]').click()
+    await expect(filter.root).toBeVisible()
+    return filter
+  }
+
+  accessGroupPanel(accessGroup: string) {
+    return this.accessPane('Access groups').getByText(accessGroup, { exact: true })
   }
 
   get accessUsersTable() {

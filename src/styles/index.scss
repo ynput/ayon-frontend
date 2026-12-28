@@ -416,17 +416,6 @@ a {
   }
 }
 
-.react-datepicker-popper {
-  z-index: 1000 !important;
-}
-
-// clearing a date input
-.react-datepicker__close-icon {
-  &::after {
-    background-color: var(--md-sys-color-surface-container-highest);
-  }
-}
-
 .p-datatable-tbody {
   padding-bottom: 60px;
 }
@@ -525,49 +514,6 @@ a {
 }
 .p-splitter-panel.hidden {
   display: none !important;
-}
-
-// confirm dialog buttons
-.p-dialog.p-confirm-dialog {
-  .p-dialog-footer {
-    gap: var(--base-gap-large);
-    display: flex;
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .p-button {
-    border: none;
-    margin-right: 0;
-    background-color: var(--md-sys-color-surface-container-highest);
-
-    &:focus {
-      outline: none;
-    }
-
-    &:hover {
-      background-color: var(--md-sys-color-surface-container-highest-hover);
-    }
-    &:active {
-      background-color: var(--md-sys-color-surface-container-highest-active);
-    }
-
-    // for reject button
-    &.p-confirm-dialog-reject {
-      background-color: unset !important;
-    }
-
-    // for delete buttons
-    &.button-danger {
-      background-color: var(--md-sys-color-error-container);
-
-      color: var(--md-sys-color-on-error-container);
-
-      &:hover {
-        background-color: var(--md-sys-color-error-container-hover);
-      }
-    }
-  }
 }
 
 .broken-addon-row {

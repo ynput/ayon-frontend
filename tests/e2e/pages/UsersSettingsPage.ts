@@ -125,6 +125,21 @@ export class UsersSettingsPage {
     await this.page.mouse.up()
   }
 
+  async columnWidth(name: string) {
+    return Math.round((await this.header(name).boundingBox())!.width)
+  }
+
+  /** Drags the right edge of a column's header by `x` pixels */
+  async resizeColumn(name: string, x: number) {
+    // FLAG: the edge has no role or name, so it is found by its class
+    const edge = (await this.header(name).locator('.resize-handle').boundingBox())!
+    const from = { x: edge.x + edge.width / 2, y: edge.y + edge.height / 2 }
+    await this.page.mouse.move(from.x, from.y)
+    await this.page.mouse.down()
+    await this.page.mouse.move(from.x + x, from.y, { steps: 10 })
+    await this.page.mouse.up()
+  }
+
   async visibleNames() {
     return this.table.locator('tbody tr td:first-child').allInnerTexts()
   }
@@ -237,6 +252,16 @@ export class UsersSettingsPage {
     await setPassword.getByRole('button', { name: 'Set Password' }).click()
     await expect(toast(this.page, 'Password changed')).toBeVisible()
     await expect(setPassword).toBeHidden()
+  }
+
+  // FLAG: the details of a service user have no labels, so the field is found by its value
+  /** A service user's API key: its preview, or "Generate new key..." without one */
+  apiKeyField(value: string) {
+    return this.page.locator(`input[value="${value}"]`)
+  }
+
+  async askDeleteApiKey() {
+    await this.page.getByRole('button', { name: 'delete', exact: true }).click()
   }
 
   get activeRow() {

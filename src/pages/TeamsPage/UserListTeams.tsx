@@ -6,7 +6,7 @@ import { TableListHeader, type TableListHeaderItem } from '@shared/components/Ta
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import { RecordsTable } from '@shared/containers'
 import { Container } from '@shared/containers/SimpleTable'
-import { ProfileRow } from '@pages/SettingsPage/UsersSettings/UserList'
+import UserCell from '@components/UserCell'
 import addRemoveMembers from './addRemoveMembers'
 import * as Styled from './UserListTeams.styled'
 import type { Team, TeamUser } from './TeamsPage.types'
@@ -186,7 +186,7 @@ const UserListTeams = ({
         cell: ({ row: { original: user } }) => (
           <Styled.Username>
             {/* the icon says that the user is missing, the name keeps its colour */}
-            <ProfileRow rowData={{ name: user.name }} />
+            <UserCell name={user.name} />
             {user.isMissing && (
               <Icon icon="warning" className="missing" data-tooltip={user.missingReason} />
             )}

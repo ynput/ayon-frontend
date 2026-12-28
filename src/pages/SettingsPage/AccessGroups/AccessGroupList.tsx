@@ -7,14 +7,9 @@ import {
   type AccessGroupObject,
 } from '@shared/api'
 import NewAccessGroup from './NewAccessGroup'
-import SimpleTable, {
-  Container,
-  SimpleTableCellTemplate,
-  SimpleTableProvider,
-  type SimpleTableRow,
-  type SimpleTableRowContextMenuBuilder,
-} from '@shared/containers/SimpleTable'
-import { TableListHeader, type TableListHeaderItem } from '@shared/components/TableListHeader'
+import SearchableList from '@containers/SearchableList'
+import type { SimpleTableRowContextMenuBuilder } from '@shared/containers/SimpleTable'
+import type { TableListHeaderItem } from '@shared/components/TableListHeader'
 import { confirmDelete } from '@shared/util'
 
 interface AccessGroupListProps {
@@ -32,7 +27,6 @@ const AccessGroupList = ({
   canCreateOrDelete,
 }: AccessGroupListProps) => {
   const [showNewAccessGroup, setShowNewAccessGroup] = useState(false)
-  const [search, setSearch] = useState<string>()
 
   // Load user list
   const { data: accessGroupList = [], isLoading } = useGetAccessGroupsQuery({
@@ -48,17 +42,14 @@ const AccessGroupList = ({
     }
   }, [selectedAccessGroup, accessGroupList])
 
-  const tableData = useMemo(
+  const rows = useMemo(
     () =>
-      accessGroupList.map(
-        ({ name, isProjectLevel }): SimpleTableRow => ({
-          id: name,
-          name,
-          label: name,
-          subRows: [],
-          data: { id: name, isProjectLevel },
-        }),
-      ),
+      accessGroupList.map(({ name, isProjectLevel }) => ({
+        id: name,
+        label: name,
+        className: clsx({ 'changed-project': isProjectLevel }),
+        data: { id: name, isProjectLevel },
+      })),
     [accessGroupList],
   )
 
@@ -79,15 +70,13 @@ const AccessGroupList = ({
 
   // Render
 
-  const onDeleteGlobal = () => {
-    if (!selection) return
+  // the group itself, not only a project's overrides
+  const onDeleteGlobal = (accessGroupName: string) =>
     confirmDelete({
       label: 'Access group',
-      accept: async () =>
-        await deleteAccessGroup({ accessGroupName: selection.name, projectName: '_' }).unwrap(),
+      accept: async () => await deleteAccessGroup({ accessGroupName, projectName: '_' }).unwrap(),
       message: 'Are you sure you want to delete this access group ?',
     })
-  }
 
   // the actions in the header of the list
   const menuItems: TableListHeaderItem[] = [
@@ -104,7 +93,7 @@ const AccessGroupList = ({
       icon: 'delete',
       danger: true,
       disabled: !selection,
-      onClick: onDeleteGlobal,
+      onClick: () => selection && onDeleteGlobal(selection.name),
     },
   ]
 
@@ -133,16 +122,7 @@ const AccessGroupList = ({
       {
         label: 'Delete',
         icon: 'delete',
-        command: async () =>
-          confirmDelete({
-            label: 'Access group',
-            accept: async () =>
-              await deleteAccessGroup({
-                accessGroupName: name,
-                projectName: '_',
-              }).unwrap(),
-            message: 'Are you sure you want to delete this access group ?',
-          }),
+        command: () => onDeleteGlobal(name),
         danger: true,
       },
     ]
@@ -154,40 +134,20 @@ const AccessGroupList = ({
         <NewAccessGroup onClose={onNewAccessGroup} accessGroupList={accessGroupList} />
       )}
 
-      <SimpleTableProvider
-        rowSelection={selection ? { [selection.name]: true } : {}}
-        onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
-      >
-        <Container>
-          <TableListHeader
-            title="Access groups"
-            menuItems={canCreateOrDelete ? menuItems : undefined}
-            searchLabel="Search access groups"
-            search={search}
-            onSearch={setSearch}
-          />
-          <SimpleTable
-            ariaLabel="Access groups"
-            data={tableData}
-            isLoading={isLoading}
-            globalFilter={search}
-            isMultiSelect={false}
-            enableClickToDeselect={false}
-            emptyMessage="No access groups found"
-            emptyIcon="group"
-            rowContextMenuBuilders={[getMenuItems]}
-          >
-            {(props, row) => (
-              <SimpleTableCellTemplate
-                {...props}
-                className={clsx(props.className, {
-                  'changed-project': row.original.data.isProjectLevel,
-                })}
-              />
-            )}
-          </SimpleTable>
-        </Container>
-      </SimpleTableProvider>
+      <SearchableList
+        title="Access groups"
+        searchLabel="Search access groups"
+        menuItems={canCreateOrDelete ? menuItems : undefined}
+        rows={rows}
+        isLoading={isLoading}
+        selection={selection ? [selection.name] : []}
+        onSelectionChange={onSelectionChange}
+        isMultiSelect={false}
+        enableClickToDeselect={false}
+        emptyMessage="No access groups found"
+        emptyIcon="group"
+        rowContextMenuBuilders={[getMenuItems]}
+      />
     </Section>
   )
 }

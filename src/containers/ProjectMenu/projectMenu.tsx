@@ -1,7 +1,8 @@
 import * as Styled from './projectMenu.styled'
-import { useDispatch, useSelector } from 'react-redux'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import { useGetProjectFoldersQuery, useSetFrontendPreferencesMutation } from '@shared/api'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import type { ExpandedState } from '@tanstack/react-table'
 import { Section } from '@ynput/ayon-react-components'
 import SearchInput from '@components/SearchInput'
 import { useLocalStorage } from '@shared/hooks'
@@ -18,13 +19,21 @@ import {
 } from '@shared/containers/ProjectsTable'
 import { useGlobalContext, usePowerpack } from '@shared/context'
 
-const ProjectMenu = ({ isOpen, onHide }) => {
+type TableRows = ReturnType<typeof buildProjectsTableData>
+type ExpandedRows = Record<string, boolean>
+
+interface ProjectMenuProps {
+  isOpen: boolean
+  onHide: () => void
+}
+
+const ProjectMenu = ({ isOpen, onHide }: ProjectMenuProps) => {
   const navigate = useNavigate()
-  const dispatch = useDispatch()
+  const dispatch = useAppDispatch()
   const location = useLocation()
-  const menuRef = useRef(null)
-  const searchRef = useRef(null)
-  const [oldPinned, setOldPinned] = useLocalStorage('projectMenu-pinned', [])
+  const menuRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const [oldPinned, setOldPinned] = useLocalStorage<string[]>('projectMenu-pinned', [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -47,11 +56,11 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     if (isOpen) menuRef.current?.focus()
   }, [menuRef.current, isOpen])
 
-  const username = useSelector((state) => state.user?.name)
+  const username = useAppSelector((state) => state.user?.name)
   const pinnedState =
-    useSelector((state) => state.user?.data?.frontendPreferences?.pinnedProjects) || []
+    useAppSelector((state) => state.user?.data?.frontendPreferences?.pinnedProjects) || []
   // merge pinned from user and local storage
-  const pinned = [...new Set([...pinnedState, ...oldPinned])]
+  const pinned: string[] = [...new Set([...pinnedState, ...oldPinned])]
   const { powerLicense } = usePowerpack()
   const {
     projects: { active: projects },
@@ -62,13 +71,13 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     () => buildProjectsTableData(projects, folders, true, powerLicense),
     [projects, folders, powerLicense],
   )
-  const [handleProjectSelectionDispatches] = useProjectSelectDispatcher([])
+  const [handleProjectSelectionDispatches] = useProjectSelectDispatcher()
   const { getDefaultTab } = useProjectDefaultTab()
 
   // Auto-expand all folders in the tree
   const autoExpandedState = useMemo(() => {
-    const expandAll = (nodes) => {
-      const expanded = {}
+    const expandAll = (nodes: TableRows) => {
+      const expanded: ExpandedRows = {}
       nodes.forEach((node) => {
         if (node.data?.isFolder) {
           expanded[node.id] = true
@@ -83,11 +92,11 @@ const ProjectMenu = ({ isOpen, onHide }) => {
   }, [projectTree])
 
   // Table state for readonly table
-  const [expanded, setExpanded] = useState({})
+  const [expanded, setExpanded] = useState<ExpandedState>({})
 
   const [updateUserPreferences] = useSetFrontendPreferencesMutation()
 
-  const updatePinned = async (pinnedProjects) => {
+  const updatePinned = async (pinnedProjects: string[]) => {
     try {
       // update in local redux state
       dispatch(updateUserPreferencesAction({ pinnedProjects }))
@@ -106,20 +115,20 @@ const ProjectMenu = ({ isOpen, onHide }) => {
       }
 
       return true
-    } catch (error) {
+    } catch {
       return false
     }
   }
 
   // Filter projects by search and track which folders should be expanded
   const { filteredProjectTree, foldersToExpand } = useMemo(() => {
-    if (!search) return { filteredProjectTree: projectTree, foldersToExpand: new Set() }
+    if (!search) return { filteredProjectTree: projectTree, foldersToExpand: new Set<string>() }
 
-    const foldersToExpand = new Set()
+    const foldersToExpand = new Set<string>()
 
     const searchLower = search.toLowerCase()
-    const filterNodes = (nodes) => {
-      return nodes.reduce((acc, node) => {
+    const filterNodes = (nodes: TableRows) => {
+      return nodes.reduce<TableRows>((acc, node) => {
         if (node.data?.isFolder) {
           const filteredChildren = filterNodes(node.subRows || [])
           if (filteredChildren.length > 0) {
@@ -146,7 +155,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
   // Update expanded state when search results change
   useEffect(() => {
     if (search && foldersToExpand.size > 0) {
-      const expandedState = {}
+      const expandedState: ExpandedRows = {}
       foldersToExpand.forEach((folderId) => {
         expandedState[folderId] = true
       })
@@ -176,7 +185,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
   }, [onHide])
 
   const handleSettingsClick = useCallback(
-    (projectId) => {
+    (projectId: string) => {
       handleHide()
       navigate('/manageProjects/projectSettings?project=' + projectId)
     },
@@ -184,7 +193,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
   )
 
   const onProjectSelect = useCallback(
-    (projectName) => {
+    (projectName: string) => {
       handleHide()
 
       handleProjectSelectionDispatches(projectName)
@@ -204,7 +213,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     [handleHide, handleProjectSelectionDispatches, getDefaultTab, location.pathname, navigate],
   )
 
-  const handleRowSelectionChange = (newSelection) => {
+  const handleRowSelectionChange = (newSelection: Record<string, boolean>) => {
     const selectedIds = Object.keys(newSelection).filter((id) => newSelection[id])
     if (selectedIds.length > 0) {
       const selectedId = selectedIds[0]
@@ -216,27 +225,27 @@ const ProjectMenu = ({ isOpen, onHide }) => {
     }
   }
 
-  const handleSearchClick = (e) => {
+  const handleSearchClick = (e: MouseEvent) => {
     e.stopPropagation()
     setSearchOpen(true)
   }
-  const focusElement = useCallback((element) => {
-    if (element) {
+  const focusElement = useCallback((element?: Element | null) => {
+    if (element instanceof HTMLElement) {
       element.focus()
     }
   }, [])
 
-  const getSibling = useCallback((element, direction) => {
+  const getSibling = useCallback((element: Element, direction: 'next' | 'prev'): Element | null => {
     const sibling =
       direction === 'next' ? element.nextElementSibling : element.previousElementSibling
     return sibling?.tagName === 'HR' ? getSibling(sibling, direction) : sibling
   }, [])
 
   const handleArrowKeys = useCallback(
-    (e) => {
+    (e: KeyboardEvent) => {
       const { key, shiftKey } = e
       const direction = key === 'ArrowUp' || (key === 'Tab' && shiftKey) ? 'prev' : 'next'
-      const edgeElement = direction === 'next' ? 'firstChild' : 'lastChild'
+      const edgeElement = direction === 'next' ? 'firstElementChild' : 'lastElementChild'
 
       if (['ArrowDown', 'ArrowUp'].includes(key) || key === 'Tab') {
         e.preventDefault()
@@ -244,7 +253,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
 
         if (focused && focused.className.includes('project-item')) {
           const sibling = getSibling(focused, direction)
-          focusElement(sibling || focused.parentElement[edgeElement])
+          focusElement(sibling || focused.parentElement?.[edgeElement])
         } else {
           const edgeItem = menuRef.current?.querySelector(`.project-item`)
           focusElement(edgeItem)
@@ -256,7 +265,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
 
   // if we start typing, open the search automatically
   const handleKeyPress = useCallback(
-    (e) => {
+    (e: KeyboardEvent) => {
       //  open search on letter
       if (e.key?.length === 1 && !searchOpen) {
         setSearchOpen(true)
@@ -275,7 +284,7 @@ const ProjectMenu = ({ isOpen, onHide }) => {
       // pick top result on enter and search
       else if (e.key === 'Enter') {
         // get id of focused item
-        const id = e.target?.id
+        const id = e.target instanceof Element && e.target.id
 
         if (id) {
           // select project

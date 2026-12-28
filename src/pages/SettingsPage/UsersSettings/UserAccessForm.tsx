@@ -1,7 +1,8 @@
-import { useSelector } from 'react-redux'
+import { useAppSelector } from '@state/store'
 import { InputSwitch, FormLayout, FormRow, Icon, Button } from '@ynput/ayon-react-components'
 import { SelectButton } from '@components/SelectButton/SelectButton'
 import AccessGroupsDropdown from '@containers/AccessGroupsDropdown'
+import type { AccessGroupObject } from '@shared/api'
 import styled from 'styled-components'
 
 const FormRowStyled = styled(FormRow)`
@@ -21,8 +22,32 @@ const NoteStyled = styled.span`
   align-items: center;
 `
 
-const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
-  const authenticatedUser = useSelector((state) => state.user.data)
+interface UserAccessFormData {
+  userLevel?: string
+  userActive?: boolean
+  disablePasswordLogin?: boolean
+  isGuest?: boolean
+  isDeveloper?: boolean
+  isStagingAllowed?: boolean
+  defaultAccessGroups?: string[]
+  // fields whose value differs between the selected users
+  _mixedFields?: string[]
+}
+
+interface UserAccessFormProps {
+  accessGroupsData?: AccessGroupObject[]
+  formData?: UserAccessFormData | null
+  onChange?: <K extends keyof UserAccessFormData>(key: K, value: UserAccessFormData[K]) => void
+  disabled?: boolean
+}
+
+const UserAccessForm = ({
+  accessGroupsData,
+  formData,
+  onChange,
+  disabled,
+}: UserAccessFormProps) => {
+  const authenticatedUser = useAppSelector((state) => state.user.data)
 
   const userLevels = [
     { label: 'User', value: 'user' },
@@ -34,17 +59,16 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
     userLevels.push({ label: 'Admin', value: 'admin' })
   }
 
-  const updateFormData = (key, value) => {
-    onChange && onChange(key, value)
+  const updateFormData: NonNullable<UserAccessFormProps['onChange']> = (key, value) => {
+    onChange?.(key, value)
   }
 
   const isUser = formData?.userLevel === 'user'
   const isManager = formData?.userLevel === 'manager'
-  const isAdmin = formData?.userLevel === 'admin'
 
   const defaultAccessGroups = formData?.defaultAccessGroups || []
 
-  const handleDefaultAccessGroupsChange = (value) => {
+  const handleDefaultAccessGroupsChange = (value: string[]) => {
     updateFormData('defaultAccessGroups', value)
   }
 
@@ -73,7 +97,7 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
         <FormRowStyled label="Disable password">
           <InputSwitch
             checked={!!formData?.disablePasswordLogin}
-            onChange={(e) => updateFormData('disablePasswordLogin', !!e.target.checked)}
+            onChange={(e) => updateFormData('disablePasswordLogin', e.currentTarget.checked)}
           />
         </FormRowStyled>
 
@@ -97,7 +121,7 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
           <div data-tooltip={getTooltip()} data-tooltip-delay={0} style={{ width: 'fit-content' }}>
             <InputSwitch
               checked={formData?.isDeveloper}
-              onChange={(e) => updateFormData('isDeveloper', e.target.checked)}
+              onChange={(e) => updateFormData('isDeveloper', e.currentTarget.checked)}
               disabled={isDeveloperSwitchDisabled()}
               style={{
                 opacity: disabled ? 0.5 : 1,
@@ -116,7 +140,7 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
           >
             <InputSwitch
               checked={formData?.isStagingAllowed}
-              onChange={(e) => updateFormData('isStagingAllowed', e.target.checked)}
+              onChange={(e) => updateFormData('isStagingAllowed', e.currentTarget.checked)}
               style={{
                 opacity: disabled ? 0.5 : 1,
               }}
@@ -145,7 +169,7 @@ const UserAccessForm = ({ accessGroupsData, formData, onChange, disabled }) => {
               selectedAccessGroups={defaultAccessGroups}
               setSelectedAccessGroups={handleDefaultAccessGroupsChange}
               placeholder={'Add access groups...'}
-              isMultiple={formData._mixedFields?.includes('defaultAccessGroups')}
+              isMultiple={formData?._mixedFields?.includes('defaultAccessGroups')}
               accessGroups={accessGroupsData}
             />
           </FormRowStyled>

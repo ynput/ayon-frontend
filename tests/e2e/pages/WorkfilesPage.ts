@@ -111,9 +111,14 @@ export class WorkfilesPage {
     return this.detailsRow('Path')
   }
 
-  async deleteWorkfile(name: string) {
+  /** Delete file in the workfile's menu, which asks first */
+  async askDeleteWorkfile(name: string) {
     await this.row(name).click({ button: 'right' })
     await menuItem(this.page, 'Delete file').click()
+  }
+
+  async deleteWorkfile(name: string) {
+    await this.askDeleteWorkfile(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(name)
     await confirm.getByRole('button', { name: 'Delete' }).click()

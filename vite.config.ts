@@ -105,12 +105,6 @@ export default ({ mode }) => {
       pureModules(['src', 'shared/src', 'addon/src']),
       splitPrimeReactCss(),
       redirectImports([
-        // the date picker (and the date-fns it brings) loads with the first date field
-        {
-          source: 'react-datepicker',
-          importer: /@ynput\/ayon-react-components\//,
-          to: 'src/lazy/LazyDatePicker.tsx',
-        },
         // the scrollbars of the dropdown lists load after start up
         {
           source: 'overlayscrollbars-react',

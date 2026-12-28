@@ -55,7 +55,7 @@ test.describe('viewer', () => {
       ['Version, Folder and Task', { version: true, folder: true, task: true }],
     ] as const) {
       await viewer.root.locator('.video-wrapper').click({ button: 'right' })
-      await expect(menuItem(page, 'Set thumbnail')).not.toHaveClass(/p-disabled/)
+      await expect(menuItem(page, 'Set thumbnail')).not.toHaveClass(/\bdisabled\b/)
       await menuItem(page, 'Set thumbnail').hover()
       await menuItem(page, label).click()
       if (label === 'Version')
@@ -77,8 +77,8 @@ test.describe('viewer', () => {
     await viewer.expectVideo(secondFile.fileId, MEDIA.navyVideo)
     await viewer.root.locator('.video-wrapper').click({ button: 'right' })
     await menuItem(page, 'Set thumbnail').hover()
-    await expect(menuItem(page, 'Task')).toHaveClass(/p-disabled/)
-    await expect(menuItem(page, 'Version, Folder and Task')).toHaveClass(/p-disabled/)
+    await expect(menuItem(page, 'Task')).toHaveClass(/\bdisabled\b/)
+    await expect(menuItem(page, 'Version, Folder and Task')).toHaveClass(/\bdisabled\b/)
   })
 
   test('a version opens in the viewer from the products page and its video plays', async ({

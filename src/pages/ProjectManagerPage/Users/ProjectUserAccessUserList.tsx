@@ -1,8 +1,7 @@
 import { $Any } from '@types'
 import { RecordsTable, type RecordsTableProps } from '@shared/containers'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
-import { CompactPlaceholder } from './ProjectUserAccess.styled'
-import UserCell from './UserCell'
+import UserCell from '@components/UserCell'
 import AccessGroupsCell from './AccessGroupsCell'
 
 const DEFAULT_SORTING = [{ id: 'user', desc: false }]
@@ -33,21 +32,20 @@ const ProjectUserAccessUserList = ({
     .map((user) => user.name)
     .filter((name) => selectedUsers.includes(name))
 
-  if (tableList.length === 0) {
-    return (
-      <CompactPlaceholder>
-        <p>All users assigned</p>
-      </CompactPlaceholder>
-    )
-  }
-
   const columns: RecordsTableProps<$Any>['columns'] = [
     {
       id: 'user',
       header: 'User',
       accessorFn: (user) => user.attrib?.fullName || user.name,
       size: 200,
-      cell: ({ row }) => <UserCell user={row.original} />,
+      cell: ({ row: { original: user } }) => (
+        <UserCell
+          name={user.name}
+          fullName={user.attrib?.fullName}
+          self={user.self}
+          isMissing={user.isMissing}
+        />
+      ),
     },
     {
       id: 'accessGroups',
@@ -75,6 +73,7 @@ const ProjectUserAccessUserList = ({
       columns={columns}
       getRowId={(user) => user.name}
       isLoading={isLoading}
+      emptyMessage="No users found. Admins and managers are not listed: they can access every project."
       enableSorting
       defaultSorting={DEFAULT_SORTING}
       multiSelection

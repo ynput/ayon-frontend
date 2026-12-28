@@ -2,7 +2,7 @@ import { registerShared } from '@module-federation/enhanced/runtime'
 import * as reduxToolkit from '@reduxjs/toolkit'
 import * as reactRedux from 'react-redux'
 import * as reactToastify from 'react-toastify'
-import * as primeConfirmDialog from 'primereact/confirmdialog'
+import * as confirmDialogModule from '@shared/components/ConfirmDialog'
 import * as addonApi from '@ynput/ayon-addon'
 import { dependencies } from '../../package.json'
 import { version } from '../../shared/package.json'
@@ -71,10 +71,11 @@ export const shareHostModules = () =>
     'react-router-dom': share(dependencies['react-router-dom'], async () => asLib(routerExports)),
     // toast() only reaches a ToastContainer from the same copy of the package
     'react-toastify': share(dependencies['react-toastify'], async () => asLib(reactToastify)),
-    // confirmDialog() opens every ConfirmDialog from the same copy of primereact: with the host's,
-    // an addon's confirms open the host's app-level dialog, and the addon mounts none
+    // confirmDialog() opens the ConfirmDialog of its own module: with the host's (its own
+    // implementation of primereact's API), an addon's confirms open the host's app-level dialog,
+    // and the addon mounts none
     'primereact/confirmdialog': share(dependencies['primereact'], async () =>
-      asLib(primeConfirmDialog),
+      asLib(confirmDialogModule),
     ),
     // the addon API: addons list it with import: false, so this is the only copy they ever get
     '@ynput/ayon-addon': share(addonApiVersion, async () => asLib(addonApi)),

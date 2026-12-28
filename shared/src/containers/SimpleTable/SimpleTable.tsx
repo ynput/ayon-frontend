@@ -428,13 +428,15 @@ const SimpleTable: FC<SimpleTableProps> = ({
           const props: SimpleTableCellTemplateProps & {
             onClick?: (event: ReactMouseEvent<HTMLElement, MouseEvent>) => void
             onDoubleClick?: (event: ReactMouseEvent<HTMLElement, MouseEvent>) => void
+            'data-tooltip'?: string
           } = {
-            className: clsx({
+            className: clsx(row.original.className, {
               selected: row.getIsSelected(),
               loading: cellMeta?.isLoading,
               disabled: row.original.isDisabled, // you can't select disabled rows
               inactive: row.original.inactive, // false: archived items but still selectable
             }),
+            'data-tooltip': row.original.tooltip,
             onKeyDown: (e) => {
               if (e.target instanceof HTMLInputElement) return
               // a focused button in the row gets its own Enter and Space

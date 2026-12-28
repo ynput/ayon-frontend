@@ -55,6 +55,8 @@ const ProjectManagerPageLayout = ({
         <Section
           style={{
             alignItems: 'start',
+            // not wider than its panel: a table that fits its columns would resize it, over and over
+            minWidth: 0,
             ...sectionStyle,
           }}
         >

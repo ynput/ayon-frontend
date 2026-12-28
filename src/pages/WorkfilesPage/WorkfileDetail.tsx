@@ -1,8 +1,8 @@
 import { Panel, Section } from '@ynput/ayon-react-components'
 import NoEntityFound from '@components/NoEntityFound'
 import { useAppSelector } from '@state/store'
-import { useGetWorkfileListQuery } from '@queries/getWorkfiles'
 import { useProjectContext } from '@shared/context'
+import { useFocusedTasksWorkfiles } from './useFocusedTasksWorkfiles'
 import WorkfileDetailsPanel from './WorkfileDetailsPanel'
 
 const WorkfileDetail = () => {
@@ -10,12 +10,8 @@ const WorkfileDetail = () => {
   const [workfileId] = useAppSelector((state) => state.context.focused.workfiles)
   const taskIds = useAppSelector((state) => state.context.focused.tasks)
 
-  // the workfile list's query with the same args, so it comes from the cache:
   // the prompt stays muted while there is no workfile to pick
-  const { data: taskWorkfiles = [], isFetching } = useGetWorkfileListQuery(
-    { projectName, taskIds },
-    { skip: !taskIds.length },
-  )
+  const { data: taskWorkfiles = [], isFetching } = useFocusedTasksWorkfiles()
   const noWorkfilesToPick = !taskIds.length || (!isFetching && !taskWorkfiles.length)
 
   return (

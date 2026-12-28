@@ -73,7 +73,6 @@ const CORE_GROUPS = [
   'confirm',
   'buttonset',
   'button',
-  'contextmenu',
   'menu',
   'menuitem',
   'submenu',

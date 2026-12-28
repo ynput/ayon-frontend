@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Dialog } from '@ynput/ayon-react-components'
-import AddonUpload from '@pages/SettingsPage/AddonInstall/AddonUpload'
-import { confirmDialog } from 'primereact/confirmdialog'
+import AddonUpload, { type AddonUploadType } from '@pages/SettingsPage/AddonInstall/AddonUpload'
+import { confirmDialog } from '@shared/components/ConfirmDialog'
 import { toast } from 'react-toastify'
 import styled from 'styled-components'
 import { useAddonInstallEvents } from './useAddonInstallEvents'
@@ -12,7 +12,16 @@ const StyledDialog = styled(Dialog)`
   }
 `
 
-const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
+interface AddonDialogProps {
+  // what the open dialog uploads
+  uploadOpen: AddonUploadType | false
+  setUploadOpen: (type: AddonUploadType | false) => void
+  uploadHeader?: string | null
+  // which uploads "Manage uploads" lists
+  manager?: string | null
+}
+
+const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }: AddonDialogProps) => {
   // keep track is an addon was installed
   const [isUploading, setIsUploading] = useState(false)
   const abortController = useRef(new AbortController())
@@ -59,7 +68,7 @@ const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
           abortController={abortController.current}
           onClose={handleAddonInstallFinish}
           type={uploadOpen}
-          manager={manager}
+          manager={manager ?? undefined}
           manageMode={manageMode}
           setManageMode={setManageMode}
           onUploadStateChange={setIsUploading}

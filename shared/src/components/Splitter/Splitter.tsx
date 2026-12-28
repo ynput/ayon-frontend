@@ -7,8 +7,8 @@ import {
   Fragment,
   memo,
   useCallback,
-  useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -115,7 +115,6 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
     const elementRef = useRef<HTMLDivElement>(null)
     const gutterRefs = useRef<Record<number, HTMLDivElement | null>>({})
     const drag = useRef<Drag | null>(null)
-    const [panelSizes, setPanelSizes] = useState<number[]>([])
     const horizontal = layout === 'horizontal'
 
     // like primereact: empty (null) children still count as panels
@@ -128,22 +127,34 @@ const SplitterInner = forwardRef<SplitterHandle, SplitterProps>(
       () => (stateStorage === 'local' ? window.localStorage : window.sessionStorage),
       [stateStorage],
     )
+    const savedSizes = (): number[] | undefined => {
+      const saved = stateKey && storage().getItem(stateKey)
+      try {
+        return saved ? JSON.parse(saved) : undefined
+      } catch {
+        return undefined
+      }
+    }
+
+    // read before the first paint: with the default sizes first, the panels jump on every page
+    const [panelSizes, setPanelSizes] = useState<number[]>(() => savedSizes() ?? [])
+    const loadedKey = useRef(stateKey)
+    useLayoutEffect(() => {
+      if (loadedKey.current === stateKey) return
+      loadedKey.current = stateKey
+      const saved = savedSizes()
+      if (saved) setPanelSizes(saved)
+    }, [stateKey])
 
     useImperativeHandle(ref, () => ({ getElement: () => elementRef.current }))
 
     // a panel holding another splitter lays it out as a flex item
-    useEffect(() => {
+    useLayoutEffect(() => {
       for (const child of Array.from(elementRef.current?.children ?? [])) {
         if (child.classList.contains('splitter-panel') && child.querySelector('.splitter'))
           child.classList.add('nested')
       }
     }, [])
-
-    useEffect(() => {
-      if (!stateKey) return
-      const saved = storage().getItem(stateKey)
-      if (saved) setPanelSizes(JSON.parse(saved))
-    }, [stateKey, storage])
 
     const flexBasis = (size: number) => `calc(${size}% - ${(count - 1) * gutterSize}px)`
 

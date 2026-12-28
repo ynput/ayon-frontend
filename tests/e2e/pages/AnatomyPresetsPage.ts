@@ -28,6 +28,14 @@ export class AnatomyPresetsPage {
     await expect(this.row(name)).toHaveAttribute('aria-selected', 'true')
   }
 
+  /** Types in the search of the list, which the search button in its header opens */
+  async search(text: string) {
+    const header = this.page.locator('.table-list-header')
+    const field = header.getByPlaceholder('Search')
+    if (!(await field.isVisible())) await header.locator('[data-pin-id="search"]').click()
+    await field.fill(text)
+  }
+
   get setAsPrimaryButton() {
     return this.page.getByRole('button', { name: 'Set as primary' })
   }
@@ -58,9 +66,14 @@ export class AnatomyPresetsPage {
     await expect(nameDialog).toBeHidden()
   }
 
-  async deletePreset(name: string) {
+  /** Delete in the preset's menu, which asks first */
+  async askDeletePreset(name: string) {
     await this.row(name).click({ button: 'right' })
     await menuItem(this.page, 'Delete').click()
+  }
+
+  async deletePreset(name: string) {
+    await this.askDeletePreset(name)
     const confirm = confirmDialog(this.page)
     await expect(confirm).toContainText(`Preset: ${name}`)
     await confirm.getByRole('button', { name: 'Delete' }).click()

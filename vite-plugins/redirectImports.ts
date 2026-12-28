@@ -2,7 +2,7 @@ import path from 'path'
 import type { Plugin } from 'vite'
 
 export interface ImportRedirect {
-  /** the import specifier, e.g. 'react-datepicker' */
+  /** the import specifier, e.g. 'overlayscrollbars-react' */
   source: string
   /** only imports from modules whose id matches */
   importer: RegExp

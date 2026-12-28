@@ -1,5 +1,7 @@
-import { useDispatch, useSelector } from 'react-redux'
+import type { ProjectModelWithProducts } from '@shared/context'
+import { useAppDispatch, useAppSelector } from '@state/store'
 import {
+  type KanbanProjectUserNode,
   useGetKanbanProjectUsersQuery,
   useGetKanbanQuery,
   useGetAttributeConfigQuery,
@@ -21,27 +23,32 @@ import { SplitterPanel } from '@shared/components/Splitter'
 import { getIntersectionFields, getMergedFields } from '../util'
 import transformKanbanTasks from './transformKanbanTasks'
 import clsx from 'clsx'
-import { openViewer } from '@state/viewer'
+import { openViewer, type ViewerState } from '@state/viewer'
 import RelatedTasksModule from './RelatedTasks'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
 import { EntityListsContextBoundary } from '@pages/ProjectListsPage/context'
 
-const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
-  const dispatch = useDispatch()
-  const selectedProjects = useSelector((state) => state.dashboard.selectedProjects)
+interface UserTasksContainerProps {
+  projectsInfo?: Record<string, ProjectModelWithProducts>
+  isLoadingInfo?: boolean
+}
+
+const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }: UserTasksContainerProps) => {
+  const dispatch = useAppDispatch()
+  const selectedProjects = useAppSelector((state) => state.dashboard.selectedProjects)
   // Filter out folder IDs - only actual project names should be used for API queries
   const selectedProjectNames = useMemo(
-    () => selectedProjects.filter((id) => !parseProjectFolderRowId(id)),
+    () => selectedProjects.filter((id: string) => !parseProjectFolderRowId(id)),
     [selectedProjects],
   )
-  let { isOpen: isPanelOpen } = useScopedDetailsPanel('dashboard')
+  const { isOpen, setOpen } = useScopedDetailsPanel('dashboard')
 
-  const user = useSelector((state) => state.user)
-  const assigneesState = useSelector((state) => state.dashboard.tasks.assignees)
-  const assigneesFilter = useSelector((state) => state.dashboard.tasks.assigneesFilter)
-  const handleOpenViewer = (args) => dispatch(openViewer(args))
+  const user = useAppSelector((state) => state.user)
+  const assigneesState = useAppSelector((state) => state.dashboard.tasks.assignees)
+  const assigneesFilter = useAppSelector((state) => state.dashboard.tasks.assigneesFilter)
+  const handleOpenViewer = (args: Partial<ViewerState>) => dispatch(openViewer(args))
 
-  let assignees = []
+  let assignees: string[] = []
   switch (assigneesFilter) {
     case 'me':
       assignees = [user.name]
@@ -56,8 +63,8 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
       break
   }
 
-  const selectedTasks = useSelector((state) => state.dashboard.tasks.selected) || []
-  const taskTypes = useSelector((state) => state.dashboard.tasks.types) || []
+  const selectedTasks: string[] = useAppSelector((state) => state.dashboard.tasks.selected) || []
+  const taskTypes = useAppSelector((state) => state.dashboard.tasks.types) || []
 
   // once user is loaded, set assignees to user
   useEffect(() => {
@@ -73,7 +80,7 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
   }
 
   //  get kanban tasks for all projects by assigned user (me)
-  let {
+  const {
     data: tasks = [],
     isFetching: isLoadingTasks,
     isError,
@@ -98,7 +105,7 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
     [selectedTasks, transformedTasks],
   )
 
-  isPanelOpen = selectedTasksData.length && isPanelOpen
+  const isPanelOpen = selectedTasksData.length > 0 && isOpen
 
   // for selected tasks, get flat list of projects
   const selectedTasksProjects = useMemo(
@@ -147,7 +154,7 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
   // for selected projects, make sure user is on all
   const [activeProjectUsers, disabledProjectUsers] = useMemo(() => {
     if (!selectedTasksProjects?.length) return [projectUsers, []]
-    return projectUsers.reduce(
+    return projectUsers.reduce<[KanbanProjectUserNode[], KanbanProjectUserNode[]]>(
       (acc, user) => {
         if (selectedTasksProjects.every((p) => user.projects?.includes(p))) {
           acc[0].push(user)
@@ -160,10 +167,8 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
     )
   }, [selectedTasksProjects, projectUsers])
 
-  const { setOpen } = useScopedDetailsPanel('dashboard')
-
   // when there is a task open in the panel through the uri, try to select the task
-  const handleUri = (entity) => {
+  const handleUri = (entity: { id?: string; entityType?: string }) => {
     // check entity is a task
     if (entity?.entityType !== 'task') return
     // check entity id is in tasks
@@ -194,9 +199,9 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
   }
 
   const isLoadingAll = isLoadingInfo || isLoadingTasks
-  let detailsMinWidth = 533
-  let detailsMaxWidth = '40vw'
-  let detailsMaxMaxWidth = 700
+  const detailsMinWidth = 533
+  const detailsMaxWidth = '40vw'
+  const detailsMaxMaxWidth = 700
 
   if (isError) return <EmptyPlaceholder error={error} />
 
@@ -264,7 +269,6 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
             from project B to a list in project A). */}
         <EntityListsContextBoundary
           projectName={selectedTasksProjects?.length === 1 ? selectedTasksProjects[0] : undefined}
-          entityTypes={['task']}
         >
           {(entityListsContext) => (
             <>
@@ -277,7 +281,6 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }) => {
                 projectUsers={projectUsers}
                 activeProjectUsers={activeProjectUsers}
                 disabledProjectUsers={disabledProjectUsers}
-                selectedTasksProjects={selectedTasksProjects}
                 projectsInfo={projectsInfo}
                 projectNames={selectedTasksProjects}
                 entityType="task"

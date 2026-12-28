@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures'
-import { formRow, signInAs, uniqueName } from '@ynput/ayon-e2e'
+import { dialog, formRow, menuItem, signInAs, toast, uniqueName } from '@ynput/ayon-e2e'
 import { requireAddon } from '../support/addons'
 import { apiAs } from '../support/api'
+import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { LoginPage } from '../pages/LoginPage'
 import { ExportDialog } from '../pages/ExportDialog'
@@ -57,6 +58,40 @@ test.describe('users settings', () => {
     await expect(users.row(keep.name)).toBeVisible()
     await expect.poll(() => api.userExists(target.name)).toBe(false)
     expect(await api.userExists(keep.name)).toBe(true)
+  })
+
+  test('deleting the API key of a service user asks first', async ({ page, api, createUser }) => {
+    const { name } = await createUser()
+    await api.patch(`/api/users/${name}`, { data: { isService: true } })
+    await api.patch(`/api/users/${name}/password`, { apiKey: randomBytes(16).toString('hex') })
+    const keyPreview = async () => (await api.getUser(name)).data.apiKeyPreview
+    const preview = await keyPreview()
+    expect(preview).toBeTruthy()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    await users.select(name)
+    const changes = recordChanges(page, /\/password$/)
+
+    await users.askDeleteApiKey()
+    await expectConfirm(page, {
+      header: 'Delete Service Key',
+      message: 'Are you sure? This cannot be undone',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    })
+    await answerConfirm(page, 'Escape')
+    await expect(users.apiKeyField(preview)).toBeVisible()
+    expect(await keyPreview()).toBe(preview)
+    expect(changes).toEqual([])
+
+    await users.askDeleteApiKey()
+    await answerConfirm(page, 'Delete')
+
+    await expect(toast(page, 'Service Key deleted')).toBeVisible()
+    await expect(users.apiKeyField('Generate new key...')).toBeVisible()
+    await users.expectSelected(name)
+    expect(await keyPreview()).toBeFalsy()
+    expect(changes).toEqual([`PATCH /api/users/${name}/password`])
   })
 
   test('delete several users at once', async ({ page, api, createUser }) => {
@@ -192,6 +227,41 @@ test.describe('users settings', () => {
     await users.filter(user.name)
     await expect(users.row(user.name)).toBeVisible()
     await expect(users.activeRow.getByRole('checkbox')).not.toBeChecked()
+  })
+
+  test('the toolbar has two rows, and invites are in the menu of the users', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const prefix = uniqueName('invite')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    for (const name of [a, b]) {
+      await createUser({ name })
+      await api.patch(`/api/users/${name}`, { attrib: { email: `${name}@example.com` } })
+    }
+    const users = new UsersSettingsPage(page)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await users.goto({ filter: prefix })
+
+    const buttonTop = async (name: string) =>
+      (await page.getByRole('button', { name }).boundingBox())!.y
+    const top = await buttonTop('Licenses')
+    expect(await buttonTop('Customize')).toBe(top)
+    const second = await buttonTop('Add new user')
+    expect(second).toBeGreaterThan(top)
+    expect(await buttonTop('Add service user')).toBe(second)
+    expect((await users.filterBar.root.boundingBox())!.y).toBeGreaterThan(top)
+    await expect(page.getByRole('button', { name: 'Send invite' })).toHaveCount(0)
+
+    await users.select(a)
+    await users.addToSelection(b)
+    await users.openContextMenu(b)
+    await menuItem(page, 'Invite').click()
+    const invite = dialog(page, 'Invite users to AYON by email')
+    await expect(invite.getByRole('button', { name: 'Send 2 invites' })).toBeEnabled()
+    await invite.getByRole('button', { name: 'Cancel' }).click()
+    await expect(invite).toBeHidden()
   })
 
   test('move and extend the selection with the arrow keys', async ({ page, createUser }) => {
@@ -377,6 +447,32 @@ test.describe('users settings', () => {
         await api.delete(`/api/views/users/${view.id}`)
       }
     }
+  })
+
+  test('the column widths and order are kept after a reload', async ({ page, api, createUser }) => {
+    await createUser()
+    const users = new UsersSettingsPage(page)
+    await users.goto()
+    const order = await users.columnNames()
+    const width = await users.columnWidth('Email')
+
+    await users.resizeColumn('Email', 80)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
+    await users.reorderColumn('Email', 'Username')
+    await expect.poll(() => users.columnNames()).not.toEqual(order)
+    const reordered = await users.columnNames()
+    await expect
+      .poll(async () => {
+        const { settings } = await api.get('/api/views/users/working')
+        const [first] = settings.columns ?? []
+        return first?.name === 'email' && !!first.width
+      })
+      .toBe(true)
+
+    await page.reload()
+    await users.expectLoaded()
+    await expect.poll(() => users.columnNames()).toEqual(reordered)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
   })
 
   test.describe('with thousands of users', () => {

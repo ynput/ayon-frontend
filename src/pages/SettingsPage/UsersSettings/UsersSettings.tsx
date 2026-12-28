@@ -23,7 +23,7 @@ import Shortcuts from '@containers/Shortcuts'
 import DeleteUserDialog from './DeleteUserDialog'
 import InviteUserDialog from './InviteUserDialog'
 import LicensesDialog from '@components/LicensesDialog/LicensesDialog'
-import { BooleanParam, useQueryParam } from 'use-query-params'
+import { StringParam, useQueryParam } from 'use-query-params'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import { TableExportButton } from '@shared/containers/TableExport'
 import UsersExportSource from './UsersExportSource'
@@ -67,7 +67,7 @@ const UsersSettingsContent = () => {
   const [showDeleteUser, setShowDeleteUser] = useState(false)
   const [showInviteUser, setShowInviteUser] = useState(false)
   const [showSetPassword, setShowSetPassword] = useState(false)
-  const [showLicenses, setShowLicenses] = useQueryParam('licenses', BooleanParam)
+  const [showLicenses, setShowLicenses] = useQueryParam('licenses', StringParam)
   const { openForContext: openImportDialog } = useImportDialogContext()
 
   // get user name from redux
@@ -228,7 +228,7 @@ const UsersSettingsContent = () => {
           <Toolbar>
             <UsersOverview />
             <Spacer />
-            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses(true)} />
+            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses('true')} />
             <TableExportButton onImport={() => openImportDialog('user')} />
             <UsersExportSource
               usersArgs={usersArgs}

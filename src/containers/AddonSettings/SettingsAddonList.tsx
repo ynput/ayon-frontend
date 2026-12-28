@@ -4,13 +4,7 @@ import clsx from 'clsx'
 import { useURIContext } from '@shared/context'
 import { AddonSettingsItemModel } from '@shared/api'
 import { EmptyPlaceholder } from '@shared/components'
-import { TableListHeader } from '@shared/components/TableListHeader'
-import SimpleTable, {
-  Container,
-  SimpleTableCellTemplate,
-  SimpleTableProvider,
-  type SimpleTableRow,
-} from '@shared/containers/SimpleTable'
+import SearchableList from '@containers/SearchableList'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu'
 import { getRequestErrorString } from '@shared/util'
 
@@ -64,7 +58,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
     projectBundleName,
   })
 
-  const [search, setSearch] = useState<string>()
   const [preferredSelection, setPreferredSelection] = useState<Addon[]>([])
 
   // Filter addons by variant
@@ -151,14 +144,6 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
     setSelectedAddons(selection)
   }
 
-  const getRowClassName = (addon: Addon) =>
-    clsx({
-      changed: changedAddonKeys?.includes(addon.key),
-      'broken-addon-row': addon.isBroken,
-      'changed-project': addon.hasProjectOverrides,
-      'changed-studio': addon.hasStudioOverrides,
-    })
-
   // the server answers "Bundle not found" when no bundle is set to the variant
   // (dev bundles come in as the variant and keep the server's message)
   const errorMessage =
@@ -170,75 +155,49 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
       : getRequestErrorString(error) || 'Unable to load addons'
 
   const inheritedAddons = data?.inheritedAddons
-  const tableData = useMemo(
+  const rows = useMemo(
     () =>
-      addons.map(
-        (addon): SimpleTableRow => ({
-          id: addon.key,
-          name: addon.name,
-          label: addon.title,
-          icon: addon.isBroken ? 'error' : undefined,
-          iconColor: addon.isBroken ? 'var(--md-sys-color-error)' : undefined,
-          badge: inheritedAddons?.includes(addon.name)
-            ? `${addon.version} (Inherited)`
-            : addon.version,
-          subRows: [],
-          data: { id: addon.key },
+      addons.map((addon) => ({
+        id: addon.key,
+        name: addon.name,
+        label: addon.title,
+        icon: addon.isBroken ? 'error' : undefined,
+        iconColor: addon.isBroken ? 'var(--md-sys-color-error)' : undefined,
+        badge: inheritedAddons?.includes(addon.name)
+          ? `${addon.version} (Inherited)`
+          : addon.version,
+        className: clsx({
+          changed: changedAddonKeys?.includes(addon.key),
+          'broken-addon-row': addon.isBroken,
+          'changed-project': addon.hasProjectOverrides,
+          'changed-studio': addon.hasStudioOverrides,
         }),
-      ),
-    [addons, inheritedAddons],
+        tooltip: addon.isBroken ? addon.reason?.error || 'Settings could not be loaded' : undefined,
+      })),
+    [addons, inheritedAddons, changedAddonKeys],
   )
 
-  const getAddon = (key: string) => addons.find((addon) => addon.key === key)
-
   return (
-    <SimpleTableProvider
-      rowSelection={Object.fromEntries(selectedAddons.map((addon) => [addon.key, true]))}
-      onRowSelectionChange={(rows) => onSelectionChange(Object.keys(rows))}
-    >
-      <Container>
-        <TableListHeader
-          title="Addons"
-          searchLabel="Search addons"
-          search={search}
-          onSearch={setSearch}
-        />
-        {isError ? (
-          <EmptyPlaceholder className="compact" icon="warning" message={errorMessage} />
-        ) : (
-          <SimpleTable
-            ariaLabel="Addons"
-            data={tableData}
-            isLoading={isLoading}
-            globalFilter={search}
-            enableClickToDeselect={false}
-            emptyMessage="No addons found"
-            emptyIcon="extension_off"
-            rowContextMenuBuilders={[
-              (_e, { rowId }) => {
-                const addon = getAddon(rowId)
-                return addon && getMenuItems?.(addon)
-              },
-            ]}
-          >
-            {(props, row) => {
-              const addon = getAddon(row.id)
-              return (
-                <SimpleTableCellTemplate
-                  {...props}
-                  className={clsx(props.className, addon && getRowClassName(addon))}
-                  data-tooltip={
-                    addon?.isBroken
-                      ? addon.reason?.error || 'Settings could not be loaded'
-                      : undefined
-                  }
-                />
-              )
-            }}
-          </SimpleTable>
-        )}
-      </Container>
-    </SimpleTableProvider>
+    <SearchableList
+      title="Addons"
+      searchLabel="Search addons"
+      rows={rows}
+      isLoading={isLoading}
+      placeholder={
+        isError && <EmptyPlaceholder className="compact" icon="warning" message={errorMessage} />
+      }
+      selection={selectedAddons.map((addon) => addon.key)}
+      onSelectionChange={onSelectionChange}
+      enableClickToDeselect={false}
+      emptyMessage="No addons found"
+      emptyIcon="extension_off"
+      rowContextMenuBuilders={[
+        (_e, { rowId }) => {
+          const addon = addons.find((addon) => addon.key === rowId)
+          return addon && getMenuItems?.(addon)
+        },
+      ]}
+    />
   )
 }
 

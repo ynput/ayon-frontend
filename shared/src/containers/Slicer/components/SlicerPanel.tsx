@@ -1,4 +1,4 @@
-import { FC, useCallback, useContext, useEffect, useMemo } from 'react'
+import { FC, useCallback, useEffect, useMemo } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { prefetchPiece, useContributions } from '@ynput/ayon-addon'
 import type { MenuItemPosition, MenuKind } from '@ynput/ayon-addon'
@@ -26,13 +26,12 @@ import { SimpleTableProvider } from '@shared/containers/SimpleTable/context/simp
 import { OnSliceTypeChange, useSlicerContext } from '../context/slicer'
 import styled from 'styled-components'
 import { SyncButton } from '@shared/components/SyncButton/SyncButton'
-import { useGlobalContext, useProjectFoldersContext, usePowerpack } from '@shared/context'
-import { ProjectDataContext } from '@shared/containers/ProjectTreeTable/context/project-data'
+import { useProjectFoldersContext, usePowerpack } from '@shared/context'
 import { useSortMenuItem } from '@shared/components/Menu'
 import { getSliceSortOptions, getSliceSortSections } from '../util/sliceSort'
 import { filterHierarchyRows, hasFolderFilter } from '../util/hierarchyFilter'
 import { filterEmptySliceRows } from '../util/filterEmptySliceRows'
-import { RowsFilter, useRowsFilter } from '@shared/containers/RowsFilter'
+import { RowsFilter, useRowsFilter, useScopeAttributes } from '@shared/containers/RowsFilter'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder/EmptyPlaceholder'
 import { Button } from '@ynput/ayon-react-components'
@@ -202,11 +201,12 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     const own = key(resolvedCountsSource)
     return all.filter((t) => t === panel.sliceType || key(countsSource(t)) === own)
   }, [countsSource, resolvedCountsSource, visibleSlices, panel.sliceType])
-  const { counts, filled, complete, isSupported: hasCounts } = useSlicerCounts(
-    resolvedCountsSource,
-    panel.sliceType,
-    sharedSliceTypes,
-  )
+  const {
+    counts,
+    filled,
+    complete,
+    isSupported: hasCounts,
+  } = useSlicerCounts(resolvedCountsSource, panel.sliceType, sharedSliceTypes)
 
   const handlePanelSliceTypeChange = useCallback<OnSliceTypeChange>(
     (newSliceType, pinCurrent) => {
@@ -244,14 +244,8 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
 
   // the hierarchy can be filtered like the other tables and sorted by a folder attribute (e.g. the
   // shots with a cut order, in cut order)
-  // the attributes the user can read (the folder list leaves out the others' values)
-  const { attributes } = useGlobalContext()
-  const projectData = useContext(ProjectDataContext)
-  const readableAttributes = projectData ? projectData.attribFields : attributes
-  const folderAttributes = useMemo(
-    () => readableAttributes.filter((attribute) => attribute.scope?.includes('folder')),
-    [readableAttributes],
-  )
+  // the folder list leaves out the values of the attributes the user can't read
+  const folderAttributes = useScopeAttributes('folder')
   const folderFilter = isHierarchy && hasFolderFilter(hierarchyFilter) ? hierarchyFilter : undefined
   const {
     showFilter,
@@ -469,9 +463,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           },
         ]
       : []),
-    ...(isHierarchy
-      ? [folderFilterMenuItem]
-      : []),
+    ...(isHierarchy ? [folderFilterMenuItem] : []),
     sortMenuItem,
     ...(hasCounts
       ? [
@@ -623,7 +615,11 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
             </EmptyPlaceholder>
           )}
           {allRowsHidden && (
-            <EmptyPlaceholder className="compact" icon="visibility_off" message="All rows are empty">
+            <EmptyPlaceholder
+              className="compact"
+              icon="visibility_off"
+              message="All rows are empty"
+            >
               <Button label="Show empty rows" onClick={() => setHideEmptyRows(false)} />
             </EmptyPlaceholder>
           )}

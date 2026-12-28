@@ -28,9 +28,9 @@ import { useGetAllProjectUsersAsAssigneeQuery, type DetailsPanelEntityData } fro
 import { useEntityEditing } from '@shared/components/DetailsPanelDetails/hooks'
 import SiteDropdown from '@containers/SiteDropdown'
 import { useGetSiteRootsQuery } from '@queries/customRoots'
-import { useGetTasksQuery } from '@queries/getTasks'
+import useFocusedFoldersTasks from '@hooks/useFocusedFoldersTasks'
 import { useGetWorkfileByIdQuery } from '@queries/getWorkfiles'
-import { useAppDispatch, useAppSelector } from '@state/store'
+import { useAppDispatch } from '@state/store'
 import { setFocusedWorkfiles } from '@state/context'
 import { useDeleteWorkfile } from './useDeleteWorkfile'
 import WorkfileDetailsHeader from './WorkfileDetailsHeader'
@@ -85,13 +85,8 @@ const WorkfileDetailsPanel = ({ projectName, workfileId }: WorkfileDetailsPanelP
   const { data: users = [] } = useGetAllProjectUsersAsAssigneeQuery({ projectName })
   const { attribAccess } = useEntityEditing({ entities: NO_ENTITIES, entityType: 'workfile' })
 
-  // the workfile's task: the task list's query with the same args, so it comes from the cache
-  const folderIds = useAppSelector((state) => state.context.focused.folders)
-  const userName = useAppSelector((state) => state.user.name)
-  const { data: taskGroups = [] } = useGetTasksQuery(
-    { projectName, folderIds, userName },
-    { skip: !folderIds.length },
-  )
+  // the workfile's task
+  const { data: taskGroups = [] } = useFocusedFoldersTasks()
   const task = useMemo(
     () =>
       taskGroups
