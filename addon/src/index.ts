@@ -36,8 +36,12 @@ export type {
   ListDetailsTabMeta,
   PanelTabMeta,
   ListMenuItemMeta,
+  HeaderMenuItemMeta,
+  ListsMenuItemContext,
+  ListsMenuItemMeta,
   MenuKind,
   ProjectListMenuItemContext,
+  ProjectListMenuItemMeta,
   ProjectTableCustomizeSectionContext,
   ProjectTableCustomizeSectionMeta,
   ProjectTableToolbarItemContext,
@@ -63,11 +67,26 @@ export type {
   AppServiceContext,
   AppServiceMeta,
   UserDetailsContext,
+  UserDetailsMenuItemContext,
   UserDetailsMenuItemMeta,
   UserDetailsSectionMeta,
   UserSelection,
   ProfileSectionContext,
   ProfileSectionMeta,
+  ProjectSearchPickContext,
+  ProjectSearchPickEntityType,
+  ProjectSearchPickMeta,
+  ProjectSearchPickResult,
+  AddonSettingsAddon,
+  AddonSettingsChanges,
+  AddonSettingsContext,
+  AddonSettingsSectionMeta,
+  AddonSettingsTabMeta,
+  AddonSettingsMenu,
+  AddonSettingsMenuItem,
+  BundlesPageBundle,
+  BundlesContext,
+  BundlesSectionMeta,
 } from './slots'
 export type {
   Access,
@@ -90,6 +109,7 @@ export type {
   QueryFilter,
   ProjectScope,
   SlicerScope,
+  SlicerPanel,
   SlicerSelection,
   TableFilterEntity,
   TableGroupBy,
@@ -114,7 +134,7 @@ export { useContributions } from './registry'
 export type { ContributionsResult } from './registry'
 export { ContributionView, ContributionErrorBoundary } from './ContributionView'
 export type { ContributionViewProps } from './ContributionView'
-export { prefetchPiece, runContribution } from './pieces'
+export { activateContribution, prefetchPiece, runContribution } from './pieces'
 export { SlotOutlet, useSlotMenuItems } from './SlotOutlet'
 export { ExampleView } from './ExampleViewLazy'
 export type { ExampleViewProps } from './ExampleView'
@@ -128,7 +148,7 @@ export { closeDetails, openDetails, openViewer } from './openInHost'
 export type { ViewerTarget } from './openInHost'
 // AYON's import dialog (CSV, Excel, pasted tables), for rows the addon's server imports
 export { openImport } from './openImport'
-export type { ImportResult, ImportTarget } from './openImport'
+export type { ImportFileType, ImportResult, ImportTarget } from './openImport'
 
 // layout: the host's slicer and project list, placed by the addon
 export { ProjectList, ProjectPageLayout, Slicer, StudioPageLayout } from './layout'

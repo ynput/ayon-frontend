@@ -25,9 +25,10 @@ export const getGroupedReviewables = (
       (!reviewable.processing || !hasTranscoder),
   )
 
-  // reviewables that cannot be played and will never be converted
+  // reviewables that cannot be played and will never be converted (unknown = any non-media file)
   const incompatibleReviewables = neverConvertedReviewables.filter(
-    (reviewable) => reviewable.availability === 'conversionRequired',
+    (reviewable) =>
+      reviewable.availability === 'conversionRequired' || reviewable.availability === 'unknown',
   )
 
   // reviewables that are/will be converted and not already converted

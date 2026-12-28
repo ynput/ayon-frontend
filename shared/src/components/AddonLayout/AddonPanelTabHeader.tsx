@@ -152,7 +152,8 @@ export const AddonPanelTabHeader = ({
   ) : (
     <TabHeaderSearchBar search={search} />
   )
-  const extraNode = children ? <div style={{ padding: '4px 8px' }}>{children}</div> : null
+  // right under the title, like a subtitle
+  const extraNode = children ? <div style={{ padding: '0 8px 4px' }}>{children}</div> : null
 
   if (!slots) {
     return (

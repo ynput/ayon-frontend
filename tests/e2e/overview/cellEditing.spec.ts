@@ -172,6 +172,8 @@ test.describe('overview tag and date cells', () => {
     // a new tag is created in the "Add tag" dialog, where it also gets a colour
     await search.press('Enter')
     await dialog(page, 'Add tag').getByRole('button', { name: 'Add' }).click()
+    // the dropdown selects the new tag a moment after the dialog closes: Escape before that keeps the old tags
+    await expect(page.locator('.options [data-value="adhoc"] .selected')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.options')).toBeHidden()
 
@@ -237,6 +239,10 @@ test.describe('overview tag and date cells', () => {
     await overview.goto(projectName)
     await overview.expand('sh010')
     await expect(overview.cell('anim', 'assignees')).toContainText(first.name)
+    await expect(overview.cell('anim', 'assignees').locator('img.avatar')).toHaveAttribute(
+      'src',
+      `/api/users/${first.name}/avatar`,
+    )
 
     await overview.toggleEnumCellValues('anim', 'assignees', [second.name, first.name])
 
@@ -343,5 +349,56 @@ test.describe('overview tag and date cells', () => {
     await expect
       .poll(async () => Date.parse((await api.getTask(projectName, tasks[0].id)).attrib.startDate))
       .toBe(Date.parse('2026-11-18T00:00:00Z'))
+  })
+})
+
+test.describe('overview description cell', () => {
+  const editDescription = async (overview: OverviewPage, label: string, text: string) => {
+    await overview.cell(label, 'attrib_description').dblclick()
+    const editor = overview.page.locator('.links-widget-popup [contenteditable="true"]')
+    await expect(editor).toBeFocused()
+    await overview.page.keyboard.type(text)
+    return editor
+  }
+
+  test('clicking away saves the description, Escape discards it', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const { tasks } = await createShot(api, projectName, ['anim', 'comp'])
+    await api.setWorkingViewColumns('overview', projectName, [
+      'name',
+      'status',
+      'attrib_description',
+    ])
+    const description = async (index: number) =>
+      (await api.getTask(projectName, tasks[index].id)).attrib.description ?? ''
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+
+    const editor = await editDescription(overview, 'anim', 'Saved on click away')
+    await overview.cell('comp', 'name').click()
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('anim', 'attrib_description')).toContainText('Saved on click away')
+    await expect.poll(() => description(0)).toBe('Saved on click away')
+
+    // a click that opens another cell's editor saves too
+    await editDescription(overview, 'comp', 'Saved on opening a status')
+    await overview.cell('anim', 'status').locator('.edit-trigger').click()
+
+    await expect(page.locator('.options')).toBeVisible()
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.options')).toBeHidden()
+
+    await editDescription(overview, 'comp', ' discarded')
+    await page.keyboard.press('Escape')
+
+    await expect(editor).toBeHidden()
+    await expect(overview.cell('comp', 'attrib_description')).not.toContainText('discarded')
+    await expect.poll(() => description(1)).toBe('Saved on opening a status')
   })
 })

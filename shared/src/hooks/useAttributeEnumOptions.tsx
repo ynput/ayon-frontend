@@ -6,7 +6,6 @@ import {
   useLazyListEnumsQuery,
   useListEnumsQuery,
 } from '@shared/api'
-import { normalizeEnumItems } from '@shared/util/attributeEnum'
 import type { AttributeData, EnumItem } from '@shared/api'
 
 const EMPTY_OPTIONS: EnumItem[] = []
@@ -60,7 +59,7 @@ export const useFetchAttributeEnumOptions = (): FetchAttributeEnumOptions => {
           true,
         ).unwrap()
         if (result.error) throw new Error(result.error)
-        return normalizeEnumItems(result.items)
+        return result.items
       } catch (error) {
         throw toEnumRequestError(error)
       }
@@ -116,7 +115,7 @@ export const useAttributeEnumOptions = (
   const options = useMemo(() => {
     if (!resolver) return data?.enum || EMPTY_OPTIONS
     if (!resolved) return EMPTY_OPTIONS
-    return normalizeEnumItems(resolved.items)
+    return resolved.items
   }, [resolver, resolved, data?.enum])
 
   const isError = !!resolver && !isFetching && (isRequestError || !!resolved?.error)

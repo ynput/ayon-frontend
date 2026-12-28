@@ -8,15 +8,21 @@ export type { AddonManifest, CommonMeta, ContributionFields, ContributionInput }
 export { EXPOSURE } from './exposure'
 export type { SlotDeclaration } from './slots'
 export {
+  activityFeedHeaderItem,
+  addonSettingsSection,
+  addonSettingsTab,
   appService,
+  bundlesSection,
   detailsPanelMenuItem,
   detailsPanelTab,
   entityMenuItem,
   headerItem,
   listDetailsTab,
+  listsMenuItem,
   profileSection,
   projectListMenuItem,
   projectPage,
+  projectSearchPick,
   projectTableColumnMenuItem,
   projectTableCustomizeSection,
   projectTableToolbarItem,

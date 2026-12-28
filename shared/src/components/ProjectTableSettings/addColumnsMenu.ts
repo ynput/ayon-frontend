@@ -79,6 +79,7 @@ export const buildAddColumnsMenu = ({
   onDragStart,
   scopes = [],
   extraItems = [],
+  flatAttributes = false,
 }: {
   columns: AddColumnItem[]
   onToggle: (columnId: string) => void
@@ -91,6 +92,8 @@ export const buildAddColumnsMenu = ({
   scopes?: string[]
   // page actions appended at the end, e.g. Lists' "List attributes"
   extraItems?: MenuItemType[]
+  // attributes in the menu itself, the custom ones after a divider, instead of in a submenu
+  flatAttributes?: boolean
 }): MenuItemType[] => {
   const toMenuItem = (column: AddColumnItem): MenuItemType => {
     const visible = isColumnVisible(column.value)
@@ -116,12 +119,16 @@ export const buildAddColumnsMenu = ({
 
   const sectioned = new Map(activeSections.map((section) => [section.id, [] as AddColumnItem[]]))
   const topLevel: AddColumnItem[] = []
+  const customAttributes: AddColumnItem[] = []
 
   const submenus = new Map<string, AddColumnItem[]>()
 
   columns.forEach((column) => {
     const section = activeSections.find((s) => s.match(column))
-    if (section) sectioned.get(section.id)?.push(column)
+    if (flatAttributes && section?.id === 'attributes') {
+      if (column.attrib?.builtin) topLevel.push(column)
+      else customAttributes.push(column)
+    } else if (section) sectioned.get(section.id)?.push(column)
     else if (column.menu) {
       submenus.set(column.menu, [...(submenus.get(column.menu) || []), column])
     } else topLevel.push(column)
@@ -193,9 +200,12 @@ export const buildAddColumnsMenu = ({
       items: submenuColumns.toSorted((a, b) => a.label.localeCompare(b.label)).map(toMenuItem),
     }))
 
-  const groups = [topLevel.map(toMenuItem), [...sectionItems, ...submenuItems], extraItems].filter(
-    (group) => group.length,
-  )
+  const groups = [
+    topLevel.map(toMenuItem),
+    customAttributes.map(toMenuItem),
+    [...sectionItems, ...submenuItems],
+    extraItems,
+  ].filter((group) => group.length)
 
   return groups.flatMap((group, i) => (i ? [{ id: 'divider' }, ...group] : group))
 }

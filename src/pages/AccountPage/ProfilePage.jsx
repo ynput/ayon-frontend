@@ -28,16 +28,13 @@ const FormsStyled = styled.section`
   gap: var(--base-gap-small);
   display: flex;
   flex-direction: column;
+  align-items: center;
   width: 100%;
-  /* two 600px columns and the gap between them */
-  max-width: 1232px;
 
   .label {
     min-width: 170px;
   }
 
-  /* every card's header (AYON's profile and the addon sections) is as tall as a button, so the
-     columns line up whether or not a header has one */
   .profile-card-header {
     display: flex;
     align-items: center;
@@ -46,28 +43,19 @@ const FormsStyled = styled.section`
   }
 `
 
-// the profile form, and next to it what addons add to the page; below it on narrow screens
-const ColumnsStyled = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: var(--base-gap-large) 32px;
-
-  && > * {
-    flex: 1 1 400px;
-    max-width: 600px;
-  }
-`
-
-const SideStyled = styled.div`
+// one column: AYON's profile form, then each addon section, every one in its own bordered card
+const ColumnStyled = styled.div`
   display: flex;
   flex-direction: column;
   gap: var(--base-gap-large);
+  width: 100%;
+  max-width: 720px;
+  padding-bottom: 16px;
 
-  /* no addon sections and no preview: the form stays centred on its own */
-  &:empty {
-    display: none;
+  && > * {
+    border: 1px solid var(--md-sys-color-outline-variant);
+    border-radius: var(--border-radius-l);
+    padding: 16px;
   }
 `
 
@@ -278,7 +266,7 @@ const ProfilePage = ({ user = {}, isLoading }) => {
           <AvatarName className={clsx({ loading: !userName || isLoading }, 'shimmer-lightest')}>
             <span className={Type.headlineMedium}>{userName ? userName : 'User FullName'}</span>
           </AvatarName>
-          <ColumnsStyled>
+          <ColumnStyled>
             <Panel>
               {/* saves this card only: addon sections save their own data */}
               <header className="profile-card-header">
@@ -338,16 +326,14 @@ const ProfilePage = ({ user = {}, isLoading }) => {
                 </div>
               </FormRow>
             </Panel>
-            <SideStyled>
-              {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
-              <AddonProfileSections />
-              {!isLoadingLicense &&
-                !user?.data?.isGuest &&
-                (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
-                  <PersonalApiKeysPreview needsUpdate={powerLicense} />
-                )}
-            </SideStyled>
-          </ColumnsStyled>
+            {/* what addons contribute to this page (profile.section slot, @ynput/ayon-addon) */}
+            <AddonProfileSections />
+            {!isLoadingLicense &&
+              !user?.data?.isGuest &&
+              (!powerLicense || (!isLoadingSections && !hasPersonalApiKeys)) && (
+                <PersonalApiKeysPreview needsUpdate={powerLicense} />
+              )}
+          </ColumnStyled>
         </FormsStyled>
       </Section>
       {showSetPassword && (

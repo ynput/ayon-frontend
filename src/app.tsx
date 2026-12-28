@@ -61,7 +61,6 @@ import { consumeUriHandoff } from '@shared/util'
 import Header from '@containers/header'
 import FileUploadPreviewContainer from '@containers/FileUploadPreviewContainer'
 import { ViewerDialog } from '@containers/Viewer'
-import { EntityLinksSlot } from '@shared/containers/EntityLinksSlot'
 
 // state
 import { login } from '@state/user'
@@ -91,6 +90,7 @@ import {
 import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
+import { AddonDialogOutlet } from '@shared/components/AddonLayout/AddonDialogOutlet'
 import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
 import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
@@ -120,7 +120,9 @@ const App = () => {
   const user = useAppSelector((state) => state.user) // NOTE: careful, this does not contain uiExposureLevel on first login!!
   const viewer = useAppSelector((state) => state.viewer) || []
   const dispatch = useAppDispatch()
-  const [loading, setLoading] = useState(false)
+  // Mount LoginPage only after the initial site check. Otherwise it consumes
+  // the link, unmounts and loses its pending sign-in state.
+  const [loading, setLoading] = useState(true)
   const [serverError, setServerError] = useState(false)
   const [isOnboarding, setIsOnboarding] = useState(false)
   const [noAdminUser, setNoAdminUser] = useState(false)
@@ -281,7 +283,6 @@ const App = () => {
                                                   <>
                                                     <ShareDialog />
                                                     <ConfirmDialog />
-                                                    <EntityLinksSlot />
                                                     <PowerpackDialog />
                                                     <FileUploadPreviewContainer />
                                                     <AddonHostNavigation />
@@ -299,10 +300,10 @@ const App = () => {
                                                     <CompleteProfilePrompt />
                                                     <AppRoutes />
                                                     <DetailsPanelFloating />
-                                                    <EntityLinksSlot />
                                                     <PowerpackDialog />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />
+                                                    <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
                                                     <TrialBanner />

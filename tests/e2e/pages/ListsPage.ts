@@ -1,6 +1,28 @@
-import { expect, Page } from '@playwright/test'
-import { confirmDialog, dialog, formRow, menuItem, toast } from '@ynput/ayon-e2e'
+import { expect, Locator, Page } from '@playwright/test'
+import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
+import { ImportDialog } from './ImportDialog'
+
+/** The import wizard opened from the lists page (import context `entity_list_item`) */
+export class ListImportDialog extends ImportDialog {
+  get newListLabel() {
+    return this.root.getByPlaceholder('List name')
+  }
+
+  /** What the list an import creates lists */
+  async setNewListType(entityType: 'Folders' | 'Tasks' | 'Products' | 'Versions') {
+    // FLAG: the option buttons' names start with their icon ligature
+    const option = this.root.getByRole('button', { name: new RegExp(`^\\w+ ${entityType}$`) })
+    await option.click()
+    await expect(option).toHaveClass(/selected/)
+  }
+
+  /** After an import that created a list: open it and close the wizard */
+  async openNewList() {
+    await this.root.getByRole('button', { name: /^\w+ Open the new list$/ }).click()
+    await expect(this.root).toBeHidden()
+  }
+}
 
 /** /projects/:project/lists, and /projects/:project/reviews for review sessions */
 export class ListsPage {
@@ -28,12 +50,10 @@ export class ListsPage {
     await menuItem(this.page, option).click()
   }
 
-  // the direction is a button on the selected sort row; clicking it keeps the menu open, so close it after
+  // the direction is the first item of the sort menu
   async flipSortDirection(to: 'Ascending' | 'Descending') {
     await this.headerMenu('Sort lists')
-    await this.page.locator('.menu-item.selected .menu-item-end-action').click()
-    await expect(this.page.getByRole('button', { name: to, exact: true })).toBeVisible()
-    await this.page.keyboard.press('Escape')
+    await menuItem(this.page, `Sort ${to.toLowerCase()}`).click()
   }
 
   async createList({ label, entityType }: { label: string; entityType?: string }) {
@@ -71,12 +91,7 @@ export class ListsPage {
   }
 
   get itemsTable() {
-    return (
-      this.page
-        .getByRole('table')
-        // FLAG: the thumbnail header shows only its icon, so its accessible name is "image"
-        .filter({ has: this.page.getByRole('columnheader', { name: /^(Thumbnail|image)$/ }) })
-    )
+    return this.page.getByTestId('list-items-table').getByRole('table')
   }
 
   itemNameCell(label: string) {
@@ -164,10 +179,13 @@ export class ListsPage {
     await expect(moveDialog).toBeHidden()
   }
 
+  // the tab buttons by their tab ids, whatever their labels and icons
   async detailsTab(tab: 'Details' | 'Share') {
-    // FLAG: icon ligatures are part of the tab buttons' names
-    const icons = { Details: 'lists', Share: 'share' }
-    await this.page.getByRole('button', { name: `${icons[tab]} ${tab}`, exact: true }).click()
+    const ids = { Details: 'details', Share: 'access' }
+    await this.page
+      .getByTestId('list-details-panel')
+      .getByTestId(`list-details-tab-${ids[tab]}`)
+      .click()
   }
 
   // FLAG: the share form (a powerpack module) has no roles, rows are found by their label element
@@ -200,6 +218,50 @@ export class ListsPage {
     return this.itemsTable.locator('tbody td.name')
   }
 
+  // FLAG: header names change on hover (their icon buttons appear), so headers are found by data-column-id
+  itemColumnHeader(columnId: string) {
+    return this.itemsTable.locator(`th[data-column-id="${columnId}"]`)
+  }
+
+  async itemColumnMenu(columnId: string, item: string) {
+    const header = this.itemColumnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'more_horiz', exact: true }).click()
+    await menuItem(this.page, item).click()
+  }
+
+  // FLAG: the sort button is icon-only and only shows while the header is hovered
+  async toggleItemSort(columnId: string) {
+    const header = this.itemColumnHeader(columnId)
+    await header.hover()
+    await header.getByRole('button', { name: 'sort', exact: true }).click()
+  }
+
+  async openSortSettings() {
+    await this.page.getByRole('button', { name: 'settings Customize', exact: true }).click()
+    await this.page.locator('.setting-option').filter({ hasText: 'Sort' }).click()
+    await expect(this.page.locator('.sort-settings')).toBeVisible()
+  }
+
+  availableSortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .available [data-sort-id="${columnId}"]`)
+  }
+
+  sortKey(columnId: string) {
+    return this.page.locator(`.sort-settings .sorted [data-sort-id="${columnId}"]`)
+  }
+
+  async addSortKey(columnId: string) {
+    await this.availableSortKey(columnId).click()
+    await expect(this.sortKey(columnId)).toBeVisible()
+  }
+
+  async flipSortKey(columnId: string) {
+    await this.sortKey(columnId)
+      .getByRole('button', { name: /^arrow_(up|down)ward$/ })
+      .click()
+  }
+
   itemRow(label: string) {
     return this.itemsTable
       .getByRole('row')
@@ -208,6 +270,26 @@ export class ListsPage {
 
   itemCell(label: string, columnId: string) {
     return this.itemRow(label).locator(`td.${columnId}`)
+  }
+
+  /**
+   * The cell found by its id (`cell-<row id>-<column id>`), read from the row's name cell. Use it for a
+   * column right of the screen: the table then scrolls sideways and unmounts the name column that
+   * `itemCell` finds the row by.
+   */
+  async stableItemCell(label: string, columnId: string) {
+    const nameId = await this.itemRow(label).locator('td.name > [id^="cell-"]').getAttribute('id')
+    const rowId = nameId!.slice('cell-'.length, -'-name'.length)
+    const cell = this.page.locator(`td:has(> [id="cell-${rowId}-${columnId}"])`)
+    // columns far off screen are not mounted: scroll the table sideways until the cell is
+    const container = this.page.getByTestId('list-items-table').locator('.table-container')
+    await expect(async () => {
+      if ((await cell.count()) === 0) {
+        await container.evaluate((el) => el.scrollBy({ left: el.clientWidth / 2 }))
+      }
+      await expect(cell).toHaveCount(1, { timeout: 500 })
+    }).toPass({ timeout: 15_000 })
+    return cell
   }
 
   async dragItem(label: string, ontoLabel: string) {
@@ -240,6 +322,12 @@ export class ListsPage {
     await expect(cell).toHaveClass(/selected/)
   }
 
+  /** Select the cells of one item row from one column to another, as a click and a Shift+click */
+  async selectItemRange(label: string, fromColumnId: string, toColumnId: string) {
+    await this.clickItemCell(label, fromColumnId)
+    await this.clickItemCell(label, toColumnId, { shift: true })
+  }
+
   async pickForSelectedCells(value: string) {
     await this.page.keyboard.press('Enter')
     await this.page.locator(`.options [data-value="${value}"]`).first().click()
@@ -250,8 +338,7 @@ export class ListsPage {
     return this.page.getByRole('button', { name: 'remove', exact: true })
   }
 
-  async editItemTextCell(label: string, columnId: string, value: string) {
-    const cell = this.itemCell(label, columnId)
+  async editItemTextCell(cell: Locator, value: string) {
     await cell.dblclick()
     const input = cell.locator('input')
     await expect(input).toBeFocused()
@@ -260,7 +347,23 @@ export class ListsPage {
     await input.press('Enter')
     await expect(input).toBeHidden()
     await this.page.keyboard.press('Escape')
-    await expect(this.itemsTable.locator('td.editing')).toHaveCount(0)
+    await expect(this.page.locator('td.editing')).toHaveCount(0)
+  }
+
+  /** Type into a number or text item cell and press Enter; leaves it to the caller to wait for the result */
+  async typeInItemCell(cell: Locator, value: string) {
+    await cell.dblclick()
+    const input = cell.locator('input')
+    await expect(input).toBeFocused()
+    await input.fill(value)
+    await input.press('Enter')
+  }
+
+  /** Power Pack 1.8.2: the "List values" switch, off by default, shows the items' values instead of the entities' */
+  async showListValues() {
+    const toggle = this.page.getByRole('button', { name: 'List values', exact: true })
+    await toggle.click()
+    await expect(toggle).toHaveClass(/selected/)
   }
 
   async showItemColumn(label: string, submenu?: string) {
@@ -279,12 +382,53 @@ export class ListsPage {
     await this.page.getByText('List attributes', { exact: true }).click()
     await this.page.getByRole('button', { name: 'add Add attribute', exact: true }).click()
     // the editor's header follows the title as it is typed, so find it by its submit button
-    const create = this.page.getByRole('button', { name: /Create Attribute$/ })
+    const create = this.page.getByRole('button', { name: /Create attribute$/i })
     const editor = this.page.locator('.dialog').filter({ has: create })
     await expect(editor).toBeVisible()
-    await formRow(editor, 'Title').getByRole('textbox').fill(title)
+    await editor.getByRole('textbox', { name: 'Label', exact: true }).fill(title)
     await create.click()
     await expect(editor).toBeHidden()
+  }
+
+  /** with the list attributes settings still open */
+  async renameListAttribute(title: string, newTitle: string) {
+    await this.page.getByText(title, { exact: true }).last().click()
+    const editor = dialog(this.page, title)
+    const label = editor.getByRole('textbox', { name: 'Label', exact: true })
+    await expect(label).toHaveValue(title)
+    await label.fill(newTitle)
+    await this.page.getByRole('button', { name: /Save attribute$/i }).click()
+  }
+
+  private async importDialog(header: string | RegExp) {
+    const wizard = new ListImportDialog(this.page, header)
+    await expect(wizard.root).toBeVisible()
+    return wizard
+  }
+
+  /** Import / Export > Import in the selected list's toolbar: imports into that list */
+  async openImportIntoList(label: string) {
+    await this.page.getByTestId('table-import-export').click()
+    await this.page.getByTestId('import-file').click()
+    return this.importDialog(`Import list items into ${label}`)
+  }
+
+  /** "Create list from CSV" in the lists header menu */
+  async openCreateListFromCsv() {
+    await this.headerMenu('Create list from CSV')
+    return this.importDialog(/^Import list items/)
+  }
+
+  /** "Create list from CSV" in a list folder's menu: the new list goes into that folder */
+  async openCreateListFromCsvIn(folderLabel: string) {
+    await this.rowMenu(folderLabel, 'Create list from CSV')
+    return this.importDialog(`Import list items into ${folderLabel}`)
+  }
+
+  /** The Import button shown while no list is selected: creates a new list */
+  async openImportWithoutList() {
+    await this.page.getByTestId('import-file').click()
+    return this.importDialog(/^Import list items/)
   }
 
   // FLAG: the label is a plain div not associated with its value, so the row is found by CSS

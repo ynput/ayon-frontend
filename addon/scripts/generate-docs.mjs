@@ -181,6 +181,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
 - A component gets its slot's context as props (\`SlotProps<'<slot>'>\`); components below it call
   \`useSlot('<slot>')\` (or a list of slots). It throws when rendered in another slot.
 - Menu items have a \`run\` piece: a function that gets the context (\`SlotContext<'<slot>'>\`) on click.
+  \`entityMenuItem\`, \`detailsPanel.menuItem\` and \`slicer.menuItem\` can open a \`dialog\` instead (AYON
+  opens its dialog around your content, which gets the context and \`close\`); set exactly one.
 - Header and toolbar items set exactly one action: \`to\` (navigate), \`run\`, \`dialog\` (AYON opens
   its dialog around your content, which gets \`close\`), \`menu\` (a function returning the items),
   \`popover\` (AYON opens a popover under the button with your content, which gets \`close\`) or
@@ -211,7 +213,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   \`\`\`
 - A studio page's \`<ProjectList allProjects />\` has an "All projects" row at the top, selected by
   default: \`selectedProjects\` is empty while it is selected.
-- Links to an entity come from \`entityUrl(entity, { activity? })\`, never a hand-built URL: the page
+- Links to an entity come from \`entityUrl(entity, { activity?, page? })\`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), \`undefined\` for types without a page (e.g. \`workfile\`).
   \`navigateToEntity(entity)\` goes there without reloading, also from \`run\` pieces; it returns
@@ -238,6 +240,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   import dialog, with its column and value mapping, presets and preview. Your server answers
   \`target.fieldsUrl\` and \`target.importUrl\` with the contract of AYON's own imports
   (\`/api/csv/export/{type}/fields\` and \`/api/csv/import/{type}\`); see \`ImportTarget\`.
+  To import another file type, such as a calendar, add it to \`target.fileTypes\` with a \`toCSV\`
+  that reads the file into CSV in the browser; the rest of the import is the same as for CSV.
 - Endpoints you inject and tag types you add (\`enhanceEndpoints({ addTagTypes })\`) go into AYON's
   one api, where names are global: prefix them with your addon name (\`myaddonGetLogs\`,
   \`myaddonLog\`). A \`tableColumn\` lists the tags its values depend on in \`providesTags\`
@@ -340,9 +344,14 @@ projectTableColumnMenuItem({
 ## Dialogs without AYON's header: \`dialogHeader: false\`
 
 A \`dialog\` piece (\`header.item\`, \`projectTable.toolbarItem\`, \`projectTable.columnMenuItem\`,
-\`table.shortcut\`) sits in AYON's dialog with a header: the title and a close button. With
+\`table.shortcut\`, \`entityMenuItem\`, \`detailsPanel.menuItem\`, \`activityFeed.headerItem\`,
+\`slicer.menuItem\`) sits in AYON's dialog with a header: the title and a close button. With
 \`dialogHeader: false\` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling \`close\`. Escape and a click outside still close it.
+
+AYON opens every \`dialog\` in one place outside the page, so it stays open when the menu, row or
+header cell that opened it goes away, and closes when the page changes. Read the project and
+the rest from the slot's context, not \`useParams()\`, and navigate to absolute paths.
 
 ## Who sees a contribution: \`minExposureLevel\`
 

@@ -80,10 +80,9 @@ export class DetailsPanel {
     await expect(this.page.locator('.options')).toBeHidden()
   }
 
-  // the tab buttons are named by their labels, also the icon-only ones
-  async openTab(tab: 'feed' | 'subtasks' | 'details') {
-    const name = { feed: 'Activity', subtasks: 'Subtasks', details: 'Details' }[tab]
-    await this.root.getByRole('navigation').getByRole('button', { name, exact: true }).click()
+  // the tab buttons by their tab ids, whatever their labels and icons
+  async openTab(tab: 'feed' | 'subtasks' | 'files' | 'details') {
+    await this.root.getByTestId(`details-panel-tab-${tab}`).click()
   }
 
   subtask(label: string) {
@@ -94,10 +93,18 @@ export class DetailsPanel {
     await this.search(this.root, text)
   }
 
-  private async search(scope: Locator, text: string) {
-    // the search bar is behind the tab header's search button, which stays open once opened
-    const toggle = scope.getByRole('button', { name: /^(hide )?search and filter$/i })
+  /**
+   * Show the search bar of the open tab (the feed's by default), with its filters: it is behind the
+   * tab header's search button and stays open once opened
+   */
+  async openSearch(scope: Locator = this.root.locator('.feed')) {
+    const toggle = scope.getByTestId('panel-tab-search-toggle')
     if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  }
+
+  private async search(scope: Locator, text: string) {
+    await this.openSearch(scope)
     await scope.getByRole('textbox', { name: 'Search and filter' }).click()
     await this.page.keyboard.type(text)
     // Cmd/Ctrl+Enter adds the text as a search even when a filter name contains it
@@ -128,13 +135,19 @@ export class DetailsPanel {
       .locator('.field-value')
   }
 
-  async setAttribute(label: string, value: string) {
+  /** Type a value into an attribute and press Enter, without waiting for the editor to close */
+  async typeAttribute(label: string, value: string) {
     const field = this.attribute(label)
     await field.click()
     const input = field.locator('input')
     await expect(input).toBeFocused()
     await input.fill(value)
     await input.press('Enter')
+    return input
+  }
+
+  async setAttribute(label: string, value: string) {
+    const input = await this.typeAttribute(label, value)
     await expect(input).toBeHidden()
   }
 
@@ -231,18 +244,20 @@ export class DetailsPanel {
       .click()
   }
 
-  // FLAG: the feed filters are icon-only buttons named by their ligature ("chat", "check_circle 1/2")
+  // FLAG: the feed's quick filters are icon-only buttons named by their ligature, found by their tooltip.
+  // They are in the search bar: `openSearch()` first
   get commentsFilter() {
-    return this.root.locator('.feed').getByRole('button', { name: 'chat', exact: true })
+    return this.root.locator('.feed .quick-action[data-tooltip="Comments"]')
   }
 
   get checklistsFilter() {
-    return this.root.locator('.feed').getByRole('button', { name: /^check_circle \d+\/\d+$/ })
+    return this.root.locator('.feed .quick-action[data-tooltip="Checklists"]')
   }
 
   // FLAG: the feed filter dropdown entries are plain list items ("<icon> <label>")
   async addFeedFilter(label: string) {
     const feed = this.root.locator('.feed')
+    await this.openSearch(feed)
     await feed.getByRole('textbox', { name: 'Search and filter' }).click()
     // wait for the refetch, until then the feed shows the old entries (a cached filter set is not refetched)
     const reloaded = this.page.waitForResponse(
@@ -262,8 +277,26 @@ export class DetailsPanel {
     return this.root.locator('.feed .search-filter-item[data-tooltip^="Category"]')
   }
 
+  get reasonFilterChip() {
+    return this.root.locator('.feed .search-filter-item[data-tooltip^="Reason"]')
+  }
+
   /** Filter the feed by one or more categories ("No category" included); several match any of them */
-  async filterFeedByCategory(first: string, ...more: string[]) {
+  filterFeedByCategory(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Category', this.categoryFilterChip, first, ...more)
+  }
+
+  /** Filter the feed by how activities belong to its entity: Made here, Related or Mentioned */
+  filterFeedByReason(first: string, ...more: string[]) {
+    return this.filterFeedByValues('Reason', this.reasonFilterChip, first, ...more)
+  }
+
+  private async filterFeedByValues(
+    filter: string,
+    chip: Locator,
+    first: string,
+    ...more: string[]
+  ) {
     const feed = this.root.locator('.feed')
     const option = (label: string) =>
       feed
@@ -277,19 +310,40 @@ export class DetailsPanel {
           (res.request().postData() ?? '').includes('query GetActivities('),
       )
 
+    await this.openSearch(feed)
     await feed.getByRole('textbox', { name: 'Search and filter' }).click()
-    await option('Category').click()
+    await option(filter).click()
     // the first value applies at once
     let done = reloaded()
     await option(first).click()
     await done
     if (!more.length) return
     // the chip reopens the values as a multi-select that applies on Confirm
-    await this.categoryFilterChip.click()
-    for (const category of more) await option(category).click()
+    await chip.click()
+    for (const value of more) await option(value).click()
     done = reloaded()
     await feed.getByRole('button', { name: 'Confirm' }).click()
     await done
+  }
+
+  /** Open the values of the feed's review session filter, returns the values' labels */
+  async openReviewSessionFilter() {
+    const feed = this.root.locator('.feed')
+    await this.openSearch(feed)
+    await feed.getByRole('textbox', { name: 'Search and filter' }).click()
+    await feed.locator('li[id="in_review_session"]').click()
+    const values = feed.getByRole('listitem').filter({ hasText: /^(Any|This|No) review session$/ })
+    await expect(values.first()).toBeVisible()
+    return values.allInnerTexts()
+  }
+
+  async filterFeedByReviewSession(value: string) {
+    const feed = this.root.locator('.feed')
+    const chip = feed.locator('.search-filter-item').filter({ hasText: 'review session' })
+    if (await chip.count()) await chip.getByRole('button', { name: 'close', exact: true }).click()
+    await this.openReviewSessionFilter()
+    await feed.getByRole('listitem').filter({ hasText: value }).click()
+    await expect(chip).toContainText(value)
   }
 
   async searchFeed(text: string) {
@@ -423,8 +477,15 @@ export class DetailsPanel {
   }
 
   private async closeDropdown() {
-    // click outside to close: Escape also reaches the overview table, which clears the selection and the panel
-    await this.root.getByRole('heading', { level: 2 }).click()
+    // click outside to close: Escape also reaches the overview table, which clears the selection and the
+    // panel. The left edge of the open tab's title: the header dropdowns open right-aligned, over the
+    // summary, so they do not cover it
+    await this.root
+      .locator('.panel-tab-header .panel-header-label')
+      .filter({ visible: true })
+      .first()
+      .click({ position: { x: 2, y: 2 } })
+    await expect(this.page.locator('.options')).toBeHidden()
     await expect(this.page.locator('.options')).toBeHidden()
   }
 }

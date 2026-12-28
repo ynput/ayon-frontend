@@ -11,5 +11,9 @@ const enhancedApi = usersApi.enhanceEndpoints({
   },
 })
 
-export const { useGetMyPermissionsQuery, useGetMyProjectPermissionsQuery } = enhancedApi
+export const {
+  useGetMyPermissionsQuery,
+  useGetMyProjectPermissionsQuery,
+  useLazyGetMyProjectPermissionsQuery,
+} = enhancedApi
 export { enhancedApi as permissionsQueries }
