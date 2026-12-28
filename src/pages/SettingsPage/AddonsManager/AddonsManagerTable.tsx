@@ -152,7 +152,7 @@ const AddonsManagerTable = ({
           {deleteLabel} {title.toLowerCase()}
         </Button>
       )}
-      {header && header}
+      {header}
       <TablePanel style={{ height: '100%' }}>
         <RecordsTable
           ariaLabel={title}
