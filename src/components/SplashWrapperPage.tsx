@@ -1,6 +1,10 @@
 import { FC, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 import { PowerpackDialog, PowerpackDialogProps } from '@shared/components'
+import { useGetCurrentUserQuery } from '@shared/api'
+import AddonUnavailableDialog from './AddonUnavailableDialog'
+import { useAddonSplashState } from './SplashWrapperPageHelpers'
 
 const Container = styled.div`
   position: relative;
@@ -37,10 +41,46 @@ export const SplashWrapperPage: FC<SplashWrapperPageProps> = ({
   children,
   ...dialogProps
 }) => {
+  // the sales dialog only when the addon isn't installed or has no license: a licensed studio with
+  // the addon missing from its bundle has nothing to buy
+  const addonState = useAddonSplashState(dialogProps.addon?.name)
+  const { data: currentUser } = useGetCurrentUserQuery()
+
+  const renderDialog = () => {
+    if (addonState.status === 'loading') return null
+    if (addonState.status === 'notLicensed') {
+      return <PowerpackDialog isCloseable={false} {...dialogProps} />
+    }
+    if (dialogProps.addon && addonState.status !== 'notInstalled') {
+      return (
+        <AddonUnavailableDialog
+          label={dialogProps.label}
+          addon={dialogProps.addon}
+          state={addonState}
+        />
+      )
+    }
+    // only the addon's own code knows the license, and it isn't here to ask
+    const note = dialogProps.addon && (
+      <>
+        Already subscribed?{' '}
+        {currentUser?.data?.isAdmin ? (
+          <>
+            Install the addon from the{' '}
+            <Link to={`/market?selected=${dialogProps.addon.name}`}>Market</Link>.
+          </>
+        ) : (
+          'Ask your AYON administrator to install the addon.'
+        )}
+      </>
+    )
+    return <PowerpackDialog isCloseable={false} note={note} {...dialogProps} />
+  }
+
   return (
     <Container>
       <BGImage src={splashImage} alt="Addon Splash" />
-      <PowerpackDialog isCloseable={false} {...dialogProps} />
+      {renderDialog()}
       {children}
     </Container>
   )
