@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react'
-import { DefaultItemTemplate, Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { Dropdown, InputSwitch } from '@ynput/ayon-react-components'
+import type { DropdownRef } from '@ynput/ayon-react-components'
 
 import { updateChangedKeys, equiv, parseContext } from '../helpers'
 import { $Any } from '@types'
@@ -10,11 +11,14 @@ import { isEqual } from 'lodash'
 import { useAttributeEnumOptions } from '@shared/hooks/useAttributeEnumOptions'
 import {
   getEnumErrorText,
-  getEnumItemIcon,
   getSelectableEnumItems,
-  isEnumIconImage,
   toDropdownErrorText,
 } from '@shared/util/attributeEnum'
+import {
+  EnumDropdownItem,
+  toEnumDropdownOption,
+  type EnumDropdownOption,
+} from '@components/EnumDropdownItem'
 
 const StyledDropdown = styled(Dropdown)`
   max-width: 800px;
@@ -23,37 +27,7 @@ const StyledDropdown = styled(Dropdown)`
   }
 `
 
-const EnumOptionImage = styled.img`
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  object-fit: cover;
-`
-
-// The library's default item template renders `option.icon` through its material-symbols
-// <Icon>, which can't display an IconModel{type: 'url'} icon - render those as <img> instead.
-const enumItemTemplate = (
-  option: $Any,
-  isActive: boolean,
-  isSelected: boolean,
-  _index: number,
-  mixedSelected: string[],
-  multiSelect?: boolean,
-) => {
-  const isImage = isEnumIconImage(option.icon)
-  return (
-    <DefaultItemTemplate
-      option={isImage ? { ...option, icon: undefined } : option}
-      dataKey="value"
-      labelKey="label"
-      selected={isSelected ? [option.value] : []}
-      mixedSelected={mixedSelected}
-      value={isActive ? [option.value] : []}
-      multiSelect={multiSelect}
-      startContent={isImage ? <EnumOptionImage src={option.icon} alt="" /> : undefined}
-    />
-  )
-}
+type SelectOption = EnumDropdownOption
 
 const SwitchboxContainer = styled.div`
   display: flex;
@@ -166,7 +140,12 @@ const Switchbox = ({ options, value, onSelectionChange, message }: $Any) => {
               checked={isSelected(opt.value)}
               onChange={() => toggleSelection(opt.value)}
             />
-            <label style={{ whiteSpace: 'nowrap' }}>{opt.label}</label>
+            <label
+              style={{ whiteSpace: 'nowrap', color: opt.error ? opt.color : undefined }}
+              data-tooltip={opt.error}
+            >
+              {opt.label}
+            </label>
           </div>
         ))}
       </SwitchboxGrid>
@@ -177,6 +156,7 @@ const Switchbox = ({ options, value, onSelectionChange, message }: $Any) => {
 const SelectWidget = (props: $Any) => {
   const { originalValue, path } = parseContext(props)
   const [value, setValue] = useState<string[] | string | null>(null)
+  const dropdownRef = useRef<DropdownRef>(null)
 
   const widget = props.schema?.widget
   // TODO: remove ID check once backend addon adds widget="sortable_multiselect" to schema
@@ -197,6 +177,7 @@ const SelectWidget = (props: $Any) => {
   const settingsLevel = props.formContext?.level
   const headerProjectName = props.formContext?.headerProjectName
   const requiresProjectScope = settingsLevel === 'project' || settingsLevel === 'site'
+  const skipEnumOptions = !enumResolverName || (requiresProjectScope && !headerProjectName)
 
   const {
     options: resolvedEnumOptions,
@@ -205,7 +186,7 @@ const SelectWidget = (props: $Any) => {
     errorMessage: enumOptionsErrorMessage,
   } = useAttributeEnumOptions(enumResolverData, {
     projectName: headerProjectName,
-    skip: !enumResolverName || (requiresProjectScope && !headerProjectName),
+    skip: skipEnumOptions,
   })
 
   const enumOptionsError = isEnumOptionsError
@@ -246,17 +227,12 @@ const SelectWidget = (props: $Any) => {
   // Resolver enums are fetched; static and function enums send their items in the schema.
   // Older servers send only enumLabels, so fall back to the plain enum values then.
   const schemaEnumItems: EnumItem[] | undefined = props.schema?.enumItems
-  let options: { label: string; value: $Any; icon?: string; color?: string }[]
+  const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
+  let options: SelectOption[]
   if (enumResolverName || schemaEnumItems) {
     // icon/color are rendered natively by Dropdown's default item/value templates.
     const enumItems = enumResolverName ? resolvedEnumOptions : schemaEnumItems || []
-    const selectedValues = Array.isArray(value) ? value : value !== null ? [value] : []
-    options = getSelectableEnumItems(enumItems, selectedValues).map((opt) => ({
-      label: opt.label,
-      value: opt.value,
-      icon: getEnumItemIcon(opt.icon),
-      color: opt.color ?? undefined,
-    }))
+    options = getSelectableEnumItems(enumItems, selectedValues).map(toEnumDropdownOption)
   } else {
     const enumLabels = props.schema?.enumLabels || {}
     options = []
@@ -267,17 +243,58 @@ const SelectWidget = (props: $Any) => {
     }
   }
 
+  // A value that is no longer an option (a deleted task type, a renamed application variant) is
+  // kept and listed as an error, so it can be seen and removed. Fetched options must be loaded first.
+  const optionsLoaded =
+    !enumResolverName || (!skipEnumOptions && !isEnumOptionsLoading && !isEnumOptionsError)
+  const isInvalid = (val: $Any) => val !== '' && !options.some((opt) => opt.value === val)
+  const invalidValues = optionsLoaded ? selectedValues.filter(isInvalid) : []
+  if (invalidValues.length) {
+    options = [
+      ...invalidValues.map((invalid) => ({
+        label: String(invalid),
+        value: invalid,
+        icon: 'error',
+        color: 'var(--md-sys-color-error)',
+        error: 'No longer an option',
+      })),
+      ...options,
+    ]
+  }
+  const optionsError =
+    enumOptionsError ||
+    (invalidValues.length ? `No longer an option: ${invalidValues.join(', ')}` : undefined)
+
+  // a removed invalid value leaves the open list and takes the focus with it, so give it back to the field
+  const setSelection = (selection: string[]) => {
+    if (invalidValues.some((invalid) => !selection.includes(invalid))) {
+      setTimeout(() => {
+        if (document.activeElement && document.activeElement !== document.body) return
+        dropdownRef.current?.getElement()?.querySelector('button')?.focus()
+      })
+    }
+    setValue(selection)
+  }
+
   // Only pay for the custom item template when an option actually has an image icon;
   // otherwise the library's own material-symbols item rendering is used as-is.
-  const hasImageIcon = options.some((opt) => isEnumIconImage(opt.icon))
+  const hasImageIcon = options.some((opt) => opt.img)
   const itemTemplate = hasImageIcon
     ? (
         option: $Any,
         isActive: boolean,
         isSelected: boolean,
-        index: number,
+        _index: number,
         mixedSelected: string[],
-      ) => enumItemTemplate(option, isActive, isSelected, index, mixedSelected, props.multiple)
+      ) => (
+        <EnumDropdownItem
+          option={option}
+          isActive={isActive}
+          isSelected={isSelected}
+          mixedSelected={mixedSelected}
+          multiSelect={props.multiple}
+        />
+      )
     : undefined
 
   const onFocus = (e: $Any) => {
@@ -316,6 +333,9 @@ const SelectWidget = (props: $Any) => {
           .join(', ')
       : undefined
 
+  // without icons the values are one comma separated text, cut with an ellipsis
+  const valueIconMode = options.some((opt) => opt.icon) ? ('all' as const) : undefined
+
   const placeholder = enumOptionsError
     ? 'Could not load options'
     : isEnumOptionsLoading
@@ -328,10 +348,11 @@ const SelectWidget = (props: $Any) => {
       <OrderedListWidget
         value={(value as string[]) || []}
         options={options}
-        onChange={setValue as (value: string[]) => void}
+        onChange={setSelection}
+        dropdownRef={dropdownRef}
         placeholder={placeholder}
         disabled={disabled}
-        dropdownProps={{ error: toDropdownErrorText(enumOptionsError), itemTemplate }}
+        dropdownProps={{ error: toDropdownErrorText(optionsError), itemTemplate, valueIconMode }}
       />
     )
   }
@@ -342,22 +363,23 @@ const SelectWidget = (props: $Any) => {
         options={options}
         value={value}
         onSelectionChange={setValue}
-        message={enumOptionsError || (isEnumOptionsLoading ? 'Loading options...' : undefined)}
+        message={optionsError || (isEnumOptionsLoading ? 'Loading options...' : undefined)}
       />
     )
   }
 
   return (
     <StyledDropdown
+      ref={dropdownRef}
       widthExpand
       options={options}
       value={renderableValue}
       // @ts-ignore
-      onSelectionChange={props.multiple ? setValue : (e) => setValue(e[0])}
+      onSelectionChange={props.multiple ? setSelection : (e) => setValue(e[0])}
       onBlur={props.onBlur}
       onFocus={onFocus}
       placeholder={placeholder}
-      error={toDropdownErrorText(enumOptionsError)}
+      error={toDropdownErrorText(optionsError)}
       itemTemplate={itemTemplate}
       className={`form-field`}
       multiSelect={props.multiple}
@@ -368,8 +390,7 @@ const SelectWidget = (props: $Any) => {
           ? () => setValue(options.map((opt) => opt.value))
           : undefined
       }
-      // without icons the values are one comma separated text, cut with an ellipsis
-      valueIconMode={options.some((opt) => opt.icon) ? 'all' : undefined}
+      valueIconMode={valueIconMode}
       data-tooltip={valueTooltip}
     />
   )

@@ -358,7 +358,7 @@ export const patchOverviewFolders = (
   }
 }
 
-const patchListItems = (
+export const patchListItems = (
   entities: PatchOperation[],
   {
     state,

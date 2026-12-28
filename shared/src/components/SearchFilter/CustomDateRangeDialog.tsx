@@ -28,10 +28,14 @@ export const CustomDateRangeDialog: FC<CustomDateRangeDialogProps> = ({
     isOpen={isOpen}
     onClose={onClose}
     // Enter on a calendar day picks it (it calls preventDefault), otherwise it confirms
-    onKeyDown={getDialogKeyDown(onApply, {
-      onClose,
-      disabled: !(startDate && endDate && endDate >= startDate),
-    })}
+    onKeyDown={(event) => {
+      // Portal events bubble to the dialog that opened the calendar.
+      if (event.key === 'Escape') event.stopPropagation()
+      getDialogKeyDown(onApply, {
+        onClose,
+        disabled: !(startDate && endDate && endDate >= startDate),
+      })(event)
+    }}
     header={header}
     size="md"
     style={{ width: 'auto', maxHeight: 'none' }}

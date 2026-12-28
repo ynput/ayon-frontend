@@ -5,6 +5,8 @@ import { ReviewableResponse } from '@shared/api'
 
 interface ViewerPlayerProps {
   projectName: string
+  folderId?: string
+  taskId?: string
   reviewable: ReviewableResponse
   selectedVersionId?: string
   onUpload: () => void
@@ -14,6 +16,8 @@ interface ViewerPlayerProps {
 
 const ViewerPlayer = ({
   projectName,
+  folderId,
+  taskId,
   reviewable,
   onUpload,
   autoplay,
@@ -42,6 +46,10 @@ const ViewerPlayer = ({
       autoplay={autoplay}
       onPlay={onPlay}
       reviewableId={reviewable.activityId}
+      projectName={projectName}
+      folderId={folderId}
+      taskId={taskId}
+      fileId={reviewable.fileId}
       // label={reviewable.label}
     />
   )

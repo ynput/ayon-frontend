@@ -14,6 +14,11 @@ export interface ProjectPageLayoutProps {
 export interface SlicerProps {
   /** which slice types the slicer offers: `hierarchy`, `assignees`, `status`, `taskType`, ... */
   fields: string[]
+  /**
+   * Let the user split the slicer into stacked panels, like Overview (a power feature). The
+   * page context's `slicer.panels` has every panel; `sliceType` and `selection` are the first.
+   */
+  enableSplit?: boolean
 }
 
 export interface StudioPageLayoutProps {

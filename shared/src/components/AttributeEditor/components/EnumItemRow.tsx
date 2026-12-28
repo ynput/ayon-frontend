@@ -1,16 +1,18 @@
 import { FC } from 'react'
-import { Icon } from '@ynput/ayon-react-components'
 
-import { isEnumIconImage } from '@shared/util/attributeEnum'
+import type { EnumItem } from '@shared/api'
+import { EnumCellValue } from '@shared/containers/ProjectTreeTable/widgets/EnumCellValue'
 
-interface EnumItemIconProps {
-  icon?: string
-  color?: string
-  reserveSpace?: boolean
+interface EnumItemChipProps {
+  item: Pick<EnumItem, 'label' | 'value' | 'icon' | 'color'>
 }
 
-export const EnumItemIcon: FC<EnumItemIconProps> = ({ icon, color, reserveSpace }) => {
-  if (isEnumIconImage(icon)) return <img src={icon} alt="" />
-  if (icon) return <Icon icon={icon} style={{ color }} />
-  return reserveSpace ? <span className="icon-slot" /> : null
-}
+/** an enum item as it shows in the table and the details panel */
+export const EnumItemChip: FC<EnumItemChipProps> = ({ item }) => (
+  <EnumCellValue
+    selectedOptions={[item]}
+    pill="tinted"
+    isReadOnly
+    style={{ width: 'auto', minWidth: 0 }}
+  />
+)
