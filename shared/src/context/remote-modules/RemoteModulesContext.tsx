@@ -1,4 +1,12 @@
-import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
 import { EXPOSURE, setExposureLevel, setManifestsLoading } from '@ynput/ayon-addon/host'
 import { toast } from 'react-toastify'
@@ -174,11 +182,15 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
   const [registered, setRegistered] = useState<Registered>()
   const [registeredBundle, setRegisteredBundle] = useState<BundleAddons>()
 
-  // Doesn't hold up registering the remotes: only pages that need the versions wait for it
+  // Doesn't hold up registering the remotes: only pages that need the versions wait for it.
+  // A snapshot taken after the addon list failed has no versions, so the first list that does
+  // load (a retry, a reconnect) replaces it.
+  const isBundleFromList = useRef(false)
   useEffect(() => {
-    if (skip || isLoadingUser || registeredBundle || !registered || isFetchingBundle) return
+    if (skip || isLoadingUser || isBundleFromList.current || !registered || isFetchingBundle) return
+    isBundleFromList.current = !!addonsData
     setRegisteredBundle(liveBundle)
-  }, [skip, isLoadingUser, registeredBundle, registered, isFetchingBundle, liveBundle])
+  }, [skip, isLoadingUser, registered, isFetchingBundle, addonsData, liveBundle])
 
   // Module federation can't swap a remote once registered, so after an addon update
   // (server restart or bundle change) the page would keep running the old addon build

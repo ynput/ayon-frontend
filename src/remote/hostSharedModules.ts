@@ -7,7 +7,7 @@ import * as addonApi from '@ynput/ayon-addon'
 import { dependencies } from '../../package.json'
 import { version } from '../../shared/package.json'
 import { version as addonApiVersion } from '../../addon/package.json'
-import { routerExports } from './hostRouterExports'
+import { routerShares } from './hostRouterExports'
 
 // Addons import @ynput/ayon-frontend-shared, @reduxjs/toolkit, react-redux, react-router,
 // react-toastify, primereact/confirmdialog and @ynput/ayon-addon. Providing the host's own modules
@@ -66,9 +66,7 @@ export const shareHostModules = () =>
     // put every host import of them behind an async share load at startup.
     '@reduxjs/toolkit': share(dependencies['@reduxjs/toolkit'], async () => asLib(reduxToolkit)),
     'react-redux': share(dependencies['react-redux'], async () => asLib(reactRedux)),
-    // the router contexts live in react-router, react-router-dom re-exports them
-    'react-router': share(dependencies['react-router'], async () => asLib(routerExports)),
-    'react-router-dom': share(dependencies['react-router-dom'], async () => asLib(routerExports)),
+    ...routerShares,
     // toast() only reaches a ToastContainer from the same copy of the package
     'react-toastify': share(dependencies['react-toastify'], async () => asLib(reactToastify)),
     // confirmDialog() opens every ConfirmDialog from the same copy of primereact: with the host's,

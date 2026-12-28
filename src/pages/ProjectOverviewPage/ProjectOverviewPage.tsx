@@ -215,8 +215,11 @@ const ProjectOverviewPage: FC = () => {
 
     // Expand folders in both table and slicer
     updateExpanded(data.expandedFolders)
-    slicer.onExpandedChange?.(data.expandedFolders)
-    slicer.onRowSelectionChange(data.selectedFolders)
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(sliceType, 'hierarchy')
+    }
+    slicer.setPanelExpanded('hierarchy', data.expandedFolders)
+    slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
     setSelectedCells(

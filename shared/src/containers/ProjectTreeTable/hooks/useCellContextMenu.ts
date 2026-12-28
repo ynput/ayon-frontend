@@ -1,6 +1,7 @@
 import { ContextMenuItemType, useCreateContextMenu } from '../../ContextMenu/useCreateContextMenu'
 import useDeleteEntities from './useDeleteEntities'
 import { getPlatformShortcutKey, KeyMode } from '../../../util/platform'
+import { ENTITY_COLUMN_IDS } from '../utils/columnIds'
 import { getCellId, parseCellId } from '../utils/cellUtils'
 import { useClipboard } from '../context/clipboard-context'
 import { useSelectionCellsContext } from '../context/selection-cells'
@@ -98,6 +99,7 @@ const useCellContextMenu = ({
     expanded,
     contextMenuItems: contextContextMenuItems = [],
     powerpack,
+    onOpenFolder,
     onOpenPlayer,
     isRowReadOnly,
   } = useProjectTableContext()
@@ -203,7 +205,8 @@ const useCellContextMenu = ({
   const showDetailsItem: ContextMenuItemConstructor = (e, cell, selected, meta) => ({
     label: 'Show details',
     icon: 'dock_to_left',
-    shortcut: 'Double click',
+    shortcut:
+      onOpenFolder && cell.columnId === ENTITY_COLUMN_IDS.folder ? undefined : 'Double click',
     command: () => {
       const rowSelectionCellId = getCellId(cell.entityId, ROW_SELECTION_COLUMN_ID)
       // select the row to open the details

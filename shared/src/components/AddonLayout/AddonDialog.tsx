@@ -1,6 +1,6 @@
 // The host's dialog around a contribution's `dialog` piece: AYON's Dialog with the title and size
 // from the description, the piece inside. Rendered only by AddonDialogOutlet (addonDialogStore).
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ContributionView } from '@ynput/ayon-addon'
 import type { AnyContribution, Contribution, SlotMap, SlotName } from '@ynput/ayon-addon'
 import { reportContributionError } from '@ynput/ayon-addon/host'
@@ -39,6 +39,11 @@ export const AddonDialog = <S extends SlotName>({
 }: AddonDialogProps<S>) => {
   const any = contribution as unknown as AnyContribution
   const showHeader = any.dialogHeader !== false
+  const [footerTarget, setFooterTarget] = useState<HTMLDivElement | null>(null)
+  const dialogContext = useMemo(
+    () => (any.dialogFooter ? { ...context, footerTarget } : context),
+    [any.dialogFooter, context, footerTarget],
+  )
   const dialogRef = useRef<HTMLDivElement>(null)
   // without the header's close button nothing takes focus, and Escape is handled on the dialog
   const focusDialog = useCallback(() => {
@@ -51,6 +56,7 @@ export const AddonDialog = <S extends SlotName>({
       className="block-shortcuts"
       isOpen
       header={showHeader ? title || String(any.dialogTitle || any.label || any.id) : undefined}
+      footer={any.dialogFooter ? <div ref={setFooterTarget} /> : undefined}
       hideCancelButton={!showHeader}
       classNames={showHeader ? undefined : { header: 'no-header' }}
       size={(any.dialogSize as 'sm' | 'md' | 'lg' | 'full') || 'md'}
@@ -60,7 +66,7 @@ export const AddonDialog = <S extends SlotName>({
       <ContributionView
         contribution={contribution}
         piece="dialog"
-        context={context}
+        context={dialogContext}
         error={(error) => (
           <ReportCrash contribution={any} error={error} onReported={context.close} />
         )}

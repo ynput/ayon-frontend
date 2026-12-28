@@ -268,6 +268,12 @@ export const getColumnSortKey = (columnId?: string, showHierarchy = true, entity
   return COLUMN_SORT_CONFIG[normalizedColumnId]?.sortKey ?? normalizedColumnId
 }
 
+// a folder attribute column (folder_attrib_<name>) sorts by the attribute of the rows' folders
+export const getFolderAttribSortKey = (columnId: string) => {
+  const { scope, field, isAttrib } = parseScopedColumnId(columnId)
+  return scope === 'folder' && isAttrib ? `folderAttrib.${field}` : undefined
+}
+
 // Wrapper function for sorting that pushes isLoading rows to the bottom
 const withLoadingStateSort = (sortFn: SortingFn<any>): SortingFn<any> => {
   return (rowA, rowB, ...args) => {
@@ -468,9 +474,19 @@ const createEntityColumn = (
   }
 }
 
+export const getParentColumnId = (definition: ParentColumnDefinition) =>
+  definition.id || getScopedColumnId(definition.scope, definition.field)
+
+// a parent column's cells are read-only (paste checks the same)
+export const isParentColumnReadOnly = (definition: ParentColumnDefinition, readOnly?: string[]) =>
+  definition.readOnly === true ||
+  !!readOnly?.includes(getParentColumnId(definition)) ||
+  (definition.readOnly !== false &&
+    !!readOnly?.includes(definition.updateField || definition.field))
+
 const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<TableRow> => {
   const { scope, field } = definition
-  const id = definition.id || getScopedColumnId(scope, field)
+  const id = getParentColumnId(definition)
   const getEntity = (row: TableRow) => {
     if (row.group) return undefined
     return (
@@ -503,10 +519,7 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
       const value = getValue(row.original)
       const meta = table.options.meta
       const updateField = definition.updateField || field
-      const isReadOnly =
-        definition.readOnly === true ||
-        meta?.readOnly?.includes(column.id) ||
-        (definition.readOnly !== false && meta?.readOnly?.includes(updateField))
+      const isReadOnly = isParentColumnReadOnly(definition, meta?.readOnly)
 
       return (
         <CellWidget
@@ -522,16 +535,20 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
           }
           isCollapsed={!!row.original.childOnlyMatch}
           isReadOnly={isReadOnly}
-          onChange={(nextValue) =>
+          onChange={(nextValue, _key, listChange) =>
             !isReadOnly &&
-            meta?.updateEntities?.({
-              id: entity.id,
-              rowId: row.id,
-              type: entity.entityType,
-              field: updateField,
-              value: nextValue,
-              entityData: entity,
-            })
+            meta?.updateEntities?.(
+              {
+                id: entity.id,
+                rowId: row.id,
+                type: entity.entityType,
+                field: updateField,
+                value: nextValue,
+                entityData: entity,
+              },
+              // the selected cells of this column update their rows' parents
+              { columnId: id, selection: meta?.selection, listChange },
+            )
           }
         />
       )
@@ -542,6 +559,7 @@ const createParentColumn = (definition: ParentColumnDefinition): ColumnDef<Table
 const createParentAttributeColumn = (
   attribute: ProjectTableAttribute,
   scope: EntityType,
+  enableSorting: boolean,
 ): ColumnDef<TableRow> => {
   const id = getScopedColumnId(scope, attribute.name, true)
 
@@ -550,7 +568,7 @@ const createParentAttributeColumn = (
     header: getScopedHeader(scope, attribute.data.title || attribute.name),
     accessorFn: (row) => getScopedValue(row, scope, attribute.name, true),
     minSize: COLUMN_MIN_SIZE,
-    enableSorting: false,
+    enableSorting,
     enableResizing: true,
     enablePinning: true,
     enableHiding: true,
@@ -568,7 +586,9 @@ const createParentAttributeColumn = (
         attribute.readOnly ||
         meta?.readOnly?.includes(id) ||
         meta?.readOnly?.includes(`attrib_${attribute.name}`) ||
-        meta?.readOnly?.includes('attrib')
+        meta?.readOnly?.includes('attrib') ||
+        // all attributes of the scope (folder_attrib)
+        meta?.readOnly?.includes(getScopedColumnId(scope, 'attrib'))
 
       return (
         <CellWidget
@@ -583,17 +603,25 @@ const createParentAttributeColumn = (
           options={attribute.data.enum || []}
           isInherited={isInherited}
           isReadOnly={isReadOnly}
-          onChange={(nextValue) =>
+          onChange={(nextValue, _key, listChange) =>
             !isReadOnly &&
-            meta?.updateEntities?.({
-              id: entity.id,
-              rowId: row.id,
-              type: entity.entityType,
-              field: attribute.name,
-              value: nextValue,
-              entityData: entity,
-              isAttrib: true,
-            })
+            meta?.updateEntities?.(
+              {
+                id: entity.id,
+                rowId: row.id,
+                type: entity.entityType,
+                field: attribute.name,
+                value: nextValue,
+                entityData: entity,
+                isAttrib: true,
+              },
+              // the selected cells of this column update their rows' parents
+              {
+                columnId: id,
+                selection: supportsMultiCellEdit(attribute.data) ? meta?.selection : undefined,
+                listChange,
+              },
+            )
           }
         />
       )
@@ -1066,7 +1094,7 @@ const buildTreeTableColumns = ({
 
         return (
           <EntityWidget
-            rowId={folder.id}
+            rowId={row.id}
             className="folder"
             columnId={column.id}
             value={folder.label || folder.name}
@@ -1101,7 +1129,7 @@ const buildTreeTableColumns = ({
 
         return (
           <EntityWidget
-            rowId={task.id}
+            rowId={row.id}
             className="task_entity"
             columnId={column.id}
             value={task.label || task.name}
@@ -1770,7 +1798,12 @@ const buildTreeTableColumns = ({
     .flatMap((scope) =>
       attribs.flatMap((attrib) => {
         if (attrib.scope && !attrib.scope.includes(scope)) return []
-        return [createParentAttributeColumn(attrib, scope)]
+        // the server sorts by the attributes of the folder only (folderAttrib.*)
+        const sortable =
+          scope === 'folder' &&
+          !isMultiSelectAttribute(attrib) &&
+          canSort(getScopedColumnId(scope, attrib.name, true))
+        return [createParentAttributeColumn(attrib, scope, sortable)]
       }),
     )
 

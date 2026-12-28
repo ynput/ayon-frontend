@@ -6,8 +6,8 @@ import { AddonButton } from '@ynput/ayon-frontend-shared/components'
 type Context = Record<string, unknown>
 
 /**
- * A header or toolbar item (header.item, projectTable.toolbarItem): AYON's AddonButton, which does
- * what the item asks on click, with the shell's plain button.
+ * A header or toolbar item (header.item, projectTable.toolbarItem, activityFeed.headerItem): AYON's
+ * AddonButton, which does what the item asks on click, with the shell's plain button.
  */
 export const ButtonItem = ({
   contribution,

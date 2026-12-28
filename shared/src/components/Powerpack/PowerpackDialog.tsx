@@ -1,5 +1,5 @@
 import * as Styled from './PowerpackDialog.styled'
-import { FC, useState } from 'react'
+import { FC, ReactNode, useState } from 'react'
 import { Icon } from '@ynput/ayon-react-components'
 import { FreeTrialLink } from './FreeTrialLink'
 import {
@@ -19,6 +19,8 @@ export interface PowerpackDialogProps {
     name: string
     icon: string
   }
+  // a line under the subscribe button
+  note?: ReactNode
 }
 
 export const PowerpackDialog: FC<PowerpackDialogProps> = ({
@@ -27,6 +29,7 @@ export const PowerpackDialog: FC<PowerpackDialogProps> = ({
   features,
   isCloseable = true,
   addon,
+  note,
 }) => {
   const [showAll, setShowAll] = useState(false)
   const { setPowerpackDialog, selectedPowerPack, powerpackDialog, addonDialog } = usePowerpack()
@@ -146,6 +149,7 @@ export const PowerpackDialog: FC<PowerpackDialogProps> = ({
       <FreeTrialLink addon={addon?.name}>
         <CTAButton />
       </FreeTrialLink>
+      {note && <Styled.Note>{note}</Styled.Note>}
     </Styled.PowerpackDialog>
   )
 }

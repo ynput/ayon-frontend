@@ -10,6 +10,8 @@ import type {
   ProjectFoldersScope,
   ProjectNameScope,
   ProjectScope,
+  RouteMeta,
+  QueryFilter,
   SlicerScope,
   UserScope,
   UsersScope,
@@ -55,6 +57,30 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'studio.page'>>> }
   }
   /**
+   * A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so
+   * the component is all there is on the page. Fill it with `height: 100%`. It has the project page's
+   * providers around it (project, folders, slicer, lists, details panel). Like the project pages it is
+   * for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may
+   * not be able to read the project (`project` stays `undefined`).
+   */
+  'project.route': {
+    version: 1
+    meta: RouteMeta
+    context: ProjectScope & SlicerScope & ProjectFoldersScope
+    pieces: { component: Loader<ComponentType<SlotProps<'project.route'>>> }
+  }
+  /**
+   * A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the
+   * component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's
+   * providers around it, so `<StudioPageLayout>` and `<ProjectList>` work.
+   */
+  'studio.route': {
+    version: 1
+    meta: RouteMeta
+    context: StudioRouteContext
+    pieces: { component: Loader<ComponentType<SlotProps<'studio.route'>>> }
+  }
+  /**
    * A button in the main header, drawn by the host like its own buttons. What a click does is the
    * addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a
    * popover (`popover`); or the addon draws the item itself (`component`, loaded with the header).
@@ -88,6 +114,19 @@ export interface SlotMap {
     meta: DetailsPanelMenuItemMeta
     context: DetailsPanelMenuItemContext
     pieces: MenuItemPieces<'detailsPanel.menuItem'>
+  }
+  /**
+   * A button in the header of the details panel's Activity tab, next to its search button, drawn
+   * by the host like the header's own. It shows from the description, for `entityTypes`. What a
+   * click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu
+   * (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with
+   * the tab). Set exactly one, except that `component` may draw the button of a `popover`.
+   */
+  'activityFeed.headerItem': {
+    version: 1
+    meta: ActivityFeedHeaderItemMeta
+    context: ActivityFeedHeaderItemContext
+    pieces: ButtonPieces<'activityFeed.headerItem'>
   }
   /**
    * A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's
@@ -321,6 +360,8 @@ export interface DialogMeta {
    * its own, with a close button calling `close`. Escape and a click outside still close it
    */
   dialogHeader?: boolean
+  /** Provide a portal target in the fixed footer of the dialog. */
+  dialogFooter?: boolean
 }
 
 /** Description fields of a button the host draws (header and toolbar items). */
@@ -341,6 +382,8 @@ export interface ButtonScope {
 
 /** What a `dialog` piece gets besides the slot context. */
 export interface DialogScope {
+  /** Portal target when dialogFooter is enabled, null until mounted. */
+  footerTarget?: HTMLElement | null
   /** closes the dialog */
   close: () => void
 }
@@ -521,6 +564,26 @@ export interface DetailsPanelMenuItemMeta extends MenuItemMeta, DialogMeta {
 
 /** Context of a details panel menu item. */
 export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntityScope {}
+
+/** Description of an `activityFeed.headerItem` contribution. */
+export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
+  /** unique among the addon's activity header items */
+  id: string
+  /** the button's tooltip */
+  label: string
+  /** entity types it shows for; all when not set */
+  entityTypes?: string[]
+  /** order among addon items, lowest first */
+  order?: number
+}
+
+/** Context of an activity feed header item. */
+export interface ActivityFeedHeaderItemContext extends ProjectNameScope, EntityScope, ButtonScope {
+  /** the feed's filter, as its search and filter bar sets it */
+  filter: QueryFilter
+  /** the list or review session the entities are shown in, when one is open */
+  entityListId?: string
+}
 
 /** Description of a `listDetails.tab` contribution. */
 export interface ListDetailsTabMeta extends PanelTabMeta {
@@ -1074,6 +1137,12 @@ export interface StudioPageContext extends ViewsScope {
   selectedProjects: string[]
 }
 
+/** Context of a studio route. */
+export interface StudioRouteContext {
+  /** projects selected in the route's `<ProjectList>`; saved per route */
+  selectedProjects: string[]
+}
+
 /** The name of a slot, e.g. `'project.page'`. */
 export type SlotName = keyof SlotMap & string
 
@@ -1146,10 +1215,12 @@ const selectionField = /^(single|multi)$/
 const BUTTON_ACTIONS = ['to', 'run', 'dialog', 'menu', 'popover', 'component'] as const
 const buttonPieces = ['run', 'dialog', 'menu', 'popover', 'component']
 const buttonFields = { to: /^\//, dialogSize: /^(sm|md|lg|full)$/ }
-const checkDialogHeader = (item: Readonly<Record<string, unknown>>) =>
-  item.dialogHeader !== undefined && typeof item.dialogHeader !== 'boolean'
-    ? 'dialogHeader must be true or false'
-    : undefined
+const checkDialogOptions = (item: Readonly<Record<string, unknown>>) => {
+  for (const key of ['dialogHeader', 'dialogFooter']) {
+    if (item[key] !== undefined && typeof item[key] !== 'boolean')
+      return `${key} must be true or false`
+  }
+}
 const checkButton = (item: Readonly<Record<string, unknown>>) => {
   const actions = BUTTON_ACTIONS.filter((action) => item[action] !== undefined)
   const clicks =
@@ -1160,7 +1231,7 @@ const checkButton = (item: Readonly<Record<string, unknown>>) => {
     })`
   }
   if (item.component === undefined && typeof item.icon !== 'string') return 'missing icon'
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 
 // menu items, column menu items and table shortcuts: `run` or `dialog`
@@ -1168,7 +1239,7 @@ const checkRunOrDialog = (item: Readonly<Record<string, unknown>>) => {
   const actions = ['run', 'dialog'].filter((action) => item[action] !== undefined)
   if (actions.length !== 1)
     return `set exactly one of run, dialog (it has ${actions.join(', ') || 'none'})`
-  return checkDialogHeader(item)
+  return checkDialogOptions(item)
 }
 const menuItemDialogFields = { ...menuItemFields, dialogSize: buttonFields.dialogSize }
 
@@ -1233,6 +1304,14 @@ const checkListTypes = (item: Readonly<Record<string, unknown>>) =>
     ? 'entityListTypes must be a list of list types'
     : undefined
 
+// a route's path below its base, in React Router's syntax: a name first, then names and :params,
+// optionally a trailing *
+const ROUTE_PATH = /^[A-Za-z0-9_-]+(\/(:[A-Za-z_]\w*|[A-Za-z0-9_-]+))*(\/\*)?$/
+const checkRoutePath = (item: Readonly<Record<string, unknown>>) =>
+  ROUTE_PATH.test(String(item.path))
+    ? undefined
+    : `path "${item.path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
   'project.page': {
@@ -1246,6 +1325,17 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'studio.page': { version: 1, required: ['title'], pieces: ['component'], optional: pageFields },
+  'project.route': {
+    version: 1,
+    required: ['path'],
+    pieces: ['component'],
+    check: (item) =>
+      checkRoutePath(item) ??
+      (/(^|\/):projectName(\/|$)/.test(String(item.path))
+        ? 'path can\'t have a ":projectName" param: AYON\'s route has it already'
+        : undefined),
+  },
+  'studio.route': { version: 1, required: ['path'], pieces: ['component'], check: checkRoutePath },
   'header.item': {
     version: 1,
     required: ['label'],
@@ -1271,6 +1361,14 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
       item.pinned !== undefined && typeof item.pinned !== 'boolean'
         ? 'pinned must be true or false'
         : checkRunOrDialog(item),
+  },
+  'activityFeed.headerItem': {
+    version: 1,
+    required: ['label'],
+    pieces: [],
+    optionalPieces: buttonPieces,
+    optional: buttonFields,
+    check: checkButton,
   },
   tableColumn: {
     version: 1,

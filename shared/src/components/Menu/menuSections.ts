@@ -5,6 +5,9 @@ type SectionItem = { id?: string; separator?: boolean; hidden?: boolean; danger?
 
 export const MENU_DIVIDER = { id: 'divider', separator: true }
 
+/** A search result whose label is [label, section]: the section it is in is dimmed at the end. */
+export const MENU_SECTION_RESULT_CLASS = 'menu-section-result'
+
 export const isMenuDivider = (item: object) => {
   const { separator, id } = item as SectionItem
   return !!separator || id === 'divider'

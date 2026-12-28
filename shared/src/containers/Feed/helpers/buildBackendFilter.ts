@@ -2,6 +2,7 @@ import type { QueryCondition, QueryFilter } from '@shared/api'
 import { filterActivityTypes } from '@shared/api'
 import { expandRelativeDates } from '@shared/containers/ProjectTreeTable/utils/expandRelativeDates'
 import { searchQueryToFilter } from '@shared/util/searchTerms'
+import { REVIEW_SESSION_FILTER_KEY, reviewSessionToBackendCondition } from './reviewSessionFilter'
 
 // UI chip keys handled by getFilterActivityTypes → activityTypes arg.
 // Must not leak into the QueryFilter (not in backend whitelist).
@@ -24,9 +25,7 @@ const translateCondition = (c: QueryCondition): QueryCondition | QueryFilter | n
     return c.value ? { key: mappedKey, operator: 'ne', value: [] } : null
   }
 
-  if (c.key === 'in_review_session') {
-    return c.value ? { key: 'activity_data.entityList', operator: 'notnull' } : null
-  }
+  if (c.key === REVIEW_SESSION_FILTER_KEY) return reviewSessionToBackendCondition(c)
 
   if (c.key === 'category') {
     const values = Array.isArray(c.value) ? (c.value as string[]) : []
