@@ -79,6 +79,23 @@ export class SearchFilterBar {
     await expect(this.chip(label)).toHaveAttribute('data-tooltip', new RegExp(escaped))
   }
 
+  /** opens the chip's value list */
+  async edit(label: string) {
+    await this.chip(label).click()
+  }
+
+  /** picks a value in the open value list of a chip */
+  async pick(value: string) {
+    // a chip with a typed value opens with that text, which narrows the list
+    await this.root.locator('.search-filter-item input').fill('')
+    await this.option(value).click()
+  }
+
+  // FLAG: the Excludes switch has no role that names it
+  excludes(): Locator {
+    return this.root.locator('.operations').getByText('Excludes', { exact: true })
+  }
+
   async remove(label: string) {
     await this.chip(label).getByRole('button', { name: 'close', exact: true }).click()
     await expect(this.chip(label)).toBeHidden()
