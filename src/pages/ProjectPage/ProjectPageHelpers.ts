@@ -8,3 +8,9 @@ export const BUILT_IN_MODULES = [
   'reviews',
   'workfiles',
 ]
+
+export const PROJECT_TAB_OWNERS = {
+  scheduler: 'planner',
+  reports: 'reports',
+  reviews: 'review',
+} as const

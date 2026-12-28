@@ -54,7 +54,7 @@ const WaitForAddonRoutes = ({
 
 const AppRoutes: FC<AppRoutesProps> = () => {
   const { user } = useGlobalContext()
-  const { uiExposureLevel: level = 0 } = user || {}
+  const level = user?.uiExposureLevel ?? 0
   // dynamically import routes
   // these are added as they load, the built in routes don't wait for them
   const [loadRemoteRoutes, setLoadRemoteRoutes] = useState(false)
@@ -160,13 +160,18 @@ const AppRoutes: FC<AppRoutesProps> = () => {
       <Route
         path={'/projects/:projectName/:module/*'}
         element={
-          <ProtectedRoute
-            isAllowed={level >= 500}
-            redirectPath="/"
-            preserveParams={['uri', 'type', 'project', 'id', 'activity']}
-          >
-            <ProjectPage />
-          </ProtectedRoute>
+          // A guest-accessible route can still arrive before the manifests finish loading.
+          level < EXPOSURE.user && isLoadingAddonRoutes ? (
+            <LoadingPage />
+          ) : (
+            <ProtectedRoute
+              isAllowed={level >= EXPOSURE.user}
+              redirectPath="/"
+              preserveParams={['uri', 'type', 'project', 'id', 'activity']}
+            >
+              <ProjectPage />
+            </ProtectedRoute>
+          )
         }
       />
       <Route

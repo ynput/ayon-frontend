@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react'
-import { Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import { ContributionView } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
 import { useAppDispatch, useAppSelector } from '@state/store'
@@ -18,6 +18,13 @@ import { useStudioPageSelection } from './AddonPagesHelpers'
 // the contribution is the page's only content (HideOnAddonRoute hides the header). Around it are the
 // providers of the project page or the dashboard, without their tabs, toolbars or views menu.
 
+const routeError = (error: Error) => (
+  <div role="alert">
+    <p>{error.message}</p>
+    <Link to="/">Return to dashboard</Link>
+  </div>
+)
+
 const ProjectRouteView = ({
   contribution,
   projectName,
@@ -28,7 +35,12 @@ const ProjectRouteView = ({
   // project, slicer selection and folders, from ProjectPageProviders
   const context = useProjectPageSlotContext(projectName)
   return (
-    <ContributionView contribution={contribution} context={context} loading={<LoadingPage />} />
+    <ContributionView
+      contribution={contribution}
+      context={context}
+      loading={<LoadingPage />}
+      error={routeError}
+    />
   )
 }
 
@@ -84,7 +96,7 @@ export const AddonStudioRoute = ({
   const isGuest = useAppSelector((state) => state.user.data.isGuest)
   // each route keeps its own project selection, for its ProjectList
   const { selectedProjects, studioPage } = useStudioPageSelection(
-    `dashboard/route/${contribution.id}/selectedProjects`,
+    `dashboard/route/${contribution.key}/selectedProjects`,
   )
   const context = useMemo(() => ({ selectedProjects }), [selectedProjects])
 
@@ -94,7 +106,12 @@ export const AddonStudioRoute = ({
   return (
     <WithViews>
       <StudioPageSelectionProvider value={studioPage}>
-        <ContributionView contribution={contribution} context={context} loading={<LoadingPage />} />
+        <ContributionView
+          contribution={contribution}
+          context={context}
+          loading={<LoadingPage />}
+          error={routeError}
+        />
       </StudioPageSelectionProvider>
     </WithViews>
   )

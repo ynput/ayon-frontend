@@ -46,7 +46,7 @@ import { ProjectContextProvider } from '@shared/context'
 import { ProjectPageRemote } from '@shared/components'
 import { ProjectNewEntityHost } from './ProjectNewEntityHost'
 import { ProjectPageContexts, ProjectPageProviders } from './ProjectPageProviders'
-import { BUILT_IN_MODULES } from './ProjectPageHelpers'
+import { BUILT_IN_MODULES, PROJECT_TAB_OWNERS } from './ProjectPageHelpers'
 
 const BROWSER_FLAG = 'enable-legacy-version-browser'
 
@@ -65,14 +65,14 @@ const ADDON_PAGES: AddonPageConfig[] = [
     name: 'Schedule',
     module: 'scheduler',
     viewType: 'scheduler',
-    addon: 'planner',
+    addon: PROJECT_TAB_OWNERS.scheduler,
     Fallback: SchedulerSplashscreen,
   },
   {
     name: 'Reports',
     module: 'reports',
     viewType: 'reports',
-    addon: 'reports',
+    addon: PROJECT_TAB_OWNERS.reports,
     // an older reports addon has only the legacy page
     Fallback: ProjectReportsPage,
   },
