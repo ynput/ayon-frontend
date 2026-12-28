@@ -1,0 +1,11 @@
+{
+  "name": "federation-addon",
+  "private": true,
+  "dependencies": {
+    "@ynput/ayon-react-components": "*",
+    "react": "*",
+    "react-dom": "*",
+    "react-markdown": "*",
+    "styled-components": "*"
+  }
+}
