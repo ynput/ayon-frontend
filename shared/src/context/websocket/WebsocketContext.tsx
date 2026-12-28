@@ -1,14 +1,12 @@
 import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import type { Options } from 'react-use-websocket'
 import { toast } from 'react-toastify'
 import { PubSub } from '@shared/util'
-import useWebSocket, { ReadyState } from 'react-use-websocket'
 import { debounce, isEqual } from 'lodash'
 import api from '@shared/api'
 import { RefreshToast } from '@shared/components/RefreshToast/RefreshToast'
-import { useLazyGetSiteInfoQuery } from '@shared/api'
-import { WebSocketLike } from 'react-use-websocket/dist/lib/types'
 import { SocketContext } from './WebsocketContextInstance'
+import { useReconnectingSocket } from './useReconnectingSocket'
+import type { ReadyState } from './reconnectingSocket'
 import {
   createHiddenTabQueue,
   HIDDEN_TAB_INCOMPLETE_TAG,
@@ -21,7 +19,7 @@ import {
 const DISABLE_WS = import.meta.env.VITE_DISABLE_WS === 'true'
 
 export type WebsocketContextType = {
-  getWebSocket: () => WebSocketLike | null
+  getWebSocket: () => WebSocket | null
   readyState: ReadyState
   serverRestartingVisible: boolean
 }
@@ -52,50 +50,11 @@ export const SocketProvider = ({
   // get user logged in
   const [serverRestartingVisible, setServerRestartingVisible] = useState(false)
   const [topics, setTopics] = useState([])
-  const [getInfo] = useLazyGetSiteInfoQuery()
 
   const isServerRestarting = useRef(false)
   useEffect(() => {
     isServerRestarting.current = serverRestartingVisible
   }, [serverRestartingVisible])
-
-  const wsOpts: Options = {
-    shouldReconnect: () => {
-      if (DISABLE_WS) return false
-      if (!userName) return false
-      // check if there is a token
-      const accessToken = localStorage.getItem('accessToken')
-      if (!accessToken) return false
-
-      // test if the token is valid
-      // if it's not then this will automatically log out the user
-      getInfo({ full: false }).unwrap()
-
-      return true
-    },
-  }
-
-  const { sendMessage, readyState, getWebSocket } = useWebSocket(
-    wsAddress,
-    wsOpts,
-    !DISABLE_WS && !!userName,
-  )
-
-  const subscribe = () => {
-    sendMessage(
-      JSON.stringify({
-        topic: 'auth',
-        token: localStorage.getItem('accessToken'),
-        subscribe: topics,
-        project: projectName,
-      }),
-    )
-  }
-
-  useEffect(() => {
-    console.debug('Topics changed', topics)
-    subscribe()
-  }, [topics, projectName])
 
   // latest topics, so the (stable) debounced handler never compares against stale state
   const topicsRef = useRef(topics)
@@ -165,15 +124,19 @@ export const SocketProvider = ({
     [hiddenQueue, dispatch],
   )
 
-  const debouncedResetCall = debounce(() => {
-    // all replicas should start about the same time,
-    // so we can reset the API state after a short delay
-    console.log('Resetting API state due to server restart')
-    setServerRestartingVisible(false)
-    // everything refetches now: messages held from before the restart are out of date
-    hiddenQueue.take()
-    dispatch(api.util.resetApiState())
-  }, 1000)
+  const debouncedResetCall = useMemo(
+    () =>
+      debounce(() => {
+        // all replicas should start about the same time,
+        // so we can reset the API state after a short delay
+        console.log('Resetting API state due to server restart')
+        setServerRestartingVisible(false)
+        // everything refetches now: messages held from before the restart are out of date
+        hiddenQueue.take()
+        dispatch(api.util.resetApiState())
+      }, 1000),
+    [hiddenQueue, dispatch],
+  )
 
   const onMessage = useCallback(
     (message: any) => {
@@ -239,23 +202,40 @@ export const SocketProvider = ({
 
       PubSub.publish(topic, data)
     },
-    [setServerRestartingVisible, hiddenQueue],
+    [setServerRestartingVisible, hiddenQueue, debouncedResetCall],
   )
 
+  const getAuthMessage = () =>
+    JSON.stringify({
+      topic: 'auth',
+      token: localStorage.getItem('accessToken'),
+      subscribe: topics,
+      project: projectName,
+    })
+
+  const { send, readyState, getWebSocket } = useReconnectingSocket(
+    wsAddress,
+    DISABLE_WS ? undefined : userName,
+    {
+      getHello: getAuthMessage,
+      onOpen: () => {
+        // Dispatch a fake event to the frontend components
+        // in case they depend on the event stream and may
+        // miss some messages - this should force reloading
+        // events using graphql
+        PubSub.publish('client.connected', {
+          topic: 'client.connected',
+        })
+      },
+      onMessage,
+      shouldReconnect: () => !!localStorage.getItem('accessToken'),
+    },
+  )
+
+  // a new connection sends the current subscriptions itself
   useEffect(() => {
-    if (readyState === ReadyState.OPEN) {
-      // @ts-ignore
-      getWebSocket().onmessage = onMessage
-      subscribe()
-      // Dispatch a fake event to the frontend components
-      // in case they depend on the event stream and may
-      // miss some messages - this should force reloading
-      // events using graphql
-      PubSub.publish('client.connected', {
-        topic: 'client.connected',
-      })
-    }
-  }, [readyState, getWebSocket])
+    send(getAuthMessage())
+  }, [topics, projectName, send])
 
   return (
     <SocketContext.Provider
