@@ -1,14 +1,15 @@
-import { useRef, Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react'
+import { useRef, useState, Dispatch, SetStateAction, MutableRefObject, RefObject } from 'react'
 
 interface UseVideoSeekingDeps {
   setIsPlaying: Dispatch<SetStateAction<boolean>>
+  setCurrentTime: Dispatch<SetStateAction<number>>
 }
 
 const useVideoSeeking = (
   videoRef: RefObject<HTMLVideoElement | null>,
   frameRate: number,
   isTransitioning: MutableRefObject<boolean>,
-  { setIsPlaying }: UseVideoSeekingDeps,
+  { setIsPlaying, setCurrentTime }: UseVideoSeekingDeps,
 ) => {
   const initialPosition = useRef(0) // in seconds
   const seekedToInitialPosition = useRef(false)
@@ -33,6 +34,7 @@ const useVideoSeeking = (
   }
 
   const seekToFrame = (newFrame: number) => {
+    cancelScrub()
     const newTime = newFrame / frameRate
     seekToTime(newTime)
   }
@@ -66,9 +68,67 @@ const useVideoSeeking = (
     return false
   }
 
+  // The frame the user scrubbed to, until the video has finished seeking there. The trackbar
+  // shows it instead of the decoded frame, so the handle doesn't jump back while seeks run.
+  const [scrubFrame, setScrubFrame] = useState<number | null>(null)
+  const scrubSeekTime = useRef<number | null>(null) // target of the scrub seek that is running
+  const pendingScrubTime = useRef<number | null>(null) // newest target that arrived meanwhile
+  const scrubSeekId = useRef(0)
+
+  const cancelScrub = () => {
+    scrubSeekId.current++
+    scrubSeekTime.current = null
+    pendingScrubTime.current = null
+    setScrubFrame(null)
+  }
+
+  const startScrubSeek = (videoElement: HTMLVideoElement, newTime: number) => {
+    const seekId = ++scrubSeekId.current
+    scrubSeekTime.current = newTime
+    const onSeeked = () => {
+      if (seekId !== scrubSeekId.current) return
+      const next = pendingScrubTime.current
+      scrubSeekTime.current = null
+      pendingScrubTime.current = null
+      if (videoRef.current !== videoElement) return
+      // another seek (a frame link, the keyboard) replaced this one: that one wins
+      const replaced = Math.abs(videoElement.currentTime - newTime) > 0.5 / frameRate
+      if (next !== null && !replaced) {
+        startScrubSeek(videoElement, next)
+        return
+      }
+      if (!isTransitioning.current) setCurrentTime(videoElement.currentTime)
+      setScrubFrame(null)
+    }
+    videoElement.addEventListener('seeked', onSeeked, { once: true })
+    if (!seekToTime(newTime) && !videoElement.seeking) {
+      // already there, no seek will run
+      videoElement.removeEventListener('seeked', onSeeked)
+      onSeeked()
+    }
+  }
+
   const handleScrub = (newFrame: number) => {
-    videoRef.current?.pause()
-    seekToFrame(newFrame)
+    const videoElement = videoRef.current
+    if (!videoElement) return
+    videoElement.pause()
+    const frame = Math.max(0, Math.floor(newFrame))
+    const newTime = frame / frameRate
+    initialPosition.current = newTime
+    if (scrubSeekTime.current !== null) {
+      // every new seek aborts the running one, so dragging would show almost no
+      // frames: let the running seek finish, then go to the newest target
+      pendingScrubTime.current = newTime
+      setScrubFrame(frame)
+      return
+    }
+    if (!videoElement.seeking && Math.round(videoElement.currentTime * frameRate) === frame) {
+      // pressed on the frame that is already shown
+      setScrubFrame(null)
+      return
+    }
+    setScrubFrame(frame)
+    startScrubSeek(videoElement, newTime)
   }
 
   const handlePause = () => {
@@ -97,6 +157,8 @@ const useVideoSeeking = (
     seekToTime,
     seekToFrame,
     handleScrub,
+    scrubFrame,
+    cancelScrub,
     handlePause,
     seekPreferredInitialPosition,
     initialPosition,

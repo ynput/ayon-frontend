@@ -3,9 +3,14 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'url'
 import path from 'path'
 import { existsSync, realpathSync } from 'fs'
-import { federation } from '@module-federation/vite'
-import { dependencies } from './package.json'
+import { groupPageChunks, type PageVisit } from './vite-plugins/groupChunks'
+import { iconFont } from './vite-plugins/iconFont'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { minifyTemplates } from './vite-plugins/minifyTemplates'
+import { pureModules } from './vite-plugins/pureModules'
+import { redirectImports } from './vite-plugins/redirectImports'
+import { splitModules } from './vite-plugins/splitModules'
+import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -18,6 +23,26 @@ if (existsSync(fileURLToPath(new URL('./shared/node_modules', import.meta.url)))
   )
 }
 
+const PROJECT_PAGE = 'src/pages/ProjectPage/ProjectPage'
+const DASHBOARD_PAGE = 'src/pages/UserDashboardPage/index'
+
+// what decides which chunks go together: the pages people open most, with the parts they load
+const PAGE_VISITS: PageVisit[] = [
+  { weight: 10, modules: [DASHBOARD_PAGE, 'UserDashboardTasks/UserTasksContainer'] },
+  { weight: 5, modules: [DASHBOARD_PAGE, 'src/pages/ProjectsPage/ProjectsPage'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectOverviewPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/VersionsProductsPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectListsPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/WorkfilesPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/TasksProgressPage/index'] },
+  { weight: 5, modules: ['src/pages/InboxPage/index'] },
+  // what every page loads next, when the server has addons
+  {
+    weight: 10,
+    modules: ['src/remote/federationHost', 'src/remote/hostSharedEntries', 'src/remote/shared/arc'],
+  },
+]
+
 export default ({ mode }) => {
   Object.assign(process?.env, loadEnv(mode, process?.cwd(), ''))
 
@@ -27,6 +52,13 @@ export default ({ mode }) => {
   if (process?.env?.SERVER_URL) {
     SERVER_URL = process.env.SERVER_URL
   }
+
+  const pageChunks = groupPageChunks({
+    pages: PAGE_VISITS,
+    startWeight: 60,
+    partWeight: 1,
+    requestCost: 10_000,
+  })
 
   // https://vitejs.dev/config/
   return defineConfig({
@@ -98,52 +130,58 @@ export default ({ mode }) => {
       },
     },
     plugins: [
-      lodashEs(['src', 'shared/src']),
-      federation({
-        name: 'host',
-        remotes: {},
-        exposes: {},
-        filename: 'remoteEntry.js',
-        // the host has no remotes at build time, and addon servers don't publish types to download
-        dts: false,
-        shared: {
-          react: {
-            singleton: true,
-            requiredVersion: dependencies.react,
-          },
-          'react-dom': {
-            singleton: true,
-            requiredVersion: dependencies['react-dom'],
-          },
-          '@ynput/ayon-react-components': {
-            singleton: true,
-            // @module-federation/vite 1.23 resolves a file path for packages without a `require`
-            // export condition, and vite then serves that dist unbundled, so its CJS deps break.
-            // The bare name keeps it pre-bundled.
-            import: '@ynput/ayon-react-components',
-          },
-          // @reduxjs/toolkit, react-redux and @ynput/ayon-frontend-shared are provided to addons
-          // at runtime instead, see src/remote/hostSharedModules.ts
+      // @rjsf's ES modules import `lodash/get`
+      lodashEs(['src', 'shared/src'], [/\/@rjsf\/\w+\/lib\//]),
+      pureModules(['src', 'shared/src', 'addon/src']),
+      minifyTemplates(),
+      splitPrimeReactCss(),
+      iconFont(),
+      splitModules([
+        /\/@ynput\/ayon-react-components\/dist\/ayon-react-components\.es\.js$/,
+        /\/@reduxjs\/toolkit\/dist\/.*\.modern\.mjs$/,
+        /\/immer\/dist\/immer\.mjs$/,
+        /\/react-redux\/dist\/react-redux\.mjs$/,
+        /\/react-router\/dist\/development\/.*\.mjs$/,
+        /\/@dnd-kit\/\w+\/dist\/\w+\.esm\.js$/,
+        /\/@tanstack\/table-core\/build\/lib\/index\.mjs$/,
+        /\/react-toastify\/dist\/react-toastify\.esm\.mjs$/,
+        /\/match-sorter\/dist\/match-sorter\.esm\.js$/,
+      ]),
+      redirectImports([
+        // the scrollbars of the dropdown lists load after start up
+        {
+          source: 'overlayscrollbars-react',
+          importer: /@ynput\/ayon-react-components\//,
+          to: 'src/lazy/LazyOverlayScrollbars.tsx',
         },
-      }),
+        // the player's six lodash functions instead of all of lodash
+        { source: 'lodash', importer: /@ynput\/ayon-player\//, to: 'src/lazy/playerLodash.ts' },
+        // the code editor highlights with the app's prism instead of rehype and every refractor language
+        ...['index', 'shortcuts'].map((file) => ({
+          source: './utils',
+          importer: new RegExp(`/@uiw/react-textarea-code-editor/esm/${file}\\.js$`),
+          to: 'src/lazy/textareaCodeEditorUtils.ts',
+        })),
+      ]),
       react(),
+      pageChunks.plugin,
     ],
-    optimizeDeps: {
-      // react and react-dom are CJS: federation's shared-module wrappers make vite misdetect them
-      // as ESM during the scan, which forces an extra full reload once the real optimization finishes.
-      // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
-      needsInterop: ['react', 'react-dom'],
+    experimental: {
+      // URLs in js (module preload lists, imported assets) resolve against import.meta.url
+      renderBuiltUrl: (_filename: string, { hostType }: { hostType: string }) =>
+        hostType === 'js' ? { relative: true } : undefined,
     },
     build: {
       target: 'chrome89',
-      // Disable module preload to prevent hardcoded URLs
-      modulePreload: false,
+      // A lazy chunk's static imports download with it, in parallel: without this each level of
+      // imports is another round trip (pages split into many chunks are ~12 levels deep).
+      // The preload URLs are relative to the importing chunk (renderBuiltUrl below), so no base
+      // URL is written into the chunks.
+      modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
-        output: {
-          // Ensure chunks don't have hardcoded base URLs
-          manualChunks: undefined,
-        },
+        treeshake: { propertyReadSideEffects: false, unknownGlobalSideEffects: false },
+        output: pageChunks.output,
       },
     },
     resolve: {

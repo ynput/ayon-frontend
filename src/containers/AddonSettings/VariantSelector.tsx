@@ -10,7 +10,7 @@ import { toast } from 'react-toastify'
 const ButtonContainer = styled.div<{ $extraWidth: number }>`
   display: flex;
   flex-direction: row;
-  gap: 6px;
+  gap: var(--base-gap-small);
 
   .short,
   .letter {

@@ -1,5 +1,4 @@
 import ayonClient from '@/ayon'
-import axios from 'axios'
 import { ErrorBoundary } from 'react-error-boundary'
 import { useEffect, useState, Suspense, useMemo, lazy } from 'react'
 
@@ -15,31 +14,32 @@ import { QueryParamProvider } from 'use-query-params'
 import { ReactRouter6Adapter } from 'use-query-params/adapters/react-router-6'
 
 // pages
-import LoginPage from '@pages/LoginPage'
 import ErrorPage from '@pages/ErrorPage'
 import LoadingPage from '@pages/LoadingPage'
-import OnBoardingPage from '@pages/OnBoarding'
+// pages for logged out users and the first start: logged in loads don't need them
+const LoginPage = lazy(() => import('@pages/LoginPage'))
+const OnBoardingPage = lazy(() => import('@pages/OnBoarding'))
+const LauncherAuthPage = lazy(() => import('@pages/LauncherAuthPage'))
+const TrialEnded = lazy(() => import('@containers/TrialEnded/TrialEnded'))
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
 const DetailsPipPage = lazy(() => import('@pages/DetailsPipPage/DetailsPipPage'))
+const CompleteProfilePrompt = lazyComponent(() =>
+  import('@components/CompleteProfilePrompt/CompleteProfilePrompt').then((m) => m.default),
+)
+const TrialBanner = lazyComponent(() =>
+  import('@components/TrialBanner/TrialBanner').then((m) => m.default),
+)
 
 // components
-import ShareDialog from '@components/ShareDialog'
 import ErrorFallback from '@components/ErrorFallback'
 import { GlobalContextMenu, ContextMenuProvider } from '@shared/containers/ContextMenu'
 import Favicon from '@components/Favicon/Favicon'
-import { ConfirmDialog } from 'primereact/confirmdialog'
 import { toast } from 'react-toastify'
-import TrialBanner from '@components/TrialBanner/TrialBanner'
+import { HideOnAddonRoute } from './remote/HideOnAddonRoute'
 
 // context
-import {
-  NotificationsProvider,
-  PasteModal,
-  PasteProvider,
-  RestartProvider,
-  ShortcutsProvider,
-} from '@context'
+import { NotificationsProvider, PasteProvider, RestartProvider, ShortcutsProvider } from '@context'
 import { PiPProvider } from '@shared/context'
 import {
   RemoteModulesProvider,
@@ -55,10 +55,11 @@ import {
   DeleteEntitiesProvider,
   TableExportProvider,
 } from '@shared/context'
-import { consumeUriHandoff } from '@shared/util'
+import { consumeUriHandoff, lazyComponent } from '@shared/util'
 
 // containers
 import Header from '@containers/header'
+import AppDialogs from '@containers/AppDialogs'
 import FileUploadPreviewContainer from '@containers/FileUploadPreviewContainer'
 import { ViewerDialog } from '@containers/Viewer'
 
@@ -76,10 +77,8 @@ import { getAuthReturn } from '@helpers/authReturn'
 // hooks
 import useTooltip from '@hooks/Tooltip/useTooltip'
 import { useAppTheme } from '@hooks/useAppTheme'
-import LauncherAuthPage from '@pages/LauncherAuthPage'
-import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerDialog'
-import getTrialDates from '@components/TrialBanner/helpers/getTrialDates'
-import TrialEnded from '@containers/TrialEnded/TrialEnded'
+import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerOutlet'
+import getTrialEnd from '@components/TrialBanner/helpers/getTrialEnd'
 import {
   DetailsPanelFloating,
   goToFrameFromPip,
@@ -87,18 +86,17 @@ import {
   openViewerFromPip,
   usePipNavigate,
 } from '@shared/containers'
-import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
+import { FeedbackProvider, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
 import { AddonDialogOutlet } from '@shared/components/AddonLayout/AddonDialogOutlet'
 import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
-import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
 import { onCommentImageOpen } from '@state/context'
 import AppRoutes from './containers/AppRoutes'
 import type { DetailsPanelProviderProps } from '@shared/context'
 import { ImportDialogProvider } from '@containers/ImportDialog/context/ImportDialogProvider'
-import ImportDialog from '@containers/ImportDialog/ImportDialog'
+import ImportDialog from '@containers/ImportDialog/ImportDialogOutlet'
 
 // Wrapper component to get SubtasksManager from SubtasksModulesContext and pass it to DetailsPanelProvider
 const DetailsPanelProviderWithSubtasks = (
@@ -150,11 +148,8 @@ const App = () => {
     onOpenViewer,
   }
 
+  // axios requests read the token from localStorage themselves (@shared/util/axios)
   const storedAccessToken = localStorage.getItem('accessToken')
-  if (storedAccessToken) {
-    axios.defaults.headers.common['Authorization'] = `Bearer ${storedAccessToken}`
-  }
-  axios.defaults.headers.common['X-Sender'] = window.senderId
 
   // Call /api/info to check whether the user is logged in
   // and to acquire server settings
@@ -162,7 +157,8 @@ const App = () => {
 
   // get subscriptions info
   const { data: ynputConnect } = useGetYnputCloudInfoQuery(undefined, { skip: !user.name })
-  const { isTrialing, left } = getTrialDates(ynputConnect?.subscriptions)
+  const trialEnd = getTrialEnd(ynputConnect?.subscriptions)
+  const isTrialing = !!trialEnd
 
   useEffect(() => {
     setLoading(true)
@@ -236,6 +232,7 @@ const App = () => {
   }, [])
 
   const isUser = user?.data?.isUser
+  const hasProfile = !!(user?.attrib?.email?.trim() || user?.attrib?.fullName?.trim())
 
   // DEFINE ALL HIGH LEVEL COMPONENT PAGES HERE
   const mainComponent = useMemo(
@@ -253,7 +250,6 @@ const App = () => {
                       <ContextMenuProvider>
                         <GlobalContextMenu />
                         <PasteProvider>
-                          <PasteModal />
                           <BrowserRouter>
                             <MenuProvider useNavigate={useNavigate}>
                               <QueryParamProvider
@@ -281,32 +277,32 @@ const App = () => {
                                               <TableExportProvider>
                                                 {isDetailsPip ? (
                                                   <>
-                                                    <ShareDialog />
-                                                    <ConfirmDialog />
-                                                    <PowerpackDialog />
+                                                    <AppDialogs />
                                                     <FileUploadPreviewContainer />
                                                     <AddonHostNavigation />
                                                     <DetailsPipPage />
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
-                                                    <ShareDialog />
+                                                    <HideOnAddonRoute>
+                                                      <Header />
+                                                    </HideOnAddonRoute>
                                                     <ViewerDialog />
-                                                    <ConfirmDialog />
+                                                    <AppDialogs />
                                                     <ImportDialog />
                                                     <FileUploadPreviewContainer />
                                                     <ReleaseInstallerDialog />
-                                                    <CompleteProfilePrompt />
+                                                    {!hasProfile && <CompleteProfilePrompt />}
                                                     <AppRoutes />
                                                     <DetailsPanelFloating />
-                                                    <PowerpackDialog />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />
                                                     <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
-                                                    <TrialBanner />
+                                                    <HideOnAddonRoute>
+                                                      {isTrialing && <TrialBanner />}
+                                                    </HideOnAddonRoute>
                                                   </>
                                                 )}
                                               </TableExportProvider>
@@ -331,7 +327,7 @@ const App = () => {
         </Suspense>
       </>
     ),
-    [user, isUser, isTrialing, user.name],
+    [user, isUser, isTrialing, hasProfile, user.name],
   )
 
   const loadingComponent = useMemo(() => <LoadingPage />, [])
@@ -364,11 +360,13 @@ const App = () => {
             updateType: 'replaceIn',
           }}
         >
-          <OnBoardingPage
-            noAdminUser={noAdminUser}
-            onFinish={() => setIsOnboarding(false)}
-            isOnboarding={isOnboarding || noAdminUser}
-          />
+          <Suspense fallback={<LoadingPage />}>
+            <OnBoardingPage
+              noAdminUser={noAdminUser}
+              onFinish={() => setIsOnboarding(false)}
+              isOnboarding={isOnboarding || noAdminUser}
+            />
+          </Suspense>
         </QueryParamProvider>
       </BrowserRouter>
     ),
@@ -383,13 +381,28 @@ const App = () => {
   const urlParams = new URLSearchParams(window.location.search)
   const authRedirect = urlParams.get('auth_redirect')
   // return launcher auth flow
-  if (authRedirect) return <LauncherAuthPage user={user} redirect={authRedirect} />
+  if (authRedirect)
+    return (
+      <Suspense fallback={loadingComponent}>
+        <LauncherAuthPage user={user} redirect={authRedirect} />
+      </Suspense>
+    )
 
   if (window.location.pathname.startsWith('/passwordReset')) {
-    if (!user.name) return <PasswordResetPage />
+    if (!user.name)
+      return (
+        <Suspense fallback={loadingComponent}>
+          <PasswordResetPage />
+        </Suspense>
+      )
     else window.history.replaceState({}, document.title, '/')
   } else if (window.location.pathname.startsWith('/acceptInvite')) {
-    if (!user.name) return <AcceptInvitePage />
+    if (!user.name)
+      return (
+        <Suspense fallback={loadingComponent}>
+          <AcceptInvitePage />
+        </Suspense>
+      )
     else window.history.replaceState({}, document.title, '/')
   }
 
@@ -406,26 +419,34 @@ const App = () => {
   if (!user.name && !noAdminUser) {
     return (
       <>
-        <LoginPage isFirstTime={isOnboarding} />
+        <Suspense fallback={loadingComponent}>
+          <LoginPage isFirstTime={isOnboarding} />
+        </Suspense>
         {tooltipComponent}
       </>
     )
   }
 
   if (isTokenAuth()) {
-    return <LoginPage isFirstTime={isOnboarding} />
+    return (
+      <Suspense fallback={loadingComponent}>
+        <LoginPage isFirstTime={isOnboarding} />
+      </Suspense>
+    )
   }
 
   // Logged in and on the way back to the authorization server (see the effect above)
   if (user.name && authReturn) return loadingComponent
 
   // Trial has finished and it's a cloud-managed instance, show trial ended page
-  if (isTrialing && left?.finished && ynputConnect?.managed) {
+  if (trialEnd && trialEnd < new Date() && ynputConnect?.managed) {
     return (
       <GlobalProvider>
         <FeedbackProvider>
           <BrowserRouter>
-            <TrialEnded orgName={ynputConnect?.orgName} />
+            <Suspense fallback={loadingComponent}>
+              <TrialEnded orgName={ynputConnect?.orgName} />
+            </Suspense>
           </BrowserRouter>
         </FeedbackProvider>
       </GlobalProvider>

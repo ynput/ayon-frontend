@@ -1,4 +1,4 @@
-import type { ViewListItemModel } from '@shared/api/generated'
+import type { GetWorkingViewApiResponse, ViewListItemModel } from '@shared/api/generated'
 import { getScopeTag, getViewsApi } from './getViews'
 import { v4 as uuidv4 } from 'uuid'
 
@@ -76,6 +76,26 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
               },
             ),
           )
+
+          // The first working view has no cache to update. Without it, a change made before the
+          // refetch starts from empty settings and drops the ones just saved.
+          const queryArg = { viewType: arg.viewType, projectName: arg.projectName }
+          if (!getViewsApi.endpoints.getWorkingView.select(queryArg)(state)?.data) {
+            const value = {
+              ...payload,
+              working: true,
+              scope: arg.projectName ? 'project' : 'studio',
+              visibility: 'private',
+              position: 0,
+              owner: user,
+              accessLevel: 30,
+            } as GetWorkingViewApiResponse
+            dispatch(
+              getViewsApi.util.upsertQueryEntries([
+                { endpointName: 'getWorkingView', arg: queryArg, value },
+              ]),
+            )
+          }
         }
 
         let baseViewPatch
@@ -199,7 +219,11 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
           patches.forEach((patch) => patch.undo())
         }
       },
-      invalidatesTags: (_r, _e, { viewType, projectName, viewId, genericViewPatchModel: payload }) => {
+      invalidatesTags: (
+        _r,
+        _e,
+        { viewType, projectName, viewId, genericViewPatchModel: payload },
+      ) => {
         const tags: any[] = []
 
         // Only invalidate when metadata fields (label, owner, etc.) change.
@@ -330,11 +354,17 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
             patch.undo()
           }
         } else {
-          console.warn(
-            'No current default view found, skipping optimistic update and invalidating default view cache',
-          )
-          // If there is no current default view, we skip the optimistic update
-          // it will be handled by the invalidation below
+          // The first default view has no cache to update: add the working view, when that is the one.
+          // Any other view is handled by the invalidation below.
+          const queryArg = { viewType, projectName }
+          const workingView = getViewsApi.endpoints.getWorkingView.select(queryArg)(state)?.data
+          if (workingView?.id === viewId) {
+            dispatch(
+              getViewsApi.util.upsertQueryEntries([
+                { endpointName: 'getDefaultView', arg: queryArg, value: workingView },
+              ]),
+            )
+          }
         }
       },
       // updates the default view cache for a specific view type and project
@@ -347,33 +377,93 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
 })
 
 // A view's PATCH carries all of its settings, so the last one to reach the server wins. Two quick
-// changes (e.g. a second sort key) could arrive out of order and save the older settings, so one
-// view's updates are sent one at a time. The optimistic cache update above still happens at once.
-const pendingViewUpdates = new Map<string, Promise<unknown>>()
+// changes (e.g. a second sort key) could arrive out of order and save the older settings, or before
+// the view is created, so one view's requests are sent one at a time. The optimistic cache update
+// above still happens at once.
+const pendingViewRequests = new Map<string, Promise<unknown>>()
+
+// The settings each view was last saved with. A view that is fetched while they are being saved can
+// come back without them, and would undo the change in the cache.
+interface SettingsWrite {
+  settings: unknown
+  finishedAt?: number
+}
+const settingsWrites = new Map<string, SettingsWrite>()
+// orders the requests: a time could be the same for two of them
+let requestCount = 0
+const queueByView = <Arg, Request>(
+  definition: { query?: (arg: Arg) => Request },
+  getViewId: (arg: Arg) => string | undefined,
+  getSettings: (arg: Arg) => unknown,
+) => {
+  const { query } = definition
+  if (!query) return
+  const queryFn = (
+    arg: Arg,
+    _api: unknown,
+    _extraOptions: unknown,
+    baseQuery: (args: Request) => Promise<unknown>,
+  ) => {
+    const viewId = getViewId(arg)
+    const send = () => baseQuery(query(arg))
+    if (!viewId) return send()
+    const request = (pendingViewRequests.get(viewId) ?? Promise.resolve()).then(send, send)
+    pendingViewRequests.set(viewId, request)
+    const settings = getSettings(arg)
+    if (settings) {
+      const write: SettingsWrite = { settings }
+      settingsWrites.set(viewId, write)
+      request.then((result) => {
+        write.finishedAt = ++requestCount
+        // not saved: the server's settings are the right ones
+        const failed = !!(result as { error?: unknown }).error
+        if (failed && settingsWrites.get(viewId) === write) settingsWrites.delete(viewId)
+      })
+    }
+    const clear = () => {
+      if (pendingViewRequests.get(viewId) === request) pendingViewRequests.delete(viewId)
+    }
+    request.then(clear, clear)
+    return request
+  }
+  // RTK runs queryFn when the endpoint has no query
+  Object.assign(definition, { query: undefined, queryFn })
+}
+// A fetched view with the settings that were saved after the fetch started
+const withLatestSettings = <Arg, Request>(definition: { query?: (arg: Arg) => Request }) => {
+  const { query } = definition
+  if (!query) return
+  const queryFn = async (
+    arg: Arg,
+    _api: unknown,
+    _extraOptions: unknown,
+    baseQuery: (args: Request) => Promise<{ data?: unknown }>,
+  ) => {
+    const startedAt = ++requestCount
+    const result = await baseQuery(query(arg))
+    const view = result.data as { id?: string } | null | undefined
+    const write = view?.id ? settingsWrites.get(view.id) : undefined
+    if (!write || (write.finishedAt && write.finishedAt < startedAt)) return result
+    return { ...result, data: { ...view, settings: write.settings } }
+  }
+  Object.assign(definition, { query: undefined, queryFn })
+}
 updateViewsApi.enhanceEndpoints({
   endpoints: {
-    updateView: (definition) => {
-      const { query } = definition
-      if (!query) return
-      type Query = NonNullable<typeof query>
-      const queryFn = (
-        arg: Parameters<Query>[0],
-        _api: unknown,
-        _extraOptions: unknown,
-        baseQuery: (args: ReturnType<Query>) => Promise<unknown>,
-      ) => {
-        const send = () => baseQuery(query(arg))
-        const request = (pendingViewUpdates.get(arg.viewId) ?? Promise.resolve()).then(send, send)
-        pendingViewUpdates.set(arg.viewId, request)
-        const clear = () => {
-          if (pendingViewUpdates.get(arg.viewId) === request) pendingViewUpdates.delete(arg.viewId)
-        }
-        request.then(clear, clear)
-        return request
-      }
-      // RTK runs queryFn when the endpoint has no query
-      Object.assign(definition, { query: undefined, queryFn })
-    },
+    createView: (definition) =>
+      queueByView(
+        definition,
+        (arg) => arg.genericViewPostModel.id,
+        (arg) => arg.genericViewPostModel.settings,
+      ),
+    updateView: (definition) =>
+      queueByView(
+        definition,
+        (arg) => arg.viewId,
+        (arg) => arg.genericViewPatchModel.settings,
+      ),
+    getWorkingView: (definition) => withLatestSettings(definition),
+    getDefaultView: (definition) => withLatestSettings(definition),
   },
 })
 

@@ -1,12 +1,17 @@
 import styled from 'styled-components'
-import { Panel as ARCPanel } from '@ynput/ayon-react-components'
+import { Panel as ARCPanel, Toolbar as ARCToolbar } from '@ynput/ayon-react-components'
+
+// the same gap as the splitter's between the columns
+export const Toolbar = styled(ARCToolbar)`
+  gap: var(--base-gap-small);
+`
 
 // the addons' sections above the settings
 export const Sections = styled.div`
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: var(--base-gap-large);
+  gap: var(--base-gap-small);
   width: 100%;
   min-width: 0;
 `
@@ -35,65 +40,32 @@ export const HeaderToolbar = styled.div`
   }
 `
 
-// the unsaved changes as a tab's content: the table fills the tab, without a frame or column
-// headers of its own (the tab's header names it)
+// the unsaved changes as a tab's content
 export const Changes = styled.div`
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
   padding: 0 var(--padding-s) var(--padding-s);
 
-  > section,
-  .table-panel {
-    flex: 1;
-    min-height: 0;
-    padding: 0;
-    background: transparent;
-    border-radius: 0;
-  }
-
-  .p-treetable-thead {
-    display: none;
-  }
-
-  .p-treetable,
-  .p-treetable-wrapper,
-  .p-treetable-scrollable-wrapper,
-  .p-treetable-scrollable-view,
-  .p-treetable-scrollable-body {
-    background: transparent;
-    width: 100%;
-  }
-
-  .p-treetable-tbody > tr {
-    background: transparent;
-  }
-
-  .p-treetable-tbody > tr > td {
-    border: none;
-    border-radius: var(--border-radius-m);
-  }
-
-  /* a long addon name and its badges wrap instead of turning into an ellipsis */
-  .p-treetable-tbody > tr > td:first-child {
+  /* a long addon name or path wraps instead of turning into an ellipsis */
+  .value {
     white-space: normal;
-    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
 
-    > div {
-      flex-wrap: wrap;
-      vertical-align: middle;
-      max-width: calc(100% - 36px);
+  /* an addon's badges go below its name where they don't fit beside it */
+  div:has(> .badges) {
+    flex-wrap: wrap;
+
+    > .text {
+      width: auto;
+      /* beside the arrow */
+      max-width: calc(100% - 28px);
     }
-  }
 
-  .p-treetable-tbody > tr:hover > td {
-    background: var(--md-sys-color-surface-container-high-hover);
-  }
-
-  .p-treetable-tbody > tr > td:last-child {
-    width: 44px !important;
-    padding: 0;
-    text-align: right;
+    > .badges {
+      flex-wrap: wrap;
+      margin-left: auto;
+    }
   }
 `

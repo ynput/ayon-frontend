@@ -9,6 +9,8 @@ import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 import HelpButton from '@components/HelpButton/HelpButton'
 import { useGlobalContext } from '@shared/context'
+import { useGetBundleAddon } from '@shared/hooks'
+import LoadingPage from '@pages/LoadingPage'
 
 const AnatomyPresets = lazy(() => import('./AnatomyPresets/AnatomyPresets'))
 const Bundles = lazy(() => import('./Bundles'))
@@ -27,11 +29,14 @@ const SettingsPage = () => {
   const { uiExposureLevel: level = 0 } = user || {}
   const isManager = level === 700
 
-  const {
-    data: addonsData,
-    //isLoading: addonsLoading,
-    //isError: addonsIsError,
-  } = useGetSettingsAddonsQuery({})
+  // addons in the bundle the user's addon modules come from (production, staging or dev)
+  const { getBundleAddonVersion, isLoading: isLoadingBundleAddons } = useGetBundleAddon()
+
+  const { data: addonsData, isLoading: isLoadingAddonsList } = useGetSettingsAddonsQuery(
+    { getVersion: getBundleAddonVersion },
+    { skip: isLoadingBundleAddons },
+  )
+  const isLoadingAddons = isLoadingBundleAddons || isLoadingAddonsList
 
   useEffect(() => {
     //document.title = 'Settings'
@@ -42,6 +47,9 @@ const SettingsPage = () => {
 
   const moduleComponent = useMemo(() => {
     if (addonName) {
+      // without the list the addon looks missing, which redirects away from its page
+      if (isLoadingAddons) return <LoadingPage style={{ position: 'absolute' }} />
+
       for (const addon of addonsData || []) {
         if (addon.name === addonName) {
           return (
@@ -82,7 +90,7 @@ const SettingsPage = () => {
       default:
         return <Navigate to="/settings" />
     }
-  }, [module, addonName, addonsData, isManager])
+  }, [module, addonName, addonsData, isLoadingAddons, isManager])
 
   const links = useMemo(() => {
     const adminExtras = [

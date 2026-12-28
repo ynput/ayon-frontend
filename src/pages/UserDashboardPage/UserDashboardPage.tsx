@@ -1,14 +1,12 @@
 import React, { lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import { useNavigate, useParams } from 'react-router-dom'
-import UserTasksContainer from './UserDashboardTasks/UserTasksContainer'
 import { Section } from '@ynput/ayon-react-components'
 import { useDispatch } from 'react-redux'
 import { onProjectSelected } from '@state/dashboard'
 import { useGetProjectsInfoQuery } from '@shared/api'
-import { useGlobalContext } from '@shared/context'
+import { useGlobalContext, type ProjectModelWithProducts } from '@shared/context'
 import { useGetDashboardAddonsQuery } from '@shared/api'
-import DashboardAddon from './DashboardAddon'
 import ProjectsList from '@containers/ProjectsList/ProjectsList'
 import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
@@ -35,9 +33,8 @@ import { UserDashboardPageRemote } from './UserDashboardPageRemote'
 import LoadingPage from '@pages/LoadingPage'
 import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
-import { ProjectsPage } from '@pages/ProjectsPage'
 import { useGetBundleAddon } from '@shared/hooks'
-import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
+import { BUILT_IN_MODULES } from './UserDashboardPageHelpers'
 
 interface DashboardAddon {
   name: string
@@ -49,9 +46,8 @@ interface DashboardAddon {
   }
 }
 
-interface ProjectInfo {
+type ProjectInfo = ProjectModelWithProducts & {
   projectNames: Array<{ id: string; name: string }>
-  [key: string]: any
 }
 
 type PageLink = NavLinkItem & {
@@ -69,8 +65,12 @@ const UserDashboardNoProjects = lazy(
   () => import('./UserDashboardNoProjects/UserDashboardNoProjects'),
 )
 
-// pages rendered by this repo, they don't need to wait for addon remote modules to load
-const BUILT_IN_MODULES = ['tasks', 'projects']
+// each tab's page loads when it is opened
+const UserTasksContainer = lazy(() => import('./UserDashboardTasks/UserTasksContainer'))
+const ProjectsPage = lazy(() =>
+  import('@pages/ProjectsPage/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+)
+const DashboardAddon = lazy(() => import('./DashboardAddon'))
 
 const UserDashboardPage: React.FC = () => {
   const { module, addonName } = useParams<{ module?: string; addonName?: string }>()
@@ -97,17 +97,16 @@ const UserDashboardPage: React.FC = () => {
     skip: false,
   })
 
-  const hasPlanner = !!getBundleAddonVersion('planner')
   const { getAddonBundle } = useRemoteBundle()
 
   // pages addons contribute to the studio.page slot; built-in and legacy pages win on an id clash
   const { contributions: studioPageContributions, isLoading: isLoadingContributions } =
     useContributions('studio.page')
+
   const addonStudioPages = useAddonPages(
     studioPageContributions,
     [
       ...BUILT_IN_MODULES,
-      'planner',
       ...(addonsData as DashboardAddon[]).map((a) => a.name),
       ...remotePages.map((p) => p.module),
     ],
@@ -157,7 +156,7 @@ const UserDashboardPage: React.FC = () => {
   const projectsInfoWithProjects = useMemo(() => {
     const projectsInfoWithProjects: Record<string, ProjectInfo> = {}
     for (const key in projectsInfo) {
-      const projectInfo = projectsInfo[key]
+      const projectInfo = projectsInfo[key] as ProjectModelWithProducts
       projectsInfoWithProjects[key] = { ...projectInfo, projectNames: [{ id: key, name: key }] }
     }
     return projectsInfoWithProjects
@@ -192,20 +191,6 @@ const UserDashboardPage: React.FC = () => {
         showProjectList: false,
         requiresProjects: true,
       },
-      // Show bookings splash when planner addon is not installed;
-      // when installed the remote page from the planner addon handles /dashboard/bookings
-      ...(!hasPlanner
-        ? [
-            {
-              name: 'Planner',
-              path: '/dashboard/planner',
-              module: 'planner',
-              accessLevels: [],
-              component: <BookingsSplashscreen />,
-              showProjectList: false,
-            },
-          ]
-        : []),
       // Add legacy dashboard addons
       ...(addonsData as DashboardAddon[])
         .filter((addon) => {
@@ -291,7 +276,6 @@ const UserDashboardPage: React.FC = () => {
       isManager,
       addonName,
       module,
-      hasPlanner,
     ],
   )
 
@@ -366,7 +350,7 @@ const UserDashboardPage: React.FC = () => {
                   )
                 }
               >
-                {moduleComponent}
+                <Suspense fallback={<LoadingPage />}>{moduleComponent}</Suspense>
               </StudioPageLayoutHost>
             </Section>
           </WithViews>

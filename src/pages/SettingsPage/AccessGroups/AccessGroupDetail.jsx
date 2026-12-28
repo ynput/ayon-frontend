@@ -107,7 +107,7 @@ const AccessGroupDetail = ({ projectName, accessGroupName }) => {
   }, [schema, originalData, formData, projectName, setFormData, onPasteValue])
 
   return (
-    <Section style={{ flex: 2 }}>
+    <Section>
       <Toolbar>
         <Spacer />
         {isLocalProject && (

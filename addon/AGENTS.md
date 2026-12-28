@@ -1,5 +1,5 @@
 <!-- Generated from src/slots.ts by scripts/generate-docs.mjs. Edit those, not this file. -->
-# @ynput/ayon-addon 2.4.0
+# @ynput/ayon-addon 2.5.0
 
 The API for AYON addon frontends. An addon declares what it puts into AYON's **slots** (places in the
 web UI) in one manifest module; AYON reads the descriptions at startup and loads each piece of code
@@ -79,7 +79,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   ```
 - A studio page's `<ProjectList allProjects />` has an "All projects" row at the top, selected by
   default: `selectedProjects` is empty while it is selected.
-- Links to an entity come from `entityUrl(entity, { activity? })`, never a hand-built URL: the page
+- Links to an entity come from `entityUrl(entity, { activity?, page? })`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), `undefined` for types without a page (e.g. `workfile`).
   `navigateToEntity(entity)` goes there without reloading, also from `run` pieces; it returns
@@ -207,10 +207,44 @@ projectTableColumnMenuItem({
 })
 ```
 
+## Full-page views: `projectRoute`, `studioRoute`
+
+A view that needs the whole window (an editor, a player) is a route, not a page: AYON shows no
+header and no tabs on it, so the component is all there is. Don't render a `projectPage` with
+`position: fixed` over AYON's UI.
+
+```ts
+projectRoute({
+  id: 'editor',
+  // /projects/<project>/storyboards/<sessionId>
+  path: 'storyboards/:sessionId',
+  component: () => import('./EditorRoute'),
+})
+```
+
+- `path` is below `/projects/<project>/` (`projectRoute`) or from the root, `/`
+  (`studioRoute`), in React Router's syntax. Read its params with `useParams` (`projectName`
+  too, in a project route). Its first part is a name: in a project route usually your own page's
+  id, so the route sits under your page (`storyboards` and `storyboards/:sessionId`); in a
+  studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
+  a project, and AYON's own URLs at the root (`dashboard`, `projects`, `settings`, `api`, ...)
+  are not shown.
+- The component fills the window with `height: 100%` (or `flex: 1`). Link back to a page with
+  `Link` or `navigate`: there is no header to leave by.
+- A project route has the project page's providers around it, without its tabs: the project, its
+  folders, the slicer's selection, lists, uploads and the details panel's entities; the context
+  is a `projectPage`'s without `views`. A studio route has the dashboard's: `<StudioPageLayout>`
+  and `<ProjectList>` work, and `selectedProjects` is its list's selection.
+- Its code loads as soon as the route opens. A project route is for users from `EXPOSURE.user`
+  up, as AYON's project pages; lower ones are sent home. Set `minExposureLevel: EXPOSURE.guest`
+  to open it to guests (a review session a guest was invited to): `project` stays `undefined`
+  when they can't read the project, and your server checks what they may see.
+
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
-`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
+`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `activityFeed.headerItem`,
+`slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
 `dialogHeader: false` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling `close`. Escape and a click outside still close it.
 
@@ -258,6 +292,7 @@ Look in the browser console first: every message starts with `[addon <name>]`.
 | `… must be a loader: () => import('./File')` | A piece is a component or a static import. Pieces are dynamic imports of local files |
 | `duplicate id in slot "…"` | Ids are unique within a slot, across the whole addon |
 | `page "x" (project.page) is not shown: …` | The page id or `viewType` is one AYON, a legacy page or an earlier addon page already uses |
+| `route "x" (project.route) is not shown: …` | The first part of its `path` is one of AYON's tabs or another addon's page id, or an earlier route has the same path |
 | `useSlot(…) was called in a component rendered in slot '…'` or `… outside any addon slot` | The component is used in a slot you did not name: `useSlot(['a', 'b'])` names every slot it is used in. Outside a slot it has no context at all |
 | `the file has no default export` / `"run" has no default export function` | A piece's file must `export default` its component or function |
 | `x (addon): <message>` toast, and `[addon <name>] … failed` in the console | A `run`, `menu` or dialog piece threw. `… crashed` is a component that threw while rendering: it stays inside its own area |
@@ -804,10 +839,9 @@ const openContextMenu = useContextMenu()
 
 Inputs, buttons and form rows are AYON's component library,
 [`@ynput/ayon-react-components`](https://github.com/ynput/ayon-react-components), not part of this
-package. Install it with its peer `react-datepicker`:
-`yarn add -D @ynput/ayon-react-components react-datepicker@4`. `ayonAddon()` shares it like React,
-so in AYON the addon gets AYON's copy, styles included. Import it as it is, don't wrap or re-export
-it. What AYON itself uses:
+package. Install it with `yarn add -D @ynput/ayon-react-components` (before 1.37.0 it also needs its
+peer `react-datepicker@9`). `ayonAddon()` shares it like React, so in AYON the addon gets AYON's
+copy, styles included. Import it as it is, don't wrap or re-export it. What AYON itself uses:
 
 ```tsx
 import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTextarea, SaveButton } from '@ynput/ayon-react-components'
@@ -853,11 +887,13 @@ import { Button, Dropdown, FormLayout, FormRow, InputSwitch, InputText, InputTex
   `Panel` / `Section` (`direction`), `ScrollPanel` (scrolls its children), `TableRow` (a `name` /
   `value` row, `onCopy`). Entities in a table: `EntityTable`. Icons: `<Icon icon="..." />`.
   Confirmations: `Dialog` (`isOpen`, `onClose`, `header`, `footer`, `size`).
-- `react-datepicker` is imported as soon as the library loads: without it, any import of the
-  library fails to bundle (`Could not resolve "react-datepicker"`), in the dev shell and the build.
-- Avoid `InputDate`: it is `react-datepicker` itself, and its props type comes from
-  `@types/react-datepicker`, which nothing installs (AYON's own uses cast it). Use the native date
-  input above. The library's other peers (React, `styled-components`) are AYON's shared ones.
+- The library's date fields use its own calendar from 1.37.0 on. Before that they are
+  `react-datepicker`, imported as soon as the library loads: without it, any import of the library
+  fails to bundle (`Could not resolve "react-datepicker"`), in the dev shell and the build.
+- Avoid `InputDate` before 1.37.0, where it is untyped: use the native date input above. An addon
+  gets the copy of the AYON it runs in, so don't style or select the calendar by its class names:
+  `react-datepicker__*` in an older AYON, `date-calendar__*` from 1.37.0 on.
+- The library's other peers (React, `styled-components`) are AYON's shared ones.
 
 ## Slot contexts: one shape
 
@@ -953,6 +989,63 @@ studioPage({
 })
 ```
 
+### `project.route`: `projectRoute`
+
+A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the project page's providers around it (project, folders, slicer, lists, details panel). Like the project pages it is for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may not be able to read the project (`project` stays `undefined`). Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'project.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `project` (required) | `ProjectInfo \| undefined` | the project; `undefined` while it loads |
+| `projectName` (required) | `string` |  |
+| `slicer` (required) | `SlicerSelection` | empty until the user selects something in a `<Slicer>` the page places |
+| `projectFolders` (required) | `ProjectFolders` | every folder of the project, with lookups for parents and children |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectRoute({
+  id: 'example',
+  path: 'example-route',
+  component: () => import('./Component'),
+})
+```
+
+### `studio.route`: `studioRoute`
+
+A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's providers around it, so `<StudioPageLayout>` and `<ProjectList>` work. Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'studio.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `selectedProjects` (required) | `string[]` | projects selected in the route's `<ProjectList>`; saved per route |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+studioRoute({
+  id: 'example',
+  path: 'example-route',
+  component: () => import('./Component'),
+})
+```
+
 ### `header.item`: `headerItem`
 
 A button in the main header, drawn by the host like its own buttons. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the header). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the page).
@@ -969,6 +1062,7 @@ A button in the main header, drawn by the host like its own buttons. What a clic
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1041,6 +1135,7 @@ An item in the details panel's "more" menu. It shows from the description; its c
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1058,6 +1153,48 @@ Example (what developer mode's Show slots renders here):
 detailsPanelMenuItem({
   id: 'example',
   label: 'Example menu item',
+  icon: 'extension',
+  run: () => import('./Run'),
+})
+```
+
+### `activityFeed.headerItem`: `activityFeedHeaderItem`
+
+A button in the header of the details panel's Activity tab, next to its search button, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the tab).
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's activity header items |
+| `label` (required) | `string` | the button's tooltip |
+| `entityTypes` | `string[] \| undefined` | entity types it shows for; all when not set |
+| `order` | `number \| undefined` | order among addon items, lowest first |
+| `icon` | `string \| undefined` | a Material Symbols icon name; required unless the item is a `component` |
+| `tooltip` | `string \| undefined` | shown on hover; the label when not set |
+| `to` | `string \| undefined` | navigates there on click, e.g. `/dashboard/comments` (exactly one action: see the slot) |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'activityFeed.headerItem'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `filter` (required) | `QueryFilter` | the feed's filter, as its search and filter bar sets it |
+| `entityListId` | `string \| undefined` | the list or review session the entities are shown in, when one is open |
+| `projectName` (required) | `string` |  |
+| `entityType` (required) | `string` | the type of every entity in `entities` |
+| `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |
+| `navigate` (required) | `(to: string) => void` | goes to an AYON URL, e.g. `navigate('/dashboard/comments')` |
+
+Pieces: `run` (optional), `dialog` (optional), `menu` (optional), `popover` (optional), `component` (optional).
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+activityFeedHeaderItem({
+  id: 'example',
+  label: 'Example',
   icon: 'extension',
   run: () => import('./Run'),
 })
@@ -1112,6 +1249,7 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1150,6 +1288,7 @@ An item in the lists panel's menus (Lists page, Reviews page): the right-click m
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1190,6 +1329,7 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1231,6 +1371,7 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1269,6 +1410,7 @@ A button in the project tables' toolbar, before Customize (Overview, Products, L
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1309,6 +1451,7 @@ An item in the "more" menu of a project table column's header (Overview, Product
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1415,6 +1558,7 @@ A keyboard shortcut on the cells of AYON's tables: the project tables (Overview,
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|

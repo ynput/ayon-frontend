@@ -20,9 +20,12 @@ const icon = 'extension'
 export const SLOT_EXAMPLES: { readonly [S in SlotName]: SlotExample } = {
   'project.page': { title: 'Example page', component: exampleView },
   'studio.page': { title: 'Example page', component: exampleView },
+  'project.route': { path: 'example-route', component: exampleView },
+  'studio.route': { path: 'example-route', component: exampleView },
   'header.item': { label: 'Example header item', icon, placement: 'right', run: exampleRun },
   'detailsPanel.tab': { label: 'Example tab', icon, component: exampleView },
   'detailsPanel.menuItem': { label: 'Example menu item', icon, run: exampleRun },
+  'activityFeed.headerItem': { label: 'Example', icon, run: exampleRun },
   'listDetails.tab': { label: 'Example tab', icon, component: exampleView },
   'projectList.menuItem': { label: 'Example menu item', icon, run: exampleRun },
   'lists.menuItem': { label: 'Example menu item', icon, run: exampleRun },

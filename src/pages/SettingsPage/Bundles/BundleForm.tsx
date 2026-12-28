@@ -1,6 +1,6 @@
 import { BorderedSection, InputSwitch, InputText } from '@ynput/ayon-react-components'
 import React, { useMemo } from 'react'
-import { SplitterPanel } from 'primereact/splitter'
+import { SplitterPanel } from '@shared/components/Splitter'
 import BundlesAddonList from './BundlesAddonList'
 import * as BundleStyled from './Bundles.styled'
 import * as Styled from './BundleForm.styled'
@@ -19,7 +19,7 @@ type BundleFormData = {
   installerVersion?: string
   isProject?: boolean
   isDev?: boolean
-  activeUser?: string
+  activeUser?: string | null
   addons?: Record<string, string | null>
   addonDevelopment?: Record<string, { enabled?: boolean; path?: string }>
 }
@@ -39,7 +39,6 @@ type BundleFormProps = {
     payload: { value: any; key: 'enabled' | 'path' },
   ) => void
   developerMode?: boolean
-  addonListRef?: any
   onAddonAutoUpdate?: (addonNames: string[], version: string | null) => void
   createdAt?: string
   updatedAt?: string
@@ -66,7 +65,6 @@ const BundleForm: React.FC<BundleFormProps> = ({
   setSelectedAddons,
   onAddonDevChange,
   developerMode,
-  addonListRef,
   onAddonAutoUpdate,
   createdAt,
   updatedAt,
@@ -211,7 +209,6 @@ const BundleForm: React.FC<BundleFormProps> = ({
               selected={selectedAddons}
               isDev={isDev || formData.isDev}
               onDevChange={onAddonDevChange}
-              ref={addonListRef}
               onAddonAutoUpdate={onAddonAutoUpdate}
             />
           </Styled.AddonsList>

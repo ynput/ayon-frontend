@@ -3,7 +3,7 @@
 // pages with a `slicer: { fields }` key render through them too (ProjectPageRemote).
 import { useMemo } from 'react'
 import { Section } from '@ynput/ayon-react-components'
-import { Splitter, SplitterPanel } from 'primereact/splitter'
+import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import type { ProjectPageLayoutProps, SlicerProps } from '@ynput/ayon-addon'
 import { Slicer } from '@shared/containers/Slicer/components/Slicer'
 import { defaultSliceOptions } from '@shared/containers/Slicer/hooks/useTableDataBySlice'
@@ -31,7 +31,7 @@ export const ProjectPageLayoutHost = ({ sidebar, children }: ProjectPageLayoutPr
   )
 }
 
-export const SlicerHost = ({ fields }: SlicerProps) => {
+export const SlicerHost = ({ fields, enableSplit }: SlicerProps) => {
   const fieldsKey = fields.join(',')
   const sliceFields = useMemo(
     () => defaultSliceOptions.filter((field) => fields.includes(field.value)),
@@ -42,7 +42,11 @@ export const SlicerHost = ({ fields }: SlicerProps) => {
 
   return (
     <Section wrap style={{ height: '100%' }}>
-      <Slicer sliceFields={sliceFields} pinnedSliceType="hierarchy" />
+      <Slicer
+        sliceFields={sliceFields}
+        pinnedSliceType={enableSplit ? undefined : 'hierarchy'}
+        enableSplit={enableSplit}
+      />
     </Section>
   )
 }

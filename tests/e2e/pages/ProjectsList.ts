@@ -1,4 +1,5 @@
 import { expect, Page } from '@playwright/test'
+import { expectRowSelection } from '@ynput/ayon-e2e'
 
 /**
  * The project list side panel (src/containers/ProjectsList), used by the projects manager,
@@ -22,14 +23,9 @@ export class ProjectsList {
       .filter(exact ? { has: this.page.getByText(name, { exact: true }) } : { hasText: name })
   }
 
-  // FLAG: SimpleTable rows have no aria-selected; being selected is a class of the cell content
   async expectSelection(selected: string[], notSelected: string[] = []) {
-    for (const name of selected) {
-      await expect(this.row(name, { exact: true }).locator('.selected')).toBeVisible()
-    }
-    for (const name of notSelected) {
-      await expect(this.row(name, { exact: true }).locator('.selected')).toBeHidden()
-    }
+    const rows = (names: string[]) => names.map((name) => this.row(name, { exact: true }))
+    await expectRowSelection(rows(selected), rows(notSelected))
   }
 
   async select(name: string) {

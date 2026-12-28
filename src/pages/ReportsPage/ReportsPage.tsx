@@ -1,5 +1,5 @@
 import { useLoadModule } from '@shared/hooks'
-import { FC, useState, useEffect, useMemo } from 'react'
+import { FC, ReactNode, useState, useEffect, useMemo } from 'react'
 import ReportsFallback from './ReportsFallback'
 import { AddonLoadingScreen, ProjectPageRemote } from '@shared/components'
 import { useSlicerContext } from '@shared/containers'
@@ -8,12 +8,14 @@ import { RowSelectionState } from '@tanstack/react-table'
 
 interface ReportsPageProps {
   projectName: string
+  // shown when the addon's module fails to load
+  unavailable: ReactNode
 }
 
-const ReportsPage: FC<ReportsPageProps> = ({ projectName }) => {
+const ReportsPage: FC<ReportsPageProps> = ({ projectName, unavailable }) => {
   const [showLoading, setShowLoading] = useState(false)
 
-  const [Reports, { isLoaded, outdated }] = useLoadModule({
+  const [Reports, { isLoaded, isLoading, outdated }] = useLoadModule({
     addon: 'reports',
     remote: 'reports',
     module: 'Reports',
@@ -58,6 +60,8 @@ const ReportsPage: FC<ReportsPageProps> = ({ projectName }) => {
   if (outdated) {
     return <div>Report requires Report addon 0.1.0 or higher</div>
   }
+
+  if (!isLoaded && !isLoading) return <>{unavailable}</>
 
   if (!isLoaded && showLoading) {
     return <AddonLoadingScreen />

@@ -1,6 +1,5 @@
 import { Chips } from '@shared/components/Chips/Chips'
 import type { LinkEntity } from '@shared/components/LinksManager/LinksManager'
-import { LinksManager } from '@shared/components/LinksManager/LinksManager'
 import { CellEditingDialog } from '@shared/components/LinksManager/CellEditingDialog'
 import { FC } from 'react'
 import styled from 'styled-components'
@@ -10,8 +9,14 @@ import { useSelectedRowsContext } from '../context/selected-rows'
 import { Container, CountBadge } from '@shared/components/LinksManager/LinksManager.styled'
 import { isEntityRestricted } from '../utils/restrictedEntity'
 import { useGlobalContext } from '@shared/context'
+import { lazyComponent } from '@shared/util/lazyComponent'
 import { groupLinksByEntity } from '@shared/components/LinksManager/utils/groupLinks'
 import { sortEntityLinksByPath } from './LinksWidgetHelpers'
+
+// only for a cell being edited
+const LinksManager = lazyComponent(() =>
+  import('@shared/components/LinksManager/LinksManager').then((m) => m.LinksManager),
+)
 
 const SHIMMER_WIDTHS = ['40px', '56px', '68px', '52px']
 

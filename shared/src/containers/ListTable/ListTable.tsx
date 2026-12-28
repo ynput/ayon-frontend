@@ -36,6 +36,7 @@ import { useTableSelection } from './hooks/useTableSelection'
 import { useTableEditing } from './hooks/useTableEditing'
 import { useTableDnd } from './hooks/useTableDnd'
 import { useColumnWidthVars } from './hooks/useColumnWidthVars'
+import { useFittedColumnSizing } from './hooks/useFittedColumnSizing'
 import { useCreateContextMenu } from '../ContextMenu'
 import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
 import type { ListTableProps } from './ListTable.types'
@@ -73,6 +74,8 @@ export function ListTable<TData extends RowData>({
   selectedRows = [],
   onSelectedRowsChange,
   multiSelection = false,
+  toggleOnClick = true,
+  selectOnContextMenu = false,
   cellWrapper,
   columnAttributeData,
   dataTypeWidgets,
@@ -86,6 +89,7 @@ export function ListTable<TData extends RowData>({
   enableColumnResizing = false,
   columnSizing: columnSizingProp,
   onColumnSizingChange,
+  fitColumns = false,
   enableSorting = false,
   sorting: sortingProp,
   onSortingChange,
@@ -95,6 +99,7 @@ export function ListTable<TData extends RowData>({
   getIsRowInactive,
   getRowClassName,
   variant = 'default',
+  rowHeight: dataRowHeight = Styled.DATA_ROW_HEIGHT,
   scrollToSelection = false,
   ariaLabel,
 }: ListTableProps<TData>) {
@@ -170,7 +175,13 @@ export function ListTable<TData extends RowData>({
   }, [columnVisibility, defaultColumnVisibility, columns])
 
   // Use controlled column sizing if provided, otherwise internal state
-  const columnSizing = columnSizingProp ?? columnSizingLocal
+  const savedColumnSizing = columnSizingProp ?? columnSizingLocal
+  const fittedColumnSizing = useFittedColumnSizing(
+    tableContainerRef,
+    columns,
+    fitColumns && !Object.keys(savedColumnSizing).length,
+  )
+  const columnSizing = fittedColumnSizing ?? savedColumnSizing
   const handleColumnSizingChange = (
     updater: ColumnSizingState | ((prev: ColumnSizingState) => ColumnSizingState),
   ) => {
@@ -218,23 +229,25 @@ export function ListTable<TData extends RowData>({
 
   // --- Virtualization ---
   const isDataVariant = variant === 'data'
+  const rowHeight = isDataVariant ? dataRowHeight : 44
   const rowVirtualizer = useVirtualizer({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
-    estimateSize: () => (isDataVariant ? Styled.DATA_ROW_HEIGHT : 44),
+    estimateSize: () => rowHeight,
     // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: isDataVariant ? Styled.DATA_HEADER_HEIGHT : 0,
+    scrollPaddingEnd: !isDataVariant ? 0 : Styled.DATA_HEADER_HEIGHT,
     overscan: isDataVariant ? 12 : 10,
   })
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
   // --- Selection & Keyboard ---
-  const { activeRowIndex, handleRowClick, handleKeyDown } = useTableSelection({
+  const { activeRowIndex, selectRow, handleRowClick, handleKeyDown } = useTableSelection({
     rows,
     selectedRows,
     onSelectedRowsChange,
     multiSelection,
+    toggleOnClick,
     rowVirtualizer,
     tableContainerRef,
   })
@@ -295,6 +308,7 @@ export function ListTable<TData extends RowData>({
 
       const isSelected = selectedRows.includes(rowId)
       const nextSelectedRows = isGroupRow || isSelected ? selectedRows : [rowId]
+      if (selectOnContextMenu && !isGroupRow && !isSelected) selectRow(rowId)
 
       const menuItems = rowContextMenuBuilders.flatMap((builder) =>
         toMenuItems(
@@ -314,7 +328,14 @@ export function ListTable<TData extends RowData>({
         showRowContextMenu(e, menuItems)
       }
     },
-    [rowContextMenuBuilders, rows, selectedRows, showRowContextMenu],
+    [
+      rowContextMenuBuilders,
+      rows,
+      selectedRows,
+      showRowContextMenu,
+      selectOnContextMenu,
+      selectRow,
+    ],
   )
 
   // --- Editing ---
@@ -357,7 +378,7 @@ export function ListTable<TData extends RowData>({
   return (
     <Styled.TableContainer
       ref={tableContainerRef}
-      className={clsx(isDataVariant && 'data')}
+      className={clsx({ data: isDataVariant })}
       role="grid"
       aria-label={ariaLabel}
       aria-multiselectable={multiSelection || undefined}
@@ -366,8 +387,14 @@ export function ListTable<TData extends RowData>({
         isFocusedRowRendered ? getListTableRowId(tableId, focusedRowIndex) : undefined
       }
       tabIndex={0}
-      onKeyDown={handleKeyDown}
-      style={isResizingColumn ? { cursor: 'col-resize' } : undefined}
+      // while a row is dragged the arrow keys move it, not the selection
+      onKeyDown={activeRowId ? undefined : handleKeyDown}
+      style={
+        {
+          '--data-row-height': `${rowHeight}px`,
+          cursor: isResizingColumn ? 'col-resize' : undefined,
+        } as React.CSSProperties
+      }
     >
       <Styled.Table role="presentation" style={columnSizeVars as React.CSSProperties}>
         {/* Column DndContext — isolated so row useSortable hooks are unaffected during column drag */}
@@ -462,6 +489,7 @@ export function ListTable<TData extends RowData>({
                     key={row.id}
                     tableId={tableId}
                     row={row}
+                    columns={columns}
                     virtualRow={virtualRow}
                     isSelected={selectedRows.includes(row.id)}
                     rowIndex={virtualRow.index}
@@ -483,18 +511,14 @@ export function ListTable<TData extends RowData>({
               })}
             </SortableContext>
           </Styled.TBody>
-          <DragOverlay
-            dropAnimation={{
-              sideEffects: defaultDropAnimationSideEffects({
-                styles: { active: { opacity: '0.4' } },
-              }),
-            }}
-          >
+          {/* no drop animation: the row is already where it was dropped, as in the tree table */}
+          <DragOverlay dropAnimation={null}>
             {activeRow ? (
               <table style={{ width: '100%' }}>
                 <Styled.TBody>
                   <Styled.OverlayTR
                     className={clsx({ inactive: getIsRowInactive?.(activeRow.original) })}
+                    style={{ height: rowHeight }}
                   >
                     <RowCells
                       row={activeRow}

@@ -3,6 +3,7 @@
 
 import useShortcuts from '@hooks/useShortcuts'
 
+/** @param {{ shortcuts?: import('@context').Shortcut[], deps?: unknown[] }} props */
 const Shortcuts = ({ shortcuts = [], deps = [] }) => {
   useShortcuts(shortcuts, deps)
 

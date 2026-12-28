@@ -1,7 +1,10 @@
 // this is a wrapper around the DetailsPanel
 // we do this so that focused changes do not re-render the entire page
 
-import { DetailsPanel, DetailsPanelSlideOut } from '@shared/containers'
+import {
+  LazyDetailsPanel as DetailsPanel,
+  LazyDetailsPanelSlideOut as DetailsPanelSlideOut,
+} from '@shared/containers/DetailsPanel/LazyDetailsPanel'
 import { useGetUsersAssigneeQuery } from '@shared/api'
 import type { DetailsPanelEntityData } from '@shared/api'
 import {
@@ -106,8 +109,11 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
     }
 
     // Expand folders in slicer
-    slicer.onExpandedChange(data.expandedFolders)
-    slicer.onRowSelectionChange(data.selectedFolders)
+    if (!slicer.slices.some(({ id }) => id === 'hierarchy')) {
+      slicer.setPanelSliceType(slicer.sliceType, 'hierarchy')
+    }
+    slicer.setPanelExpanded('hierarchy', data.expandedFolders)
+    slicer.setPanelSelection('hierarchy', data.selectedFolders)
 
     // Select the entity in the table
     setSelectedCells(

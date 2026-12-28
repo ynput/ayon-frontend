@@ -21,6 +21,7 @@ fragment ListItemFragment on BaseNode {
       label
       path
       folderType
+      attrib
     }
     subtasks {
       ...SubTaskFragment
@@ -42,6 +43,7 @@ fragment ListItemFragment on BaseNode {
     hasReviewables
     thumbnailHash
     folderId: id
+    parentId
     latestComments @include(if: $showComments) {
       activityId
       body
@@ -80,6 +82,7 @@ fragment ListItemFragment on BaseNode {
         label
         path
         folderType
+        attrib
       }
     }
     task {

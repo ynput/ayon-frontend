@@ -27,13 +27,21 @@ import { OnSliceTypeChange, useSlicerContext } from '../context/slicer'
 import styled from 'styled-components'
 import { SyncButton } from '@shared/components/SyncButton/SyncButton'
 import { useProjectFoldersContext, usePowerpack } from '@shared/context'
-import { buildSortMenuItem } from '@shared/components/Menu'
-import { getSliceSortOptions } from '../util/sliceSort'
+import { useSortMenuItem } from '@shared/components/Menu'
+import { getSliceSortOptions, getSliceSortSections } from '../util/sliceSort'
+import { filterHierarchyRows, hasFolderFilter } from '../util/hierarchyFilter'
+import { filterEmptySliceRows } from '../util/filterEmptySliceRows'
+import { RowsFilter, useRowsFilter, useScopeAttributes } from '@shared/containers/RowsFilter'
+import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
+import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder/EmptyPlaceholder'
+import { Button } from '@ynput/ayon-react-components'
 import type { OpenMoveDialog } from '@shared/containers/MoveEntityDialog/types'
 import SlicerPanelSummary from './SlicerPanelSummary'
 import { getSearchMatchedRowIds } from '@shared/util'
 
 const SLOT = 'slicer.menuItem'
+
+const FOLDER_FILTER_TYPES: FilterFieldType[] = ['folderType', 'status', 'tags', 'attributes']
 
 const DropdownSkeleton = styled.div`
   height: 28px;
@@ -159,6 +167,10 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     page,
     getSliceSort,
     setSliceSort,
+    hierarchyFilter,
+    setHierarchyFilter,
+    hideEmptyRows,
+    setHideEmptyRows,
     projectName,
     setSearchMatchesByPanel,
   } = useSlicerContext()
@@ -189,11 +201,12 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     const own = key(resolvedCountsSource)
     return all.filter((t) => t === panel.sliceType || key(countsSource(t)) === own)
   }, [countsSource, resolvedCountsSource, visibleSlices, panel.sliceType])
-  const { counts, filled, complete } = useSlicerCounts(
-    resolvedCountsSource,
-    panel.sliceType,
-    sharedSliceTypes,
-  )
+  const {
+    counts,
+    filled,
+    complete,
+    isSupported: hasCounts,
+  } = useSlicerCounts(resolvedCountsSource, panel.sliceType, sharedSliceTypes)
 
   const handlePanelSliceTypeChange = useCallback<OnSliceTypeChange>(
     (newSliceType, pinCurrent) => {
@@ -212,7 +225,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     sliceOptions,
     sliceType,
     handleSliceTypeChange,
-    table: { data: sliceTableData, isExpandable },
+    table: { data: allSliceTableData, isExpandable },
     sliceMap,
     isLoading: isLoadingSliceTableData,
   } = useTableDataBySlice({
@@ -228,12 +241,44 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
   })
 
   const isHierarchy = sliceType === 'hierarchy'
+
+  // the hierarchy can be filtered like the other tables and sorted by a folder attribute (e.g. the
+  // shots with a cut order, in cut order)
+  // the folder list leaves out the values of the attributes the user can't read
+  const folderAttributes = useScopeAttributes('folder')
+  const folderFilter = isHierarchy && hasFolderFilter(hierarchyFilter) ? hierarchyFilter : undefined
+  const {
+    showFilter,
+    filterRef: folderFilterRef,
+    onFilterChange: handleFolderFilterChange,
+    menuItem: folderFilterMenuItem,
+  } = useRowsFilter({
+    id: 'hierarchy-filter',
+    label: 'Filter folders',
+    filter: folderFilter,
+    onChange: setHierarchyFilter,
+  })
+
   const isCollapsed = !!canCollapse && collapsedPanels.includes(panel.id)
   const sliceOption = sliceOptions.find((option) => option.value === sliceType)
   const sliceTypeLabel = sliceOption?.label || sliceType
 
   const isSearching = search !== undefined
   const globalFilter = search ?? ''
+
+  // a search looks through hidden rows too; sliceMap keeps every row for summary and labels
+  const isHidingEmpty = hideEmptyRows && hasCounts && complete && !isSearching
+  const sliceTableData = useMemo(
+    () =>
+      isHidingEmpty ? filterEmptySliceRows(allSliceTableData, rowSelection) : allSliceTableData,
+    [isHidingEmpty, allSliceTableData, rowSelection],
+  )
+  const allRowsHidden = isHidingEmpty && !sliceTableData.length && !!allSliceTableData.length
+  const tableData = useMemo(
+    () => (folderFilter ? filterHierarchyRows(sliceTableData, folderFilter) : sliceTableData),
+    [folderFilter, sliceTableData],
+  )
+  const noFolderMatches = !!folderFilter && !tableData.length && !!sliceTableData.length
   // the hierarchy panel is named after the tree, but what it lists is folders
   const searchSubject = isHierarchy ? 'Folders' : sliceTypeLabel
 
@@ -368,6 +413,14 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
     addSlicePanel(unusedSliceTypes[0])
   }
 
+  const sortMenuItem = useSortMenuItem({
+    id: 'sort',
+    options: getSliceSortOptions(sliceType),
+    sections: getSliceSortSections(sliceType, folderAttributes),
+    sort: getSliceSort(sliceType),
+    onChange: (sort) => setSliceSort(sliceType, sort),
+  })
+
   // one menu per panel, and the slice type can hold a dot (attrib.x)
   const menuId = `slicer-menu-${page}-${panel.id}`.replace(/[^\w-]/g, '-')
 
@@ -410,12 +463,23 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           },
         ]
       : []),
-    buildSortMenuItem({
-      id: 'sort',
-      options: getSliceSortOptions(sliceType),
-      sort: getSliceSort(sliceType),
-      onChange: (sort) => setSliceSort(sliceType, sort),
-    }),
+    ...(isHierarchy ? [folderFilterMenuItem] : []),
+    sortMenuItem,
+    ...(hasCounts
+      ? [
+          { id: 'divider' },
+          {
+            id: 'hide-empty',
+            label: 'Hide empty rows',
+            icon: 'visibility_off',
+            selected: hideEmptyRows,
+            active: hideEmptyRows,
+            isPinned: hideEmptyRows,
+            buttonProps: { tooltip: 'Show empty rows' },
+            onClick: () => setHideEmptyRows(!hideEmptyRows),
+          },
+        ]
+      : []),
     ...buildAddonItems('dropdown', dropdownSelection),
   ]
 
@@ -496,6 +560,18 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           searchPasteList
         />
       </PanelHeader>
+      {!isCollapsed && isHierarchy && showFilter && (
+        <RowsFilter
+          ref={folderFilterRef}
+          projectName={projectName}
+          rows={allSliceTableData}
+          scope="folder"
+          filterTypes={FOLDER_FILTER_TYPES}
+          attributes={folderAttributes}
+          filter={folderFilter}
+          onChange={handleFolderFilterChange}
+        />
+      )}
       {!isCollapsed && (
         <SimpleTableProvider
           {...{
@@ -507,7 +583,7 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
           }}
         >
           <SimpleTable
-            data={sliceTableData}
+            data={tableData}
             isExpandable={isExpandable}
             isLoading={isLoadingSliceTableData || isViewSyncPending}
             forceUpdateTable={sliceType}
@@ -529,6 +605,24 @@ export const SlicerPanel: FC<SlicerPanelProps> = ({
             rowContextMenuBuilders={rowContextMenuBuilders}
             addonShortcuts={{ table: 'slicer', projectName }}
           />
+          {noFolderMatches && (
+            <EmptyPlaceholder
+              className="compact"
+              icon="filter_alt_off"
+              message="No folders match the filter"
+            >
+              <Button label="Clear filter" onClick={() => handleFolderFilterChange(undefined)} />
+            </EmptyPlaceholder>
+          )}
+          {allRowsHidden && (
+            <EmptyPlaceholder
+              className="compact"
+              icon="visibility_off"
+              message="All rows are empty"
+            >
+              <Button label="Show empty rows" onClick={() => setHideEmptyRows(false)} />
+            </EmptyPlaceholder>
+          )}
         </SimpleTableProvider>
       )}
     </Container>

@@ -113,6 +113,22 @@ export interface SlicerSelection {
   sliceType: string
   /** ids of the selected rows: folder ids for `hierarchy`, the values for the others */
   selection: string[]
+  /**
+   * Every panel of the slicer (`<Slicer enableSplit>` lets the user add more), the first one is
+   * `sliceType` and `selection`. Only the panels the user's license shows; filter by all of them
+   * (AND). A page without `enableSplit` uses `sliceType` and `selection` instead. Not set by an
+   * older AYON frontend.
+   */
+  panels?: SlicerPanel[]
+  /** the saved view or the license is still loading: wait before the first fetch */
+  isLoadingPanels?: boolean
+}
+
+/** One panel of the project page's slicer. */
+export interface SlicerPanel {
+  sliceType: string
+  /** ids of the selected rows, as in `SlicerSelection.selection` */
+  selection: string[]
 }
 
 /** Slots on a project page, which always has the host's slicer state (selection, per page). */
@@ -220,6 +236,21 @@ export interface ProjectPageMeta extends PageMeta {
    * is in a splitter while the panel is there; it only shows when the page opens it.
    */
   detailsPanel?: boolean
+}
+
+/** Description of a full-page route (`project.route`, `studio.route`). */
+export interface RouteMeta {
+  /** unique among the addon's routes of the slot */
+  id: string
+  /**
+   * The route's path below `/projects/<project>/` (`project.route`) or from the root, `/`
+   * (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`,
+   * e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there
+   * (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs
+   * (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine.
+   * Read the params with `useParams`.
+   */
+  path: string
 }
 
 /** A condition of a server filter, as AYON's REST and GraphQL queries take it. */

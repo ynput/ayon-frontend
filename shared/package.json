@@ -1,6 +1,6 @@
 {
   "name": "@ynput/ayon-frontend-shared",
-  "version": "3.4.0",
+  "version": "3.6.0",
   "description": "Shared React components for AYON frontend",
   "repository": {
     "type": "git",
@@ -90,6 +90,10 @@
       "types": "./dist/types/NewEntity.d.ts",
       "import": "./dist/NewEntity.es.js"
     },
+    "./MarkdownEditor": {
+      "types": "./dist/types/MarkdownEditor.d.ts",
+      "import": "./dist/MarkdownEditor.es.js"
+    },
     "./style.css": "./dist/style.css"
   },
   "files": [
@@ -106,11 +110,9 @@
     "@dnd-kit/sortable": "8.0.0",
     "@module-federation/enhanced": "2.9.2",
     "@reduxjs/toolkit": "2.11.2",
-    "@rtk-query/graphql-request-base-query": "2.3.2",
     "@tanstack/react-table": "8.21.3",
-    "@ynput/ayon-addon": "2.4.0",
-    "@ynput/ayon-react-components": "^1.36.0",
-    "graphql-request": "7.4.0",
+    "@ynput/ayon-addon": "2.5.0",
+    "@ynput/ayon-react-components": "^1.37.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-redux": "9.2.0",
@@ -128,7 +130,7 @@
     "@vitejs/plugin-react": "4.7.0",
     "typescript": "5.9.3",
     "unplugin-dts": "^1.1.1",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vite-plugin-linter": "4.0.0"
   },
   "dependencies": {
@@ -149,35 +151,29 @@
     "@tanstack/react-virtual": "3.13.23",
     "@uiw/react-textarea-code-editor": "2.1.9",
     "@ynput/ayon-player": "1.1.1",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "clsx": "2.1.1",
-    "custom-protocol-check": "1.4.0",
     "date-fns": "3.6.0",
     "emojilib": "2.4.0",
     "lexical": "0.51.0",
     "lodash": "4.18.1",
     "match-sorter": "6.4.0",
-    "primeicons": "7.0.0",
-    "primereact": "9.6.2",
-    "primereact-context": "npm:primereact@9.2.3",
     "prismjs": "1.30.0",
     "react-intersection-observer": "9.16.0",
     "react-markdown": "10.1.0",
     "react-perfect-scrollbar": "1.5.8",
     "react-toastify": "9.1.3",
-    "react-use-websocket": "4.13.0",
     "rehype-raw": "7.0.0",
     "remark-directive": "3.0.1",
     "remark-directive-rehype": "0.4.2",
     "remark-emoji": "4.0.1",
     "remark-gfm": "4.0.1",
-    "semver": "7.7.4",
+    "semver": "7.8.6",
     "uuid": "14.0.1"
   },
   "resolutions": {
-    "graphql-request": "7.4.0",
     "lodash": "4.18.1",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "undici": "7.29.0",
     "fast-uri": "3.1.6",
     "ws": "8.21.3",

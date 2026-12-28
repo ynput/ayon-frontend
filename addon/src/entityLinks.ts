@@ -16,6 +16,7 @@ const ENTITY_PAGES: Record<string, string> = {
 export type EntityLinkRef = Pick<EntityRef, 'projectName' | 'entityType' | 'id'>
 
 export interface EntityUrlOptions {
+  page?: 'products' | 'overview'
   /** an activity (e.g. a comment) to highlight in the entity's feed */
   activity?: string
 }
@@ -30,7 +31,8 @@ export const entityUrl = (
   entity: EntityLinkRef,
   options: EntityUrlOptions = {},
 ): string | undefined => {
-  const page = ENTITY_PAGES[entity.entityType]
+  const page =
+    entity.entityType === 'folder' && options.page ? options.page : ENTITY_PAGES[entity.entityType]
   if (!page || !entity.projectName || !entity.id) return undefined
   const params = new URLSearchParams({
     project: entity.projectName,

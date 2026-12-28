@@ -1,3 +1,4 @@
+import { menuItem } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { OverviewPage } from '../pages/OverviewPage'
@@ -96,7 +97,11 @@ test.describe('overview context menu', () => {
       .toBe(target.id)
   })
 
-  test('move a task while its destination folder is loading', async ({ page, api, projectName }) => {
+  test('move a task while its destination folder is loading', async ({
+    page,
+    api,
+    projectName,
+  }) => {
     const source = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     const target = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
     const task = await api.createTask(projectName, {
@@ -220,5 +225,70 @@ test.describe('overview context menu', () => {
     await overview.rowMenu('sh020', 'Show details')
 
     await new DetailsPanel(page).expectOpenFor('sh020')
+  })
+
+  test('a right-click before the menu has loaded opens it at the pointer', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    let load = () => {}
+    const loaded = new Promise<void>((resolve) => (load = resolve))
+    await page.route(/GlobalContextMenuPopup/, async (route) => {
+      await loaded
+      await route.continue()
+    })
+    const requested = page.waitForRequest(/GlobalContextMenuPopup/)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const cell = (await overview.nameCell('sh010').boundingBox())!
+
+    await overview.nameCell('sh010').click({ button: 'right', position: { x: 60, y: 10 } })
+    await requested
+    await expect(menuItem(page, 'Show details')).toBeHidden()
+    load()
+
+    await expect(menuItem(page, 'Show details')).toBeVisible()
+    const firstItem = (await page.getByRole('menuitem').first().boundingBox())!
+    expect(Math.abs(firstItem.x - (cell.x + 60))).toBeLessThan(20)
+    expect(Math.abs(firstItem.y - (cell.y + 10))).toBeLessThan(20)
+  })
+
+  test('a right-click dismissed before the menu has loaded does not open it', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    let load = () => {}
+    const loaded = new Promise<void>((resolve) => (load = resolve))
+    await page.route(/GlobalContextMenuPopup/, async (route) => {
+      await loaded
+      await route.continue()
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const cell = overview.nameCell('sh010')
+    const target = page.locator('[data-context-menu-target]')
+
+    await cell.click({ button: 'right' })
+    await expect(target).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(target).toHaveCount(0)
+
+    await cell.click({ button: 'right' })
+    await expect(target).toHaveCount(1)
+    await cell.click()
+    await expect(target).toHaveCount(0)
+
+    const response = page.waitForResponse(/GlobalContextMenuPopup/)
+    load()
+    await (await response).finished()
+    // the menu is there for the next right-click, and only then
+    await page.waitForTimeout(500)
+    await expect(page.getByRole('menuitem')).toHaveCount(0)
+    await cell.click({ button: 'right' })
+    await expect(menuItem(page, 'Show details')).toBeVisible()
   })
 })

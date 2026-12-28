@@ -22,8 +22,13 @@ import {
   ListSubMenuItem,
   ListEntityInput,
 } from '../../hooks/useBuildListMenuItems'
-import AddToListDialog from '../../components/AddToListDialog'
+import { lazyComponent } from '@shared/util/lazyComponent'
 import { EntityListsContext } from './EntityListsContextInstance'
+
+// the list picker loads when the dialog opens
+const AddToListDialog = lazyComponent(() =>
+  import('../../components/AddToListDialog/AddToListDialog').then((m) => m.AddToListDialog),
+)
 
 const MIN_REVIEW_VERSION = '0.0.3'
 const MIN_REVIEW_ACTIONS_VERSION = '0.5.0'

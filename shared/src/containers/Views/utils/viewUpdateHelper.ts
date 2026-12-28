@@ -109,6 +109,8 @@ export const updateViewSettings = async (
       console.warn(
         'updateViewSettings: no settings baseline available, aborting to prevent data loss.',
       )
+      // not saved: show what is, once it loads
+      localStateSetter(null)
       return
     }
 

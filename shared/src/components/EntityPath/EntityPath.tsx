@@ -8,7 +8,7 @@ import type { DetailsPanelEntityType } from '@shared/api'
 const Slash = () => <span className="slash">/</span>
 
 export type PathSegment = {
-  type: DetailsPanelEntityType | 'product' | 'project'
+  type: DetailsPanelEntityType | 'product' | 'project' | 'workfile'
   label: string
   id: string
 }
