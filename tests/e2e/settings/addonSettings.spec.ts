@@ -51,6 +51,80 @@ test.describe('addon settings', () => {
     await expectRowSelection([other], [selected])
   })
 
+  test('the copy source lists stored versions of the picked project and says when they fail to load', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const otherProject = await api.createProject()
+    try {
+      // the page alone gets these answers: only the first project has a version that is not installed
+      let otherStatus = 500
+      await page.route(
+        (url) => url.pathname === '/api/addons/core/settingsVersions',
+        (route) => {
+          const project = new URL(route.request().url()).searchParams.get('project_name')
+          return project === otherProject
+            ? route.fulfill({ status: otherStatus, json: { code: otherStatus, detail: 'No luck' } })
+            : route.fulfill({ json: { versions: ['0.0.1'] } })
+        },
+      )
+
+      const copySettings = dialog(page, `Copy ${projectName} production settings from...`)
+      const options = page.locator('.options')
+      const notInstalled = options.getByText('Core 0.0.1 (not installed)')
+      const warning = copySettings.locator('[data-tooltip^="Unable to load versions"]')
+      const openDialog = async () => {
+        await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
+        const list = page.locator('.addon-list-table')
+        await expect(list).not.toHaveClass(/\bloading\b/)
+        await list
+          .getByRole('row')
+          .filter({ has: page.getByRole('cell', { name: 'Core', exact: true }) })
+          .click({ button: 'right' })
+        await menuItem(page, 'Copy settings from...').click()
+      }
+      const openVersions = () =>
+        copySettings
+          .getByRole('button')
+          .filter({ hasText: /^Core \d/ })
+          .first()
+          .click()
+      const pickOtherProject = async () => {
+        await copySettings.getByRole('button').filter({ hasText: projectName }).first().click()
+        await page.keyboard.type(otherProject)
+        await options.getByText(otherProject, { exact: true }).click()
+      }
+
+      await openDialog()
+      await openVersions()
+      await expect(notInstalled).toBeVisible()
+      await expect(warning).toBeHidden()
+      await page.keyboard.press('Escape')
+
+      await pickOtherProject()
+      await expect(warning).toHaveAttribute('data-tooltip', /No luck/)
+      await openVersions()
+      await expect(options.getByText(/^Core \d/).first()).toBeVisible()
+      await expect(notInstalled).toHaveCount(0)
+
+      // a server without the endpoint is not a failure
+      otherStatus = 405
+      await openDialog()
+      const answered = page.waitForResponse(
+        (response) => response.url().includes('settingsVersions') && response.status() === 405,
+      )
+      await pickOtherProject()
+      await answered
+      await openVersions()
+      await expect(options.getByText(/^Core \d/).first()).toBeVisible()
+      await expect(warning).toHaveCount(0)
+    } finally {
+      await page.close()
+      await api.deleteProject(otherProject)
+    }
+  })
+
   test('selecting addons does not break the hooks of the settings search header', async ({
     page,
     api,

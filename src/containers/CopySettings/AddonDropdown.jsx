@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { toast } from 'react-toastify'
-import { Dropdown } from '@ynput/ayon-react-components'
+import { Dropdown, Icon } from '@ynput/ayon-react-components'
 import { useListAddonsQuery } from '@shared/api'
 import { useGetAddonSettingsVersionsQuery } from '@queries/addonSettings'
+import { getRequestErrorString } from '@shared/util'
 import { compareBuild, coerce } from 'semver'
 
 // includeStoredVersions: also list versions that are not installed,
@@ -16,10 +17,14 @@ const AddonDropdown = ({
   projectName,
 }) => {
   const { data: { addons = [] } = {}, isLoading, isError } = useListAddonsQuery({})
-  const { data: { versions: storedVersions = [] } = {} } = useGetAddonSettingsVersionsQuery(
+  // currentData, not data: another project must not show the previous project's versions
+  const { currentData: stored, error: storedError } = useGetAddonSettingsVersionsQuery(
     { addonName, projectName },
     { skip: !includeStoredVersions || !addonName },
   )
+
+  // servers without the endpoint answer 404 or 405: only installed versions are listed there
+  const showStoredError = !disabled && storedError && ![404, 405].includes(storedError.status)
 
   const versions = useMemo(() => {
     if (isLoading || isError) return []
@@ -32,7 +37,7 @@ const AddonDropdown = ({
 
     const installed = Object.keys(addon.versions)
     const notInstalled = includeStoredVersions
-      ? storedVersions.filter((version) => !installed.includes(version))
+      ? (stored?.versions || []).filter((version) => !installed.includes(version))
       : []
 
     // keep the selected version listed even if it is neither installed nor stored
@@ -50,17 +55,27 @@ const AddonDropdown = ({
       }))
 
     return result
-  }, [addons, isLoading, isError, addonName, addonVersion, includeStoredVersions, storedVersions])
+  }, [addons, isLoading, isError, addonName, addonVersion, includeStoredVersions, stored])
 
   return (
-    <Dropdown
-      value={addonVersion ? [addonVersion] : null}
-      options={versions}
-      onChange={(e) => setAddonVersion(e[0])}
-      placeholder="Select addon version"
-      style={{ flexGrow: 1, minWidth: '300px' }}
-      disabled={disabled}
-    />
+    <>
+      <Dropdown
+        value={addonVersion ? [addonVersion] : null}
+        options={versions}
+        onChange={(e) => setAddonVersion(e[0])}
+        placeholder="Select addon version"
+        style={{ flexGrow: 1, minWidth: '300px' }}
+        disabled={disabled}
+      />
+      {showStoredError && (
+        <Icon
+          icon="warning"
+          data-tooltip={`Unable to load versions that are not installed: ${getRequestErrorString(
+            storedError,
+          )}`}
+        />
+      )}
+    </>
   )
 }
 
