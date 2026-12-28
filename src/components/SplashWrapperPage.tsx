@@ -1,6 +1,8 @@
 import { FC, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import styled from 'styled-components'
 import { PowerpackDialog, PowerpackDialogProps } from '@shared/components'
+import { useGetCurrentUserQuery } from '@shared/api'
 import AddonUnavailableDialog from './AddonUnavailableDialog'
 import { useAddonSplashState } from './SplashWrapperPageHelpers'
 
@@ -42,6 +44,7 @@ export const SplashWrapperPage: FC<SplashWrapperPageProps> = ({
   // the sales dialog only when the addon isn't installed: a studio with the addon installed
   // but missing from its bundle has nothing to buy
   const addonState = useAddonSplashState(dialogProps.addon?.name)
+  const { data: currentUser } = useGetCurrentUserQuery()
 
   const renderDialog = () => {
     if (addonState.status === 'loading') return null
@@ -54,7 +57,21 @@ export const SplashWrapperPage: FC<SplashWrapperPageProps> = ({
         />
       )
     }
-    return <PowerpackDialog isCloseable={false} {...dialogProps} />
+    // only the addon's own code knows the license, so a studio that has one is told what to do too
+    const note = dialogProps.addon && (
+      <>
+        Already subscribed?{' '}
+        {currentUser?.data?.isAdmin ? (
+          <>
+            Install the addon from the{' '}
+            <Link to={`/market?selected=${dialogProps.addon.name}`}>Market</Link>.
+          </>
+        ) : (
+          'Ask your AYON administrator to install the addon.'
+        )}
+      </>
+    )
+    return <PowerpackDialog isCloseable={false} note={note} {...dialogProps} />
   }
 
   return (

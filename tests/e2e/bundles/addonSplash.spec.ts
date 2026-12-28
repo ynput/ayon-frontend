@@ -43,6 +43,15 @@ const fakeAddon = async (page: Page, name: string, state: AddonState) => {
   })
 }
 
+// the page sees the signed-in admin as a manager
+const asManager = (page: Page) =>
+  page.route(isPath('/api/info'), async (route) => {
+    const response = await route.fetch()
+    const info = await response.json()
+    if (info.user) info.user.data = { ...info.user.data, isAdmin: false, isManager: true }
+    await route.fulfill({ response, json: info })
+  })
+
 const subscription = (page: Page) => page.getByText('Premium Addons')
 
 test.describe('addon page without its addon', () => {
@@ -51,6 +60,17 @@ test.describe('addon page without its addon', () => {
     await page.goto(`/projects/${projectName}/scheduler`)
 
     await expect(subscription(page)).toBeVisible()
+    await page.getByText('Already subscribed?').getByRole('link', { name: 'Market' }).click()
+    await expect(page).toHaveURL(/\/market/)
+  })
+
+  test('not installed: other users are sent to an admin', async ({ page, projectName }) => {
+    await fakeAddon(page, 'planner', {})
+    await asManager(page)
+    await page.goto(`/projects/${projectName}/scheduler`)
+
+    await expect(page.getByText('Ask your AYON administrator to install the addon')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Market' })).toBeHidden()
   })
 
   test('installed but not in the bundle: an admin can add it to a copy', async ({
@@ -63,6 +83,7 @@ test.describe('addon page without its addon', () => {
     await expect(
       page.getByText('The planner addon is not active in the production bundle'),
     ).toBeVisible()
+    await expect(page.getByText('This addon needs an AYON subscription.')).toBeVisible()
     await expect(subscription(page)).toBeHidden()
 
     await page.getByRole('button', { name: 'Open Bundles' }).click()
@@ -75,12 +96,7 @@ test.describe('addon page without its addon', () => {
     projectName,
   }) => {
     await fakeAddon(page, 'planner', { installed: '1.0.0' })
-    await page.route(isPath('/api/info'), async (route) => {
-      const response = await route.fetch()
-      const info = await response.json()
-      if (info.user) info.user.data = { ...info.user.data, isAdmin: false, isManager: true }
-      await route.fulfill({ response, json: info })
-    })
+    await asManager(page)
     await page.goto(`/projects/${projectName}/scheduler`)
 
     await expect(page.getByText('Ask your AYON administrator to add planner')).toBeVisible()
