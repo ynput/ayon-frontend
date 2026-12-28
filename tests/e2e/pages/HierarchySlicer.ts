@@ -19,6 +19,21 @@ export class HierarchySlicer {
       .filter({ has: this.page.locator('.value').getByText(label, { exact: true }) })
   }
 
+  /** the row's focusable cell, which carries the `selected` class */
+  cell(label: string) {
+    return this.row(label).locator('td > [tabindex]').first()
+  }
+
+  async select(label: string) {
+    const cell = this.cell(label)
+    await expect(async () => {
+      if (!(await cell.evaluate((element) => element.classList.contains('selected')))) {
+        await cell.getByText(label, { exact: true }).click()
+      }
+      await expect(cell).toHaveClass(/\bselected\b/, { timeout: 1_000 })
+    }).toPass({ timeout: 10_000 })
+  }
+
   expander(label: string) {
     return this.row(label).locator('.expander')
   }

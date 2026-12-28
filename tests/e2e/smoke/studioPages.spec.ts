@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test'
+import { AccessGroupsPage } from '../pages/AccessGroupsPage'
 import { AccountPage } from '../pages/AccountPage'
 import { AnatomyPresetsPage } from '../pages/AnatomyPresetsPage'
+import { TeamsPage } from '../pages/TeamsPage'
+import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { InboxPage } from '../pages/InboxPage'
 import { adminCredentials, signInAs } from '@ynput/ayon-e2e'
@@ -10,10 +13,12 @@ import { button, column, defineRouteTests, expect, heading, test, visible } from
 const manager = (tab: string) => (d: { projectName: string }) =>
   `/manageProjects/${tab}?project=${d.projectName}`
 
-// the addon and site lists show a placeholder instead of the table when they are empty
+const listRow = (page: Page, list: string) =>
+  page.getByRole('grid', { name: list }).getByRole('row').first()
+// the addon and site lists show a placeholder when they are empty
 const addonList = (page: Page) =>
-  column(page, 'Addon').or(page.getByText(/^(No addons found|No bundle set to)/))
-const siteList = (page: Page) => column(page, 'Site ID').or(page.getByText('No sites found'))
+  listRow(page, 'Addons').or(page.getByText(/^(No addons found|No bundle set to)/))
+const siteList = (page: Page) => listRow(page, 'Sites').or(page.getByText('No sites found'))
 
 test.describe('smoke: dashboard', () => {
   defineRouteTests([
@@ -82,7 +87,7 @@ test.describe('smoke: projects manager', () => {
       path: manager('permissions'),
       ready: (page) =>
         visible(
-          column(page, 'Access group'),
+          page.getByRole('grid', { name: 'Access groups' }),
           heading(page, 'Select an access group to see its permissions'),
         ),
     },
@@ -93,7 +98,7 @@ test.describe('smoke: projects manager', () => {
         visible(
           page.getByText('All users', { exact: true }).first(),
           page.getByText('Access groups', { exact: true }).first(),
-          button(page, 'Add access'),
+          page.locator('button[data-tooltip="Filter users"]'),
         ),
     },
     {
@@ -110,7 +115,7 @@ test.describe('smoke: projects manager', () => {
     {
       name: 'teams',
       path: manager('teams'),
-      ready: (page) => visible(button(page, 'Add new team'), heading(page, 'Team settings')),
+      ready: (page) => visible(new TeamsPage(page).createButton, heading(page, 'Team settings')),
     },
   ])
 })
@@ -165,7 +170,7 @@ test.describe('smoke: studio settings', () => {
       ready: (page) =>
         visible(
           page.getByPlaceholder('Filter users'),
-          page.getByRole('cell', { name: adminCredentials().name, exact: true }).first(),
+          new UsersSettingsPage(page).row(adminCredentials().name).first(),
         ),
     },
     {
@@ -173,7 +178,7 @@ test.describe('smoke: studio settings', () => {
       path: () => '/settings/accessGroups',
       ready: (page) =>
         visible(
-          button(page, 'New access group'),
+          new AccessGroupsPage(page).newButton,
           heading(page, 'Select an access group to see its permissions'),
         ),
     },

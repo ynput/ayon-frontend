@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios from '../../util/axios'
 import { useEffect, useState, useMemo } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useDispatch } from 'react-redux'

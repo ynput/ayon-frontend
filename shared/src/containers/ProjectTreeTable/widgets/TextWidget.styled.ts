@@ -54,3 +54,16 @@ export const StyledBaseTextWidget = styled.span`
     }
   `}
 `
+
+export const StyledLink = styled.a`
+  color: var(--md-sys-color-primary, #0066cc);
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+`

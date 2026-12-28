@@ -2,7 +2,7 @@
 import { useCallback } from 'react'
 import { useListAddonsQuery } from '@shared/api'
 import type { AddonListItem } from '@shared/api'
-import semver from 'semver'
+import { getReleaseVersion, isVersionAtLeast } from '@shared/util'
 
 export const useGetProductionAddon = () => {
   const { data, isLoading, isError } = useListAddonsQuery({})
@@ -26,8 +26,8 @@ export const useGetProductionAddon = () => {
       if (options?.minVersion) {
         try {
           const isCompatible =
-            semver.gte(productionVersion, options.minVersion) ||
-            semver.gte(semver.coerce(productionVersion) || '0.0.0', options.minVersion)
+            isVersionAtLeast(productionVersion, options.minVersion) ||
+            isVersionAtLeast(getReleaseVersion(productionVersion), options.minVersion)
           if (!isCompatible) return undefined
         } catch (e) {
           return undefined

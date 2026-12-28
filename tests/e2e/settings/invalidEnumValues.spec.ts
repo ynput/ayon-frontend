@@ -27,7 +27,10 @@ test('a value that is no longer an option is listed and can be removed', async (
   // profile list) until the page is opened again
   await expect(async () => {
     await page.goto(`/manageProjects/projectSettings?project=${projectName}`)
-    await page.locator('.addon-list-table').getByRole('cell', { name: 'Core', exact: true }).click()
+    await page
+      .getByRole('row')
+      .filter({ has: page.getByText('Core', { exact: true }) })
+      .click()
     for (const section of ['root_tools', 'root_tools_Workfiles', PROFILES]) {
       await editor.expandSection(editor.section(section))
     }

@@ -82,6 +82,11 @@ export interface ListTableProps<TData> {
   selectedRows?: string[]
   onSelectedRowsChange?: (ids: string[]) => void
   multiSelection?: boolean
+  // Clicking a selected row deselects it. Off: a click always selects the row and only that one,
+  // and clicking a button, link or input inside a row does not select it
+  toggleOnClick?: boolean
+  // Right-clicking a row outside the selection selects it. The menu gets the row either way.
+  selectOnContextMenu?: boolean
   cellWrapper?: CellWrapperRenderer<TData>
   columnAttributeData?: ListTableColumnAttributeData
   dataTypeWidgets?: ListTableDataTypeWidgets<TData>
@@ -98,6 +103,9 @@ export interface ListTableProps<TData> {
   enableColumnResizing?: boolean
   columnSizing?: ColumnSizingState
   onColumnSizingChange?: (sizing: ColumnSizingState) => void
+  // Until a column is resized, narrow the columns a little when that makes them fit in the table
+  // (see useFittedColumnSizing). Every column needs an id.
+  fitColumns?: boolean
   // Sorting
   enableSorting?: boolean
   sorting?: SortingState
@@ -110,8 +118,9 @@ export interface ListTableProps<TData> {
   getRowClassName?: (row: TData) => string | undefined
   // 'data': compact, flush rows for read only records such as logs. Columns keep their width and
   // the table scrolls sideways when they don't fit.
-  // 'grid': 'data' with the look of the project tree table: cell lines, its header and row colours.
-  variant?: 'default' | 'data' | 'grid'
+  variant?: 'default' | 'data'
+  // Height of the data variant's rows in px, for cells with inputs
+  rowHeight?: number
   // Scroll to the selected row when the selection changes from outside the table
   scrollToSelection?: boolean
   // Name of the table for screen readers

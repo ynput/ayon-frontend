@@ -60,7 +60,7 @@
   /* Darken the Shimmer Effect */
   &.shimmer-dark,
   // even table rows are darkened
-  &:not(:not(tr)):not(.p-row-odd) {
+  &:not(:not(tr)):not(.p-row-odd):not(.shimmer-light) {
     --shimmer-lightness: calc(var(--shimmer-base-lightness) - var(--shimmer-lightness-delta));
     --highlight-lightness: calc(
       var(--shimmer-highlight-lightness) - var(--shimmer-lightness-delta)

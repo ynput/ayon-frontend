@@ -1,5 +1,6 @@
 import { expect, Locator, Page, WebSocket } from '@playwright/test'
 import { AyonApi } from '../support/api'
+import { graphqlOperation } from '../support/graphql'
 
 // production builds debounce realtime events for up to 10 s (REALTIME_UPDATE_DEBOUNCE) plus 1 s jitter
 export const LIVE_UPDATE = { timeout: 30_000 }
@@ -51,14 +52,7 @@ export class LiveUpdates {
 }
 
 export const graphqlResponse = (page: Page, operationName: string) =>
-  page.waitForResponse((response) => {
-    if (new URL(response.url()).pathname !== '/graphql') return false
-    try {
-      return response.request().postDataJSON()?.operationName === operationName
-    } catch {
-      return false
-    }
-  })
+  page.waitForResponse((response) => graphqlOperation(response.request()) === operationName)
 
 // the toolbar's sync button; the hierarchy slicer shows a second one while new folders are pending
 export const syncButton = (table: Locator) =>

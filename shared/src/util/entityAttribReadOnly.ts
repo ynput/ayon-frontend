@@ -1,4 +1,4 @@
-import { confirmDialog } from 'primereact/confirmdialog'
+import { confirmDialog } from '../components/ConfirmDialog'
 
 type AttribInfo = { name?: string; builtin?: boolean | null } | undefined
 

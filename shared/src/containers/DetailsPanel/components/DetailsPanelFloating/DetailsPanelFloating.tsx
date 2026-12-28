@@ -1,6 +1,12 @@
 import { FC, useEffect, useMemo, useRef } from 'react'
-import { PiPWrapper, useDetailsPanelContext, usePiPWindow } from '@shared/context'
+import { useDetailsPanelContext, usePiPWindow } from '@shared/context'
+import { lazyComponent } from '@shared/util'
 import { buildDetailsPipUrl, DETAILS_PIP_MESSAGE, type DetailsPipMessage } from './detailsPip'
+
+// the window (or the fallback dialog) loads when the panel is first popped out
+const PiPWrapper = lazyComponent(() =>
+  import('@shared/context/pip/PiPWrapper').then((m) => m.PiPWrapper),
+)
 
 export interface DetailsPanelFloatingProps {}
 

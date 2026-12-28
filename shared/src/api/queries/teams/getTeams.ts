@@ -1,4 +1,4 @@
-import { teamsApi } from '@shared/api/generated'
+import { teamsApi, type GetTeamsApiResponse } from '@shared/api/generated'
 import { USERS_ENUM_TAGS } from '../enums'
 
 const TEAM_LIST_TAG = { type: 'team' as const, id: 'LIST' }
@@ -45,12 +45,35 @@ const enhancedTeamsApi = teamsApi.enhanceEndpoints({
   },
 })
 
+const injectedTeamsApi = enhancedTeamsApi.injectEndpoints({
+  endpoints: (build) => ({
+    // the teams of several projects, with their members, by project
+    getProjectsTeams: build.query<Record<string, GetTeamsApiResponse>, { projects: string[] }>({
+      async queryFn({ projects }, _api, _extraOptions, baseQuery) {
+        const results = await Promise.all(
+          projects.map((project) => baseQuery(`/api/projects/${project}/teams?show_members=true`)),
+        )
+        const error = results.find((result) => result.error)?.error
+        if (error) return { error }
+        return {
+          data: Object.fromEntries(
+            projects.map((project, i) => [project, results[i].data as GetTeamsApiResponse]),
+          ),
+        }
+      },
+      providesTags: [TEAM_LIST_TAG],
+    }),
+  }),
+  overrideExisting: true,
+})
+
 export const {
   useGetTeamsQuery,
+  useGetProjectsTeamsQuery,
   useUpdateTeamsMutation,
   useSaveTeamMutation,
   useDeleteTeamMutation,
   useSaveTeamMemberMutation,
   useDeleteTeamMemberMutation,
-} = enhancedTeamsApi
-export { enhancedTeamsApi as teamsQueries }
+} = injectedTeamsApi
+export { injectedTeamsApi as teamsQueries }
