@@ -194,7 +194,11 @@ const UsersSearchFilter = ({ filter, onChange, attributes }: UsersSearchFilterPr
 
   const handleFinish = (next: Filter[]) => {
     // text typed into the filter by an attribute with options becomes the options it matches
-    const valid = withoutInvalidNumbers(resolveEnumCustomValues(next, options))
+    const valid = withoutInvalidNumbers(resolveEnumCustomValues(next, options)).filter(
+      ({ values }) => !!values?.length,
+    )
+    // the saved filter may not change, then the bar would keep the removed text
+    setLocalFilters(valid)
     // an empty filter, not nothing: that would leave the saved one
     onChange({ conditions: [], ...clientFilterToQueryFilter(valid) })
   }

@@ -3,6 +3,7 @@ import { menuItem, signInAs, uniqueName } from '@ynput/ayon-e2e'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { column, ExportDialog, pick } from '../pages/ExportDialog'
 import { requireAddon } from '../support/addons'
+import { withUserAttributes } from '../support/userAttributes'
 import { requireTableExport } from './requireTableExport'
 
 test.describe('users table export', () => {
@@ -131,6 +132,37 @@ test.describe('users table export', () => {
     await exporter.openFromToolbar()
     const file = await exporter.export()
     expect(file.rows[0]).toEqual(headers)
+  })
+
+  test('user attributes are exported when their columns are shown', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const id = uniqueName('').replace(/[^a-zA-Z0-9]/g, '')
+    const site = {
+      name: `site${id}`,
+      title: `Site ${id}`,
+      type: 'string',
+      enum: [{ value: 'oslo', label: 'Oslo' }],
+    }
+    const level = { name: `level${id}`, title: `Level ${id}`, type: 'integer' }
+    await withUserAttributes(api, [site, level], async () => {
+      const user = await createUser()
+      await api.patch(`/api/users/${user.name}`, {
+        attrib: { [site.name]: 'oslo', [level.name]: 7 },
+      })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: user.name })
+      await users.showAttributeColumns(site.title)
+      const exporter = new ExportDialog(page)
+      await exporter.openFromToolbar()
+      await exporter.choose('CSV', 'Readable')
+      const file = await exporter.export()
+      expect(column(file, 'Username')).toEqual([user.name])
+      expect(column(file, site.title)).toEqual(['Oslo'])
+      expect(file.rows[0]).not.toContain(level.title)
+    })
   })
 
   test('an export error stays visible and the user can retry', async ({ page, createUser }) => {

@@ -1,7 +1,8 @@
 import { expect, test } from '../fixtures'
 import { dialog, formRow, menuItem, signInAs, toast, uniqueName } from '@ynput/ayon-e2e'
-import { requireAddon } from '../support/addons'
+import { requireAddon, withoutPowerLicense } from '../support/addons'
 import { apiAs } from '../support/api'
+import { withUserAttributes } from '../support/userAttributes'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { LoginPage } from '../pages/LoginPage'
@@ -363,14 +364,11 @@ test.describe('users settings', () => {
       [b]: { level: 9, site: 'rome', start: '2026-01-01T12:00:00Z', tags: ['comp'] },
       [c]: {},
     }
-    try {
-      for (const [key, data] of Object.entries(attributes)) {
-        await api.put(`/api/attributes/${attributeName(key)}`, {
-          position: 1000,
-          scope: ['user'],
-          data,
-        })
-      }
+    const definitions = Object.entries(attributes).map(([key, data]) => ({
+      name: attributeName(key),
+      ...data,
+    }))
+    await withUserAttributes(api, definitions, async () => {
       for (const [name, attrib] of Object.entries(values)) {
         await createUser({ name })
         await api.patch(`/api/users/${name}`, {
@@ -430,14 +428,7 @@ test.describe('users settings', () => {
       await users.expectLoaded()
       await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
       expect(await users.columnNames()).not.toContain(site.title)
-    } finally {
-      const { attributes: existing } = await api.get('/api/attributes')
-      for (const key of Object.keys(attributes)) {
-        if (existing.some(({ name }: any) => name === attributeName(key))) {
-          await api.delete(`/api/attributes/${attributeName(key)}`)
-        }
-      }
-    }
+    })
   })
 
   test('a custom range of dates and typed numbers filter by user attributes', async ({
@@ -452,14 +443,7 @@ test.describe('users settings', () => {
     // the range calendar opens on this month
     const month = new Date().toISOString().slice(0, 8)
     const [early, middle] = ['early', 'middle'].map((name) => `${prefix}_${name}`)
-    try {
-      for (const { name, title, type } of [date, rate]) {
-        await api.put(`/api/attributes/${name}`, {
-          position: 1000,
-          scope: ['user'],
-          data: { title, type },
-        })
-      }
+    await withUserAttributes(api, [date, rate], async () => {
       await createUser({ name: early })
       await createUser({ name: middle })
       await api.patch(`/api/users/${early}`, {
@@ -505,14 +489,173 @@ test.describe('users settings', () => {
       await users.filterBar.search(prefix)
       await users.filterBar.close()
       await expect.poll(() => users.visibleNames()).toEqual([early])
-    } finally {
-      const { attributes: existing } = await api.get('/api/attributes')
-      for (const { name } of [date, rate]) {
-        if (existing.some((attribute: any) => attribute.name === name)) {
-          await api.delete(`/api/attributes/${name}`)
-        }
+    })
+  })
+
+  test('filter by user attributes with lists, yes or no and whole numbers', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    // no digits: the filter list also finds a typed number in the titles
+    const id = randomBytes(4)
+      .toString('hex')
+      .replace(/\d/g, (digit) => 'ghijklmnop'[Number(digit)])
+    const skills = { name: `e2eskills${id}`, title: `Skills ${id}`, type: 'list_of_strings' }
+    const floors = { name: `e2efloors${id}`, title: `Floors ${id}`, type: 'list_of_integers' }
+    const remote = { name: `e2eremote${id}`, title: `Remote ${id}`, type: 'boolean' }
+    const level = { name: `e2elevel${id}`, title: `Level ${id}`, type: 'integer' }
+    const prefix = uniqueName('lists')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    await withUserAttributes(api, [skills, floors, remote, level], async () => {
+      await createUser({ name: a })
+      await createUser({ name: b })
+      await api.patch(`/api/users/${a}`, {
+        attrib: {
+          [skills.name]: ['comp', 'fx'],
+          [floors.name]: [2, 3],
+          [remote.name]: true,
+          [level.name]: 9,
+        },
+      })
+      await api.patch(`/api/users/${b}`, {
+        attrib: { [skills.name]: ['comp'], [floors.name]: [3], [level.name]: 90 },
+      })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: prefix })
+      await expect.poll(() => users.visibleNames()).toEqual([a, b])
+
+      for (const [title, text, expected] of [
+        [skills.title, 'fx', [a]],
+        [skills.title, 'comp', [a, b]],
+        [floors.title, '2', [a]],
+        [level.title, '9', [a]],
+      ] as const) {
+        await test.step(`${title}: ${text}`, async () => {
+          await users.filterBar.addTyped(title, text)
+          await users.filterBar.close()
+          await users.filterBar.expectChip(title, `: ${text}`)
+          await expect.poll(() => users.visibleNames()).toEqual(expected)
+          await users.filterBar.remove(title)
+          await expect.poll(() => users.visibleNames()).toEqual([a, b])
+        })
       }
+
+      // not set is the same as no
+      for (const [answer, expected] of [
+        ['Yes', [a]],
+        ['No', [b]],
+      ] as const) {
+        await users.filterBar.add(remote.title, answer)
+        await users.filterBar.close()
+        await expect.poll(() => users.visibleNames()).toEqual(expected)
+        await users.filterBar.remove(remote.title)
+      }
+
+      // text that is not a number is no filter, rather than a filter by the 9 in it
+      await users.filterBar.addTyped(level.title, '9x')
+      await users.filterBar.close()
+      await expect(users.filterBar.chip(level.title)).toBeHidden()
+      await expect.poll(() => users.visibleNames()).toEqual([a, b])
+    })
+  })
+
+  test.describe('ready-made date ranges of user attributes', () => {
+    const id = randomBytes(4).toString('hex')
+    const joined = { name: `e2ejoined${id}`, title: `Joined ${id}`, type: 'datetime' }
+
+    test('filter by a range that moves with the day', async ({ page, api, createUser }) => {
+      await requireAddon(api, 'powerpack', { license: true })
+      const prefix = uniqueName('presets')
+      const [now, past] = ['now', 'past'].map((name) => `${prefix}_${name}`)
+      await withUserAttributes(api, [joined], async () => {
+        await createUser({ name: now })
+        await createUser({ name: past })
+        await api.patch(`/api/users/${now}`, {
+          attrib: { [joined.name]: new Date().toISOString() },
+        })
+        await api.patch(`/api/users/${past}`, {
+          attrib: { [joined.name]: '2020-01-15T12:00:00Z' },
+        })
+        const users = new UsersSettingsPage(page)
+        await users.goto({ filter: prefix })
+        await expect.poll(() => users.visibleNames()).toEqual([now, past])
+
+        await users.filterBar.add(joined.title, 'This year')
+        await users.filterBar.close()
+        await users.filterBar.expectChip(joined.title, 'This year')
+        await expect.poll(() => users.visibleNames()).toEqual([now])
+
+        // the view keeps the range itself, not the dates it has today
+        await expect
+          .poll(async () => {
+            const { settings } = await api.get('/api/views/users/working')
+            return JSON.stringify(settings.filter ?? {})
+          })
+          .toContain('relative:this-year')
+        await page.reload()
+        await users.expectLoaded()
+        await users.filterBar.expectChip(joined.title, 'This year')
+        await expect.poll(() => users.visibleNames()).toEqual([now])
+      })
+    })
+
+    test('without a Power Pack license they show what it offers', async ({
+      page,
+      api,
+      createUser,
+    }) => {
+      const user = await createUser()
+      await withoutPowerLicense(page)
+      await withUserAttributes(api, [joined], async () => {
+        const users = new UsersSettingsPage(page)
+        await users.goto({ filter: user.name })
+
+        await users.filterBar.add(joined.title, 'This year')
+
+        await expect(page.getByText('Advanced Filters').first()).toBeVisible()
+        await expect.poll(() => users.visibleNames()).toEqual([user.name])
+      })
+    })
+  })
+
+  test('an attribute with options from the server shows and filters by their labels', async ({
+    page,
+    api,
+    createUser,
+    projectName,
+  }) => {
+    const id = randomBytes(4).toString('hex')
+    const home = {
+      name: `e2ehome${id}`,
+      title: `Home project ${id}`,
+      type: 'string',
+      enumResolver: 'projects',
     }
+    const label = `Moon Base ${id}`
+    await api.patch(`/api/projects/${projectName}`, { label })
+    const prefix = uniqueName('resolver')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    await withUserAttributes(api, [home], async () => {
+      await createUser({ name: a })
+      await createUser({ name: b })
+      await api.patch(`/api/users/${a}`, { attrib: { [home.name]: projectName } })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: prefix })
+      await users.showAttributeColumns(home.title)
+      await expect(await users.cell(a, home.title)).toHaveText(label)
+
+      await users.filterBar.add(home.title, label)
+      await users.filterBar.close()
+      await users.filterBar.expectChip(home.title, label)
+      await expect.poll(() => users.visibleNames()).toEqual([a])
+
+      // the chip has the label again once the options are loaded
+      await page.reload()
+      await users.expectLoaded()
+      await users.filterBar.expectChip(home.title, label)
+      await expect.poll(() => users.visibleNames()).toEqual([a])
+    })
   })
 
   test('users picked by the url show their details whatever the filter', async ({
