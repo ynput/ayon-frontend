@@ -22,6 +22,7 @@ import {
 import { isEqual, omit } from 'lodash'
 import { JsonParam, useQueryParam } from 'use-query-params'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
+import { useUnsavedChangesPrompt } from '@containers/AddonSettings/useUnsavedChangesPrompt'
 
 const TABLE_COLUMNS: AttributesTableColumn[] = [
   'title',
@@ -91,6 +92,12 @@ const Attributes = () => {
     if (!data || !attributes) return false
     return !isEqual(data, attributes)
   }, [data, attributes])
+
+  useUnsavedChangesPrompt(
+    isChanges,
+    undefined,
+    'The attributes have unsaved changes. Leave the page and lose them?',
+  )
 
   // marks the rows with unsaved changes. Moving one row shifts the position of others: only the
   // dragged ones are marked, and only while they are away from their saved place
@@ -196,6 +203,8 @@ const Attributes = () => {
             existingNames={existingAttrNames}
             onEdit={onCreate}
             onHide={() => setShowCreate(false)}
+            // the dialog only adds it to the list, "Save changes" saves the list
+            createLabel="Add attribute"
           />
         )}
         <Section>

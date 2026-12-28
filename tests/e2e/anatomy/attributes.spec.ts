@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
-import { dialog, menuItem, toast } from '@ynput/ayon-e2e'
+import { confirmDialog, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { AyonApi } from '../support/api'
 import { AttributesPage } from '../pages/AttributesPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
@@ -393,7 +393,7 @@ test.describe('attribute library', () => {
     await library.field(editor, 'Field type').getByRole('button').first().click()
     await page.locator('.options [data-value="number"]').click()
     await expect(library.field(editor, 'MaxLength')).toBeHidden()
-    await editor.getByRole('button', { name: 'Create attribute' }).click()
+    await editor.getByRole('button', { name: 'Add attribute' }).click()
     await page.getByRole('button', { name: 'Save changes' }).click()
 
     const attribute = (await saved).find((a) => a.name === 'shotLength')
@@ -417,9 +417,40 @@ test.describe('attribute library', () => {
     await expect(editor.getByText('Invalid attribute name')).toBeVisible()
     await typeName('testHDR')
     await expect(editor.getByText('Invalid attribute name')).toBeHidden()
-    await editor.getByRole('button', { name: 'Create attribute' }).click()
+    await editor.getByRole('button', { name: 'Add attribute' }).click()
 
     await expect(library.row('testHDR')).toBeVisible()
+  })
+
+  test('leaving the page with an unsaved attribute asks first', async ({ page }) => {
+    const library = new AttributesPage(page)
+    await library.goto()
+    await page.getByRole('button', { name: 'Add attribute' }).click()
+    await dialog(page, 'New attribute').getByRole('textbox').first().fill('Unsaved check')
+    const editor = dialog(page, 'Unsaved check')
+    await editor.getByRole('button', { name: 'Add attribute' }).click()
+    await expect(editor).toBeHidden()
+    await library.expectUnsaved('unsavedCheck')
+
+    const bundles = page.getByRole('link', { name: 'Bundles', exact: true })
+    await bundles.click()
+    const prompt = confirmDialog(page)
+    await expect(prompt).toContainText('The attributes have unsaved changes')
+    await prompt.getByRole('button', { name: 'Stay' }).click()
+    await expect(prompt).toBeHidden()
+    await expect(page).toHaveURL(/\/settings\/attributes(\?|$)/)
+    await library.expectUnsaved('unsavedCheck')
+
+    await bundles.click()
+    await prompt.getByRole('button', { name: 'Leave' }).click()
+    await expect(page).toHaveURL(/\/settings\/bundles(\?|$)/)
+
+    // the change is gone, so leaving again does not ask
+    await page.getByRole('link', { name: 'Attributes', exact: true }).click()
+    await expect(library.row('resolutionWidth')).toBeVisible()
+    await expect(library.row('unsavedCheck')).toBeHidden()
+    await bundles.click()
+    await expect(page).toHaveURL(/\/settings\/bundles(\?|$)/)
   })
 
   test('clear changes resets the limits of the open attribute', async ({ page }) => {

@@ -68,7 +68,6 @@
     "@ynput/ayon-react-components": "^1.37.0",
     "axios": "1.22.0",
     "clsx": "2.1.1",
-    "custom-protocol-check": "1.4.0",
     "date-fns": "3.6.0",
     "dotenv": "16.6.1",
     "emojilib": "2.4.0",

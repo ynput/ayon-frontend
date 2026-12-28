@@ -214,12 +214,13 @@ export const DeleteEntitiesFlow = ({ request }: DeleteEntitiesFlowProps) => {
 
       const single = topLevel.length === 1 ? topLevel[0] : undefined
 
-      setPendingDelete({
+      const next: PendingDelete = {
         payload: {
           entityLabel,
           childrenDetails,
           expectedCounts: buildExpectedCounts(topLevel, folderInfo),
           expectedName: single && (single.label || single.name || single.id),
+          message: options?.message,
         },
         accept: runDelete,
         recover: async (error: any): Promise<RecoverResult> => {
@@ -242,7 +243,10 @@ export const DeleteEntitiesFlow = ({ request }: DeleteEntitiesFlowProps) => {
           options?.onSuccess?.()
           return 'recovered'
         },
-      })
+      }
+      // never replace an open confirmation: a request that resolves late (e.g. a follow-up
+      // after another delete) would take over its dialog and the values typed into it
+      setPendingDelete((prev) => prev ?? next)
     },
     [operations, fetchFolderDeleteInfo, fetchProjectPermissions, confirmForce],
   )

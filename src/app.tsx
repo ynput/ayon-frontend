@@ -36,6 +36,7 @@ import ErrorFallback from '@components/ErrorFallback'
 import { GlobalContextMenu, ContextMenuProvider } from '@shared/containers/ContextMenu'
 import Favicon from '@components/Favicon/Favicon'
 import { toast } from 'react-toastify'
+import { HideOnAddonRoute } from './remote/HideOnAddonRoute'
 
 // context
 import { NotificationsProvider, PasteProvider, RestartProvider, ShortcutsProvider } from '@context'
@@ -283,7 +284,9 @@ const App = () => {
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
+                                                    <HideOnAddonRoute>
+                                                      <Header />
+                                                    </HideOnAddonRoute>
                                                     <ViewerDialog />
                                                     <AppDialogs />
                                                     <ImportDialog />
@@ -297,7 +300,9 @@ const App = () => {
                                                     <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
-                                                    {isTrialing && <TrialBanner />}
+                                                    <HideOnAddonRoute>
+                                                      {isTrialing && <TrialBanner />}
+                                                    </HideOnAddonRoute>
                                                   </>
                                                 )}
                                               </TableExportProvider>

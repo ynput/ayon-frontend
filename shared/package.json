@@ -1,6 +1,6 @@
 {
   "name": "@ynput/ayon-frontend-shared",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "Shared React components for AYON frontend",
   "repository": {
     "type": "git",
@@ -153,7 +153,6 @@
     "@ynput/ayon-player": "1.1.1",
     "axios": "1.22.0",
     "clsx": "2.1.1",
-    "custom-protocol-check": "1.4.0",
     "date-fns": "3.6.0",
     "emojilib": "2.4.0",
     "lexical": "0.51.0",

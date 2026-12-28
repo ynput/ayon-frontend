@@ -26,6 +26,8 @@ export interface DeletableEntity {
 
 export interface DeleteEntitiesOptions {
   onSuccess?: () => void
+  // replaces the default "Are you sure…" line of the confirmation
+  message?: string
 }
 
 export interface DeleteEntitiesContextValue {

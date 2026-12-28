@@ -67,3 +67,13 @@ test('the host shares the data router contexts libraries read', async () => {
   expect(exports.UNSAFE_DataRouterContext).toBeDefined()
   expect(exports.UNSAFE_DataRouterStateContext).toBeDefined()
 })
+
+test('both router shares provide the host context on the first synchronous lookup', async () => {
+  const { createInstance } = await import('@module-federation/enhanced/runtime')
+  const { routerExports, routerShares } = await import('../../src/remote/hostRouterExports')
+  const host = createInstance({ name: 'router-test', remotes: [], shared: routerShares })
+  for (const name of ['react-router', 'react-router-dom']) {
+    const factory = host.loadShareSync<typeof routerExports>(name)
+    expect(factory().UNSAFE_NavigationContext).toBe(routerExports.UNSAFE_NavigationContext)
+  }
+})

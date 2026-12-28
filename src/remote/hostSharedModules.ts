@@ -12,7 +12,7 @@ import { dependencies } from '../../package.json'
 import { version } from '../../shared/package.json'
 import { version as addonApiVersion } from '../../addon/package.json'
 import { version as arcVersion } from '@ynput/ayon-react-components/package.json'
-import { routerExports } from './hostRouterExports'
+import { routerShares } from './hostRouterExports'
 
 // Addons import react, @ynput/ayon-react-components, @ynput/ayon-frontend-shared,
 // @reduxjs/toolkit, react-redux, react-router, react-toastify, primereact/confirmdialog and
@@ -83,9 +83,7 @@ export const shareHostModules = () =>
     ),
     '@reduxjs/toolkit': share(dependencies['@reduxjs/toolkit'], async () => asLib(reduxToolkit)),
     'react-redux': share(dependencies['react-redux'], async () => asLib(reactRedux)),
-    // the router contexts live in react-router, react-router-dom re-exports them
-    'react-router': share(dependencies['react-router'], async () => asLib(routerExports)),
-    'react-router-dom': share(dependencies['react-router-dom'], async () => asLib(routerExports)),
+    ...routerShares,
     // toast() only reaches a ToastContainer from the same copy of the package
     'react-toastify': share(dependencies['react-toastify'], async () => asLib(reactToastify)),
     // confirmDialog() opens the ConfirmDialog of its own module: with the host's (its own

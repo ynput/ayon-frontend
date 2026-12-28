@@ -1,26 +1,24 @@
-// The Reports tab without the reports addon's project.page: its legacy page (older reports
-// addon) or a splash screen with PowerpackDialog when the addon is not installed.
+// The Reports tab without the reports addon's project.page: its legacy page (an older reports
+// addon that still exposes the legacy `Reports` module) or the splash screen, which says why the
+// page is missing (not installed, not in the bundle, or in the bundle but its page didn't load).
 
 import { FC } from 'react'
 import ReportsPage from './ReportsPage'
-import LoadingPage from '@pages/LoadingPage'
 import SplashWrapperPage from '@components/SplashWrapperPage'
-import { useGetBundleAddon } from '@shared/hooks'
+import { useRemoteModules } from '@shared/context'
 
 interface ProjectReportsPageProps {
   projectName: string
 }
 
 const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
-  const { getBundleAddonVersion, isLoading } = useGetBundleAddon()
+  const { modules } = useRemoteModules()
 
-  if (isLoading) return <LoadingPage />
+  // the bundle's reports addon still has the legacy page
+  const reportsRemote = modules.find((m) => m.addonName === 'reports')
+  const hasLegacyPage = !!reportsRemote?.modules.reports?.includes('Reports')
 
-  if (getBundleAddonVersion('reports')) {
-    return <ReportsPage projectName={projectName} />
-  }
-
-  return (
+  const splash = (
     <SplashWrapperPage
       label="Reports & Insights"
       splashImage="/splash/reports-splash.png"
@@ -50,6 +48,10 @@ const ProjectReportsPage: FC<ProjectReportsPageProps> = ({ projectName }) => {
       }}
     />
   )
+
+  if (hasLegacyPage) return <ReportsPage projectName={projectName} unavailable={splash} />
+
+  return splash
 }
 
 export default ProjectReportsPage
