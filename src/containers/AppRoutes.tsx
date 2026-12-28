@@ -1,4 +1,4 @@
-import { FC, ReactNode, lazy, useCallback, useEffect, useState } from 'react'
+import { FC, ReactNode, Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
@@ -25,7 +25,9 @@ const AddonStudioRoute = lazy(() =>
 
 import { useLoadRemotePages } from '../remote/useLoadRemotePages'
 import { useAddonRoutes } from '../remote/AddonRoutesHelpers'
+import { usePrefetchPage } from '../remote/usePrefetchPage'
 import { EXPOSURE } from '@ynput/ayon-addon'
+import type { Contribution } from '@ynput/ayon-addon'
 
 import LoadingPage from '@pages/LoadingPage'
 import { RemoteAddon, useGlobalContext } from '@shared/context'
@@ -50,6 +52,20 @@ const WaitForAddonRoutes = ({
   }, [onMount])
 
   return isLoading ? <LoadingPage /> : <>{children}</>
+}
+
+// an addon's route downloads next to AYON's part of the page. With a boundary of its own: the
+// effect doesn't run while something inside the same one is still loading.
+const PrefetchedRoute = ({
+  contribution,
+  children,
+}: {
+  contribution: Contribution<'project.route'> | Contribution<'studio.route'>
+  children: ReactNode
+}) => {
+  usePrefetchPage(contribution)
+
+  return <Suspense fallback={<LoadingPage />}>{children}</Suspense>
 }
 
 const AppRoutes: FC<AppRoutesProps> = () => {
@@ -110,7 +126,9 @@ const AppRoutes: FC<AppRoutesProps> = () => {
               isAllowed={level >= (contribution.minExposureLevel ?? EXPOSURE.user)}
               redirectPath="/"
             >
-              <AddonProjectRoute contribution={contribution} />
+              <PrefetchedRoute contribution={contribution}>
+                <AddonProjectRoute contribution={contribution} />
+              </PrefetchedRoute>
             </ProtectedRoute>
           }
         />
@@ -119,7 +137,11 @@ const AppRoutes: FC<AppRoutesProps> = () => {
         <Route
           key={`studio.route:${contribution.key}`}
           path={path}
-          element={<AddonStudioRoute contribution={contribution} />}
+          element={
+            <PrefetchedRoute contribution={contribution}>
+              <AddonStudioRoute contribution={contribution} />
+            </PrefetchedRoute>
+          }
         />
       ))}
       <Route path="/" element={<Navigate replace to="/dashboard/tasks" />} />

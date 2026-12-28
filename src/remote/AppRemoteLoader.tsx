@@ -1,6 +1,7 @@
-import { FC } from 'react'
+import { FC, useEffect, useState } from 'react'
 import { useRemoteModules } from '@shared/context'
 import { useLoadModule } from '@shared/hooks'
+import { afterStartup } from '@shared/util'
 import {
   Location,
   NavigateFunction,
@@ -61,6 +62,12 @@ const ModuleApp = ({ addon, remote, module }: ModuleAppProps) => {
 
 const AppRemoteLoader: FC<AppRemoteLoaderProps> = () => {
   const { modules } = useRemoteModules()
+
+  // they show nothing until they are asked to (e.g. a dialog), so they don't compete with the page
+  // and the addons' manifests. Once loaded they stay, also when the page changes.
+  const [isStarted, setIsStarted] = useState(false)
+  useEffect(() => afterStartup(() => setIsStarted(true)), [])
+  if (!isStarted) return null
 
   return modules.map((addon) =>
     Object.entries(addon.modules).map(([remote, modulesList]) =>

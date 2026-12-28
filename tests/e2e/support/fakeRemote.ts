@@ -1,5 +1,18 @@
 import type { Page } from '@playwright/test'
 
+const addedTo = new WeakMap<Page, object[]>()
+
+const addModules = async (page: Page, addon: object) => {
+  const added = addedTo.get(page)
+  if (added) return void added.push(addon)
+  const addons = [addon]
+  addedTo.set(page, addons)
+  await page.route('**/api/frontendModules*', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: [...(await response.json()), ...addons] })
+  })
+}
+
 /**
  * Adds a made up addon to the page, loaded like an installed one: listed in `/api/frontendModules`
  * with a `manifest`, its `remoteEntry.js` a module federation container. `contributes` is the
@@ -7,11 +20,10 @@ import type { Page } from '@playwright/test'
  * `await shared('primereact/confirmdialog')`, the way an addon that shares them does.
  */
 export const fakeRemote = async (page: Page, addon: string, contributes: string) => {
-  await page.route('**/api/frontendModules*', async (route) => {
-    const response = await route.fetch()
-    const modules = await response.json()
-    modules.push({ addonName: addon, addonVersion: '1.0.0', modules: { [addon]: ['manifest'] } })
-    await route.fulfill({ response, json: modules })
+  await addModules(page, {
+    addonName: addon,
+    addonVersion: '1.0.0',
+    modules: { [addon]: ['manifest'] },
   })
   await page.route(`**/addons/${addon}/1.0.0/**/remoteEntry.js*`, (route) =>
     route.fulfill({

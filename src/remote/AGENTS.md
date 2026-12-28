@@ -14,6 +14,14 @@ The host shares these as singletons, so an addon that declares the same shares u
 
 The federation runtime and this registration are one lazy chunk (`federationHost.ts`), so the app starts without them. `src/index.tsx` names that chunk (`provideRemoteRuntime`), and `RemoteModulesProvider` starts the download once a user is logged in, next to the list of addon modules. Everything that loads a remote imports `loadRemote` / `registerRemotes` from `@shared/util/remoteRuntime`, which wait for it. The app itself is a normal Vite build without the federation plugin: it exposes nothing, and it never loads a share.
 
+**Loading order.** A first visit is a chain of downloads (list of addons, remote entries, manifests, the page's code, its data), so nothing in it may wait for something it doesn't need:
+
+- `AppRoutes` has a `Suspense` boundary of its own in `app.tsx`. Effects don't run while something inside the same boundary still loads, and the list of addons is requested in one.
+- An addon's page or route opens as soon as its own manifest is registered, not when all are (`isWaitingForPage` in `ProjectPage.tsx` and `UserDashboardPage.tsx`), and its code starts to download while AYON still loads what goes around it (`usePrefetchPage`).
+- `App` modules (`AppRemoteLoader.tsx`) load once the page has started: they show nothing before that.
+- The component library and the shared entries, the biggest downloads, start together (`hostSharedModules.ts`).
+- Don't preload them earlier: the server speaks HTTP/1.1, so they would queue in front of the addons' small files. Measured, it made pages open later.
+
 What an addon gets from that:
 - RTK Query hooks from `/api` read and write the host's cache. A tag the host invalidates refetches addon queries and the other way round. A query the host already ran isn't requested again.
 - Endpoints the addon injects (`api.injectEndpoints`, `enhanceEndpoints({ addTagTypes })`) go into the host's api.

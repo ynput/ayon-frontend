@@ -293,7 +293,7 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
                 r.remote
               }/remoteEntry.js?server=${siteInfo?.releaseInfo?.version || siteInfo?.releaseInfo}-${
                 siteInfo?.releaseInfo?.buildDate
-              }-${new Date().getTime()}`,
+              }`,
           type: 'module',
         }
       }),
