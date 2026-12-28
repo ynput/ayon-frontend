@@ -62,6 +62,8 @@ interface AddColumnButtonProps {
   extraMenuItems?: MenuItemType[]
   parentColumns?: ParentColumnDefinition[]
   parentLinkScopes?: EntityType[]
+  // attributes in the add-column menu itself instead of in a submenu
+  flatAttributes?: boolean
 }
 
 export const AddColumnButton: FC<AddColumnButtonProps> = ({
@@ -71,6 +73,7 @@ export const AddColumnButton: FC<AddColumnButtonProps> = ({
   extraMenuItems,
   parentColumns,
   parentLinkScopes,
+  flatAttributes,
 }) => {
   const { toggleMenuOpen } = useMenuContext()
   const { visibleColumns, scopes } = useProjectTableColumnItems({
@@ -84,6 +87,7 @@ export const AddColumnButton: FC<AddColumnButtonProps> = ({
     columns: visibleColumns,
     scopes,
     extraItems: extraMenuItems,
+    flatAttributes,
   })
   const [anchor, setAnchor] = useState<HTMLSpanElement | null>(null)
   const slot = useAddColumnSlot(anchor)

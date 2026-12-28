@@ -239,6 +239,10 @@ test.describe('overview tag and date cells', () => {
     await overview.goto(projectName)
     await overview.expand('sh010')
     await expect(overview.cell('anim', 'assignees')).toContainText(first.name)
+    await expect(overview.cell('anim', 'assignees').locator('img.avatar')).toHaveAttribute(
+      'src',
+      `/api/users/${first.name}/avatar`,
+    )
 
     await overview.toggleEnumCellValues('anim', 'assignees', [second.name, first.name])
 

@@ -1,9 +1,9 @@
 import { Button, Icon, SaveButton } from '@ynput/ayon-react-components'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import * as Styled from './MarketDetails.styled'
 import Type from '@/theme/typography.module.css'
 import clsx from 'clsx'
-import { capitalize, isEmpty } from 'lodash'
+import { capitalize } from 'lodash'
 import AddonIcon from '@components/AddonIcon/AddonIcon'
 import { compareBuild } from 'semver'
 import useUninstall from './useUninstall'
@@ -22,11 +22,9 @@ type ExtendedAddonDetail = AddonDetail & {
   downloadedVersions: Record<string, string>
   currentLatestVersion: string
   currentProductionVersion: string
-  isProductionOutdated: boolean
   isVerified: boolean
   isOfficial: boolean
   warning: string
-  isDownloaded: boolean
   isDownloading: boolean
   isFinished: boolean
   isFailed: boolean
@@ -42,23 +40,19 @@ type AddonDetailsProps = {
 }
 
 const AddonDetails = ({ addon, isLoading, onDownload, isUpdatingAll }: AddonDetailsProps) => {
-  // latestVersion: is the latest version of the addon
-  // versions: is an array of all versions DOWNLOADED of the addon
   const {
     name,
     title,
     description,
     icon,
     links,
-    isDownloaded,
     isDownloading,
     isFinished,
     isFailed,
     error,
     isOutdated,
-    isProductionOutdated,
     versions = [],
-    downloadedVersions = {},
+    downloadedVersions,
     latestVersion,
     currentLatestVersion,
     currentProductionVersion,
@@ -70,27 +64,16 @@ const AddonDetails = ({ addon, isLoading, onDownload, isUpdatingAll }: AddonDeta
     available,
   } = addon || {}
 
-  const versionKeys = isEmpty(downloadedVersions) ? [] : Object.keys(downloadedVersions)
-  // keep track of downloaded versions
-  const [downloadedByAddon, setDownloadedByAddon] = useState<Record<string, string[]>>({})
-  const downloaded = downloadedByAddon[name] || []
-
-  useEffect(() => {
-    setDownloadedByAddon((v) => ({
-      ...v,
-      [name]: [...new Set([...(v[name] || []), ...versionKeys])],
-    }))
-  }, [name, setDownloadedByAddon])
-
   const [showAllVersions, setShowAllVersions] = useState(false)
-
-  const versionKeysSorted = downloaded.sort((a, b) => -1 * compareBuild(a, b))
-  const versionsToShow = versionKeysSorted.length
-    ? showAllVersions
-      ? versionKeysSorted
-      : versionKeysSorted.slice(0, 1)
-    : []
-  const nOfMoreVersions = versionKeysSorted.length - versionsToShow.length
+  const downloaded = useMemo(
+    () => Object.keys(downloadedVersions ?? {}).sort((a, b) => compareBuild(b, a)),
+    [downloadedVersions],
+  )
+  const versionsToShow = showAllVersions ? downloaded : downloaded.slice(0, 1)
+  const nOfMoreVersions = downloaded.length - versionsToShow.length
+  const isDownloaded = downloaded.length > 0
+  const isProductionOutdated =
+    !!currentLatestVersion && currentLatestVersion !== currentProductionVersion
 
   let verifiedString = 'Unverified'
   if (isVerified && !isOfficial) verifiedString = 'Verified'
@@ -103,15 +86,7 @@ const AddonDetails = ({ addon, isLoading, onDownload, isUpdatingAll }: AddonDeta
   // sets selected addon and redirects to addons
   const { onUninstall } = useUninstall(name)
 
-  // All the download logic is handled in the parent component (MarketPage.jsx)
-  // Okay it's actually handled in the hook useDownload.js
-  const handleDownload = (version: string) => {
-    onDownload && onDownload(name, version)
-    // update downloaded versions
-    if (!downloaded.includes(version)) {
-      setDownloadedByAddon((v) => ({ ...v, [name]: [...(v[name] || []), version] }))
-    }
-  }
+  const handleDownload = (version: string) => onDownload?.(name, version)
 
   const handleVersionDropdownChange = (selectedVersions: string[]) => {
     const versionNumber = selectedVersions[0]

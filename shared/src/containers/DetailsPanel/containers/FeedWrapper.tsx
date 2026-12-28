@@ -1,10 +1,10 @@
-import { FC } from 'react'
+import { FC, ReactNode } from 'react'
 
 import { Feed } from '@shared/containers/Feed/Feed'
 import ActivityReferenceTooltip from '@shared/containers/Feed/components/ActivityReferenceTooltip/ActivityReferenceTooltip'
 import { FeedProvider } from '@shared/containers/Feed/context/feed'
 import type { Status, QueryFilter } from '@shared/api'
-import { useDetailsPanelContext } from '@shared/context'
+import { useDetailsPanelContext, type FeedFilter } from '@shared/context'
 
 interface FeedWrapperProps {
   /** the tab header's title; no header without it (the floating panel has no tabs) */
@@ -24,6 +24,12 @@ interface FeedWrapperProps {
   annotations?: any
   removeAnnotation?: (id: string) => void
   exportAnnotationComposite?: (id: string) => Promise<Blob | null>
+  noCommentInput?: boolean
+  // the feed's filter, kept by the caller
+  feedFilter?: FeedFilter
+  setFeedFilter?: (filter: FeedFilter) => void
+  // rendered inside the feed's context, next to the feed
+  children?: ReactNode
 }
 
 // forwards any props
@@ -37,6 +43,7 @@ const FeedWrapper: FC<FeedWrapperProps> = ({
   annotations,
   removeAnnotation,
   exportAnnotationComposite,
+  children,
   ...props
 }) => {
   const annotationsProps = { annotations, removeAnnotation, exportAnnotationComposite }
@@ -62,6 +69,7 @@ const FeedWrapper: FC<FeedWrapperProps> = ({
     >
       <Feed {...props} statuses={props.statuses} />
       <ActivityReferenceTooltip />
+      {children}
     </FeedProvider>
   )
 }

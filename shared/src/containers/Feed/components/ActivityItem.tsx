@@ -78,7 +78,9 @@ const ActivityItem: React.FC<ActivityItemProps> = ({
     case 'assignee.remove':
       return <ActivityAssigneeChange activity={activity} {...props} />
     case 'version.publish':
-      return <ActivityVersions {...{ activity, projectInfo, filter, statuses }} {...props} />
+      return (
+        <ActivityVersions {...{ activity, projectInfo, filter, statuses, readOnly }} {...props} />
+      )
     case 'version.review':
       return <ActivityVersionReview activity={activity} isGuest={isGuest} {...props} />
     case 'group':
@@ -89,6 +91,7 @@ const ActivityItem: React.FC<ActivityItemProps> = ({
             editProps={editProps}
             activities={activity.items || []}
             projectInfo={projectInfo}
+            readOnly={readOnly}
             {...props}
           />
         )

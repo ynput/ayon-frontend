@@ -38,6 +38,17 @@ export class InboxPage {
     else await expect(message).not.toHaveClass(/\bisRead\b/)
   }
 
+  /** the inbox button in the header, on every page */
+  get headerButton(): Locator {
+    return this.page.getByRole('button', { name: 'inbox', exact: true })
+  }
+
+  // FLAG: the unread dot is only the `notification` class, there is no accessible state
+  async expectUnreadDot(unread: boolean) {
+    if (unread) await expect(this.headerButton).toHaveClass(/\bnotification\b/)
+    else await expect(this.headerButton).not.toHaveClass(/\bnotification\b/)
+  }
+
   async messageAction(message: Locator, action: string) {
     await message.click({ button: 'right' })
     await menuItem(this.page, action).click()

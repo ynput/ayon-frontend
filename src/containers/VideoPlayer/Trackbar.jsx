@@ -76,7 +76,9 @@ const markLinkedFrame = (ctx, { color, progressX, handleWidth, height }) => {
 const Trackbar = ({
   frameCount,
   currentFrame,
+  scrubFrame,
   onScrub,
+  onScrubbingChange,
   markIn,
   markOut,
   bufferedRanges,
@@ -87,6 +89,15 @@ const Trackbar = ({
 }) => {
   const canvasRef = useRef(null)
   const [isDragging, setIsDragging] = useState(false)
+  // the drag has left the frame it started on
+  const [hasMoved, setHasMoved] = useState(false)
+  const pressFrame = useRef(null)
+  // the handle follows the mouse: the video shows the frame a moment later
+  const shownFrame = scrubFrame ?? currentFrame
+
+  useEffect(() => {
+    onScrubbingChange?.(isDragging && hasMoved)
+  }, [isDragging, hasMoved, onScrubbingChange])
 
   const height = 32
   const primaryColor = '#8fceff'
@@ -159,7 +170,7 @@ const Trackbar = ({
     //
 
     let progressX = 0
-    progressX = currentFrame >= frameCount ? width : (currentFrame / frameCount) * width
+    progressX = shownFrame >= frameCount ? width : (shownFrame / frameCount) * width
 
     // Current frame handle
     ctx.fillStyle = primaryContainer
@@ -180,7 +191,7 @@ const Trackbar = ({
     }
 
     // draw blue dot if current frame is highlighted
-    if (highlighted && highlighted.includes(currentFrame + 1)) {
+    if (highlighted && highlighted.includes(shownFrame + 1)) {
       highlightFrame(ctx, {
         color: primaryColor,
         progressX,
@@ -192,7 +203,7 @@ const Trackbar = ({
     drawFrameNumber(ctx, {
       color: onPrimaryContainer,
       bg: primaryContainer,
-      currentFrame,
+      currentFrame: shownFrame,
       progressX,
       handleWidth,
     })
@@ -226,7 +237,7 @@ const Trackbar = ({
     // ctx.moveTo(markInX, height - 1)
     // ctx.lineTo(markOutX, height - 1)
     // ctx.stroke()
-  }, [currentFrame, frameCount, markIn, markOut, isPlaying, highlighted, linkedFrames, bufferedRanges, primaryColor, primaryContainer, onPrimaryContainer, containerLow, containerLowest, linkedColor])
+  }, [shownFrame, frameCount, markIn, markOut, isPlaying, highlighted, linkedFrames, bufferedRanges, primaryColor, primaryContainer, onPrimaryContainer, containerLow, containerLowest, linkedColor])
 
   // Events
 
@@ -236,19 +247,24 @@ const Trackbar = ({
 
   // Dragging
 
+  const getFrameAt = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const frame = Math.floor((x / rect.width) * frameCount)
+    return Math.max(0, Math.min(frame, frameCount - 1))
+  }
+
   const handleMouseMove = (e) => {
     if (!isDragging) return
     e.preventDefault()
-    const rect = canvasRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    let newTime = (x / rect.width) * frameCount
-    if (newTime < 0) newTime = 0
-    if (newTime >= frameCount) newTime = frameCount - 1
-    onScrub(newTime)
+    const frame = getFrameAt(e)
+    if (frame !== pressFrame.current) setHasMoved(true)
+    onScrub(frame)
   }
 
   const handleMouseUp = () => {
     setIsDragging(false)
+    setHasMoved(false)
   }
 
   useEffect(() => {
@@ -268,15 +284,10 @@ const Trackbar = ({
 
   const handleMouseDown = (e) => {
     e.preventDefault()
+    const frame = getFrameAt(e)
+    pressFrame.current = frame
     setIsDragging(true)
-    handleMouseMove(e)
-  }
-
-  const handleClick = (e) => {
-    const rect = canvasRef.current.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const newTime = (x / rect.width) * frameCount
-    onScrub(newTime)
+    onScrub(frame)
   }
 
   return (
@@ -289,7 +300,6 @@ const Trackbar = ({
         flexGrow: 1,
       }}
       onMouseDown={handleMouseDown}
-      onClick={handleClick}
       onDraw={drawSlider}
     />
   )
