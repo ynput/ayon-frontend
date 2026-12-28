@@ -142,4 +142,30 @@ test.describe('activity feed checklists and filters', () => {
     await expect(panel.comment('Lighting is too dark')).toBeVisible()
     await expect(statusChange).toBeHidden()
   })
+
+  test('a click outside the feed filter closes its dropdown', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await setup(api, projectName)
+    const panel = await openTask(page, projectName)
+    await panel.openSearch()
+    const search = panel.root.getByRole('textbox', { name: 'Search and filter' })
+    const versionsOption = panel.root
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Versions', { exact: true }) })
+
+    const outside = {
+      'the panel header': panel.header,
+      'the table': page.getByRole('columnheader', { name: 'Type', exact: true }),
+    }
+    for (const [where, target] of Object.entries(outside)) {
+      await search.click()
+      await expect(versionsOption, `open before clicking ${where}`).toBeVisible()
+      // force: the dropdown's backdrop covers the page; both targets lie outside the dropdown
+      await target.click({ force: true })
+      await expect(versionsOption, `closed after clicking ${where}`).toBeHidden()
+    }
+  })
 })
