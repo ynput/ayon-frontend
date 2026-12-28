@@ -303,37 +303,39 @@ export const detectClientArch = async (platform: Platform | null): Promise<Arch 
 }
 
 // Pick the installer for the client: same platform, distro/arch equal or generic (not set),
-// most specific one wins. Unknown client values (null) accept any installer value, so two
-// variants that can't be told apart give no result.
+// most specific one wins. Unknown client values (null) accept any installer value, but installers
+// that differ in an unknown value can't be told apart (e.g. a generic Linux build and a Rocky
+// Linux one when the distribution is unknown), so they give no result and the user has to choose.
 export const findClientInstaller = <T extends PlatformManifest>(
   installers: T[],
   client: { platform: string | null; distroShort?: string | null; arch?: string | null },
 ): T | null => {
   if (!client.platform) return null
-  const scored: { installer: T; score: number }[] = []
-  for (const installer of installers) {
-    if (installer.platform !== client.platform) continue
-    let score = 0
-    let matches = true
-    for (const field of ['distroShort', 'arch'] as const) {
-      const value = installer[field] || null
-      const clientValue = client[field] || null
-      if (!value || !clientValue) continue
-      if (value !== clientValue) matches = false
-      else score++
-    }
-    if (matches) scored.push({ installer, score })
+  const fields = ['distroShort', 'arch'] as const
+  const knownFields = fields.filter((field) => client[field])
+  const unknownFields = fields.filter((field) => !client[field])
+
+  const candidates = installers.filter(
+    (i) =>
+      i.platform === client.platform &&
+      knownFields.every((field) => !i[field] || i[field] === client[field]),
+  )
+  for (const field of unknownFields) {
+    if (new Set(candidates.map((i) => i[field] || null)).size > 1) return null
   }
-  if (!scored.length) return null
-  const best = Math.max(...scored.map((s) => s.score))
-  const bestInstallers = scored.filter((s) => s.score === best)
-  return bestInstallers.length === 1 ? bestInstallers[0].installer : null
+
+  const getScore = (installer: T) => knownFields.filter((field) => installer[field]).length
+  const best = Math.max(...candidates.map(getScore))
+  const bestInstallers = candidates.filter((i) => getScore(i) === best)
+  return bestInstallers.length === 1 ? bestInstallers[0] : null
 }
 
 // The package used for a plain platform key (generic fallback read by older launchers):
-// prefer packages without arch or x86_64 (older launchers are x86_64 builds), then without distro.
+// a package without distro and arch fits every launcher, so it always wins. Otherwise prefer
+// x86_64 over other architectures (older launchers are x86_64 builds), then without distro.
 export const pickGenericManifest = <T extends PlatformManifest>(manifests: T[]): T | null => {
   if (!manifests.length) return null
-  const rank = (m: T) => (m.arch && m.arch !== 'x86_64' ? 2 : 0) + (m.distroShort ? 1 : 0)
+  const rank = (m: T) =>
+    (m.arch && m.arch !== 'x86_64' ? 4 : 0) + (m.distroShort ? 2 : 0) + (m.arch ? 1 : 0)
   return [...manifests].sort((a, b) => rank(a) - rank(b))[0]
 }

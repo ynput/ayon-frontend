@@ -138,12 +138,41 @@ test('a client installer is picked only when it is unambiguous', () => {
   expect(findClientInstaller(installers, { platform: null })).toBeNull()
 })
 
+test('a distribution build is not picked when the distribution is unknown', () => {
+  const generic = { filename: 'linux.tar', platform: 'linux' }
+  const genericX86 = { filename: 'linux-x86.tar', platform: 'linux', arch: 'x86_64' }
+  const rocky = { filename: 'rocky.tar', platform: 'linux', distroShort: 'rocky9', arch: 'x86_64' }
+  const ubuntu = { filename: 'ubuntu.tar', platform: 'linux', distroShort: 'ubuntu22' }
+  const client = { platform: 'linux', arch: 'x86_64' }
+
+  expect(findClientInstaller([generic, rocky], client)).toBeNull()
+  expect(findClientInstaller([genericX86, rocky], client)).toBeNull()
+  // a known architecture does not tell which distribution fits
+  expect(findClientInstaller([rocky, ubuntu], client)).toBeNull()
+  expect(findClientInstaller([generic, genericX86], client)).toBe(genericX86)
+  // a known distribution still picks its own build
+  expect(findClientInstaller([generic, rocky], { ...client, distroShort: 'rocky9' })).toBe(rocky)
+  expect(findClientInstaller([generic, rocky], { ...client, distroShort: 'debian12' })).toBe(
+    generic,
+  )
+})
+
 test('the generic fallback package prefers x86_64 and no distro', () => {
   const arm = { filename: 'arm', platform: 'darwin', arch: 'arm64' }
   const intel = { filename: 'intel', platform: 'darwin', arch: 'x86_64' }
   expect(pickGenericManifest([arm, intel])).toBe(intel)
   expect(pickGenericManifest([arm])).toBe(arm)
   expect(pickGenericManifest([])).toBeNull()
+
+  // a package for every architecture wins in any order
+  const generic = { filename: 'generic', platform: 'darwin' }
+  expect(pickGenericManifest([intel, generic])).toBe(generic)
+  expect(pickGenericManifest([generic, intel])).toBe(generic)
+
+  // without one, a package for every distribution wins over a distribution build
+  const linuxX86 = { filename: 'linux-x86', platform: 'linux', arch: 'x86_64' }
+  const rocky = { filename: 'rocky', platform: 'linux', distroShort: 'rocky9' }
+  expect(pickGenericManifest([rocky, linuxX86])).toBe(linuxX86)
 })
 
 test('launchers look up bundle keys from the most specific one', () => {
