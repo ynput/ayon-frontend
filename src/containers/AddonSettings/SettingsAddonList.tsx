@@ -1,5 +1,5 @@
 import { useMemo, useEffect, useState, FC } from 'react'
-import { Section, TablePanel } from '@ynput/ayon-react-components'
+import { Icon, Section, TablePanel } from '@ynput/ayon-react-components'
 
 import { DataTable } from 'primereact/datatable'
 import { Column } from 'primereact/column'
@@ -9,6 +9,8 @@ import clsx from 'clsx'
 import useTableLoadingData from '@hooks/useTableLoadingData'
 import { useURIContext } from '@shared/context'
 import { AddonSettingsItemModel } from '@shared/api'
+import { EmptyPlaceholder } from '@shared/components'
+import { getRequestErrorString } from '@shared/util'
 
 interface Addon extends AddonSettingsItemModel {
   key?: string
@@ -51,7 +53,7 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
   projectName,
   siteId,
 }) => {
-  const { data, isLoading, isError } = useGetAddonSettingsListQuery({
+  const { data, isLoading, isError, error } = useGetAddonSettingsListQuery({
     projectName,
     siteId,
     variant,
@@ -167,30 +169,65 @@ const SettingsAddonList: FC<SettingsAddonListProps> = ({
 
   if (isError) tableData = []
 
+  // the server answers "Bundle not found" when no bundle is set to the variant
+  // (dev bundles come in as the variant and keep the server's message)
+  const errorMessage =
+    !bundleName &&
+    ['production', 'staging'].includes(variant) &&
+    (error as { status?: unknown })?.status === 404 &&
+    getRequestErrorString(error) === 'Bundle not found'
+      ? `No bundle set to ${variant}`
+      : getRequestErrorString(error) || 'Unable to load addons'
+
   const formatVersion = (rowData: Addon) => {
     let v = rowData.version
     if ((data?.inheritedAddons || []).includes(rowData.name)) v = `${v} (Inherited)`
     return v
   }
 
+  const formatTitle = (rowData: Addon) => {
+    if (!rowData.isBroken) return rowData.title
+    return (
+      <span
+        style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+        data-tooltip={rowData.reason?.error || 'Settings could not be loaded'}
+      >
+        <Icon icon="error" style={{ color: 'var(--md-sys-color-error)', fontSize: 18 }} />
+        {rowData.title}
+      </span>
+    )
+  }
+
   return (
-    <Section style={{ minWidth: 250 }}>
+    <Section>
       <TablePanel>
-        <DataTable
-          value={tableData}
-          selectionMode="multiple"
-          scrollable={true}
-          scrollHeight="flex"
-          selection={selectedAddons}
-          onSelectionChange={onSelectionChange}
-          onContextMenu={onContextMenu}
-          className={clsx('addon-list-table', { loading: isLoading })}
-          rowClassName={rowDataClassNameFormatter}
-          emptyMessage={isError ? `WARNING: No bundle set to ${variant}` : 'No addons found'}
-        >
-          <Column field="title" header="Addon" />
-          <Column field="version" header="Version" style={{ maxWidth: 110 }} body={formatVersion} />
-        </DataTable>
+        {tableData.length ? (
+          <DataTable
+            value={tableData}
+            selectionMode="multiple"
+            scrollable={true}
+            scrollHeight="flex"
+            selection={selectedAddons}
+            onSelectionChange={onSelectionChange}
+            onContextMenu={onContextMenu}
+            className={clsx('addon-list-table', { loading: isLoading })}
+            rowClassName={rowDataClassNameFormatter}
+          >
+            <Column field="title" header="Addon" body={formatTitle} />
+            <Column
+              field="version"
+              header="Version"
+              style={{ maxWidth: 110 }}
+              body={formatVersion}
+            />
+          </DataTable>
+        ) : (
+          <EmptyPlaceholder
+            className="compact"
+            icon={isError ? 'warning' : 'extension_off'}
+            message={isError ? errorMessage : 'No addons found'}
+          />
+        )}
       </TablePanel>
     </Section>
   )

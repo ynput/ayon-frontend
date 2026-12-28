@@ -2,6 +2,7 @@ import { Page } from '@playwright/test'
 import { expect, test } from '../fixtures'
 import { AyonApi } from '../support/api'
 import { OverviewPage } from '../pages/OverviewPage'
+import { holdFolderTasks } from '../support/holdFolderTasks'
 
 // ep010 > sq010 > sh010 > anim, ep010 > sq020 > sh020, and assets
 const seedTree = async (
@@ -175,6 +176,40 @@ test.describe('overview attribute inheritance', () => {
     await page.reload()
     await expandTree(overview)
     await expectRows(overview, expected)
+  })
+
+  test('an edit made while another folder loads its tasks stays on the tasks already shown', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const tree = await seedTree(api, projectName, { ep010: 30, sq010: 60 })
+    await api.createTask(projectName, {
+      folderId: tree.sq020.id,
+      name: 'layout',
+      taskType: 'Generic',
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    for (const label of ['ep010', 'sq010', 'sh010']) await overview.expand(label)
+    await expect(overview.cell('anim', 'attrib_fps')).toHaveText('60')
+    const pending = await holdFolderTasks(page, tree.sq020.id)
+    await overview.expand('sq020')
+    await pending.responseCaptured
+
+    try {
+      await overview.editTextCell('sq010', 'attrib_fps', '24')
+      await expectRows(overview, { sh010: inherited(24) })
+      await expect
+        .poll(serverFps(api, projectName, tree))
+        .toMatchObject({ sq010: 24, sh010: 24, anim: 24 })
+    } finally {
+      pending.release()
+    }
+
+    // sq020's task shows once its tasks are added to the ones already loaded
+    await expect(overview.row('layout')).toBeVisible()
+    await expectRows(overview, { sq010: own(24), sh010: inherited(24), anim: inherited(24) })
   })
 
   test('a shot keeps its own value when a folder above it changes', async ({

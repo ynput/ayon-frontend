@@ -5,6 +5,7 @@ import { getQueryErrorCodes } from '@shared/api/base/queryError'
 import {
   useUpdateOverviewEntitiesMutation,
   useLazyGetFolderDeleteInfoQuery,
+  useLazyGetMyProjectPermissionsQuery,
   type FolderDeleteInfo,
   type OperationModel,
 } from '@shared/api'
@@ -43,6 +44,8 @@ export interface DeletableEntity {
 
 export interface DeleteEntitiesOptions {
   onSuccess?: () => void
+  // replaces the default "Are you sure…" line of the confirmation
+  message?: string
 }
 
 export interface DeleteEntitiesContextValue {
@@ -78,6 +81,7 @@ type PendingForce = {
 export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) => {
   const [operations] = useUpdateOverviewEntitiesMutation()
   const [fetchFolderDeleteInfo] = useLazyGetFolderDeleteInfoQuery()
+  const [fetchProjectPermissions] = useLazyGetMyProjectPermissionsQuery()
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null)
   const [pendingForce, setPendingForce] = useState<PendingForce | null>(null)
 
@@ -161,11 +165,23 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
 
       // force only applies to folders — everything else either succeeded on the first
       // attempt or is deleted by the folder cascade
-      const runForceDelete = () =>
-        runOperationsDelete(
-          topLevel.filter((e) => e.entityType === 'folder' || e.entityType === 'task'),
-          true,
-        )
+      const forceTargets = topLevel.filter(
+        (e) => e.entityType === 'folder' || e.entityType === 'task',
+      )
+      const runForceDelete = () => runOperationsDelete(forceTargets, true)
+
+      // provider sits above any project context, so read cached permissions on demand
+      const canForceDelete = async () => {
+        try {
+          const perms = await fetchProjectPermissions(
+            { projectName: topLevel[0].projectName },
+            true,
+          ).unwrap()
+          return !!perms.project?.force_delete
+        } catch {
+          return true
+        }
+      }
 
       // fetch child counts for top-level folders (grouped per project) to show what else gets deleted
       const topLevelFolders = topLevel.filter((e) => e.entityType === 'folder')
@@ -193,6 +209,22 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
       }
       const childrenDetails = buildChildrenDetails(topLevelFolders, folderInfo)
 
+      const entityLabel = buildEntityLabel(topLevel)
+      const askManager =
+        'Ask a manager to enable "Allow force delete folders" for your access group.'
+
+      // only products block a plain folder delete (tasks and subfolders cascade)
+      const foldersWithProducts = topLevelFolders.filter((f) =>
+        folderInfo.some((info) => info.id === f.id && info.totalProductCount > 0),
+      )
+      if (foldersWithProducts.length > 0 && !(await canForceDelete())) {
+        const blockedLabel = buildEntityLabel(foldersWithProducts)
+        const verb = foldersWithProducts.length > 1 ? 'contain' : 'contains'
+        const subject = blockedLabel.charAt(0).toUpperCase() + blockedLabel.slice(1)
+        toast.error(`${subject} ${verb} products. ${askManager}`)
+        return
+      }
+
       // products cascade to their versions on the backend — warn about it
       const productCount = topLevel.filter((e) => e.entityType === 'product').length
       if (productCount > 0) {
@@ -203,19 +235,24 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
         )
       }
 
-      const entityLabel = buildEntityLabel(topLevel)
       const single = topLevel.length === 1 ? topLevel[0] : undefined
 
-      setPendingDelete({
+      const next: PendingDelete = {
         payload: {
           entityLabel,
           childrenDetails,
           expectedCounts: buildExpectedCounts(topLevel, folderInfo),
           expectedName: single && (single.label || single.name || single.id),
+          message: options?.message,
         },
         accept: runDelete,
         recover: async (error: any): Promise<RecoverResult> => {
           if (!getQueryErrorCodes(error).includes(FOLDER_WITH_CHILDREN_CODE)) return 'unhandled'
+          if (!(await canForceDelete())) {
+            throw {
+              message: `Deleting ${entityLabel} needs force delete permission. ${askManager}`,
+            }
+          }
           const confirmed = await confirmForce({
             entityLabel,
             message: `Are you really sure you want to delete ${entityLabel} and all of its dependencies? This cannot be undone. (NOT RECOMMENDED)`,
@@ -229,9 +266,12 @@ export const DeleteEntitiesProvider = ({ children }: { children: ReactNode }) =>
           options?.onSuccess?.()
           return 'recovered'
         },
-      })
+      }
+      // never replace an open confirmation: a request that resolves late (e.g. a follow-up
+      // after another delete) would take over its dialog and the values typed into it
+      setPendingDelete((prev) => prev ?? next)
     },
-    [operations, fetchFolderDeleteInfo, confirmForce],
+    [operations, fetchFolderDeleteInfo, fetchProjectPermissions, confirmForce],
   )
 
   const handleConfirm = useCallback(async () => {

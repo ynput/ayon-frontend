@@ -14,6 +14,7 @@ import { ButtonItem, ServiceNote } from './parts'
 
 const FRAME_WIDTH: Partial<Record<string, number>> = {
   'detailsPanel.tab': 620,
+  'listDetails.tab': 420,
   'projectTable.customizeSection': 320,
 }
 
@@ -31,17 +32,17 @@ export const PreviewStage = ({
     () => runContribution(contribution as never, context as never),
     [contribution, context],
   )
-  // a header or toolbar item's popup passes its own context
+  // a header, toolbar or activity header item's popup passes its own context
   const [popup, setPopup] = useState<Record<string, unknown>>()
-  const isPopup = slot === 'header.item' || slot === 'projectTable.toolbarItem'
+  const isPopup =
+    slot === 'header.item' ||
+    slot === 'projectTable.toolbarItem' ||
+    slot === 'activityFeed.headerItem'
   // another addon's slot: the piece the contribution has decides
   const declared = !(slot in SLOTS)
   const piece = declared ? declaredSlotPiece(contribution) : undefined
-  // a table shortcut with a dialog: its content, as for a page
-  const isDialog =
-    ((slot === 'table.shortcut' || slot === 'projectTable.columnMenuItem') &&
-      !!(contribution as { dialog?: unknown }).dialog) ||
-    piece === 'dialog'
+  // a menu item or table shortcut with a dialog: its content, as for a page
+  const isDialog = (!isPopup && !!(contribution as { dialog?: unknown }).dialog) || piece === 'dialog'
   const runs = (isMenuSlot(slot) && !isDialog) || piece === 'run'
 
   useSlotReport(slot, fixture ? (isPopup ? popup : context) : undefined)

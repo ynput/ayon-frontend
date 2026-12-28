@@ -27,6 +27,7 @@ import type {
 import { contributionTags, contributionTitle, getHost, slotInfo } from '@ynput/ayon-addon/host'
 import {
   useGetCurrentUserQuery,
+  useGetListsInfiniteInfiniteQuery,
   useGetProjectQuery,
   useGetUsersAssigneeQuery,
   useGetUsersQuery,
@@ -41,7 +42,6 @@ import { SlicerProvider, useSlicerContext } from '@ynput/ayon-frontend-shared/Sl
 import { ViewsProvider } from '@ynput/ayon-frontend-shared/Views'
 import { useDispatch } from 'react-redux'
 import {
-  AddonDialog,
   SettingsPanel,
   SlicerHost,
   UserImage,
@@ -57,8 +57,11 @@ import {
   StudioPageSelectionProvider,
   useProjectPageSlotContext,
   useStudioPageSlotContext,
+  PanelSlotTab,
+  PanelTabs,
+  usePanelSlotTabs,
 } from '@ynput/ayon-frontend-shared/components'
-import type { UserDetailsSource } from '@ynput/ayon-frontend-shared/components'
+import type { PanelTabSlot, UserDetailsSource } from '@ynput/ayon-frontend-shared/components'
 import { contributionsTo, findContribution, getPlace, idOf, onStage, slotSnippet } from './catalog'
 import { contractSlot, getContracts, noSceneNote } from './contractModel'
 import type { Place } from './places'
@@ -148,6 +151,12 @@ const ProjectPageProviders = ({
     Object.fromEntries((initialSelection || []).map((id) => [id, true])),
   )
   const controlled = initialSelection?.length ? { rowSelection, setRowSelection } : {}
+  // the shell has no saved views: keep the slicer's settings (panels, slice types) in state so
+  // changing a slice type or splitting the slicer works here too
+  const [slicerSettings, setSlicerSettings] = useState<Record<string, unknown>>({})
+  const updateSlicerSettings = useCallback(async (settings: Record<string, unknown>) => {
+    setSlicerSettings((current) => ({ ...current, ...settings }))
+  }, [])
   return (
     <ViewsProvider viewType={viewType} projectName={projectName} dispatch={dispatch}>
       <EntityUpdatesProvider projectNames={[projectName]}>
@@ -155,9 +164,9 @@ const ProjectPageProviders = ({
           {...controlled}
           page={page}
           projectName={projectName}
-          viewSettings={undefined}
+          viewSettings={slicerSettings}
           isLoadingViews={false}
-          updateViewSettings={async () => {}}
+          updateViewSettings={updateSlicerSettings}
         >
           {/* the slicer's "new folder" actions */}
           <NewEntityProvider>{children}</NewEntityProvider>
@@ -451,7 +460,8 @@ const HeaderStage = ({ selection }: StageProps) => {
   )
 }
 
-// detailsPanel.tab and detailsPanel.menuItem: AYON's details panel for the picked entities
+// detailsPanel.tab, detailsPanel.menuItem and activityFeed.headerItem: AYON's details panel for the
+// picked entities
 const DetailsPanelStage = ({ selection }: StageProps) => {
   const projectName = selection.projectName!
   const { entities, entityType = 'task' } = selection
@@ -462,6 +472,9 @@ const DetailsPanelStage = ({ selection }: StageProps) => {
   const tabContext = useMemo<Context>(() => ({ ...menuContext, scope: DETAILS_SCOPE }), [menuContext])
   useSlotReport('detailsPanel.tab', tabContext)
   useSlotReport('detailsPanel.menuItem', menuContext)
+  // the feed starts unfiltered
+  const feedContext = useMemo<Context>(() => ({ ...menuContext, filter: {} }), [menuContext])
+  useSlotReport('activityFeed.headerItem', feedContext)
   useStageReady(!!project && entities.length > 0)
 
   if (!project) return <Hint>Loading {projectName}…</Hint>
@@ -481,6 +494,91 @@ const DetailsPanelStage = ({ selection }: StageProps) => {
           style={{ boxShadow: 'none' }}
         />
       </div>
+    </div>
+  )
+}
+
+const LIST_DETAILS_SLOT: PanelTabSlot<'listDetails.tab'> = { name: 'listDetails.tab' }
+
+// listDetails.tab: a stand-in for the list details panel of the Lists and Reviews pages (it lives in
+// the ayon-frontend app; Review's session sidebar has the same tabs), for a list of the project
+// picked here
+const ListDetailsStage = ({ selection }: StageProps) => {
+  const projectName = selection.projectName!
+  const { tabs } = usePanelSlotTabs(LIST_DETAILS_SLOT)
+  const { data, isLoading } = useGetListsInfiniteInfiniteQuery(
+    { projectName },
+    { initialPageParam: { cursor: '' } },
+  )
+  const lists = useMemo(() => data?.pages.flatMap((page) => page.lists) ?? [], [data])
+  const [listId, setListId] = useState<string>()
+  const list = lists.find((l) => l.id === listId) ?? lists[0]
+  const [tabKey, setTabKey] = useState<string>()
+  const selectedTab = tabs.some((t) => t.key === tabKey) ? tabKey! : (tabs[0]?.key ?? '')
+
+  const context = useMemo<Context | undefined>(
+    () =>
+      list && {
+        projectName,
+        list: {
+          id: list.id,
+          projectName,
+          label: list.label,
+          entityType: list.entityType,
+          entityListType: list.entityListType,
+        },
+        // what the Lists and Reviews pages pass
+        scope: list.entityListType === 'review-session' ? 'reviews' : 'lists',
+      },
+    [projectName, list],
+  )
+  useSlotReport('listDetails.tab', context)
+  useStageReady(!isLoading)
+
+  if (isLoading) return <Hint>Loading the lists of {projectName}…</Hint>
+  if (!list || !context) return <Hint>{projectName} has no lists: create one on its Lists or Reviews page.</Hint>
+  return (
+    <div className="ayon-shell-body ayon-shell-lists" data-shell-surface="list-details">
+      <table className="ayon-shell-table ayon-shell-lists-list">
+        <thead>
+          <tr>
+            <th className="ayon-shell-th">
+              <div className="ayon-shell-th-content">List</div>
+            </th>
+            <th className="ayon-shell-th">
+              <div className="ayon-shell-th-content">Type</div>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {lists.map((l) => (
+            <tr key={l.id} className={l.id === list.id ? 'selected' : undefined} onClick={() => setListId(l.id)}>
+              <td>
+                <div className="ayon-shell-td-content">{l.label}</div>
+              </td>
+              <td>
+                <div className="ayon-shell-td-content">
+                  {l.entityListType === 'review-session' ? 'Review session' : `${l.entityType}s`}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <section className="ayon-shell-list-detail">
+        <div className="ayon-shell-bar">
+          <strong>{list.label}</strong>
+        </div>
+        {tabs.length ? (
+          <>
+            {/* the app's panel has its Details and Share tabs before these */}
+            <PanelTabs tabs={[]} slot={LIST_DETAILS_SLOT} selected={selectedTab} onChange={setTabKey} />
+            <PanelSlotTab slot={LIST_DETAILS_SLOT} selected={selectedTab} context={context as never} />
+          </>
+        ) : (
+          <Hint>This addon has no list details tabs.</Hint>
+        )}
+      </section>
     </div>
   )
 }
@@ -645,9 +743,6 @@ const TableStage = ({ selection }: StageProps) => {
           </div>
         )}
       </div>
-      {shortcuts.dialog && (
-        <AddonDialog contribution={shortcuts.dialog.contribution} context={shortcuts.dialog.context} />
-      )}
     </div>
   )
 }
@@ -778,6 +873,8 @@ export const Stage = ({
         return <StudioPagesStage {...props} />
       case 'details-panel':
         return <DetailsPanelStage {...props} />
+      case 'list-details':
+        return <ListDetailsStage {...props} />
       case 'slicer':
         return <SlicerStage {...props} />
       case 'project-list':

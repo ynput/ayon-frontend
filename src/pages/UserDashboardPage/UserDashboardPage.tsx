@@ -37,7 +37,6 @@ import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
 import { ProjectsPage } from '@pages/ProjectsPage'
 import { useGetBundleAddon } from '@shared/hooks'
-import BookingsSplashscreen from '../BookingsPage/BookingsSplashscreen'
 
 interface DashboardAddon {
   name: string
@@ -106,15 +105,11 @@ const UserDashboardPage: React.FC = () => {
     studioPageContributions,
     [
       ...BUILT_IN_MODULES,
-      'planner',
       ...(addonsData as DashboardAddon[]).map((a) => a.name),
       ...remotePages.map((p) => p.module),
     ],
     remotePages.map((p) => p.viewType),
   )
-  // the planner addon's dashboard page is a remote Studio module ('planner' is reserved above,
-  // so no studio.page contribution can take it)
-  const hasPlannerPage = remotePages.some((p) => p.module === 'planner')
 
   const navigate = useNavigate()
   const [showNewProject, setShowNewProject] = useState<boolean>(false)
@@ -194,20 +189,6 @@ const UserDashboardPage: React.FC = () => {
         showProjectList: false,
         requiresProjects: true,
       },
-      // the planner splash whenever no page from the planner addon fills /dashboard/planner:
-      // not installed, not in the bundle, or in the bundle but its page didn't load
-      ...(!hasPlannerPage
-        ? [
-            {
-              name: 'Planner',
-              path: '/dashboard/planner',
-              module: 'planner',
-              accessLevels: [],
-              component: <BookingsSplashscreen />,
-              showProjectList: false,
-            },
-          ]
-        : []),
       // Add legacy dashboard addons
       ...(addonsData as DashboardAddon[])
         .filter((addon) => {
@@ -293,7 +274,6 @@ const UserDashboardPage: React.FC = () => {
       isManager,
       addonName,
       module,
-      hasPlannerPage,
     ],
   )
 

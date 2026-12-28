@@ -1,15 +1,12 @@
 // Items addons contribute to the column header's more menu (projectTable.columnMenuItem slot,
-// @ynput/ayon-addon). The table puts `getColumnMenuItems` in its meta for ColumnHeaderMenu and
-// renders `dialog`: header cells unmount on horizontal scroll, the dialog must not.
-import { useCallback, useMemo, useState } from 'react'
+// @ynput/ayon-addon). The table puts `getColumnMenuItems` in its meta for ColumnHeaderMenu; a
+// `dialog` opens in AddonDialogOutlet, as header cells unmount on horizontal scroll.
+import { useCallback, useMemo } from 'react'
 import { prefetchPiece, runContribution, useContributions } from '@ynput/ayon-addon'
-import type {
-  Contribution,
-  ProjectTableColumnMenuItemContext,
-  ProjectTablePage,
-} from '@ynput/ayon-addon'
+import type { ProjectTableColumnMenuItemContext, ProjectTablePage } from '@ynput/ayon-addon'
 import { contributionTags, getHost, menuItemsAt } from '@ynput/ayon-addon/host'
 import { useProjectContext } from '@shared/context'
+import { openAddonDialog } from '@shared/components/AddonLayout/addonDialogStore'
 import type { ColumnMenuItemType } from '@shared/components/ColumnHeaderMenuUI'
 import { useProjectTableState } from '../context/project-table-state'
 import { appliesToPage } from '../addonColumns/addonColumnsHelpers'
@@ -27,12 +24,6 @@ export interface AddonMenuColumn {
 export type GetAddonColumnMenuItems = (column: AddonMenuColumn) => ColumnMenuItemType[]
 /** Starts loading the code of the column's addon items, when its menu opens. */
 export type PrefetchAddonColumnMenuItems = (column: AddonMenuColumn) => void
-
-export interface OpenAddonColumnMenuDialog {
-  contribution: Contribution<'projectTable.columnMenuItem'>
-  context: ProjectTableColumnMenuItemContext & { close: () => void }
-  title: string
-}
 
 /** Column ids match exactly, or by prefix with a trailing `*`; every column when none are set. */
 export const matchesColumn = (patterns: string[] | undefined, columnId: string) =>
@@ -53,7 +44,6 @@ export const useAddonColumnMenuItems = (page: ProjectTablePage | undefined) => {
   const { contributions } = useContributions('projectTable.columnMenuItem')
   const { projectName } = useProjectContext()
   const tableState = useProjectTableState()
-  const [dialog, setDialog] = useState<OpenAddonColumnMenuDialog | null>(null)
 
   const items = useMemo(
     () =>
@@ -120,10 +110,7 @@ export const useAddonColumnMenuItems = (page: ProjectTablePage | undefined) => {
               runContribution(item, context)
               return
             }
-            const close = () => setDialog(null)
-            setDialog({
-              contribution: item,
-              context: { ...context, close },
+            openAddonDialog(item, context, {
               title: item.dialogTitle ? withColumnLabel(item.dialogTitle, columnLabel) : label,
             })
           },
@@ -139,6 +126,5 @@ export const useAddonColumnMenuItems = (page: ProjectTablePage | undefined) => {
     // also without items in the dev shell, which reports the menu's context when it opens
     prefetchColumnMenuItems:
       items.length || getHost().devSlots ? prefetchColumnMenuItems : undefined,
-    dialog,
   }
 }

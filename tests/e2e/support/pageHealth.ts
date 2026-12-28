@@ -113,28 +113,34 @@ export class PageHealth {
       const status = response.status()
       if (status >= 400) {
         this.add('response', `${request.method()} ${status} ${path}`)
-        return
       }
-      if (path.startsWith('/graphql') && status === 200) {
-        this.reads.push(
-          response
-            .json()
-            .then((body) => {
-              for (const error of body?.errors ?? []) {
-                const operation = request.postDataJSON()?.operationName ?? 'anonymous'
-                this.add('graphql', `GraphQL ${operation}: ${error.message}`)
-              }
-            })
-            // the body is gone when the page navigated away in the meantime
-            .catch(() => undefined),
-        )
-      }
+    }
+
+    // GraphQL errors come with status 200. Read the body once the request has finished: the body
+    // of a request the old document dropped never arrives, and reading it would wait for ever.
+    const onRequestFinished = (request: Request) => {
+      onRequestDone(request)
+      const url = request.url()
+      if (!this.isBackend(url) || !this.path(url).startsWith('/graphql')) return
+      this.reads.push(
+        request
+          .response()
+          .then((response) => (response?.status() === 200 ? response.json() : undefined))
+          .then((body) => {
+            for (const error of body?.errors ?? []) {
+              const operation = request.postDataJSON()?.operationName ?? 'anonymous'
+              this.add('graphql', `GraphQL ${operation}: ${error.message}`)
+            }
+          })
+          // the body is gone when the page navigated away in the meantime
+          .catch(() => undefined),
+      )
     }
 
     page.on('pageerror', onPageError)
     page.on('console', onConsole)
     page.on('request', onRequest)
-    page.on('requestfinished', onRequestDone)
+    page.on('requestfinished', onRequestFinished)
     page.on('requestfailed', onRequestDone)
     page.on('framenavigated', onNavigated)
     page.on('response', onResponse)
@@ -142,7 +148,7 @@ export class PageHealth {
       page.off('pageerror', onPageError)
       page.off('console', onConsole)
       page.off('request', onRequest)
-      page.off('requestfinished', onRequestDone)
+      page.off('requestfinished', onRequestFinished)
       page.off('requestfailed', onRequestDone)
       page.off('framenavigated', onNavigated)
       page.off('response', onResponse)

@@ -35,6 +35,7 @@ import {
   SelectionCellsProvider,
   TreeTableExtraColumn,
   useCellEditing,
+  useProjectDataContext,
   type ProjectTreeTableProps,
 } from '@shared/containers/ProjectTreeTable'
 import OverviewActions from '@pages/ProjectOverviewPage/components/OverviewActions'
@@ -53,6 +54,7 @@ import useTableOpenViewer from '@pages/ProjectOverviewPage/hooks/useTableOpenVie
 import ListsShortcuts from './components/ListsShortcuts.tsx'
 import { MoveToFolderDialogContainer } from './components/MoveToFolderDialog'
 import { useSlicerContext, useViewsContext, useViewsState } from '@shared/containers/index.ts'
+import { getSidebarDefaultSize } from '@shared/containers/Slicer'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter.ts'
 import DndContextWrapper from './components/DndContextWrapper'
 import { toast } from 'react-toastify'
@@ -103,12 +105,19 @@ const ProviderFill = styled.div`
   gap: var(--base-gap-large);
   width: 100%;
 
-  & > *:only-child {
+  /* not the table splitter, the only child too while no list is selected (no toolbar) */
+  & > *:only-child:not(.p-splitter) {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 0;
     width: 100%;
+  }
+
+  /* the review addon shows its own empty state here while no session is selected: on a panel, not the page background */
+  &:has(> .empty-placeholder:only-child) {
+    background-color: var(--md-sys-color-surface-container-low);
+    border-radius: var(--border-radius-m);
   }
 `
 
@@ -180,15 +189,6 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
   }, [resetWorkingView, setPinnedSlice])
   const { SubtasksManager } = useSubtasksModulesContext()
 
-  // merge attribFields with listAttributes
-  const mergedAttribFields = useMemo(
-    () => [
-      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
-      ...attribFields,
-    ],
-    [listAttributes, attribFields, selectedList],
-  )
-
   const { updateEntities, getFoldersTasks } = useTableQueriesHelper({
     projectName: projectName,
   })
@@ -203,8 +203,32 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
     entityType: selectedList?.entityType,
   })
 
+  // merge attribFields with listAttributes, plus the attributes only folders have for the folder
+  // attribute columns (attribFields has the list entity's attributes only)
+  const { attribFields: projectAttribFields } = useProjectDataContext()
+  const hasFolderColumns = listColumnConfig.includeParents.includes('folder')
+  const mergedAttribFields = useMemo(
+    () => [
+      ...listAttributes.map((a) => ({ ...a, scope: [selectedList?.entityType] })),
+      ...attribFields,
+      ...(hasFolderColumns
+        ? projectAttribFields.filter(
+            (field) =>
+              field.scope?.includes('folder') && !attribFields.some((a) => a.name === field.name),
+          )
+        : []),
+    ],
+    [listAttributes, attribFields, selectedList, hasFolderColumns, projectAttribFields],
+  )
+
   // list values: column header actions, entity field icons and the compare view columns
-  const { isPowerFeature } = useListValuesContext()
+  const { isPowerFeature, readsEntityValue } = useListValuesContext()
+  // list values are saved on the list items; only edits of the entities need the version warning
+  const writesEntityAttrib = useCallback(
+    (attrib: string, meta?: Record<string, any>) =>
+      meta?.listValueTarget === 'entity' || readsEntityValue(attrib),
+    [readsEntityValue],
+  )
   const { compareView } = props
   const { compareColumns, compareColumnIds } = useCompareColumns({
     attribFields,
@@ -302,6 +326,9 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
                 onOpenPlayer={handleOpenPlayer}
                 onResetView={(selectedList?.count || 0) > 0 ? handleResetView : undefined}
                 hiddenListIds={hiddenListIds}
+                onOpenFolder={(folderId, originalEvent) =>
+                  props.getFolderLink(folderId, 'products')?.command({ originalEvent })
+                }
                 SubtasksManager={SubtasksManager}
                 useParams={useParams}
                 useNavigate={useNavigate}
@@ -311,7 +338,7 @@ const ProjectListsWithInnerProviders: FC<ProjectListsWithInnerProvidersProps> = 
               >
                 <SelectionCellsProvider>
                   <SelectedRowsProvider>
-                    <CellEditingProvider>
+                    <CellEditingProvider writesEntityAttrib={writesEntityAttrib}>
                       <ProjectLists
                         extraColumns={extraColumns}
                         columnsConfig={columnsConfig}
@@ -373,6 +400,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
     deleteListItemAction,
     refetch: refetchListItems,
     onSyncData,
+    getFolderLink,
   } = useListItemsDataContext()
 
   const { selectedCells, setSelectedCells, setFocusedCellId, setAnchorCell, clearSelection } =
@@ -497,6 +525,9 @@ const ProjectLists: FC<ProjectListsProps> = ({
     onUpdateDisplayStyleWithPersistence('table')
   }, [reviewSessionCardsOutdated])
 
+  // only the first visit: the splitter keeps the sizes the user drags to
+  const sidebarSize = getSidebarDefaultSize()
+
   return (
     <main style={{ gap: 4 }}>
       <Splitter
@@ -505,7 +536,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
         stateKey="overview-splitter-table"
         stateStorage="local"
       >
-        <SplitterPanel size={12} minSize={2} style={{ maxWidth: 600 }}>
+        <SplitterPanel size={sidebarSize} minSize={2} style={{ maxWidth: 600 }}>
           <Section wrap>
             <ListsTable
               isReview={isReview}
@@ -514,7 +545,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
             />
           </Section>
         </SplitterPanel>
-        <SplitterPanel size={88}>
+        <SplitterPanel size={100 - sidebarSize}>
           <Section wrap direction="column" style={{ height: '100%' }}>
             <ProviderFill>
               <ReviewSessionCardsProvider
@@ -569,6 +600,7 @@ const ProjectLists: FC<ProjectListsProps> = ({
                 onOpenInViewer={(state) => {
                   handleOpenPlayer(state, { quickView: true })
                 }}
+                getFolderLink={getFolderLink}
                 onItemsChanged={(clips, promise, type) => {
                   // backwards compatibility for old review addon versions
                   if (!clips) {

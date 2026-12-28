@@ -72,6 +72,9 @@ type NewBundleProps = {
   installers: Installer[]
   isDev: boolean
   developerMode?: boolean
+  isDeveloper?: boolean
+  /** below the toolbar */
+  sections?: React.ReactNode
 }
 
 const NewBundle: React.FC<NewBundleProps> = ({
@@ -80,6 +83,8 @@ const NewBundle: React.FC<NewBundleProps> = ({
   installers,
   isDev,
   developerMode,
+  isDeveloper,
+  sections,
 }) => {
   // when updating a dev bundle, we need to track changes
   const [formData, setFormData] = useState<LocalBundleFormData | null>(null)
@@ -223,7 +228,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
       return
     }
 
-    if (!developerMode) data.isDev = false
+    if (!isDeveloper) data.isDev = false
 
     try {
       await createBundle({ data: data, force: data.isDev }).unwrap()
@@ -376,6 +381,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
           saving={isCreating || isUpdating}
         />
       </Toolbar>
+      {sections}
       <BundleForm
         isNew
         isDev={isDev}
@@ -387,7 +393,7 @@ const NewBundle: React.FC<NewBundleProps> = ({
         }}
         formData={formData}
         onAddonDevChange={handleAddonDevChange}
-        developerMode={developerMode}
+        developerMode={isDeveloper}
         addonListRef={addonListRef}
         createdAt={isDev ? initBundle?.createdAt : undefined}
         updatedAt={isDev ? initBundle?.updatedAt : undefined}

@@ -1,11 +1,23 @@
 // @ts-ignore
-import sh from 'searchhash';
+import sh from 'searchhash'
 
 import SearchDropdown from '@components/SearchDropdown/SearchDropdown'
-import { Button, Spacer, Toolbar } from '@ynput/ayon-react-components'
-import { useEffect, useState } from 'react';
-import { $Any } from '@types';
-import { generateResultsAndFilterIds } from './searchTools';
+import { SearchField } from '@components/SearchInput/SearchInput.styled'
+import { Button, Icon, Spacer, Toolbar } from '@ynput/ayon-react-components'
+import { useEffect, useState } from 'react'
+import { escapeRegExp } from 'lodash'
+import styled from 'styled-components'
+import { $Any } from '@types'
+import { generateResultsAndFilterIds } from './searchTools'
+
+// the shared search field look around the dropdown search; the icon sits above its raised input
+const SettingsSearchField = styled(SearchField)`
+  width: 100%;
+
+  .search-icon {
+    z-index: 11;
+  }
+`
 
 type AddonData = {
   name: string
@@ -17,10 +29,10 @@ type AddonData = {
 type Props = {
   showHelp: boolean
   addonsData: AddonData[]
-  searchTreeData: $Any,
+  searchTreeData: $Any
   addonSchemas: $Any
   setShowHelp: (value: boolean) => void
-  searchCallback: (searchText?: string, filterKeys?: {[key: string]: string[]}) => void
+  searchCallback: (searchText?: string, filterKeys?: { [key: string]: string[] }) => void
 }
 
 const SettingsListHeader = ({
@@ -31,12 +43,8 @@ const SettingsListHeader = ({
   setShowHelp,
   searchCallback,
 }: Props) => {
-  if (addonsData.length === 0) {
-    return null
-  }
-
   const [search, setSearch] = useState<string>('')
-  const [filterKeys, setFilterKeys] = useState<{[key: string]: string[]}>({})
+  const [filterKeys, setFilterKeys] = useState<{ [key: string]: string[] }>({})
   useEffect(() => {
     filter()
   }, [addonsData, addonSchemas])
@@ -45,18 +53,18 @@ const SettingsListHeader = ({
     searchCallback(search, filterKeys)
   }, [filterKeys])
 
-  useEffect(() => {
-  }, [filterKeys])
+  useEffect(() => {}, [filterKeys])
 
-  const filter = () => {
-    if (search === '') {
+  const filter = (searchText = search) => {
+    if (searchText === '') {
       setFilterKeys({})
       return []
     }
 
-    const regexp = RegExp(search, 'i')
+    // plain text search: characters such as ( or + are not regular expression syntax
+    const regexp = RegExp(escapeRegExp(searchText), 'i')
 
-    setFilterKeys({})
+    const newFilterKeys: { [key: string]: string[] } = {}
     for (const addon of addonsData) {
       // console.log('addon: ', addon)
       if (addonSchemas === undefined || addonSchemas[addon.name] === undefined) {
@@ -66,36 +74,35 @@ const SettingsListHeader = ({
       const keyResults = sh.forValue(hydratedObject, regexp)
 
       const filterKeys = generateResultsAndFilterIds(keyResults)
-      setFilterKeys((prev) => {
-        if (prev[addon.name] === undefined) {
-          prev[addon.name] = []
-        }
-        return { ...prev, [addon.name]: [...prev[addon.name], ...filterKeys] }
-      })
+      newFilterKeys[addon.name] = [...(newFilterKeys[addon.name] || []), ...filterKeys]
     }
+    setFilterKeys(newFilterKeys)
 
     return []
   }
 
   return (
     <Toolbar>
-      <SearchDropdown
-        placeholder="Search and filter settings"
-        suggestions={[]}
-        suggestionsLimit={10}
-        isLoading={false}
-        hideSuggestions={true}
-        onSubmit={() => {
-          searchCallback(search, filterKeys)
-        }}
-        onClear={() => searchCallback()}
-        onFocus={() => {}}
-        onClose={() => {}}
-        filter={(newSearch) => {
-          setSearch(newSearch)
-          return filter()
-        }}
-      />
+      <SettingsSearchField>
+        <Icon icon="search" className="search-icon" />
+        <SearchDropdown
+          placeholder="Search and filter settings"
+          suggestions={[]}
+          suggestionsLimit={10}
+          isLoading={false}
+          hideSuggestions={true}
+          onSubmit={() => {
+            searchCallback(search, filterKeys)
+          }}
+          onClear={() => searchCallback()}
+          onFocus={() => {}}
+          onClose={() => {}}
+          filter={(newSearch) => {
+            setSearch(newSearch)
+            return filter(newSearch)
+          }}
+        />
+      </SettingsSearchField>
 
       <Spacer />
 
@@ -110,7 +117,5 @@ const SettingsListHeader = ({
     </Toolbar>
   )
 }
-
-
 
 export default SettingsListHeader

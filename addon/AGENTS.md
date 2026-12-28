@@ -1,5 +1,5 @@
 <!-- Generated from src/slots.ts by scripts/generate-docs.mjs. Edit those, not this file. -->
-# @ynput/ayon-addon 1.1.0
+# @ynput/ayon-addon 2.5.0
 
 The API for AYON addon frontends. An addon declares what it puts into AYON's **slots** (places in the
 web UI) in one manifest module; AYON reads the descriptions at startup and loads each piece of code
@@ -47,6 +47,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
 - A component gets its slot's context as props (`SlotProps<'<slot>'>`); components below it call
   `useSlot('<slot>')` (or a list of slots). It throws when rendered in another slot.
 - Menu items have a `run` piece: a function that gets the context (`SlotContext<'<slot>'>`) on click.
+  `entityMenuItem`, `detailsPanel.menuItem` and `slicer.menuItem` can open a `dialog` instead (AYON
+  opens its dialog around your content, which gets the context and `close`); set exactly one.
 - Header and toolbar items set exactly one action: `to` (navigate), `run`, `dialog` (AYON opens
   its dialog around your content, which gets `close`), `menu` (a function returning the items),
   `popover` (AYON opens a popover under the button with your content, which gets `close`) or
@@ -77,7 +79,7 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   ```
 - A studio page's `<ProjectList allProjects />` has an "All projects" row at the top, selected by
   default: `selectedProjects` is empty while it is selected.
-- Links to an entity come from `entityUrl(entity, { activity? })`, never a hand-built URL: the page
+- Links to an entity come from `entityUrl(entity, { activity?, page? })`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), `undefined` for types without a page (e.g. `workfile`).
   `navigateToEntity(entity)` goes there without reloading, also from `run` pieces; it returns
@@ -104,6 +106,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   import dialog, with its column and value mapping, presets and preview. Your server answers
   `target.fieldsUrl` and `target.importUrl` with the contract of AYON's own imports
   (`/api/csv/export/{type}/fields` and `/api/csv/import/{type}`); see `ImportTarget`.
+  To import another file type, such as a calendar, add it to `target.fileTypes` with a `toCSV`
+  that reads the file into CSV in the browser; the rest of the import is the same as for CSV.
 - Endpoints you inject and tag types you add (`enhanceEndpoints({ addTagTypes })`) go into AYON's
   one api, where names are global: prefix them with your addon name (`myaddonGetLogs`,
   `myaddonLog`). A `tableColumn` lists the tags its values depend on in `providesTags`
@@ -206,9 +210,14 @@ projectTableColumnMenuItem({
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
-`table.shortcut`) sits in AYON's dialog with a header: the title and a close button. With
+`table.shortcut`, `entityMenuItem`, `detailsPanel.menuItem`, `activityFeed.headerItem`,
+`slicer.menuItem`) sits in AYON's dialog with a header: the title and a close button. With
 `dialogHeader: false` AYON draws no header and the piece draws its own toolbar, which must
 have a close button calling `close`. Escape and a click outside still close it.
+
+AYON opens every `dialog` in one place outside the page, so it stays open when the menu, row or
+header cell that opened it goes away, and closes when the page changes. Read the project and
+the rest from the slot's context, not `useParams()`, and navigate to absolute paths.
 
 ## Who sees a contribution: `minExposureLevel`
 
@@ -319,11 +328,140 @@ import { EntityPicker, type EntityRef } from '@ynput/ayon-addon'
   left to load it.
 - One fixed project: put your own project field next to it if the user picks the project.
 
+## A panel tab's header: `PanelTabHeader`
+
+AYON's panels with tabs (the details panel, `detailsPanel.tab`; a list's details panel,
+`listDetails.tab`) show icon-only tab buttons and a header above the open tab: the tab's
+`label` as the title, then what the tab adds. Built-in tabs (Activity, Subtasks, a list's Details)
+use the same header, so a tab that fills its header this way looks like them. Render it once in the
+tab's component; it takes no room where it is rendered.
+
+```tsx
+import { PanelTabHeader } from '@ynput/ayon-addon'
+import type { TabHeaderFilter } from '@ynput/ayon-addon'
+
+const [search, setSearch] = useState('')
+const [filters, setFilters] = useState<TabHeaderFilter[]>([])
+
+<PanelTabHeader
+  menu={[{ id: 'add', label: 'Add time manually', icon: 'more_time', onClick: () => setAdding(true) }]}
+  search={{
+    onSearch: setSearch,
+    options: [{ id: 'user', label: 'User', icon: 'person', values: users }],
+    filters,
+    onFiltersChange: setFilters,
+  }}
+>
+  <Total logs={logs} />
+</PanelTabHeader>
+```
+
+- `menu`: the "…" button right of the title, items as in `MoreMenu`.
+- `search`: AYON's search and filter bar under the title, behind a search button at the header's
+  right. The user shows or hides it (one choice for every tab, hidden by default); while hidden with
+  filters set, the button is marked. `onSearch` gets the text when the user
+  confirms it (Enter) or removes it. `options` are the filters the user can add, `filters` (`{ id, values, inverted? }`,
+  value ids) the ones set now; the bar is search-only without `options`. `variant: 'text'` shows a plain
+  text input instead, like the search of AYON's own Details tabs: `onSearch` gets the text as it is
+  typed, `placeholder` is its placeholder, and there are no filters. An AYON older than `text` shows
+  the search and filter bar.
+- `children`: anything else for the header, under the search bar.
+- No title prop: the title is always the tab's `label`.
+- An AYON older than this component has no such export (`undefined`): an addon that supports one
+  checks `PanelTabHeader &&` before rendering it. `DetailsPanelTabHeader` is its old name.
+
+### An addon's own panel with tabs: `TabbedPanel`
+
+An addon that draws a panel with tabs (Review's session sidebar) uses `TabbedPanel`, AYON's own
+panel frame: the same title row, tools, tab bar and tab headers as the details panels, and the tabs
+other addons contribute to a tab slot (`listDetails.tab`) after the panel's own. The addon keeps
+which tab is open.
+
+```tsx
+import { TabbedPanel } from '@ynput/ayon-addon'
+
+const [tab, setTab] = useState('feedback')
+// undefined while the list loads: the addons' tabs wait for it
+const slot = useMemo(
+  () => ({ name: 'listDetails.tab' as const, context: list && { projectName, list, scope: 'review' } }),
+  [projectName, list],
+)
+
+<TabbedPanel
+  tabs={[
+    { id: 'feedback', label: 'Feedback', icon: 'forum', render: () => <Feedback /> },
+    // its search bar in the header, as the details panel's Details tab
+    { id: 'notes', label: 'Notes', icon: 'notes', header: { search: <NotesSearch /> }, render: () => <Notes /> },
+  ]}
+  selected={tab}
+  onChange={setTab}
+  slot={slot}
+  fallbackTab="feedback"
+  showLabels
+  tools={[{ id: 'hide', icon: 'right_panel_close', label: 'Hide', shortcut: '.', pinned: true, onClick: hide }]}
+/>
+```
+
+- `title`: the row at the top, with the tools at its right; without it, the tools go at the end
+  of the tab bar. `beforeTabs`: anything between the title and the tab bar.
+- `tools`: `{ id, icon, label, onClick, pinned? }` buttons, `{ id, element }` drawn by the
+  addon, or `{ divider: true }` lines between menu items. Items not `pinned` go in a "more" (…)
+  menu, placed where the first of them is; `moreButtonProps` sets its tooltip and test hooks. An
+  item takes `tooltip` (when not its label), `danger`, `onPrefetch` (on hover, or when the menu
+  opens) and `buttonProps` for a look that changes (a running timer's `variant`, `className`,
+  `style`); a menu item uses their `className`, `style` and `data-*`. `onClose` adds a close button
+  after them. Shortcuts are only shown in the tooltips: the addon handles its keys.
+- `tabs`: the panel's own. `render` returns what the open one shows (it runs only for that tab:
+  elements, no hooks). The panel draws its header above it, as for an addon tab: the label as title,
+  with `header`'s `search` (and `searchActive`), `menu` and `children`. `header: false` when the
+  tab draws its own (or none). `hidden` leaves a tab out that does not apply: no button, and when it
+  is `selected` the panel falls back to `fallbackTab`. An addon tab draws itself, with its header.
+- `fallbackTab`: opened instead of a `selected` tab that is not there: a `hidden` one, or an addon
+  tab whose addon is gone.
+- `showLabels`: the labels next to the icons. With more tabs than `maxLabeledTabs` (the panel's and
+  the addons', 3 by default) the bar shows icons only; the label stays the tooltip.
+- An AYON older than this component has no such export (`undefined`): an addon that supports one
+  checks `TabbedPanel &&` and draws its own panel otherwise. Such a panel renders the open addon
+  tab with `ContributionTab`, which gives it the same header (on an AYON without it, the tab alone):
+  `<ContributionTab contribution={tab} context={context} />`.
+
+## Picking lists: `ListPicker`
+
+AYON's list picker (the dialog of Add to list and Compare with list): the project's lists and review
+sessions in their folders, with search, sorting and item counts. Like `EntityPicker`, it loads the
+project itself: render it anywhere with no providers around it.
+
+```tsx
+import { ListPicker, type EntityListRef } from '@ynput/ayon-addon'
+
+{picking && (
+  <ListPicker
+    projectName={projectName}
+    initialSelection={list ? [list] : undefined}
+    onClose={() => setPicking(false)}
+    onSubmit={([picked]: EntityListRef[]) => {
+      setPicking(false)
+      setList(picked) // { id, projectName, label, entityListType, entityType, count }
+    }}
+  />
+)}
+```
+
+- `entityListTypes`: `['generic']` for lists, `['review-session']` for review sessions; both by
+  default, in one table.
+- `onSubmit` gets `EntityListRef[]`: the list's `label`, `entityListType`, the type of its items
+  (`entityType`) and how many it has (`count`). One list unless `multiSelect`. The picker stays
+  open until you stop rendering it: close it in `onSubmit` and `onClose`.
+- `initialSelection`: lists (`{ id }` is enough) selected when it opens.
+- An older AYON frontend has no list picker: there `ListPicker` renders "ListPicker is not
+  available in this AYON frontend." instead of the dialog.
+
 ## A "more" menu: `MoreMenu`
 
 An addon's own menu (a panel's "…" actions, a row's options) is AYON's menu under a button, from
 one component. Don't build one: `MoreMenu` looks and works like AYON's menus everywhere (pages,
-details panel tabs, popovers, dialogs, the dev shell).
+panel tabs, popovers, dialogs, the dev shell). A panel tab's own "…" goes in its header:
+`PanelTabHeader`'s `menu`.
 
 ```tsx
 import { MoreMenu } from '@ynput/ayon-addon'
@@ -739,6 +877,9 @@ The same thing has the same name and type in every slot that has it:
   one type), `entityMenuItem`, `table.shortcut` (the project tables' rows; empty in the panels'
   tables) and `slicer.menuItem` (hierarchy rows; empty for other slice types). A table cell is one
   entity: `tableColumn` has `entity`.
+- **`list`** (`EntityListRef`: `id`, `projectName`, `label?`, `entityType?` of its items,
+  `entityListType?`, `review-session` for a review session), in `listDetails.tab`: the list the
+  panel shows.
 - **`users`** (`UserRef[]`: `name`, `fullName?`, `email?`, `active` and the flags of
   `user` without `isDeveloper`), in slots about other users: `userDetails.section` and
   `userDetails.menuItem` (the users selected in Settings → Users). Not the signed-in user: that is
@@ -829,6 +970,7 @@ A button in the main header, drawn by the host like its own buttons. What a clic
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -853,14 +995,15 @@ headerItem({
 
 ### `detailsPanel.tab`: `detailsPanelTab`
 
-A tab in the details panel. The tab button shows from the description, for `entityTypes`; `component` loads when the tab is first opened. Loads: first shown.
+A tab in the details panel. The tab button shows from the description, for `entityTypes`; `component` loads when the tab is first opened. AYON puts a header above it with `label` as its title; `PanelTabHeader` adds a "more" menu, a search and filter bar and other content to that header. Loads: first shown.
 
 | Description field | Type | |
 |---|---|---|
-| `id` (required) | `string` | the tab id is `<addon>.<id>` |
-| `label` (required) | `string` | the tab button's tooltip |
-| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
 | `entityTypes` | `string[] \| undefined` | entity types the tab shows for; all when not set |
+| `id` (required) | `string` | the tab id is `<addon>.<id>` |
+| `label` (required) | `string` | the title of the tab's header, and the tab button's tooltip unless `tooltip` is set |
+| `tooltip` | `string \| undefined` | the tab button's tooltip; the label when not set |
+| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -886,7 +1029,7 @@ detailsPanelTab({
 
 ### `detailsPanel.menuItem`: `detailsPanelMenuItem`
 
-An item in the details panel's "more" menu. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
+An item in the details panel's "more" menu. It shows from the description; its code loads when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -897,6 +1040,10 @@ An item in the details panel's "more" menu. It shows from the description; `run`
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -906,7 +1053,7 @@ An item in the details panel's "more" menu. It shows from the description; `run`
 | `entityType` (required) | `string` | the type of every entity in `entities` |
 | `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -919,9 +1066,84 @@ detailsPanelMenuItem({
 })
 ```
 
+### `activityFeed.headerItem`: `activityFeedHeaderItem`
+
+A button in the header of the details panel's Activity tab, next to its search button, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the tab).
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's activity header items |
+| `label` (required) | `string` | the button's tooltip |
+| `entityTypes` | `string[] \| undefined` | entity types it shows for; all when not set |
+| `order` | `number \| undefined` | order among addon items, lowest first |
+| `icon` | `string \| undefined` | a Material Symbols icon name; required unless the item is a `component` |
+| `tooltip` | `string \| undefined` | shown on hover; the label when not set |
+| `to` | `string \| undefined` | navigates there on click, e.g. `/dashboard/comments` (exactly one action: see the slot) |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'activityFeed.headerItem'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `filter` (required) | `QueryFilter` | the feed's filter, as its search and filter bar sets it |
+| `entityListId` | `string \| undefined` | the list or review session the entities are shown in, when one is open |
+| `projectName` (required) | `string` |  |
+| `entityType` (required) | `string` | the type of every entity in `entities` |
+| `entities` (required) | `EntityRef[]` | the entities the slot is about, e.g. the ones the details panel shows |
+| `navigate` (required) | `(to: string) => void` | goes to an AYON URL, e.g. `navigate('/dashboard/comments')` |
+
+Pieces: `run` (optional), `dialog` (optional), `menu` (optional), `popover` (optional), `component` (optional).
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+activityFeedHeaderItem({
+  id: 'example',
+  label: 'Example',
+  icon: 'extension',
+  run: () => import('./Run'),
+})
+```
+
+### `listDetails.tab`: `listDetailsTab`
+
+A tab in a list's details panel: on the Lists and Reviews pages, and in a review session's sidebar in Review. The tab button shows from the description, after the panel's own tabs; `component` loads when the tab is first opened. Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `PanelTabHeader` adds a "more" menu, a search and filter bar and other content to that header. It shows on every list unless `entityListTypes` is set (version 2). Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `entityListTypes` | `string[] \| undefined` | the list types it shows on (`generic`, `review-session`); every list when not set. Needs version 2 of the slot: `listDetailsTab` stamps `slotVersion: 2` when it is set, so an older AYON skips the tab instead of showing it on every list |
+| `id` (required) | `string` | the tab id is `<addon>.<id>` |
+| `label` (required) | `string` | the title of the tab's header, and the tab button's tooltip unless `tooltip` is set |
+| `tooltip` | `string \| undefined` | the tab button's tooltip; the label when not set |
+| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'listDetails.tab'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `list` (required) | `EntityListRef` | the list the panel shows |
+| `scope` (required) | `string` | where the panel is: `lists` (the Lists page), `reviews` (the Reviews page) or `review` (a review session in Review) |
+| `projectName` (required) | `string` |  |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+listDetailsTab({
+  id: 'example',
+  label: 'Example tab',
+  icon: 'extension',
+  component: () => import('./Component'),
+})
+```
+
 ### `projectList.menuItem`: `projectListMenuItem`
 
-An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. Loads: menu open / click.
+An item in the project list's menus (dashboard, project menu, studio pages' ProjectList): the right-click menu, the "more" dropdown, or both (`in`). It acts on the selected projects. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -931,6 +1153,11 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -939,7 +1166,7 @@ An item in the project list's menus (dashboard, project menu, studio pages' Proj
 | `projectNames` (required) | `string[]` | the selected projects (project folders left out) |
 | `menu` (required) | `MenuKind` |  |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -952,9 +1179,50 @@ projectListMenuItem({
 })
 ```
 
+### `lists.menuItem`: `listsMenuItem`
+
+An item in the lists panel's menus (Lists page, Reviews page): the right-click menu, the "more" dropdown, or both (`in`), for the list types it lists. It acts on the selected lists. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
+
+| Description field | Type | |
+|---|---|---|
+| `entityListTypes` | `string[] \| undefined` | the list types it shows for (`generic`, `review-session`); every list type when not set |
+| `in` | `MenuKind[] \| undefined` | which menus show it: both when not set |
+| `id` (required) | `string` | unique among the addon's items of the slot |
+| `label` (required) | `string` | the menu entry |
+| `icon` (required) | `string` | a Material Symbols icon name |
+| `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
+| `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'lists.menuItem'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `listIds` (required) | `string[]` | the selected lists (list folders left out) |
+| `entityListType` (required) | `string` | the list type the panel shows: `generic` on the Lists page, `review-session` on the Reviews page |
+| `menu` (required) | `MenuKind` |  |
+| `projectName` (required) | `string` |  |
+
+Pieces: `run` (optional), `dialog` (optional).
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+listsMenuItem({
+  id: 'example',
+  label: 'Example menu item',
+  icon: 'extension',
+  run: () => import('./Run'),
+})
+```
+
 ### `slicer.menuItem`: `slicerMenuItem`
 
-An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both (`in`), for the slice types it lists. Loads: menu open / click.
+An item in the project page slicer's menus: the right-click menu, the panel's dropdown, or both (`in`), for the slice types it lists. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -965,6 +1233,11 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `pinned` | `boolean \| undefined` | also a button in the header while there is room for it, in menu order from the right (the last pinned goes first when the header gets narrow); it stays in the "more" menu. An AYON without pinned buttons shows it in the menu only |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -976,7 +1249,7 @@ An item in the project page slicer's menus: the right-click menu, the panel's dr
 | `menu` (required) | `MenuKind` |  |
 | `projectName` (required) | `string` |  |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -991,7 +1264,7 @@ slicerMenuItem({
 
 ### `entityMenuItem`: `entityMenuItem`
 
-An item in the right-click menu of the project tables' cells, for the selected entities. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
+An item in the right-click menu of the project tables' cells, for the selected entities. It shows from the description; its code loads when the menu opens. A click runs code (`run`) or opens a dialog (`dialog`, version 2); set exactly one. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
@@ -1003,6 +1276,10 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `icon` (required) | `string` | a Material Symbols icon name |
 | `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items, above the destructive ones (Delete, Archive) |
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
+| `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
+| `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
+| `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1013,7 +1290,7 @@ An item in the right-click menu of the project tables' cells, for the selected e
 | `projectName` (required) | `string` |  |
 | `tableState` | `ProjectTableState \| undefined` | Overview and Products; `undefined` on the Lists page, in the panels' tables and on older hosts |
 
-Pieces: `run`.
+Pieces: `run` (optional), `dialog` (optional).
 
 Example (what developer mode's Show slots renders here):
 
@@ -1041,6 +1318,7 @@ A button in the project tables' toolbar, before Customize (Overview, Products, L
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1081,6 +1359,7 @@ An item in the "more" menu of a project table column's header (Overview, Product
 | `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1187,6 +1466,7 @@ A keyboard shortcut on the cells of AYON's tables: the project tables (Overview,
 | `dialogTitle` | `string \| undefined` | the `dialog`'s title; the label when not set |
 | `dialogSize` | `"sm" \| "md" \| "lg" \| "full" \| undefined` | the `dialog`'s size, `md` by default |
 | `dialogHeader` | `boolean \| undefined` | `false`: AYON draws no header (title and close button) around the `dialog`; the piece draws its own, with a close button calling `close`. Escape and a click outside still close it |
+| `dialogFooter` | `boolean \| undefined` | Provide a portal target in the fixed footer of the dialog. |
 
 | Context (props, `useSlot`) | Type | |
 |---|---|---|
@@ -1247,11 +1527,12 @@ userDetailsSection({
 
 ### `userDetails.menuItem`: `userDetailsMenuItem`
 
-An item in the user details panel's "more" menu (Settings → Users), for the selected users. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
+An item in the user details panel's "more" menu (Settings → Users) and/or the users table's right-click menu, for the selected users. It shows from the description; `run` loads when the menu opens and is called on click. Loads: menu open / click.
 
 | Description field | Type | |
 |---|---|---|
 | `selection` | `UserSelection \| undefined` | `single`: only when one user is selected; `multi` (default): for one or more |
+| `in` | `MenuKind[] \| undefined` | which menus show it: both when not set |
 | `id` (required) | `string` | unique among the addon's items of the slot |
 | `label` (required) | `string` | the menu entry |
 | `icon` (required) | `string` | a Material Symbols icon name |
@@ -1262,6 +1543,7 @@ An item in the user details panel's "more" menu (Settings → Users), for the se
 |---|---|---|
 | `slot` (required) | `'userDetails.menuItem'` | the slot this is rendered in |
 | `user` (required) | `AddonUser` | the signed-in user |
+| `menu` (required) | `MenuKind` | the menu it was clicked in |
 | `readOnly` (required) | `boolean` | the signed-in user can't change these users (a manager and an admin among them): show, don't edit |
 | `users` (required) | `UserRef[]` | the users the slot is about, e.g. the ones selected in Settings → Users |
 
@@ -1306,6 +1588,115 @@ profileSection({
 })
 ```
 
+### `addonSettings.section`: `addonSettingsSection`
+
+A section above the settings in the settings editor (Studio settings, Project settings), for the addons the editor shows, full width. `component` loads when the editor shows an addon. Site settings have none. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's sections |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'addonSettings.section'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
+| `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `isLoading` (required) | `boolean` | the editor is still loading the settings of an addon it shows: requests of your own wait until it is done, so the settings don't wait on them |
+| `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
+| `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
+| `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
+| `revertChange` (required) | `(addonName: string, path: string[]) => void` | drops the unsaved change of a setting, and of the settings below it |
+| `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
+| `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+addonSettingsSection({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
+### `addonSettings.tab`: `addonSettingsTab`
+
+A tab in the settings editor's side panel (Studio settings, Project settings), after AYON's own "Changes" tab (the unsaved changes). Like `detailsPanel.tab`, AYON puts a header above it with `label` as its title; `component` loads when the tab is first opened. Site settings have none. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+| `id` (required) | `string` | the tab id is `<addon>.<id>` |
+| `label` (required) | `string` | the title of the tab's header, and the tab button's tooltip unless `tooltip` is set |
+| `tooltip` | `string \| undefined` | the tab button's tooltip; the label when not set |
+| `icon` (required) | `string` | a Material Symbols icon name, the tab button |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'addonSettings.tab'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `addons` (required) | `AddonSettingsAddon[]` | the addons the editor shows, top to bottom; empty when none is selected |
+| `projectName` (required) | `string \| null` | the project whose settings the editor shows; `null` for the studio settings |
+| `schemas` (required) | `Record<string, Record<string, unknown>>` | the settings schemas of the addons, by addon name, once the editor has loaded them |
+| `selected` (required) | `{ addonName: string; path: string[]; } \| null` | the setting selected in the editor; a new object on every click, also of the same setting |
+| `hasChanges` (required) | `boolean` | the editor has unsaved changes (AYON's "Changes" tab) |
+| `isLoading` (required) | `boolean` | the editor is still loading the settings of an addon it shows: requests of your own wait until it is done, so the settings don't wait on them |
+| `changedPaths` (required) | `Record<string, string[][]>` | the paths of the unsaved changes of the addons shown, by addon name |
+| `focusSetting` (required) | `(addonName: string, path: string[]) => void` | selects a setting in the editor and scrolls to it |
+| `getChanges` (required) | `(addonName: string) => AddonSettingsChanges` | the unsaved changes of an addon, read when called |
+| `setChanges` (required) | `(addonName: string, changes: AddonSettingsChanges) => void` | replaces the unsaved changes of an addon; the editor's Save button saves them |
+| `revertChange` (required) | `(addonName: string, path: string[]) => void` | drops the unsaved change of a setting, and of the settings below it |
+| `formSelector` (required) | `(addonName: string) => string` | a CSS selector of an addon's settings form, to style its settings: each setting is an element with `data-fieldid` `root_<path joined by _>` |
+| `addSettingMenu` (required) | `(menu: AddonSettingsMenu) => () => void` | adds items to the top of the right-click menu of a setting; returns the function removing them |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+addonSettingsTab({
+  id: 'example',
+  label: 'Example tab',
+  icon: 'extension',
+  component: () => import('./Component'),
+})
+```
+
+### `bundles.section`: `bundlesSection`
+
+A section on the Bundles page (Studio settings → Bundles), for the bundles selected in the list: a row below the toolbar of the selected bundle, such as a history of the bundles. `component` loads with the page. Loads: with the page.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: shown only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'bundles.section'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `bundles` (required) | `BundlesPageBundle[]` | the bundles the list shows, with its filters (archived, project, dev bundles) |
+| `selected` (required) | `string[]` | names of the bundles selected in the list |
+| `selectBundle` (required) | `(name: string) => void` | selects a bundle in the list and shows it |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+bundlesSection({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
 ### `app.service`: `appService`
 
 Code with no UI that runs while AYON is open, whatever the page: keeping a state, listening to websocket events, registering a store listener. `component` loads at startup and is mounted once for the whole app, under AYON's providers (store, router, contexts), so it can use hooks; it renders nothing (`return null`). Clean up in its effects. A crash unmounts it and shows a toast; the rest of AYON keeps working. Loads: at startup.
@@ -1326,6 +1717,41 @@ Example (what developer mode's Show slots renders here):
 
 ```ts
 appService({
+  id: 'example',
+  component: () => import('./Component'),
+})
+```
+
+### `projectSearch.pick`: `projectSearchPick`
+
+A search of one project that picks entities instead of opening them: the entity picker's search bar, and the results that replace its columns while there is a query. `component` loads when the picker opens. AYON uses the first contribution; without one the picker has no search bar. AYON owns the query and the selection, the component draws the field, results and preview. Loads: first shown.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's contributions to the slot |
+| `powerFeature` | `boolean \| undefined` | a Power Pack feature: used only with a Power Pack licence. `false` by default |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'projectSearch.pick'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `entityTypes` (required) | `ProjectSearchPickEntityType[]` | the types to search, never empty; the picker passes one |
+| `query` (required) | `string` | the text in the field: AYON's state, set it with `onQueryChange` |
+| `onQueryChange` (required) | `(query: string) => void` | the field's text changed. Focus the field when it mounts. Escape with text clears it (`''`) and stops there; Escape in an empty field reaches the picker, which closes |
+| `reviewablesOnly` (required) | `boolean` | leave out versions without reviewables (the picker's "Show reviewables only" switch) |
+| `multiSelect` (required) | `boolean` | more than one result can be selected; otherwise selecting one replaces the selection |
+| `selectedIds` (required) | `string[]` | ids of the selected entities, also ones selected outside the search |
+| `getDisabledReason` (required) | `(result: ProjectSearchPickResult) => string \| undefined` | why a result can't be selected, `undefined` when it can: show it dimmed, with the reason |
+| `onToggle` (required) | `(result: ProjectSearchPickResult) => void` | a click on a result: selects it, or deselects a selected one |
+| `onSubmit` (required) | `(result: ProjectSearchPickResult) => void` | Enter or double-click on a result: selects it and confirms the picker |
+| `projectName` (required) | `string` |  |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectSearchPick({
   id: 'example',
   component: () => import('./Component'),
 })

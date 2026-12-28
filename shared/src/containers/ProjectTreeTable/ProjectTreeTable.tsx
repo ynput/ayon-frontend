@@ -28,8 +28,11 @@ import type { EntityType, ParentColumnDefinition, TableRow } from './types/table
 // Component imports
 import buildTreeTableColumns, {
   DefaultColumns,
+  getColumnIcon,
   getNameColumnLabel,
+  getParentColumnId,
   isEntityExpandable,
+  isParentColumnReadOnly,
   TreeTableExtraColumn,
 } from './buildTreeTableColumns'
 import { insertExtraColumns } from './utils/insertExtraColumns'
@@ -56,8 +59,15 @@ import {
   useProjectContext,
   usePowerpack,
   setDetailsPanelTabForScope,
+  useGlobalContext,
 } from '@shared/context'
-import { ROW_SELECTION_COLUMN_ID, DRAG_HANDLE_COLUMN_ID } from './constants'
+import {
+  ROW_SELECTION_COLUMN_ID,
+  DRAG_HANDLE_COLUMN_ID,
+  ADD_COLUMN_BUTTON_SPACE,
+  ADD_COLUMN_SLOT_ATTRIBUTE,
+  COLUMNS_UNDER_SLOT_ATTRIBUTE,
+} from './constants'
 
 // Hook imports
 import useCustomColumnWidthVars from './hooks/useCustomColumnWidthVars'
@@ -75,7 +85,7 @@ import { useProjectDataContext } from './context/project-data'
 
 // Utility function imports
 import { isGroupId } from './hooks/useBuildGroupByTableData'
-import { CellId, getCellId, parseCellId } from './utils/cellUtils'
+import { CellId, getCellId, parseCellId, parseScopedColumnId } from './utils/cellUtils'
 import { generateLoadingRows, generateDummyAttributes } from './utils/loadingUtils'
 import { isEntityRestricted, isTargetReadOnly } from './utils/restrictedEntity'
 import { createPortal } from 'react-dom'
@@ -126,7 +136,7 @@ import { useAttributeEnums } from '@shared/hooks/useAttributeEnums'
 import { EDIT_TRIGGER_CLASS } from './widgets/CellWidget'
 import { toast } from 'react-toastify'
 import { ColumnsConfig, getColumnConfig } from './types/columnConfig'
-import { getRequestErrorString, isEntityAttribLocked } from '@shared/util'
+import { getEnumOptionVisual, getRequestErrorString, isEntityAttribLocked } from '@shared/util'
 import { getFilmstripTarget } from '@shared/components/Filmstrip'
 import { MAX_SORT_KEYS } from '@shared/util/sortingHelpers'
 import type { AddonColumnMeta } from './addonColumns/addonColumnsHelpers'
@@ -137,13 +147,13 @@ import {
   type GetAddonColumnMenuItems,
   type PrefetchAddonColumnMenuItems,
 } from './addonColumnMenu/useAddonColumnMenuItems'
-import { AddonDialog } from '@shared/components/AddonLayout/AddonDialog'
 import { contributionTags } from '@ynput/ayon-addon/host'
 import type { ProjectTablePage } from '@ynput/ayon-addon'
 
 type CellUpdate = (
   entity: Omit<EntityUpdate, 'id'> & { id?: string },
-  config?: { selection?: string[]; listChange?: ListChange },
+  // columnId: the edited column when it is not the field's own column (folder_attrib_* on products)
+  config?: { selection?: string[]; listChange?: ListChange; columnId?: string },
 ) => Promise<void>
 
 // rendered while the powerpack summaries remote is unavailable (no license / old addon)
@@ -166,6 +176,8 @@ declare module '@tanstack/react-table' {
     selection?: string[]
     columnsConfig?: ColumnsConfig
     loadingLinksEntityIds?: Set<string>
+    // the anatomy's look for product types it does not define
+    defaultProductType?: { icon?: string; color?: string }
     getAddonColumnMenuItems?: GetAddonColumnMenuItems
     prefetchAddonColumnMenuItems?: PrefetchAddonColumnMenuItems
   }
@@ -297,6 +309,8 @@ export const ProjectTreeTable = ({
     updateColumnSummaryScope,
     columnSummaryFormats,
     updateColumnSummaryFormat,
+    columnSummaryHidden,
+    updateColumnSummaryHidden,
   } = useColumnSettingsContext()
   const { productTypes, projectName, ...projectInfo } = useProjectContext()
 
@@ -318,6 +332,7 @@ export const ProjectTreeTable = ({
     fetchNextPage,
     scopes, // or entityTypes
     getEntityById,
+    getRowById,
     onResetView,
     overrideGroupBy,
     loadingLinksEntityIds,
@@ -384,6 +399,15 @@ export const ProjectTreeTable = ({
     [users, statuses, folderTypes, taskTypes, scopes, tags],
   )
 
+  // Power Pack before #141 reads assignee avatars as url strings
+  const summaryFieldOptions: BuiltInFieldOptions = useMemo(
+    () => ({
+      ...options,
+      assignee: options.assignee.map((o) => ({ ...o, icon: getEnumOptionVisual(o).img ?? o.icon })),
+    }),
+    [options],
+  )
+
   //The virtualizer needs to know the scrollable container element
   const tableContainerRef = useRef<HTMLDivElement>(null)
   // reference of how many rows are currently rendered in the table
@@ -415,7 +439,18 @@ export const ProjectTreeTable = ({
     () => getReadOnlyLists(attribFields, writableFields, readOnly),
     [attribFields, writableFields, readOnly],
   )
+  // paste skips the read-only attributes and parent columns
+  const pasteReadOnly = useMemo(
+    () => [
+      ...readOnlyAttribs,
+      ...(parentColumns || [])
+        .filter((definition) => isParentColumnReadOnly(definition, readOnlyColumns))
+        .map(getParentColumnId),
+    ],
+    [readOnlyAttribs, parentColumns, readOnlyColumns],
+  )
 
+  const isAdmin = !!useGlobalContext().user?.data?.isAdmin
   // attributes that can't be edited on this row's entity, whatever the column
   const isAttribLocked: IsAttribLocked = useCallback(
     (entityType, attribName) =>
@@ -423,8 +458,9 @@ export const ProjectTreeTable = ({
       isEntityAttribLocked(
         entityType,
         attribFields.find((attrib) => attrib.name === attribName),
+        isAdmin,
       ),
-    [ignoreEntityAttribLocks, attribFields],
+    [ignoreEntityAttribLocks, attribFields, isAdmin],
   )
 
   const { selectedCells } = useSelectionCellsContext()
@@ -432,14 +468,18 @@ export const ProjectTreeTable = ({
 
   const handleCellUpdate: CellUpdate = useCallback(
     async (entity, config) => {
-      const { selection = [], listChange } = config || {}
+      const { selection = [], listChange, columnId } = config || {}
       const { field, value, isAttrib } = entity
-      const fieldColumnId = isAttrib
-        ? `attrib_${field}`
-        : ['folderType', 'taskType', 'productType'].includes(field)
-        ? 'subType'
-        : field
+      const fieldColumnId =
+        columnId ||
+        (isAttrib
+          ? `attrib_${field}`
+          : ['folderType', 'taskType', 'productType'].includes(field)
+          ? 'subType'
+          : field)
       const isFieldColumn = (colId?: string) => colId === fieldColumnId
+      // a parent column (folder_status, folder_attrib_*) edits the row's parent, not the row's entity
+      const { scope } = parseScopedColumnId(fieldColumnId)
       // an editor closed by clicking another cell saves after that click has moved the selection,
       // so the edit only applies to the selection while the edited cell is still part of it
       const isEditedCellSelected = [...selectedCells].some((cellId) => {
@@ -447,24 +487,28 @@ export const ProjectTreeTable = ({
         return rowId === entity.rowId && isFieldColumn(colId)
       })
       const entitiesToUpdate: EntityUpdate[] = []
+      // the entity a selected cell edits, once each (rows under the same parent share it)
+      const updatedIds = new Set<string>()
+      const getCellTarget = (rowId: string) => {
+        const parent = scope === 'primary' ? undefined : getRowById(rowId)?.parents?.[scope]
+        const own = scope === 'primary' ? getEntityById(rowId) : undefined
+        const data = parent || own
+        const id = parent ? parent.id : own?.entityId
+        if (!data || !id || updatedIds.has(id)) return undefined
+        if (isAttrib && isAttribLocked(data.entityType, field)) return undefined
+        updatedIds.add(id)
+        return { data, update: { rowId, id, type: data.entityType, entityData: parent } }
+      }
       if (listChange) {
         // each cell keeps its own values, plus or minus the changed ones
         for (const cellId of listChange.cellIds) {
           const { rowId } = parseCellId(cellId) || {}
-          const cellEntity = getEntityById(rowId || '')
-          if (!rowId || !cellEntity) continue
-          if (isAttrib && isAttribLocked(cellEntity.entityType, field)) continue
-          const currentValue = getEntityListValue(cellEntity, fieldColumnId)
+          const target = rowId ? getCellTarget(rowId) : undefined
+          if (!target) continue
+          const currentValue = getEntityListValue(target.data, fieldColumnId)
           const nextValue = applyMixedChange(currentValue, listChange)
           if (isEqual(currentValue, nextValue)) continue
-          entitiesToUpdate.push({
-            field,
-            rowId,
-            id: cellEntity.entityId,
-            value: nextValue,
-            isAttrib,
-            type: cellEntity.entityType,
-          })
+          entitiesToUpdate.push({ ...target.update, field, value: nextValue, isAttrib })
         }
       } else if (!selection?.length || !isEditedCellSelected) {
         entitiesToUpdate.push({ ...entity, id: entity.id || entity.rowId })
@@ -472,27 +516,9 @@ export const ProjectTreeTable = ({
         // update all the selected cells with the same columnId
         for (const cellId of selectedCells) {
           const { colId, rowId } = parseCellId(cellId) || {}
-
-          // ignore row selection column
-          if (colId === ROW_SELECTION_COLUMN_ID) continue
-
-          const entity = getEntityById(rowId || '')
-          if (!entity) {
-            console.warn(`Entity with ID ${rowId} not found for cell update.`)
-            continue
-          }
-
-          if (isAttrib && isAttribLocked(entity.entityType, field)) continue
-          if (isFieldColumn(colId) && rowId) {
-            entitiesToUpdate.push({
-              field: field,
-              rowId: rowId,
-              id: entity.entityId,
-              value: value,
-              isAttrib: isAttrib,
-              type: entity.entityType,
-            })
-          }
+          if (!rowId || !isFieldColumn(colId)) continue
+          const target = getCellTarget(rowId)
+          if (target) entitiesToUpdate.push({ ...target.update, field, value, isAttrib })
         }
       }
 
@@ -504,7 +530,7 @@ export const ProjectTreeTable = ({
 
       await updateEntities(entitiesToUpdate, true)
     },
-    [updateEntities, getEntityById, selectedCells, isAttribLocked],
+    [updateEntities, getEntityById, selectedCells, isAttribLocked, getRowById],
   )
 
   const columnAttribs = useMemo(
@@ -627,7 +653,6 @@ export const ProjectTreeTable = ({
   const {
     getColumnMenuItems: getAddonColumnMenuItems,
     prefetchColumnMenuItems: prefetchAddonColumnMenuItems,
-    dialog: addonColumnMenuDialog,
   } = useAddonColumnMenuItems(addonPage)
 
   const table = useReactTable({
@@ -700,6 +725,7 @@ export const ProjectTreeTable = ({
       selection: Array.from(selectedCells),
       columnsConfig,
       loadingLinksEntityIds,
+      defaultProductType: projectInfo.anatomy?.product_base_types?.default,
       getAddonColumnMenuItems,
       prefetchAddonColumnMenuItems,
     },
@@ -886,23 +912,40 @@ export const ProjectTreeTable = ({
     [onScroll, onScrollBottom, onScrollBottomGroupBy, showHierarchy, groupBy, isLoading],
   )
 
+  // marks the container while columns are scrolled under the trailing add column slot; set on
+  // the element directly so scrolling does not re-render the rows
+  useEffect(() => {
+    const container = tableContainerRef.current
+    if (!container) return
+    const update = () => {
+      const { scrollLeft, clientWidth, scrollWidth } = container
+      container.toggleAttribute(
+        COLUMNS_UNDER_SLOT_ATTRIBUTE,
+        scrollLeft + clientWidth < scrollWidth - 1,
+      )
+    }
+    update()
+    container.addEventListener('scroll', update, { passive: true })
+    // the table resizes with its columns, the container with the page
+    const observer = new ResizeObserver(update)
+    observer.observe(container)
+    const tableEl = container.querySelector('table')
+    if (tableEl) observer.observe(tableEl)
+    return () => {
+      container.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [])
+
   const tableUiContent = (
     <ClipboardProvider
       entitiesMap={entitiesMap}
       columnEnums={{ ...options, ...attribByField }}
-      columnReadOnly={readOnlyAttribs}
+      columnReadOnly={pasteReadOnly}
       isAttribLocked={isAttribLocked}
       visibleColumns={visibleColumns}
     >
-      {/* outside the wrapper: its dialog's events would bubble into the table through the portal */}
       {addonPage && <AddonCellShortcuts page={addonPage} containerRef={tableContainerRef} />}
-      {addonColumnMenuDialog && (
-        <AddonDialog
-          contribution={addonColumnMenuDialog.contribution}
-          context={addonColumnMenuDialog.context}
-          title={addonColumnMenuDialog.title}
-        />
-      )}
       <Styled.TableWrapper {...props}>
         <Styled.TableContainer
           ref={tableContainerRef}
@@ -925,7 +968,7 @@ export const ProjectTreeTable = ({
               borderCollapse: 'collapse',
               userSelect: 'none',
               ...columnSizeVars,
-              width: table.getTotalSize(),
+              width: table.getTotalSize() + ADD_COLUMN_BUTTON_SPACE,
               cursor: table.getState().columnSizingInfo.isResizingColumn ? 'col-resize' : undefined,
               // stretch tbody to the container so the column dividers fill the empty
               // space below the rows; also pins the summary footer to the bottom
@@ -991,8 +1034,10 @@ export const ProjectTreeTable = ({
                     onFormatChange={(format) => updateColumnSummaryFormat(columnId, format)}
                     scope={columnSummaryScopes[columnId]}
                     onScopeChange={(scope) => updateColumnSummaryScope(columnId, scope)}
+                    hiddenItems={columnSummaryHidden[columnId]}
+                    onHiddenItemsChange={(hidden) => updateColumnSummaryHidden(columnId, hidden)}
                     mainCountLabels={mainCountLabels}
-                    fieldOptions={options}
+                    fieldOptions={summaryFieldOptions}
                     parentScopeApplicable={parentScopeApplicable}
                     selectedCount={selectedRowCount}
                     mainBreakdownFields={mainBreakdownFields}
@@ -1258,8 +1303,34 @@ const TableHeadRow = ({
         //fake empty column to the right for virtualization scroll padding
         <th style={{ display: 'flex', width: virtualPaddingRight }} />
       ) : null}
+      <Styled.AddColumnSlot
+        {...{ [ADD_COLUMN_SLOT_ATTRIBUTE]: '' }}
+        style={{ width: ADD_COLUMN_BUTTON_SPACE }}
+      />
     </Styled.ColumnHeader>
   )
+}
+
+// the default thumbnail column is narrower than its label, so its header is an icon
+const THUMBNAIL_HEADER_MIN_WIDTH = 84
+
+// a header cut short by its column shows the full label on hover
+const showLabelIfTruncated = (event: React.MouseEvent<HTMLElement>) => {
+  const el = event.currentTarget
+  if (el.scrollWidth > el.clientWidth) el.dataset.tooltip = el.textContent || ''
+  else delete el.dataset.tooltip
+}
+
+const TableHeadLabel = ({ header }: { header: Header<TableRow, unknown> }) => {
+  const { column } = header
+  const label = column.columnDef.header
+  if (typeof label !== 'string') return <>{flexRender(label, header.getContext())}</>
+
+  if (column.id === 'thumbnail' && column.getSize() < THUMBNAIL_HEADER_MIN_WIDTH) {
+    return <Icon icon={getColumnIcon(column.id)} data-tooltip={label} />
+  }
+
+  return <Styled.HeaderLabel onMouseOver={showLabelIfTruncated}>{label}</Styled.HeaderLabel>
 }
 
 interface TableHeadCellProps {
@@ -1379,7 +1450,7 @@ const TableHeadCell = ({
           className={clsx('bold', 'header')}
           {...(isDraggable ? { ...attributes, ...listeners } : {})}
         >
-          {flexRender(column.columnDef.header, header.getContext())}
+          <TableHeadLabel header={header} />
           {headerIcon && <Icon icon={headerIcon.icon} data-tooltip={headerIcon.tooltip} />}
           {isReadOnly && (
             <Icon icon="lock" data-tooltip={'You only have permission to read this column.'} />
@@ -1408,7 +1479,7 @@ const TableHeadCell = ({
                 icon="sort"
                 className={clsx('sort-button', { visible: sorting })}
                 style={{
-                  transform: sorting === 'desc' ? 'rotate(180deg) scaleX(-1)' : 'none',
+                  transform: sorting === 'asc' ? 'rotate(180deg) scaleX(-1)' : 'none',
                 }}
                 onClick={handleToggleSort}
                 selected={!!column.getIsSorted()}
@@ -1547,6 +1618,13 @@ const TableBody = ({
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
+  // row numbers count only the rows the selection column can select (not group headers or
+  // "load more" rows), so they run without gaps
+  const rowNumbers = useMemo(() => {
+    let count = 0
+    return rows.map((row) => (row.original.group || row.original.metaType ? undefined : ++count))
+  }, [rows])
+
   // Notify the consumer whenever the set of rendered (visible) entity ids changes,
   // so data fetching can be scoped to what's actually on screen. Only fires when
   // the resolved id list actually differs, to avoid spamming updates on every
@@ -1610,8 +1688,7 @@ const TableBody = ({
     const sizeVars: string[] = []
     for (let i = 0; i < visibleLeafColumns.length - 1; i++) {
       const column = visibleLeafColumns[i]
-      // selection column is forced to 20px in CSS while its size var reports defaultColumn.minSize
-      sizeVars.push(column.id === ROW_SELECTION_COLUMN_ID ? '20' : `var(--col-${column.id}-size)`)
+      sizeVars.push(`var(--col-${column.id}-size)`)
       lefts.push(`calc((${sizeVars.join(' + ')}) * 1px)`)
     }
     return lefts
@@ -1649,6 +1726,7 @@ const TableBody = ({
             paddingRight={virtualPaddingRight}
             rowRef={measureRowElement}
             dataIndex={virtualRow.index}
+            rowNumber={rowNumbers[virtualRow.index]}
             offsetTop={virtualRow.start}
             sortableRows={sortableRows}
             isGrouping={isGrouping}
@@ -1737,6 +1815,7 @@ interface TableBodyRowProps {
   paddingRight: number | undefined
   rowRef: (node: HTMLTableRowElement | null) => void
   dataIndex: number
+  rowNumber?: number
   offsetTop: number
   sortableRows: boolean
   isGrouping: boolean
@@ -1752,6 +1831,7 @@ const TableBodyRow = ({
   paddingRight,
   rowRef,
   dataIndex,
+  rowNumber,
   offsetTop,
   sortableRows,
   isGrouping = false,
@@ -1851,6 +1931,7 @@ const TableBodyRow = ({
             showHierarchy={showHierarchy}
             sortableRows={sortableRows}
             rowHeight={rowHeight}
+            rowNumber={rowNumber}
           />
         )
       })}
@@ -1859,7 +1940,30 @@ const TableBodyRow = ({
         //fake empty column to the right for virtualization scroll padding
         <td style={{ display: 'flex', width: paddingRight }} />
       ) : null}
+      <TrailingCell row={row} rowHeight={rowHeight} />
     </Styled.TR>
+  )
+}
+
+// the space of the header's add column slot: same width, row background
+const TrailingCell = ({ row, rowHeight }: { row: Row<TableRow>; rowHeight: number }) => {
+  const { isRowSelected } = useSelectedRowsContext()
+  const isGroup = !!row.original.group
+
+  return (
+    <Styled.TrailingCell
+      aria-hidden
+      className={clsx({
+        'selected-row': isRowSelected(row.id),
+        expandable:
+          !isGroup &&
+          row.getCanExpand() &&
+          !!row.originalSubRows &&
+          isEntityExpandable(row.original.primary.entityType),
+        'group-header': isGroup,
+      })}
+      style={{ width: ADD_COLUMN_BUTTON_SPACE, height: rowHeight }}
+    />
   )
 }
 
@@ -1871,6 +1975,7 @@ interface TableCellProps {
   showHierarchy: boolean
   sortableRows?: boolean
   rowHeight?: number
+  rowNumber?: number
 }
 
 const TD = ({
@@ -1881,6 +1986,7 @@ const TD = ({
   showHierarchy,
   sortableRows,
   rowHeight,
+  rowNumber,
   ...props
 }: TableCellProps) => {
   const { getEntityById, onOpenPlayer, isRowReadOnly, readOnly } = useProjectTableContext()
@@ -1918,9 +2024,11 @@ const TD = ({
   )
   const cellMark = cell.row.original.cellMarks?.[cell.column.id]
   const rowReadOnly = isRowReadOnly(cell.row.id)
+  // only the selection column shows the row number, so other cells don't re-render when rows shift
+  const cellRowNumber = isRowSelectionColumn ? rowNumber : undefined
   const cellContext = useMemo(
-    () => ({ mark: cellMark, isRowReadOnly: rowReadOnly }),
-    [cellMark, rowReadOnly],
+    () => ({ mark: cellMark, isRowReadOnly: rowReadOnly, rowNumber: cellRowNumber }),
+    [cellMark, rowReadOnly, cellRowNumber],
   )
 
   return (
@@ -1937,10 +2045,13 @@ const TD = ({
           editing: isEditing(cellId),
           'last-pinned-left': isLastLeftPinnedColumn,
           'selected-row': isRowSelected(rowId),
+          // only where the table expands rows: a flat list of folders is not grouped
           expandable:
             !isGroup &&
+            cell.row.getCanExpand() &&
             !!cell.row.originalSubRows &&
             isEntityExpandable(cell.row.original.primary.entityType),
+          'group-header': isGroup,
           'multiple-selected': isMultipleSelected,
           'table-readonly': readOnly,
         },

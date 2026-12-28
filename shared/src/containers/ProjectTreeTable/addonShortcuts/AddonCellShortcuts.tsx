@@ -6,7 +6,7 @@ import { useEffect } from 'react'
 import type { RefObject } from 'react'
 import type { ProjectTablePage, TableRowRef } from '@ynput/ayon-addon'
 import { useProjectContext } from '@shared/context'
-import { AddonDialog } from '@shared/components/AddonLayout/AddonDialog'
+import { useAddonDialogOpen } from '@shared/components/AddonLayout/addonDialogStore'
 import { useAddonTableShortcuts } from '@shared/components/AddonLayout/useAddonTableShortcuts'
 import { useSelectionCellsContext } from '../context/selection-cells'
 import { useCellEditing } from '../context/cell-editing'
@@ -34,7 +34,8 @@ export const AddonCellShortcuts = ({ page, containerRef }: AddonCellShortcutsPro
   const tableState = useProjectTableState()
   const { focusedCellId, selectedCells } = useSelectionCellsContext()
   const { editingCellId } = useCellEditing()
-  const { hasShortcuts, handleShortcut, dialog } = useAddonTableShortcuts(page)
+  const { hasShortcuts, handleShortcut } = useAddonTableShortcuts(page)
+  const dialog = useAddonDialogOpen()
 
   useEffect(() => {
     if (!hasShortcuts || dialog) return
@@ -113,5 +114,5 @@ export const AddonCellShortcuts = ({ page, containerRef }: AddonCellShortcutsPro
     tableState,
   ])
 
-  return dialog ? <AddonDialog contribution={dialog.contribution} context={dialog.context} /> : null
+  return null
 }

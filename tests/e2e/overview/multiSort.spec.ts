@@ -92,6 +92,39 @@ test.describe('overview multi-key sorting from the headers', () => {
     await expect(overview.sortIndex('attrib_frameStart')).toHaveText('2')
   })
 
+  test('a slow save does not drop the sort key added after it', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await createShots(api, projectName)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+
+    // the first save is held until the second one is done (or 2 s, while the second waits for it),
+    // so it reaches the server last unless the app sends them in order
+    const done: (() => void)[] = []
+    const saved = [0, 1].map(() => new Promise<void>((resolve) => done.push(resolve)))
+    let saves = 0
+    await page.route(
+      (url) => url.pathname.startsWith('/api/views/overview/'),
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback()
+        const index = saves++
+        if (index === 0) await Promise.race([saved[1], new Promise((r) => setTimeout(r, 2_000))])
+        await route.fulfill({ response: await route.fetch() })
+        done[index]?.()
+      },
+    )
+
+    await overview.toggleSort('attrib_fps')
+    await overview.toggleSort('attrib_frameStart', { shift: true })
+
+    await expect(overview.nameCells()).toHaveText(shots('dbca'))
+    await saved[0]
+    await expect.poll(savedSort(api, projectName)).toEqual(['attrib_fps', 'attrib_frameStart'])
+  })
+
   test('a plain click sorts by that column only', async ({ page, api, projectName }) => {
     await createShots(api, projectName, { sortBy: ['attrib_fps', 'attrib_frameStart'] })
     const overview = new OverviewPage(page)

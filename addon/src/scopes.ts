@@ -69,6 +69,17 @@ export interface EntityScope {
   entities: EntityRef[]
 }
 
+/** A list a slot is about: one of a project's lists (Lists and Reviews pages) or a review session. */
+export interface EntityListRef {
+  id: string
+  projectName: string
+  label?: string
+  /** the type of the list's items: `folder`, `task`, `product` or `version` */
+  entityType?: string
+  /** `generic`, or `review-session` for a review session */
+  entityListType?: string
+}
+
 /**
  * A user a slot is about, e.g. one selected in Settings → Users. Not the signed-in user: that is
  * `user` in every slot.
@@ -101,6 +112,22 @@ export interface SlicerSelection {
   /** `hierarchy`, `assignees`, `status`, `taskType`, ... */
   sliceType: string
   /** ids of the selected rows: folder ids for `hierarchy`, the values for the others */
+  selection: string[]
+  /**
+   * Every panel of the slicer (`<Slicer enableSplit>` lets the user add more), the first one is
+   * `sliceType` and `selection`. Only the panels the user's license shows; filter by all of them
+   * (AND). A page without `enableSplit` uses `sliceType` and `selection` instead. Not set by an
+   * older AYON frontend.
+   */
+  panels?: SlicerPanel[]
+  /** the saved view or the license is still loading: wait before the first fetch */
+  isLoadingPanels?: boolean
+}
+
+/** One panel of the project page's slicer. */
+export interface SlicerPanel {
+  sliceType: string
+  /** ids of the selected rows, as in `SlicerSelection.selection` */
   selection: string[]
 }
 

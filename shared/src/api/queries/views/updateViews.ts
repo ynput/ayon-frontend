@@ -346,6 +346,37 @@ const updateViewsApi = getViewsApi.enhanceEndpoints({
   },
 })
 
+// A view's PATCH carries all of its settings, so the last one to reach the server wins. Two quick
+// changes (e.g. a second sort key) could arrive out of order and save the older settings, so one
+// view's updates are sent one at a time. The optimistic cache update above still happens at once.
+const pendingViewUpdates = new Map<string, Promise<unknown>>()
+updateViewsApi.enhanceEndpoints({
+  endpoints: {
+    updateView: (definition) => {
+      const { query } = definition
+      if (!query) return
+      type Query = NonNullable<typeof query>
+      const queryFn = (
+        arg: Parameters<Query>[0],
+        _api: unknown,
+        _extraOptions: unknown,
+        baseQuery: (args: ReturnType<Query>) => Promise<unknown>,
+      ) => {
+        const send = () => baseQuery(query(arg))
+        const request = (pendingViewUpdates.get(arg.viewId) ?? Promise.resolve()).then(send, send)
+        pendingViewUpdates.set(arg.viewId, request)
+        const clear = () => {
+          if (pendingViewUpdates.get(arg.viewId) === request) pendingViewUpdates.delete(arg.viewId)
+        }
+        request.then(clear, clear)
+        return request
+      }
+      // RTK runs queryFn when the endpoint has no query
+      Object.assign(definition, { query: undefined, queryFn })
+    },
+  },
+})
+
 export const {
   useCreateViewMutation,
   useUpdateViewMutation,

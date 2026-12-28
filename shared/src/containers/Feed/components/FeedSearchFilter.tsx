@@ -10,20 +10,19 @@ import styled from 'styled-components'
 import type { QueryFilter, ActivityCategory, ChecklistCount } from '@shared/api'
 import { ActivityUser } from '../helpers/groupMinorActivities'
 import { feedFilterToClientFilters, clientFiltersToFeedFilter } from '../helpers/feedFilterAdapter'
+import {
+  ANY_REVIEW_SESSION,
+  NO_REVIEW_SESSION,
+  REVIEW_SESSION_FILTER_KEY,
+} from '../helpers/reviewSessionFilter'
 import { generateDateOptions } from '@shared/components/SearchFilter/filterDates'
 import { useDateRangeFilter } from '@shared/components/SearchFilter/useDateRangeFilter'
 import { CustomDateRangeDialog } from '@shared/components/SearchFilter/CustomDateRangeDialog'
 
 const Wrapper = styled.div`
-  padding: 4px 8px;
-  padding-bottom: 0;
-  filter: drop-shadow(0px 1px 2px rgba(0, 0, 0, 0.25));
+  padding: 0 8px;
   z-index: 10;
-
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
 
   &.loading {
     opacity: 0.5;
@@ -36,7 +35,11 @@ interface FeedSearchFilterProps {
   setFeedFilter: (filter: QueryFilter) => void
   users: ActivityUser[]
   categories: ActivityCategory[]
+  /** the feed has activity of related entities, like a folder's versions */
+  supportsRelated: boolean
   supportsReviewSession: boolean
+  /** the open review session, for "This review session" */
+  reviewSessionId?: string
   isLoading?: boolean
   checklistCount?: ChecklistCount | undefined
   onSearchTextChange?: (text: string) => void
@@ -48,7 +51,9 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
     setFeedFilter,
     users,
     categories,
+    supportsRelated,
     supportsReviewSession,
+    reviewSessionId,
     isLoading,
     checklistCount,
     onSearchTextChange,
@@ -70,8 +75,38 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
         boolean('updates', 'Updates', 'arrow_circle_right'),
         boolean('checklists', 'Checklists', 'check_circle'),
         boolean('has_attachments', 'Attachments', 'attach_file'),
+        {
+          // how an activity belongs to the feed's entities. reference_type is the backend's name
+          id: 'reference_type',
+          label: 'Reason',
+          icon: 'conversion_path',
+          type: 'list_of_strings' as const,
+          operator: 'OR' as const,
+          // no icons: the compact chip shows only the icon of a value that has one
+          values: [
+            { id: 'origin', label: 'Made here' },
+            ...(supportsRelated ? [{ id: 'relation', label: 'Related' }] : []),
+            { id: 'mention', label: 'Mentioned' },
+          ],
+        },
         ...(supportsReviewSession
-          ? [boolean('in_review_session', 'Review session', 'subscriptions')]
+          ? [
+              {
+                id: REVIEW_SESSION_FILTER_KEY,
+                label: 'Review session',
+                icon: 'subscriptions',
+                type: 'list_of_strings' as const,
+                singleSelect: true,
+                // no icons: the compact chip shows only the icon of a value that has one
+                values: [
+                  { id: ANY_REVIEW_SESSION, label: 'Any review session' },
+                  ...(reviewSessionId
+                    ? [{ id: reviewSessionId, label: 'This review session' }]
+                    : []),
+                  { id: NO_REVIEW_SESSION, label: 'No review session' },
+                ],
+              },
+            ]
           : []),
         ...(categories.length
           ? [
@@ -115,14 +150,13 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
       ]
 
       return opts
-    }, [users, categories, supportsReviewSession])
+    }, [users, categories, supportsRelated, supportsReviewSession, reviewSessionId])
 
     let checklistsLabel: string = ''
     if (checklistCount?.total && checklistCount.total > 0) {
       checklistsLabel = `${checklistCount.checked}/${checklistCount.total}`
     }
 
-    // @ts-expect-error - using string is fine
     const quickActions: SearchFilterQuickAction[] = useMemo(
       () => ['comments', { id: 'checklists', label: checklistsLabel, tooltip: 'Checklists' }],
       [checklistsLabel],

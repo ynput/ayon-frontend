@@ -16,6 +16,7 @@ import { MENTION_REF_TYPES } from '@shared/components/MarkdownEditor'
 import ActivityReference from '@shared/containers/Feed/components/ActivityReference/ActivityReference'
 import { StyledBaseTextWidget } from './TextWidget.styled'
 import { useRehypeRaw } from './useRehypeRaw'
+import { getEnumOptionVisual } from '@shared/util/attributeEnum'
 
 // ── Styled components ──────────────────────────────────────────────
 
@@ -181,9 +182,9 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
 
     const displayText = option?.label || value
     const textValue = typeof displayText === 'string' ? displayText : String(displayText ?? '')
-    // does the content contain only regular text?
-    const isRegularText =
-      !isMarkdown && !containsHtml(textValue) && !textValue.match(/(https?:\/\/\S+)/gi)
+    // plain text, with or without links: laid out as one line of text, so links in it keep
+    // their width (in the flex layout they shrank to nothing next to the words around them)
+    const isRegularText = !isMarkdown && !containsHtml(textValue)
 
     useEffect(() => {
       const el = textRef.current
@@ -411,11 +412,13 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
       regular: isRegularText,
     })
 
+    const { icon: optionIcon, color: optionColor } = getEnumOptionVisual(option ?? {})
+
     return (
       <>
         <StyledBaseTextWidget
           className={combinedClassName}
-          style={{ color: option?.color, ...style }}
+          style={style}
           {...props}
           ref={(node) => {
             // Merge external ref with internal ref
@@ -424,14 +427,7 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
             else if (ref) (ref as React.MutableRefObject<HTMLSpanElement | null>).current = node
           }}
         >
-          {option?.icon && (
-            <Icon
-              icon={option.icon as string}
-              style={{
-                color: option.color,
-              }}
-            />
-          )}
+          {optionIcon && <Icon icon={optionIcon} style={{ color: optionColor }} />}
           {renderContent()}
         </StyledBaseTextWidget>
 
@@ -477,7 +473,11 @@ export const TextWidget = forwardRef<HTMLSpanElement, TextWidgetProps>(
             onClose={() => updatePreview(false)}
           >
             <StyledPreviewContent
-              onClick={handlePreviewClick}
+              onClick={(e) => {
+                // a click on a link only opens it, anywhere else edits the cell
+                if ((e.target as HTMLElement).closest('a')) return
+                handlePreviewClick()
+              }}
               onMouseEnter={() => setIsHoveredOnPreview(true)}
               onMouseLeave={() => setIsHoveredOnPreview(false)}
               onMouseDown={(e) => e.stopPropagation()}

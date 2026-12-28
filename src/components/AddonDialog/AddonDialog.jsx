@@ -4,6 +4,7 @@ import AddonUpload from '@pages/SettingsPage/AddonInstall/AddonUpload'
 import { confirmDialog } from 'primereact/confirmdialog'
 import { toast } from 'react-toastify'
 import styled from 'styled-components'
+import { useAddonInstallEvents } from './useAddonInstallEvents'
 
 const StyledDialog = styled(Dialog)`
   &:focus-visible {
@@ -14,10 +15,9 @@ const StyledDialog = styled(Dialog)`
 const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
   // keep track is an addon was installed
   const [isUploading, setIsUploading] = useState(false)
-  const [restartRequired, setRestartRequired] = useState(false)
   const abortController = useRef(new AbortController())
   const [manageMode, setManageMode] = useState(false)
-
+  const { setInstallIds, isInstalling, installError } = useAddonInstallEvents()
 
   const handleAddonInstallFinish = () => {
     if (!isUploading) {
@@ -40,10 +40,6 @@ const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
         abortController.current = new AbortController()
         setUploadOpen(false)
         setIsUploading(false)
-
-        if (restartRequired) {
-          setRestartRequired(false)
-        }
       },
     })
   }
@@ -57,7 +53,6 @@ const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
       tabIndex={-1}
       onClose={handleAddonInstallFinish}
       enableBackdropClose={false}
-
     >
       {uploadOpen && (
         <AddonUpload
@@ -68,7 +63,9 @@ const AddonDialog = ({ uploadOpen, setUploadOpen, uploadHeader, manager }) => {
           manageMode={manageMode}
           setManageMode={setManageMode}
           onUploadStateChange={setIsUploading}
-          onInstall={(uploadOpen) => uploadOpen === 'addon' && setRestartRequired(true)}
+          onAddonInstall={setInstallIds}
+          isInstalling={isInstalling}
+          installError={installError}
         />
       )}
     </StyledDialog>

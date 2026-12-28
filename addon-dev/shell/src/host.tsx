@@ -6,7 +6,12 @@ import type { AddonUser, ProjectListProps } from '@ynput/ayon-addon'
 import { useGetCurrentUserQuery, usersApi } from '@ynput/ayon-frontend-shared/api'
 import {
   AddonEntityPicker,
+  AddonListPicker,
   AddonMoreMenu,
+  AddonPanelTabHeader,
+  AddonTabbedPanel,
+  openAddonDialog,
+  PanelAddonTab,
   ProjectListHost,
   ProjectPageLayoutHost,
   SlicerHost,
@@ -76,6 +81,7 @@ export const provideShellHost = () =>
   provideHost({
     useUser,
     useContextMenu: useAddonContextMenu,
+    openDialog: (contribution, context) => openAddonDialog(contribution as never, context as never),
     // Show slots: outlines and placeholders of the slots rendered with the SDK
     devSlots,
     components: {
@@ -84,6 +90,10 @@ export const provideShellHost = () =>
       StudioPageLayout: StudioPageLayoutHost,
       ProjectList,
       EntityPicker: AddonEntityPicker,
+      ListPicker: AddonListPicker,
       MoreMenu: AddonMoreMenu,
+      PanelTabHeader: AddonPanelTabHeader,
+      ContributionTab: PanelAddonTab,
+      TabbedPanel: AddonTabbedPanel,
     },
   })

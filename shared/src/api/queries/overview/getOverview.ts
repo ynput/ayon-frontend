@@ -312,8 +312,14 @@ const injectedApi = enhancedApi.injectEndpoints({
           // 4. Only mark folders as queried if the network loops complete successfully
           markFoldersAsQueried(cacheKey, newFolderIds)
 
+          // read the cache again: its tasks may have been patched (e.g. an edit) while fetching
+          const latestCache = (injectedApi.endpoints as any).getOverviewTasksByFolders.select(
+            cacheArgs,
+          )(getState())
+          const latestTasks: EditorTaskNode[] = latestCache?.data || cacheData
+
           // 5. Append new tasks to the existing flat array cache with task ID deduplication
-          const finalTasks = [...cacheData, ...allNewTasks]
+          const finalTasks = [...latestTasks, ...allNewTasks]
           const uniqueTasksMap = new Map(finalTasks.map((task) => [task.id, task]))
 
           return {

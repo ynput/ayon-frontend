@@ -57,7 +57,9 @@ What the module does, and what core gives it:
   (each `useListsViewSettings` call keeps its own pending copy). `editsEntities` is what the module
   then does with the entities' attributes (an older module ignores the setting): it turns on the
   per-row attribute locks of the entities (`ignoreEntityAttribLocks`), and switching it clears the undo
-  history, which would otherwise replay an edit to the other target.
+  history, which would otherwise replay an edit to the other target. The admins' warning before
+  changing a version's built-in attributes asks per edit, `CellEditingProvider.writesEntityAttrib`
+  (`listValueTarget` or `readsEntityValue`), so list value edits never warn.
 - `useCompareView(host)` (called in `ListItemsDataContext`) owns the compare choice, loads the compared
   list through `host.useListItems` (`useListItemsForListValues`, the page's RTK cache) whole and once,
   not filtered to the rows on screen (that would be a new request for every page), and returns the
@@ -67,7 +69,8 @@ What the module does, and what core gives it:
 - `Controls` (toolbar) and `CompareSettings` (Customize > Compare) are the module's components. The
   compare settings are stored in the view as one opaque `listValues` setting
   (`useListsViewSettings`); the module defines its shape. The list picker dialog is the module's, around
-  core's `ListPicker` (the lists table in picker mode).
+  core's `ListPicker` (`components/ListPicker`: the shared `ListPicker` from
+  `shared/src/containers/ListPicker`, single select, with the page's list type).
 - `getCellMenuItems` and `getColumnMenuItems` are the list value actions in the cell context menu and in
   attribute column header menus (`ColumnConfig.menuItems`); `useListValueActions` gives them the
   requests, loading every list item, toasts and the confirm dialog (`ListValueActionsHost`).

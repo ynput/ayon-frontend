@@ -12,6 +12,16 @@ import {
   UpdatedDefinitions,
 } from './types'
 
+// ids of the versions that got a new reviewable, from an `activity.created` message.
+// Uploading a reviewable creates a "reviewable" activity on its version, which reaches every client.
+const getNewReviewableVersionIds = (message: any): string[] => {
+  const summary = message?.summary
+  if (summary?.activity_type !== 'reviewable') return []
+  return (summary.references || [])
+    .filter((ref: any) => ref?.entity_type === 'version' && ref?.reference_type === 'origin')
+    .map((ref: any) => ref.entity_id)
+}
+
 const getViewerReviewablesTags = (
   result: (GetReviewablesResponse | VersionReviewablesModel | undefined)[] | undefined,
   {
@@ -115,6 +125,16 @@ const enhancedApi = reviewablesApi.enhanceEndpoints<TagTypes, UpdatedDefinitions
         { updateCachedData, cacheDataLoaded, cacheEntryRemoved, dispatch, getCacheEntry },
       ) {
         let token
+        let newReviewableToken
+
+        // a reviewable was uploaded to this version, possibly by another user: refetch the list
+        const newReviewableBatcher = createRealtimeBatcher(
+          () => {
+            dispatch(reviewablesApi.util.invalidateTags([{ type: 'review', id: versionId }]))
+          },
+          () => versionId,
+          500,
+        )
 
         // handle
         const mediaProcessingBatcher = createRealtimeBatcher(
@@ -205,6 +225,12 @@ const enhancedApi = reviewablesApi.enhanceEndpoints<TagTypes, UpdatedDefinitions
 
           // sub to websocket topic
           token = PubSub.subscribe('reviewable.process', handleMediaProcessingEvent)
+
+          const handleActivityCreated = (_topic: string, message: any) => {
+            if (!getNewReviewableVersionIds(message).includes(versionId)) return
+            newReviewableBatcher.add(message)
+          }
+          newReviewableToken = PubSub.subscribe('activity.created', handleActivityCreated)
         } catch {
           // no-op in case `cacheEntryRemoved` resolves before `cacheDataLoaded`,
           // in which case `cacheDataLoaded` will throw
@@ -213,7 +239,9 @@ const enhancedApi = reviewablesApi.enhanceEndpoints<TagTypes, UpdatedDefinitions
         await cacheEntryRemoved
         // perform cleanup steps once the `cacheEntryRemoved` promise resolves
         PubSub.unsubscribe(token)
+        PubSub.unsubscribe(newReviewableToken)
         mediaProcessingBatcher.clear()
+        newReviewableBatcher.clear()
       },
     },
   },
@@ -281,6 +309,7 @@ const getReviewApi = enhancedApi.injectEndpoints({
         { cacheDataLoaded, cacheEntryRemoved, dispatch, getCacheEntry },
       ) {
         let token
+        let newReviewableToken
         const mediaProcessingBatcher = createRealtimeBatcher(
           (messages: { message: any }[]) => {
             const versionIds = new Set(getCacheEntry().data?.map((version) => version.id) || [])
@@ -289,8 +318,9 @@ const getReviewApi = enhancedApi.injectEndpoints({
 
             const shouldInvalidate = messages.some(
               ({ message }) =>
-                message.status === 'finished' &&
-                versionIds.has((message?.summary as Summary)?.versionId || ''),
+                (message.status === 'finished' &&
+                  versionIds.has((message?.summary as Summary)?.versionId || '')) ||
+                getNewReviewableVersionIds(message).some((id) => versionIds.has(id)),
             )
             if (shouldInvalidate) {
               dispatch(reviewablesApi.util.invalidateTags([{ type: 'review', id: entityId }]))
@@ -309,6 +339,13 @@ const getReviewApi = enhancedApi.injectEndpoints({
 
           // sub to websocket topic
           token = PubSub.subscribe('reviewable.process', handleMediaProcessingEvent)
+
+          // a reviewable was uploaded to a version, possibly by another user
+          const handleActivityCreated = (_topic: string, message: any) => {
+            if (!getNewReviewableVersionIds(message).length) return
+            mediaProcessingBatcher.add({ message })
+          }
+          newReviewableToken = PubSub.subscribe('activity.created', handleActivityCreated)
         } catch {
           // no-op in case `cacheEntryRemoved` resolves before `cacheDataLoaded`,
           // in which case `cacheDataLoaded` will throw
@@ -317,6 +354,7 @@ const getReviewApi = enhancedApi.injectEndpoints({
         await cacheEntryRemoved
         // perform cleanup steps once the `cacheEntryRemoved` promise resolves
         PubSub.unsubscribe(token)
+        PubSub.unsubscribe(newReviewableToken)
         mediaProcessingBatcher.clear()
       },
     }),

@@ -2,6 +2,7 @@ import { DataTable } from 'primereact/datatable'
 import { Column } from 'primereact/column'
 import { TablePanel, Section } from '@ynput/ayon-react-components'
 import UserImage from '@shared/components/UserImage'
+import { BooleanValue } from '@shared/components'
 
 import './users.scss'
 
@@ -18,6 +19,7 @@ import { getUserSortFunctions, USERS_TABLE_STATE_KEY } from './tableSorting'
 import InvitationStatus from './InvitationStatus'
 import { getInvitationState, getInvitationText } from './InvitationStatusHelpers'
 import { useStableColumnWidths } from './useStableColumnWidths'
+import { useAddonUserMenuItemsFor } from '@shared/components/AddonLayout/addonUserDetailsHelpers'
 
 // fixed row height, needed by the virtual scroller
 const ROW_HEIGHT = 33
@@ -38,6 +40,12 @@ const StyledProfileRow = styled.div`
   display: flex;
   align-items: center;
   gap: var(--base-gap-large);
+  min-width: 0;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 `
 
 const StyledLicenseRow = styled.div`
@@ -154,12 +162,18 @@ const UserList = ({
     const ctxSelection = userList.filter((u) => newSelectedUsers.includes(u.name))
     const ctxSelfSelected = newSelectedUsers.includes(selfName)
     const ctxHasInvitable = ctxSelection.some((u) => !!u.attrib?.email)
+    // the addons' items of the details panel's "more" menu (userDetails.menuItem)
+    const addonMenu = addonMenuItemsFor(ctxSelection)
+    addonMenu.prefetch()
+    // as the panel's items (id and slot inspector tags), with the context menu's `command`
+    const toCtxItem = ({ onClick, ...item }) => ({ ...item, command: withSelection(onClick) })
     const inviteLabel =
       ctxSelection.length === 1 && getInvitationState(ctxSelection[0]) === 'pending'
         ? 'Resend'
         : 'Invite'
 
     return [
+      ...addonMenu.topItems.map(toCtxItem),
       {
         label: 'Set username',
         disabled: ctxSelection.length !== 1,
@@ -185,6 +199,7 @@ const UserList = ({
         disabled: !ctxSelection.length,
         command: withSelection(() => tableExport?.openExport('selection')),
       },
+      ...addonMenu.items.map(toCtxItem),
       {
         label: 'Delete selected',
         disabled: !ctxSelection.length || ctxSelfSelected,
@@ -196,7 +211,9 @@ const UserList = ({
   }
 
   const [ctxMenuShow] = useCreateContextMenu()
+  const addonMenuItemsFor = useAddonUserMenuItemsFor(!!managerDisabled)
 
+  // tableList is A to Z already (UsersSettings), as the export reads it
   const tableData = useTableLoadingData(tableList, isLoading, 40, 'name')
 
   // The virtual scroller (primereact 9.6) doesn't follow row changes by itself:
@@ -340,7 +357,7 @@ const UserList = ({
           <Column
             header="Has password"
             {...columnProps('hasPassword')}
-            body={(rowData) => (rowData.hasPassword ? 'yes' : 'no')}
+            body={(rowData) => !isLoading && <BooleanValue value={!!rowData.hasPassword} />}
             field="hasPassword"
             sortable
             resizeable
@@ -348,7 +365,7 @@ const UserList = ({
           <Column
             header="Active"
             {...columnProps('active')}
-            body={(rowData) => (rowData.active ? 'yes' : '')}
+            body={(rowData) => !isLoading && <BooleanValue value={!!rowData.active} />}
             field="active"
             sortable
             resizeable

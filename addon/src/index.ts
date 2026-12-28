@@ -32,9 +32,16 @@ export type {
   PopoverButtonScope,
   MenuPiece,
   RunPiece,
+  ListDetailsTabContext,
+  ListDetailsTabMeta,
+  PanelTabMeta,
   ListMenuItemMeta,
+  HeaderMenuItemMeta,
+  ListsMenuItemContext,
+  ListsMenuItemMeta,
   MenuKind,
   ProjectListMenuItemContext,
+  ProjectListMenuItemMeta,
   ProjectTableCustomizeSectionContext,
   ProjectTableCustomizeSectionMeta,
   ProjectTableToolbarItemContext,
@@ -60,15 +67,31 @@ export type {
   AppServiceContext,
   AppServiceMeta,
   UserDetailsContext,
+  UserDetailsMenuItemContext,
   UserDetailsMenuItemMeta,
   UserDetailsSectionMeta,
   UserSelection,
   ProfileSectionContext,
   ProfileSectionMeta,
+  ProjectSearchPickContext,
+  ProjectSearchPickEntityType,
+  ProjectSearchPickMeta,
+  ProjectSearchPickResult,
+  AddonSettingsAddon,
+  AddonSettingsChanges,
+  AddonSettingsContext,
+  AddonSettingsSectionMeta,
+  AddonSettingsTabMeta,
+  AddonSettingsMenu,
+  AddonSettingsMenuItem,
+  BundlesPageBundle,
+  BundlesContext,
+  BundlesSectionMeta,
 } from './slots'
 export type {
   Access,
   AddonUser,
+  EntityListRef,
   EntityRef,
   EntityScope,
   FolderInfo,
@@ -86,6 +109,7 @@ export type {
   QueryFilter,
   ProjectScope,
   SlicerScope,
+  SlicerPanel,
   SlicerSelection,
   TableFilterEntity,
   TableGroupBy,
@@ -110,7 +134,7 @@ export { useContributions } from './registry'
 export type { ContributionsResult } from './registry'
 export { ContributionView, ContributionErrorBoundary } from './ContributionView'
 export type { ContributionViewProps } from './ContributionView'
-export { prefetchPiece, runContribution } from './pieces'
+export { activateContribution, prefetchPiece, runContribution } from './pieces'
 export { SlotOutlet, useSlotMenuItems } from './SlotOutlet'
 export { ExampleView } from './ExampleViewLazy'
 export type { ExampleViewProps } from './ExampleView'
@@ -124,7 +148,7 @@ export { closeDetails, openDetails, openViewer } from './openInHost'
 export type { ViewerTarget } from './openInHost'
 // AYON's import dialog (CSV, Excel, pasted tables), for rows the addon's server imports
 export { openImport } from './openImport'
-export type { ImportResult, ImportTarget } from './openImport'
+export type { ImportFileType, ImportResult, ImportTarget } from './openImport'
 
 // layout: the host's slicer and project list, placed by the addon
 export { ProjectList, ProjectPageLayout, Slicer, StudioPageLayout } from './layout'
@@ -138,6 +162,8 @@ export type {
 // AYON's entity picker, usable anywhere
 export { EntityPicker } from './EntityPicker'
 export type { EntityPickerProps, PickableEntityType } from './EntityPicker'
+export { ListPicker } from './ListPicker'
+export type { EntityListRef, ListPickerProps, PickableEntityListType } from './ListPicker'
 // AYON's project table for given rows, usable anywhere
 export { EntityTable } from './EntityTable'
 export type {
@@ -151,6 +177,29 @@ export type {
 // AYON's menu under a button, for an addon's own "more" actions
 export { MoreMenu } from './MoreMenu'
 export type { MoreMenuProps } from './MoreMenu'
+// AYON's header and frame of a panel tab (detailsPanel.tab, listDetails.tab)
+export { DetailsPanelTabHeader, PanelTabHeader } from './PanelTabHeader'
+export { ContributionTab } from './ContributionTab'
+export type { ContributionTabProps, PanelTabSlotName } from './ContributionTab'
+// AYON's panel with tabs: tools, its own tabs and a slot's (Review's session sidebar)
+export { TabbedPanel } from './TabbedPanel'
+export type {
+  PanelTab,
+  PanelTool,
+  PanelToolButtonProps,
+  PanelToolDivider,
+  PanelToolElement,
+  PanelToolItem,
+  TabbedPanelProps,
+  TabbedPanelSlot,
+} from './TabbedPanel'
+export type {
+  DetailsPanelTabHeaderProps,
+  PanelTabHeaderProps,
+  TabHeaderFilter,
+  TabHeaderFilterOption,
+  TabHeaderSearch,
+} from './PanelTabHeader'
 // AYON's right-click menu, with the same items
 export { useContextMenu } from './useContextMenu'
 export type { OpenContextMenu } from './useContextMenu'

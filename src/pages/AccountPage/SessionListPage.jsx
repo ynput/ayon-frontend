@@ -1,10 +1,31 @@
 import { DataTable } from 'primereact/datatable'
 import { Column } from 'primereact/column'
 import { TablePanel, Section, Button } from '@ynput/ayon-react-components'
+import styled from 'styled-components'
 
 import { TimestampField } from '@containers/fieldFormat'
 import { useGetUserSessionsQuery } from '@shared/api'
 import { useInvalidateUserSessionMutation } from '@shared/api'
+
+// its label starts where the column title does, and it fits the standard row height;
+// repeated on every row, so it stays quiet until hovered
+const InvalidateButton = styled(Button)`
+  margin-left: -8px;
+  padding: 3px 8px;
+
+  && {
+    font-weight: normal;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  &&:hover {
+    color: var(--md-sys-color-error);
+  }
+`
+
+// older servers list the raw token and no isCurrent
+const isCurrentSession = (session) =>
+  session.isCurrent || session.token === localStorage.getItem('accessToken')
 
 const SessionList = ({ userName }) => {
   const {
@@ -16,15 +37,15 @@ const SessionList = ({ userName }) => {
 
   const [invalidateToken] = useInvalidateUserSessionMutation()
 
-  const invalidate = (token) => {
+  const invalidate = (session) => {
     invalidateToken({
       name: userName,
-      token,
+      token: session.token,
     })
       .unwrap()
       .then(() => {
         console.log('Session invalidated')
-        if (token === localStorage.getItem('accessToken')) {
+        if (isCurrentSession(session)) {
           localStorage.removeItem('accessToken')
           window.location.reload()
         } else {
@@ -40,13 +61,14 @@ const SessionList = ({ userName }) => {
         <TablePanel loading={isLoading || isUninitialized ? 'true' : undefined}>
           <DataTable
             value={sessionList}
+            className="standard-rows"
             scrollable="true"
             scrollHeight="flex"
             responsive="true"
             selectionMode="single"
             rowClassName={(rowData) => {
               return {
-                'p-highlight': rowData.token === localStorage.getItem('accessToken'),
+                'p-highlight': isCurrentSession(rowData),
               }
             }}
           >
@@ -73,10 +95,10 @@ const SessionList = ({ userName }) => {
             <Column
               header="Invalidate"
               body={(rowData) => (
-                <Button
+                <InvalidateButton
                   variant="text"
                   label="Invalidate"
-                  onClick={() => invalidate(rowData.token)}
+                  onClick={() => invalidate(rowData)}
                 />
               )}
               style={{ maxWidth: 160 }}

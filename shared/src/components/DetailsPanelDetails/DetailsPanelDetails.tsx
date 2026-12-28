@@ -8,10 +8,12 @@ import type { DetailsPanelEntityData } from '@shared/api'
 import { useGetActivitiesInfiniteInfiniteQuery, useGetUsersAssigneeQuery } from '@shared/api'
 import { DescriptionSection } from './DescriptionSection'
 import { DetailsSection } from './DetailsSection'
+import { matchesFieldSearch } from '../DetailsPanelAttributes/fieldSearch'
 import styled from 'styled-components'
 import { useEntityFormData, useEntityFields, useEntityEditing } from './hooks'
 import { useDetailsPanelContext, useGlobalContext, useProjectContext } from '@shared/context'
 import type { DetailsPanelEntityType } from '@shared/api'
+import { confirmProtectedAttribEdits, isEntityAttribProtected } from '@shared/util'
 import ActivityReferenceTooltip from '@shared/containers/Feed/components/ActivityReferenceTooltip/ActivityReferenceTooltip'
 import useReferenceTooltip from '@shared/containers/Feed/hooks/useReferenceTooltip'
 
@@ -23,21 +25,29 @@ const StyledContainer = styled.div`
   overflow-y: auto;
   padding-right: 8px;
   padding-left: 8px;
-  margin-top: 16px;
 `
+
+const DESCRIPTION_FIELD = { name: 'description', data: { title: 'Description' } }
 
 export type DetailsPanelDetailsProps = {
   entities: DetailsPanelEntityData[]
   isLoading: boolean
+  /** the tab's search: only the attributes and details whose label, name or value match */
+  search?: string
 }
 
-export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDetailsProps) => {
+export const DetailsPanelDetails = ({
+  entities = [],
+  isLoading,
+  search,
+}: DetailsPanelDetailsProps) => {
   const { formData, mixedFields, updateFormData, clearMixedField } = useEntityFormData(
     entities,
     isLoading,
   )
 
-  const { attributes } = useGlobalContext()
+  const { attributes, user } = useGlobalContext()
+  const isAdmin = !!user?.data?.isAdmin
   const {
     folderTypes = [],
     taskTypes = [],
@@ -79,6 +89,7 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
     entityType: formData?.entityType,
     folderHasVersions,
     attribAccess,
+    isAdmin,
   })
 
   const authorNames = [formData?.createdBy, formData?.updatedBy].filter(
@@ -93,7 +104,19 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
   const enableDescriptionEditing =
     enableEditing && (!writableAttributes || writableAttributes.includes('description'))
 
-  const handleChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) => {
+  // a version's built-in attributes: admins confirm the change first, others apply right away
+  const confirmThen = (key: string, apply: () => void) => {
+    const attrib = key.startsWith('attrib.') ? key.replace('attrib.', '') : undefined
+    const field = attrib && attributes.find((attribute) => attribute.name === attrib)
+    if (!attrib || !isEntityAttribProtected(entityType, field || undefined)) return apply()
+    const edits = entities.map((entity) => ({ entityType, entityId: entity.id, attrib }))
+    confirmProtectedAttribEdits(edits, attributes).then((accepted) => accepted && apply())
+  }
+
+  const handleChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) =>
+    confirmThen(key, () => applyChange(key, value))
+
+  const applyChange: DetailsPanelAttributesEditorProps['onChange'] = (key, value) => {
     if (key === 'tags') {
       if (Array.isArray(value)) {
         // keep as-is
@@ -116,7 +139,10 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
   }
 
   // a list field of several entities: each keeps its own values, plus or minus the changed ones
-  const handleMixedChange = (key: string, change: MixedChange) => {
+  const handleMixedChange = (key: string, change: MixedChange) =>
+    confirmThen(key, () => applyListChange(key, change))
+
+  const applyListChange = (key: string, change: MixedChange) => {
     const attribName = key.startsWith('attrib.') ? key.replace('attrib.', '') : undefined
     const getValues = (entity: DetailsPanelEntityData): string[] => {
       const value = attribName ? entity.attrib?.[attribName] : entity.tags
@@ -164,18 +190,24 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
     updateEntity('attrib', { description })
   }
 
+  // the description is an attribute too: found by its name or its text
+  const showDescription = matchesFieldSearch(DESCRIPTION_FIELD, formData?.description, search)
+
   return (
     <StyledContainer>
-      <DescriptionSection
-        description={formData?.description || ''}
-        isMixed={mixedFields.includes('description')}
-        enableEditing={enableDescriptionEditing}
-        onChange={handleDescriptionChange}
-        isLoading={isLoading}
-        mentionsContext={mentionsContext}
-        onMentionClick={handleMentionClick}
-        onMentionHover={handleMentionHover}
-      />
+      {/* hidden, not removed: a description being edited keeps its draft */}
+      <div hidden={!showDescription}>
+        <DescriptionSection
+          description={formData?.description || ''}
+          isMixed={mixedFields.includes('description')}
+          enableEditing={enableDescriptionEditing}
+          onChange={handleDescriptionChange}
+          isLoading={isLoading}
+          mentionsContext={mentionsContext}
+          onMentionClick={handleMentionClick}
+          onMentionHover={handleMentionHover}
+        />
+      </div>
       <ActivityReferenceTooltip />
 
       <DetailsPanelAttributesEditor
@@ -188,6 +220,7 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
         onMixedChange={handleMixedChange}
         entities={entities}
         entityType={entityType}
+        search={search}
       />
 
       <DetailsSection
@@ -196,6 +229,7 @@ export const DetailsPanelDetails = ({ entities = [], isLoading }: DetailsPanelDe
         mixedFields={mixedFields}
         isLoading={isLoading}
         users={authors}
+        search={search}
       />
     </StyledContainer>
   )

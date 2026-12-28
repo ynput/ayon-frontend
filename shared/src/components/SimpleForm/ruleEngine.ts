@@ -8,7 +8,7 @@ import type { FormFieldPatch, QueryCondition, QueryFilter, SimpleFormField } fro
 
 type FormValues = Record<string, unknown>
 
-const isEmpty = (value: unknown): boolean =>
+export const isEmpty = (value: unknown): boolean =>
   value === null ||
   value === undefined ||
   value === '' ||
