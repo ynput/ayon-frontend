@@ -18,7 +18,7 @@ The federation runtime and this registration are one lazy chunk (`federationHost
 
 - `AppRoutes` has a `Suspense` boundary of its own in `app.tsx`. Effects don't run while something inside the same boundary still loads, and the list of addons is requested in one.
 - An addon's page or route opens as soon as its own manifest is registered, not when all are (`isWaitingForPage` in `ProjectPage.tsx` and `UserDashboardPage.tsx`), and its code starts to download while AYON still loads what goes around it (`usePrefetchPage`).
-- `App` modules (`AppRemoteLoader.tsx`) load once the page has started: they show nothing before that.
+- `App` modules (`AppRemoteLoader.tsx`) load right after the page: they show nothing before they are asked to, but a click on what opens them does nothing until they are there.
 - The component library and the shared entries, the biggest downloads, start together (`hostSharedModules.ts`).
 - Don't preload them earlier: the server speaks HTTP/1.1, so they would queue in front of the addons' small files. Measured, it made pages open later.
 

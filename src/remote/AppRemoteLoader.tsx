@@ -64,9 +64,10 @@ const AppRemoteLoader: FC<AppRemoteLoaderProps> = () => {
   const { modules } = useRemoteModules()
 
   // they show nothing until they are asked to (e.g. a dialog), so they don't compete with the page
-  // and the addons' manifests. Once loaded they stay, also when the page changes.
+  // and the addons' manifests. But they load right after it: until then a click on what opens the
+  // dialog does nothing. Once loaded they stay, also when the page changes.
   const [isStarted, setIsStarted] = useState(false)
-  useEffect(() => afterStartup(() => setIsStarted(true)), [])
+  useEffect(() => afterStartup(() => setIsStarted(true), 0), [])
   if (!isStarted) return null
 
   return modules.map((addon) =>

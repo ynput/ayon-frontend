@@ -83,6 +83,21 @@ for (const [slot, prefix] of [
   })
 }
 
+test('App modules of addons load after the page, not next to it', async ({ page }) => {
+  const steps = () => page.evaluate(() => (window as any).e2eSteps ?? [])
+  const step = (name: string) => `(window.e2eSteps ??= []).push('${name}')`
+  await fakeRemote(page, 'e2e_ready', `(${step('manifest')}, [])`, `() => (${step('app')}, null)`)
+  const release = await hold(page, /\/assets\/UserDashboardPage-[^/]+\.js/)
+  await page.goto('/dashboard/tasks')
+
+  await expect.poll(steps).toContain('manifest')
+  // nothing tells that AYON doesn't ask for the module: give it the time it would need
+  await page.waitForTimeout(500)
+  expect(await steps()).not.toContain('app')
+  release()
+  await expect.poll(steps).toContain('app')
+})
+
 test("AYON's shared modules load next to its component library", async ({ page }) => {
   await fakeRemote(
     page,
