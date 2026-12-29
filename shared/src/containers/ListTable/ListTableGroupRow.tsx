@@ -1,5 +1,6 @@
 import React from 'react'
 import { Icon } from '@ynput/ayon-react-components'
+import { UserImage } from '@shared/components/UserImage/UserImage'
 import * as Styled from './ListTable.styled'
 import clsx from 'clsx'
 import {
@@ -61,7 +62,9 @@ export function GroupRow({
             icon={isExpanded ? 'expand_more' : 'chevron_right'}
             variant="text"
           />
-          {displayFromValue?.icon ? (
+          {displayFromValue?.user ? (
+            <UserImage name={displayFromValue.user} size={18} />
+          ) : displayFromValue?.icon ? (
             <Icon
               icon={displayFromValue.icon as any}
               style={{ color: displayFromValue.color }}
