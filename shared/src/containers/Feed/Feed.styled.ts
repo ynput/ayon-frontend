@@ -1,4 +1,5 @@
 import styled from 'styled-components'
+import { PanelTabs } from '@shared/components/PanelTabs'
 
 export const FeedContainer = styled.section`
   padding-bottom: 4px;
@@ -12,6 +13,13 @@ export const FeedContainer = styled.section`
   display: grid;
   grid-template-rows: auto 1fr minmax(0, auto);
   background-color: var(--md-sys-color-surface-container-low);
+`
+
+// the size of the header's filter buttons
+export const ScopeTabs = styled(PanelTabs)`
+  .hasIcon {
+    padding: 4px;
+  }
 `
 
 export const Warning = styled.div`

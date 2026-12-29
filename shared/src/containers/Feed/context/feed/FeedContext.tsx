@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react'
 import useGetFeedActivitiesData from '../../hooks/useGetFeedActivitiesData'
 import { buildBackendFilter } from '../../helpers/buildBackendFilter'
 import { getScopeEntities, type FeedScope } from '../../helpers/feedScopes'
-import type { CommentTarget } from '../../hooks/useCommentMutations'
 
 // Queries
 import {
@@ -100,12 +99,13 @@ export interface FeedContextType extends Omit<FeedContextProps, 'children'> {
   backendFilter: string | undefined
   searchText: string
   setSearchText: (text: string) => void
-  // `entities` and `entityType` are those of the open scope
+  // the open scope, and the entities whose activity it shows. Comments go on `entities`
   feedScope: FeedScope
   setFeedScope: (scope: FeedScope) => void
   // the scopes the provider's entities have (a version may have no task)
   availableScopes: FeedScope[]
-  scopeCommentTarget: CommentTarget | undefined
+  scopeEntities: { id: string; projectName: string; [key: string]: any }[]
+  scopeEntityType: string
 }
 
 // The open scope of a Feed with `scopeTabs`, and what its feed shows. 'version', which it always is
@@ -114,7 +114,6 @@ const useFeedScope = ({
   entities,
   entityType,
   projectName,
-  annotations,
   ...props
 }: Omit<FeedContextProps, 'children'>) => {
   const [internalScope, setInternalScope] = useState<FeedScope>('version')
@@ -143,7 +142,6 @@ const useFeedScope = ({
     if (feedScope === 'version') return entities
     if (feedScope !== 'product') return parents[feedScope]
     const versions = productVersions?.project.versions.edges ?? []
-    // versions first: mentions are suggested for the first entity, as a version
     return [...versions.map(({ node }) => ({ id: node.id, projectName })), ...parents.product]
   }, [feedScope, entities, parents, productVersions, projectName])
 
@@ -151,20 +149,14 @@ const useFeedScope = ({
     feedScope,
     setFeedScope: props.setFeedScope ?? setInternalScope,
     availableScopes,
-    entities: scopeEntities,
-    entityType:
+    scopeEntities,
+    scopeEntityType:
       feedScope === 'version' ? entityType : feedScope === 'product' ? 'version' : feedScope,
-    // drawn on the version's frames
-    annotations: feedScope === 'version' ? annotations : undefined,
-    scopeCommentTarget:
-      feedScope === 'product' ? { entityType: 'product', entities: parents.product } : undefined,
   }
 }
 
 export const FeedProvider = ({ children, ...providerProps }: FeedContextProps) => {
-  const scoped = useFeedScope(providerProps)
-  // everything below is about the open scope's entities
-  const props = { ...providerProps, ...scoped }
+  const props = { ...providerProps, ...useFeedScope(providerProps) }
 
   const { isGuest } = useDetailsPanelContext()
   const { data: users = [] } = useGetActivityUsersQuery({ projects: [props.projectName] })
@@ -219,12 +211,12 @@ export const FeedProvider = ({ children, ...providerProps }: FeedContextProps) =
   const backendFilter = useMemo(() => buildBackendFilter(feedFilter), [feedFilter])
 
   const activitiesDataProps = useGetFeedActivitiesData({
-    entities: props.entities,
+    entities: props.scopeEntities,
     filter: feedFilter,
     backendFilter,
     activityTypes: activityTypes,
     projectName: props.projectName,
-    entityType: props.entityType,
+    entityType: props.scopeEntityType,
   })
 
   // get all versions that can be mentioned
@@ -248,9 +240,9 @@ export const FeedProvider = ({ children, ...providerProps }: FeedContextProps) =
   const { data: checklistCount } = useGetEntitiesChecklistsQuery(
     {
       projectName: props.projectName,
-      entityIds: props.entities.map((e) => e.id),
+      entityIds: props.scopeEntities.map((e) => e.id),
     },
-    { skip: !props.projectName || !props.entities.length },
+    { skip: !props.projectName || !props.scopeEntities.length },
   )
 
   return (
