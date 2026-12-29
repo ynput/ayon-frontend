@@ -293,7 +293,12 @@ const App = () => {
                                                     <FileUploadPreviewContainer />
                                                     <ReleaseInstallerDialog />
                                                     {!hasProfile && <CompleteProfilePrompt />}
-                                                    <AppRoutes />
+                                                    {/* a boundary of its own: a page that is still
+                                                    downloading would hold back the effects of
+                                                    everything above, e.g. the list of addons */}
+                                                    <Suspense fallback={<LoadingPage />}>
+                                                      <AppRoutes />
+                                                    </Suspense>
                                                     <DetailsPanelFloating />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />

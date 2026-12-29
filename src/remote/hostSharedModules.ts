@@ -26,10 +26,11 @@ const PACKAGE = '@ynput/ayon-frontend-shared'
 
 // The shared entries are in one lazy module (hostSharedEntries.ts). The parts of the markdown editor
 // are apart: they bring the whole editor, and few addons need them.
+const loadEntries = () => import('./hostSharedEntries')
 const loadEntry = async (entry: string): Promise<unknown> =>
   entry === 'MarkdownEditor'
     ? import('@shared/components/MarkdownEditor/index')
-    : (await import('./hostSharedEntries')).entries[entry]
+    : (await loadEntries()).entries[entry]
 const ENTRY_NAMES = [
   'index',
   'api',
@@ -78,9 +79,11 @@ export const shareHostModules = () =>
     'react-dom': share(dependencies['react-dom'], async () => asLib(reactDom)),
     'react-dom/client': share(dependencies['react-dom'], async () => asLib(reactDomClient)),
     // whole, for the first addon that asks: the app itself loads only the components it uses
-    '@ynput/ayon-react-components': share(arcVersion, async () =>
-      asLib(await import('./shared/arc')),
-    ),
+    '@ynput/ayon-react-components': share(arcVersion, async () => {
+      // an addon asks for the shared entries next, once this has arrived: both download together
+      loadEntries().catch(() => {})
+      return asLib(await import('./shared/arc'))
+    }),
     '@reduxjs/toolkit': share(dependencies['@reduxjs/toolkit'], async () => asLib(reduxToolkit)),
     'react-redux': share(dependencies['react-redux'], async () => asLib(reactRedux)),
     ...routerShares,

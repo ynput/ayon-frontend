@@ -29,6 +29,7 @@ import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
 import { contributionTags, useHiddenContributions } from '@ynput/ayon-addon/host'
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
+import { usePrefetchPage } from '@/remote/usePrefetchPage'
 import { AddonProjectPage } from '@/remote/AddonPages'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
@@ -226,6 +227,8 @@ const ProjectPageInner = () => {
     [...ADDON_PAGES.map((p) => p.viewType), ...remotePages.map((p) => p.viewType)],
     OWNED_PAGES,
   )
+  const openAddonPage = addonPages.find((page) => page.id === module)
+  usePrefetchPage(openAddonPage)
   // the addon pages the user's exposure level hides (minExposureLevel, access)
   const hiddenPages = useHiddenContributions('project.page')
   const ownedTabs = useMemo(
@@ -379,7 +382,7 @@ const ProjectPageInner = () => {
 
     const foundAddon = addonsData?.find((item) => item.name === addonName)
     const foundRemotePage = remotePages.find((item) => item.module === module)
-    const foundAddonPage = addonPages.find((page) => page.id === module)
+    const foundAddonPage = openAddonPage
 
     if (module === 'overview') {
       component = <ProjectOverviewPage />
@@ -465,11 +468,13 @@ const ProjectPageInner = () => {
   // A refetch of the same project (isLoading includes isFetching) keeps the page mounted.
   const isBuiltInModule = !addonName && BUILT_IN_MODULES.includes(module)
   const isLoadingProject = isLoading && loadedProjectName !== projectName
+  // an addon's page opens as soon as its own manifest is there, not the ones of all addons
+  const isWaitingForPage = isLoadingContributions && !openAddonPage
   const loadingAll =
     !projectName ||
     isLoadingProject ||
     (!!addonName && addonsLoading) ||
-    (!isBuiltInModule && (isLoadingModules || isLoadingContributions))
+    (!isBuiltInModule && (isLoadingModules || isWaitingForPage))
 
   // if we aren't loading anymore and there hasn't been a valid page component for a while, redirect to overview
   useEffect(() => {

@@ -77,7 +77,23 @@ const buildShared = (root: string, extra: AyonFederationOptions['shared']) => {
 }
 
 const LOAD_COPIES = '__ayonLoadCopies'
-const DYNAMIC_IMPORT = /\bimport\(\s*(["'`])([^"'`\n]+)\1\s*\)/g
+// an import(), with the packages of AYON the plugin loads before it
+const DYNAMIC_IMPORT =
+  /(?:(\b__mfLoadLazyShares_\w+\(\[[^\]]*\]\))\.then\(\(\) => )?(\bimport\(\s*(["'`])([^"'`\n]+)\3\s*\))/g
+
+// ayonFederation() changes what the federation plugin generates: a version it doesn't know has to fail
+// the build, not the addon in AYON
+const unknownPlugin = (what: string): never => {
+  throw new Error(
+    `ayonFederation() can't find ${what} in this ${FEDERATION_PLUGIN} version: use the version in the peerDependencies of @ynput/ayon-addon-dev`,
+  )
+}
+
+type GroupName = (id: string, context: unknown) => string | null | undefined
+type Group = { name: string | GroupName; test?: RegExp; priority?: number }
+type RolldownOutput = { codeSplitting?: { groups?: Group[] } }
+
+const withoutExtension = (file: string) => file.replace(/\.[cm]?[jt]sx?$/, '')
 
 /** Whether a module is the federation plugin's stand-in for one of the packages (or their entries). */
 const isWrapperOf = (id: string, packages: string[]) => {
@@ -90,6 +106,12 @@ const isWrapperOf = (id: string, packages: string[]) => {
   return !!name && packages.some((key) => packageOf(key) === packageOf(name))
 }
 
+/** Whether AYON provides a package, as code of the addon. */
+const hostProvides = (name: string) =>
+  `!!globalThis.__FEDERATION__?.__INSTANCES__?.some((instance) => instance.name === "host" && instance.options.shared?.["${packageOf(
+    name,
+  )}"])`
+
 /** The file and every file it imports, directly or not, except with import(). */
 const staticImportsOf = (file: string, chunks: Record<string, { imports: string[] }>) => {
   const files = new Set([file])
@@ -98,7 +120,7 @@ const staticImportsOf = (file: string, chunks: Record<string, { imports: string[
 }
 
 /**
- * Fixes two things in the code the federation plugin generates.
+ * Fixes three things in the code the federation plugin generates.
  *
  * 1. While a remote loads a package from AYON, the plugin swaps AYON's entry in the list all
  *    remotes share. Another remote that asks for the same package at that moment gives up without a
@@ -107,21 +129,41 @@ const staticImportsOf = (file: string, chunks: Record<string, { imports: string[
  * 2. A remote loads every package it has a copy of when it starts, so on every page. Here a copy
  *    loads when the addon first imports a file that needs it, before that file runs. Unless AYON
  *    provides the package: then AYON's copy has to be there first.
+ * 3. The stand-ins of all packages with a copy are in one file, and running it loads all copies.
+ *    Here each late copy has its stand-in in a file of its own, like the packages of AYON.
  */
 const patchFederation = (lateCopies: string[]): Plugin => ({
   name: 'ayon-federation:patch',
   apply: 'build',
   // the federation plugin writes the remote entry in a transform of its own
   enforce: 'post',
+  // after the plugin's own config, which sets the files up
+  config: {
+    order: 'post',
+    handler(config) {
+      const output = config.build?.rollupOptions?.output as RolldownOutput | undefined
+      // Vite 8 and later
+      const groups = output?.codeSplitting?.groups
+      if (!lateCopies.length || !groups) return
+      const group = groups.find(({ name }) => typeof name === 'function')
+      const nameOf = group?.name
+      if (!group || typeof nameOf !== 'function') return unknownPlugin('its file names')
+      group.name = (id, context) =>
+        (isWrapperOf(id, lateCopies) && id.match(/[^/\\]+__loadShare__[^/\\]+/)?.[0]) ||
+        nameOf(id, context)
+      groups.push({
+        // every stand-in imports these: in the file of one, all others would load that one
+        name: 'shareHelpers',
+        test: /__mf_v__loadShareHelpers__mf_v__/,
+        // before the plugin's groups
+        priority: 2_000_000,
+      })
+    },
+  },
   transform(code, id) {
-    const unknown = (what: string) =>
-      this.error(
-        `ayonFederation() can't find ${what} in the code of this ${FEDERATION_PLUGIN} version: use the version in the peerDependencies of @ynput/ayon-addon-dev`,
-      )
-
     if (id.includes('virtual:mf-REMOTE_ENTRY_ID')) {
       const start = 'const __mfResolveImportFalseShared = async (pkg, share) => {'
-      if (!code.includes(start)) return unknown('the share loader')
+      if (!code.includes(start)) return unknownPlugin('the share loader')
       return {
         code: code.replace(
           start,
@@ -148,13 +190,8 @@ const patchFederation = (lateCopies: string[]): Plugin => ({
           `(name: "${packageOf(name)}(?:/[^"]*)?",(?:(?!name: ")[\\s\\S])*?materialize: )true`,
           'g',
         )
-        if (!entries.test(result)) return unknown(name)
-        result = result.replace(
-          entries,
-          `$1!!globalThis.__FEDERATION__?.__INSTANCES__?.some((instance) => instance.name === "host" && instance.options.shared?.["${packageOf(
-            name,
-          )}"])`,
-        )
+        if (!entries.test(result)) return unknownPlugin(name)
+        result = result.replace(entries, `$1${hostProvides(name)}`)
       }
       return { code: result, map: null }
     }
@@ -169,31 +206,107 @@ const patchFederation = (lateCopies: string[]): Plugin => ({
     // whatever imported this file has loaded the copies already
     if (wrappersFor(chunk.fileName).length) return null
     const folder = path.posix.dirname(chunk.fileName)
-    const toChunk = (file: string) => `import("./${path.posix.relative(folder, file)}")`
-    let hasLateImports = false
+    const toPath = (file: string) => JSON.stringify(`./${path.posix.relative(folder, file)}`)
+    // the copies a file's wrappers load, with everything they import: without this list they only
+    // start to download once the wrappers run
+    const copiesOf = (wrappers: string[]) =>
+      lateCopies.flatMap((name) => {
+        const copies = wrappers
+          .filter((file) => chunks[file].moduleIds.some((id) => isWrapperOf(id, [name])))
+          .flatMap((file) => chunks[file].dynamicImports)
+        const files = new Set(copies.flatMap((file) => staticImportsOf(file, chunks)))
+        return files.size ? `...(${hostProvides(name)} ? [] : [${[...files].map(toPath)}])` : []
+      })
+    // each list once: the remote entry has the same one for most of the exposed modules
+    const lists: string[] = []
+    const listOf = (files: string[]) => {
+      const list = `() => [${files}]`
+      if (!lists.includes(list)) lists.push(list)
+      return lists.indexOf(list)
+    }
 
-    const result = code.replace(DYNAMIC_IMPORT, (expression, _quote, specifier) => {
+    const result = code.replace(DYNAMIC_IMPORT, (match, shares, expression, _quote, specifier) => {
       const file = path.posix.join(folder, specifier)
       // a copy itself can't wait for the copies
       const isCopy = chunks[file]?.moduleIds.some((id) => id.includes('__prebuild__'))
-      if (isCopy || !chunk.dynamicImports.includes(file)) return expression
+      if (isCopy || !chunk.dynamicImports.includes(file)) return match
       const wrappers = wrappersFor(file)
-      if (!wrappers.length) return expression
-      hasLateImports = true
-      return `${LOAD_COPIES}(() => [${wrappers.map(toChunk)}]).then(() => ${expression})`
+      if (!wrappers.length) return match
+      const imports = wrappers.map((file) => `import(${toPath(file)})`)
+      const load = `${LOAD_COPIES}(${listOf(copiesOf(wrappers))}, () => [${imports}], ${shares})`
+      // with `shares` the bracket that closes their then() comes after the match
+      return `${load}.then(() => ${expression}${shares ? '' : ')'}`
     })
-    if (!hasLateImports) return null
+    if (!lists.length) return null
 
     return {
       code: `${result}
-function ${LOAD_COPIES}(wrappers) {
-  return Promise.all(wrappers()).then(() => Promise.all(globalThis.__mf_module_cache__?.pendingShareLoads ?? []));
+function ${LOAD_COPIES}(copies, wrappers, shares) {
+  for (const file of [${lists}][copies]()) {
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.crossOrigin = "";
+    link.href = new URL(file, import.meta.url).href;
+    document.head.append(link);
+  }
+  return Promise.resolve(shares)
+    .then(() => Promise.all(wrappers()))
+    .then(() => Promise.all(globalThis.__mf_module_cache__?.pendingShareLoads ?? []));
 }
 `,
       map: null,
     }
   },
 })
+
+type Chunks = Record<
+  string,
+  { isEntry: boolean; facadeModuleId: string | null; moduleIds: string[] }
+>
+type RenderChunk = (
+  code: string,
+  chunk: object,
+  output: object,
+  meta: { chunks: Chunks },
+) => unknown
+
+/**
+ * The plugin loads what the exposed modules import from AYON when the remote starts, so the manifest
+ * (and with it the addon's tabs) waits for packages it doesn't use itself. AYON loads an exposed
+ * module with an import() of the remote entry, so its packages can load right before it, like the
+ * ones of every other import(): here the plugin doesn't see which files are exposed.
+ */
+const loadSharesWithExposes = (plugins: Plugin[], files: string[]) => {
+  const plugin = plugins.find(({ name }) => name === 'module-federation:lazy-consume-only-shares')
+  const renderChunk = plugin?.renderChunk as RenderChunk | undefined
+  if (!plugin || typeof renderChunk !== 'function') return unknownPlugin('its lazy packages')
+  const isExposed = (id: string | null) => !!id && files.includes(withoutExtension(id))
+  // the plugin keeps what it finds out per list of chunks: the same list has to stay the same object
+  const lists = new WeakMap<Chunks, Chunks>()
+  const hideExposed = (chunks: Chunks) => {
+    const hidden = Object.entries(chunks).map(([name, chunk]) => [
+      name,
+      {
+        ...chunk,
+        ...(isExposed(chunk.facadeModuleId) && { isEntry: false, facadeModuleId: null }),
+        moduleIds: chunk.moduleIds.filter((id) => !isExposed(id)),
+      },
+    ])
+    const list = Object.fromEntries(hidden) as Chunks
+    lists.set(chunks, list)
+    return list
+  }
+  plugin.renderChunk = function (
+    this: unknown,
+    code: string,
+    chunk: object,
+    output: object,
+    meta: { chunks: Chunks },
+  ) {
+    const chunks = lists.get(meta.chunks) ?? hideExposed(meta.chunks)
+    return renderChunk.call(this, code, chunk, output, { ...meta, chunks })
+  } as unknown as Plugin['renderChunk']
+}
 
 // the build's entry instead of index.html, a stand-alone page: AYON loads remoteEntry.js, nothing else
 const BUILD_ENTRY = '\0ayon-federation-entry'
@@ -235,6 +348,8 @@ export const ayonFederation = async ({
     }) as Plugin | Plugin[],
   )
   plugins.forEach((plugin) => (plugin.apply = plugin.apply || 'build'))
+  const exposed = Object.values(exposes).map((file) => withoutExtension(path.resolve(root, file)))
+  loadSharesWithExposes(plugins, exposed)
 
   const lateCopies = extraShares(shared)
     .filter(([key, options]) => options.import !== false && installedVersion(root, packageOf(key)))

@@ -34,7 +34,8 @@ test('an addon renders a heavy shared component in the React of AYON', async ({ 
   await page.goto('/account')
 
   const shared = page.locator('#e2e-shared')
-  await expect(shared.locator('.icon')).toHaveText('edit')
+  // the editor's toolbar has icons too
+  await expect(shared.locator('.icon').first()).toHaveText('edit')
   await expect(shared.locator('b').first()).not.toBeEmpty()
   await expect(shared.locator('[contenteditable] strong')).toHaveText('an addon')
   // the ref reaches the editor

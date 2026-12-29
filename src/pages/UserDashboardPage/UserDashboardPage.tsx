@@ -23,6 +23,7 @@ import { useRemoteBundle } from '@/remote/useRemoteBundle'
 import { useContributions } from '@ynput/ayon-addon'
 import { contributionTags } from '@ynput/ayon-addon/host'
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
+import { usePrefetchPage } from '@/remote/usePrefetchPage'
 import { AddonStudioPage } from '@/remote/AddonPages'
 import {
   StudioPageLayoutHost,
@@ -112,6 +113,8 @@ const UserDashboardPage: React.FC = () => {
     ],
     remotePages.map((p) => p.viewType),
   )
+  const addonStudioPage = addonStudioPages.find((page) => page.id === module)
+  usePrefetchPage(addonStudioPage)
 
   const navigate = useNavigate()
   const [showNewProject, setShowNewProject] = useState<boolean>(false)
@@ -299,7 +302,9 @@ const UserDashboardPage: React.FC = () => {
   // the built in pages render while the projects load (the projects list shows its own loading
   // state), so their data, e.g. the tasks of the selected projects, starts loading straight away
   const isBuiltInPage = !addonName && (!module || BUILT_IN_MODULES.includes(module))
-  if (!isBuiltInPage && (isLoadingProjects || isLoadingRemotePages || isLoadingContributions))
+  // an addon's page opens as soon as its own manifest is there, not the ones of all addons
+  const isWaitingForPage = isLoadingContributions && !addonStudioPage
+  if (!isBuiltInPage && (isLoadingProjects || isLoadingRemotePages || isWaitingForPage))
     return <LoadingPage />
 
   if (isGuest) {
