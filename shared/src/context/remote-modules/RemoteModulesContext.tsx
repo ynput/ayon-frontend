@@ -284,6 +284,8 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
     registerRemotes(
       allRemotes.map((r) => {
         const devAddon = devAddons.get(r.addon)
+        // a new address on every load: after an addon update or a bundle change, a remote entry from
+        // the cache (the browser's or a proxy's) asks for files that are gone, and the page crashes
         return {
           name: r.remote,
           alias: r.remote,
@@ -293,7 +295,7 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
                 r.remote
               }/remoteEntry.js?server=${siteInfo?.releaseInfo?.version || siteInfo?.releaseInfo}-${
                 siteInfo?.releaseInfo?.buildDate
-              }`,
+              }-${new Date().getTime()}`,
           type: 'module',
         }
       }),

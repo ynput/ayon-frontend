@@ -120,3 +120,16 @@ test("AYON's shared modules load next to its component library", async ({ page }
   release()
   await expect(page.getByText('With a library')).toBeVisible()
 })
+
+test('the remote entry of an addon never comes from the cache', async ({ page }) => {
+  await fakeRemote(page, 'e2e_ready', '[]')
+  const entryOf = async (load: () => Promise<unknown>) => {
+    const request = page.waitForRequest('**/addons/e2e_ready/**/remoteEntry.js*')
+    await load()
+    return (await request).url()
+  }
+  const first = await entryOf(() => page.goto('/dashboard/tasks'))
+  const second = await entryOf(() => page.reload())
+
+  expect(second).not.toBe(first)
+})
