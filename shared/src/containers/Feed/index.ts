@@ -5,6 +5,7 @@ export * from './Feed'
 export * from './components/FileUploadPreview'
 export * from './components/ActivityCategorySelect'
 export * from './context/feed'
+export type { FeedScope } from './helpers/feedScopes'
 
 export { ActivityReferenceTooltip, FileUploadPreview }
 

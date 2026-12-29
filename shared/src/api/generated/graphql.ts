@@ -1843,6 +1843,14 @@ export type GetDetailsPanelVersionQueryVariables = Exact<{
 
 export type GetDetailsPanelVersionQuery = { project: { projectName: string, code: string, version: { id: string, version: number, name: string, author: string | null, status: string, tags: Array<string>, updatedAt: unknown, createdAt: unknown, createdBy: string | null, updatedBy: string | null, thumbnailHash: string, thumbnailId: string | null, hasReviewables: boolean, parents: Array<string>, allAttrib: string, product: { id: string, name: string, productType: string, folder: { id: string, name: string, label: string | null, path: string | null, folderType: string }, latestVersion: { id: string, version: number, name: string, active: boolean } | null }, task: { id: string, name: string, label: string | null, assignees: Array<string>, taskType: string } | null, representations: { edges: Array<{ node: { id: string, name: string, fileCount: number, files: Array<{ path: string }> } }> } } | null } };
 
+export type GetProductVersionIdsQueryVariables = Exact<{
+  projectName: string;
+  productIds: Array<string> | string;
+}>;
+
+
+export type GetProductVersionIdsQuery = { project: { versions: { edges: Array<{ node: { id: string } }> } } };
+
 export type GetProductVersionsQueryVariables = Exact<{
   projectName: string;
   productId: string;
@@ -3290,6 +3298,19 @@ fragment DetailsPanelTaskFragment on TaskNode {
   assignees
   taskType
 }`);
+export const GetProductVersionIdsDocument = new TypedDocumentString(`
+    query GetProductVersionIds($projectName: String!, $productIds: [String!]!) {
+  project(name: $projectName) {
+    versions(productIds: $productIds, last: 500) {
+      edges {
+        node {
+          id
+        }
+      }
+    }
+  }
+}
+    `);
 export const GetProductVersionsDocument = new TypedDocumentString(`
     query GetProductVersions($projectName: String!, $productId: String!) {
   project(name: $projectName) {
@@ -4805,6 +4826,9 @@ const injectedRtkApi = api.injectEndpoints({
     }),
     GetDetailsPanelVersion: build.query<GetDetailsPanelVersionQuery, GetDetailsPanelVersionQueryVariables>({
       query: (variables) => ({ document: GetDetailsPanelVersionDocument as unknown as string, variables })
+    }),
+    GetProductVersionIds: build.query<GetProductVersionIdsQuery, GetProductVersionIdsQueryVariables>({
+      query: (variables) => ({ document: GetProductVersionIdsDocument as unknown as string, variables })
     }),
     GetProductVersions: build.query<GetProductVersionsQuery, GetProductVersionsQueryVariables>({
       query: (variables) => ({ document: GetProductVersionsDocument as unknown as string, variables })

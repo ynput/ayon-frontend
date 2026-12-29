@@ -10,7 +10,7 @@ import { AddonButton } from '@shared/components/AddonLayout/AddonButton'
 import type { QueryFilter } from '@shared/api'
 
 // the size of the header's search button
-const HeaderButton = styled(Button)`
+export const HeaderButton = styled(Button)`
   &.hasIcon {
     padding: 4px;
   }

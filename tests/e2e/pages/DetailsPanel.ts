@@ -255,7 +255,7 @@ export class DetailsPanel {
   }
 
   // FLAG: the feed's quick filters are icon-only buttons named by their ligature, found by their tooltip.
-  // They are in the search bar: `openSearch()` first
+  // They are in the feed's header, next to its search button
   get commentsFilter() {
     return this.root.locator('.feed .quick-action[data-tooltip="Comments"]')
   }
