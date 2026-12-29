@@ -41,9 +41,9 @@
   },
   "peerDependencies": {
     "@module-federation/vite": ">=1.26",
-    "@ynput/ayon-addon": "2.6.0",
+    "@ynput/ayon-addon": "2.6.1",
     "vite": ">=6",
-    "@ynput/ayon-frontend-shared": ">=3.7.1",
+    "@ynput/ayon-frontend-shared": ">=3.8.0",
     "@ynput/ayon-react-components": "^1.37.0",
     "react": ">=18",
     "react-dom": ">=18",
