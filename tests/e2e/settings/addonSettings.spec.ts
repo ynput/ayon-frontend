@@ -85,6 +85,7 @@ test.describe('addon settings', () => {
     api,
     projectName,
   }) => {
+    await requireAddon(api, 'core')
     const otherProject = await api.createProject()
     try {
       // the page alone gets these answers: only the first project has a version that is not installed
@@ -171,8 +172,10 @@ test.describe('addon settings', () => {
 
   test('a missing source reports the error and lets the user compare another version', async ({
     page,
+    api,
     projectName,
   }) => {
+    await requireAddon(api, 'core')
     const { copySettings, options, openDialog, openVersions } = projectCopyDialog(page, projectName)
     await page.route('**/api/addons/core/settingsVersions*', (route) =>
       route.fulfill({ json: { versions: ['0.0.1', '0.0.2'] } }),
