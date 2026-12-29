@@ -100,7 +100,7 @@ export class DetailsPanel {
 
   /**
    * Show the search bar of the open tab (the feed's by default), with its filters: it is behind the
-   * tab header's search button and stays open once opened
+   * tab header's search button and stays open while the tab does
    */
   async openSearch(scope: Locator = this.root.locator('.feed')) {
     const toggle = scope.getByTestId('panel-tab-search-toggle')
@@ -255,7 +255,7 @@ export class DetailsPanel {
   }
 
   // FLAG: the feed's quick filters are icon-only buttons named by their ligature, found by their tooltip.
-  // They are in the search bar: `openSearch()` first
+  // They are in the feed's header, next to its search button
   get commentsFilter() {
     return this.root.locator('.feed .quick-action[data-tooltip="Comments"]')
   }

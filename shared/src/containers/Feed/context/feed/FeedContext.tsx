@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react'
 import useGetFeedActivitiesData from '../../hooks/useGetFeedActivitiesData'
 import { buildBackendFilter } from '../../helpers/buildBackendFilter'
+import { getScopeEntities, type FeedScope } from '../../helpers/feedScopes'
+import type { CommentTarget } from '../../hooks/useCommentMutations'
 
 // Queries
 import {
@@ -14,6 +16,7 @@ import {
   useGetActivityCategoriesQuery,
   teamsApi,
   useGetEntitiesChecklistsQuery,
+  useGetProductVersionIdsQuery,
 } from '@shared/api'
 import type { ActivityCategory, ChecklistCount, SuggestRequest, SuggestResponse } from '@shared/api'
 import { ActivityUser } from '../../helpers/groupMinorActivities'
@@ -55,6 +58,9 @@ export type FeedContextProps = {
   // feedFilter - the current filter within the feed tab
   feedFilter?: FeedFilter
   setFeedFilter?: (filter: FeedFilter) => void
+  // the open tab of a Feed with `scopeTabs`, kept by the caller
+  feedScope?: FeedScope
+  setFeedScope?: (scope: FeedScope) => void
 }
 
 export interface FeedContextType extends Omit<FeedContextProps, 'children'> {
@@ -94,9 +100,72 @@ export interface FeedContextType extends Omit<FeedContextProps, 'children'> {
   backendFilter: string | undefined
   searchText: string
   setSearchText: (text: string) => void
+  // `entities` and `entityType` are those of the open scope
+  feedScope: FeedScope
+  setFeedScope: (scope: FeedScope) => void
+  // the scopes the provider's entities have (a version may have no task)
+  availableScopes: FeedScope[]
+  scopeCommentTarget: CommentTarget | undefined
 }
 
-export const FeedProvider = ({ children, ...props }: FeedContextProps) => {
+// The open scope of a Feed with `scopeTabs`, and what its feed shows. 'version', which it always is
+// without the tabs, is the provider's own entities, whatever their type.
+const useFeedScope = ({
+  entities,
+  entityType,
+  projectName,
+  annotations,
+  ...props
+}: Omit<FeedContextProps, 'children'>) => {
+  const [internalScope, setInternalScope] = useState<FeedScope>('version')
+  const selectedScope = props.feedScope ?? internalScope
+
+  const parents = useMemo(() => getScopeEntities(entities, projectName), [entities, projectName])
+  const availableScopes = useMemo(
+    () =>
+      (['version', 'product', 'folder', 'task'] as const).filter(
+        // all of them until the entities load
+        (scope) => scope === 'version' || !entities.length || parents[scope].length,
+      ),
+    [entities, parents],
+  )
+  // a version without a task shows itself, and the next one with a task its task again
+  const feedScope = availableScopes.includes(selectedScope) ? selectedScope : 'version'
+
+  // the server relates a version's activity to its folder and task, but not to its product: the
+  // product's feed asks for every version's activity too
+  const { data: productVersions } = useGetProductVersionIdsQuery(
+    { projectName, productIds: parents.product.map((p) => p.id) },
+    { skip: feedScope !== 'product' || !parents.product.length },
+  )
+
+  const scopeEntities = useMemo(() => {
+    if (feedScope === 'version') return entities
+    if (feedScope !== 'product') return parents[feedScope]
+    const versions = productVersions?.project.versions.edges ?? []
+    // versions first: mentions are suggested for the first entity, as a version
+    return [...versions.map(({ node }) => ({ id: node.id, projectName })), ...parents.product]
+  }, [feedScope, entities, parents, productVersions, projectName])
+
+  return {
+    feedScope,
+    setFeedScope: props.setFeedScope ?? setInternalScope,
+    availableScopes,
+    entities: scopeEntities,
+    entityType:
+      feedScope === 'version' ? entityType : feedScope === 'product' ? 'version' : feedScope,
+    // drawn on the version's frames
+    annotations: feedScope === 'version' ? annotations : undefined,
+    scopeCommentTarget:
+      feedScope === 'product' ? { entityType: 'product', entities: parents.product } : undefined,
+  }
+}
+
+export const FeedProvider = ({ children, ...providerProps }: FeedContextProps) => {
+  const scoped = useFeedScope(providerProps)
+  // everything below is about the open scope's entities
+  const props = { ...providerProps, ...scoped }
+
   const { isGuest } = useDetailsPanelContext()
   const { data: users = [] } = useGetActivityUsersQuery({ projects: [props.projectName] })
 

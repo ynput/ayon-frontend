@@ -43,6 +43,8 @@ interface FeedSearchFilterProps {
   isLoading?: boolean
   checklistCount?: ChecklistCount | undefined
   onSearchTextChange?: (text: string) => void
+  /** the Comments and Checklists toggles next to the bar, for a feed without a header */
+  showQuickFilters?: boolean
 }
 
 const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
@@ -57,6 +59,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
     isLoading,
     checklistCount,
     onSearchTextChange,
+    showQuickFilters,
   }) => {
     const options: Option[] = useMemo(() => {
       // no values -> ARC adds it in one click (select "Yes"), no value-panel prompt
@@ -221,7 +224,7 @@ const FeedSearchFilter = forwardRef<SearchFilterRef, FeedSearchFilterProps>(
           enableMultipleSameFilters={false}
           enableAutosuggestion={false}
           onSearchChange={handleLiveSearch}
-          quickActions={quickActions}
+          quickActions={showQuickFilters ? quickActions : undefined}
           placeholder="Search and filter feed..."
           pt={{
             searchBar: {

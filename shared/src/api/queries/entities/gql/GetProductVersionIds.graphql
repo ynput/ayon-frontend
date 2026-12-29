@@ -1,0 +1,11 @@
+query GetProductVersionIds($projectName: String!, $productIds: [String!]!) {
+  project(name: $projectName) {
+    versions(productIds: $productIds, last: 500) {
+      edges {
+        node {
+          id
+        }
+      }
+    }
+  }
+}

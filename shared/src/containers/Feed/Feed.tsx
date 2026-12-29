@@ -24,22 +24,39 @@ import mergeAnnotationAttachments from './helpers/mergeAnnotationAttachments'
 import type { SavedAnnotationMetadata } from './index'
 import FeedSearchFilter from './components/FeedSearchFilter'
 import { FeedHeaderItems } from './components/FeedHeaderItems'
-import { PanelTabHeader } from '@shared/components/PanelTabs'
+import { FeedQuickFilters } from './components/FeedQuickFilters'
+import { hasQuickFilter, toggleQuickFilter } from './helpers/quickFilters'
+import { PanelTabHeader, PanelTabs, type PanelTab } from '@shared/components/PanelTabs'
 import { useLastVersionReview } from './hooks/useLastVersionReview'
 import { isValid } from 'date-fns'
 import { formatDateTime } from '@shared/util/formatDate'
 import { UserImage } from '@shared/components/UserImage/UserImage'
 import * as CreationStyled from './components/ActivityAssigneeChange/ActivityAssigneeChange.styled'
 import { useOriginFrameStarts } from './hooks/useOriginFrameStarts'
+import type { FeedScope } from './helpers/feedScopes'
 
 export type { CommentTarget }
 
 // number of activities to get
 export const activitiesLast = 30
 
+const SCOPE_TABS: (PanelTab & { id: FeedScope })[] = [
+  { id: 'version', label: 'Version', icon: 'layers' },
+  { id: 'product', label: 'Product', icon: 'inventory_2' },
+  { id: 'folder', label: 'Folder: every version in the shot', icon: 'folder' },
+  { id: 'task', label: 'Task: the task and its versions', icon: 'task_alt' },
+]
+
 export type FeedProps = {
   /** a details panel tab header with this title above the search bar */
   title?: string
+  /**
+   * tabs instead of the title, for the activity of the versions, their product, folder or task.
+   * The provider's entities must be versions, with their `product`, `folder` and `task`
+   */
+  scopeTabs?: boolean
+  /** opens with the Comments filter on; the user can switch it off */
+  commentsOnlyByDefault?: boolean
   disabled?: boolean
   readOnly: boolean
   statuses: Status[]
@@ -59,7 +76,9 @@ export type FeedProps = {
 
 export const Feed = ({
   title,
-  disabled,
+  scopeTabs = false,
+  commentsOnlyByDefault = false,
+  disabled: disabledProp,
   readOnly,
   statuses = [],
   entityListId,
@@ -90,7 +109,14 @@ export const Feed = ({
     isGuest,
     searchText,
     setSearchText,
+    feedScope,
+    setFeedScope,
+    availableScopes,
+    scopeCommentTarget,
   } = useFeedContext()
+
+  // a guest comments on versions only
+  const disabled = disabledProp || (isGuest && feedScope !== 'version')
 
   const {
     openSlideOut,
@@ -101,6 +127,12 @@ export const Feed = ({
     setFeedFrameLinks,
     user,
   } = useDetailsPanelContext()
+
+  // only when the feed opens: switching the filter off keeps it off
+  useEffect(() => {
+    if (commentsOnlyByDefault && !hasQuickFilter(feedFilter, 'comments'))
+      setFeedFilter(toggleQuickFilter(feedFilter, 'comments'))
+  }, [])
 
   const isVersionsFilter = feedFilter.conditions?.some(
     (c) => 'key' in c && c.key === 'versions' && c.value === true,
@@ -253,7 +285,7 @@ export const Feed = ({
     projectName,
     entityType: entityType,
     entities,
-    commentTarget,
+    commentTarget: commentTarget ?? scopeCommentTarget,
     filter: feedFilter,
     entityListId,
   })
@@ -384,6 +416,17 @@ export const Feed = ({
 
   let warningMessage
 
+  const header = scopeTabs ? (
+    <PanelTabs
+      tabs={SCOPE_TABS.filter((tab) => availableScopes.includes(tab.id))}
+      selected={feedScope}
+      onChange={(tab) => setFeedScope(tab as FeedScope)}
+      tabTestId={(id) => `feed-scope-${id}`}
+    />
+  ) : (
+    title
+  )
+
   const searchFilter = (
     <FeedSearchFilter
       feedFilter={feedFilter}
@@ -397,6 +440,7 @@ export const Feed = ({
       isLoading={isLoadingNew}
       onSearchTextChange={setSearchText}
       checklistCount={checklistCount}
+      showQuickFilters={!header}
     />
   )
 
@@ -412,20 +456,33 @@ export const Feed = ({
             {warningMessage}
           </Styled.Warning>
         )}
-        {title ? (
+        {header ? (
           <PanelTabHeader
-            title={title}
+            title={header}
             menu={
-              <FeedHeaderItems
-                projectName={projectName}
-                entityType={entityType}
-                entities={entities}
-                filter={feedFilter}
-                entityListId={entityListId}
-              />
+              <>
+                <FeedHeaderItems
+                  projectName={projectName}
+                  entityType={entityType}
+                  entities={entities}
+                  filter={feedFilter}
+                  entityListId={entityListId}
+                />
+                <FeedQuickFilters
+                  filter={feedFilter}
+                  onChange={setFeedFilter}
+                  checklistCount={checklistCount}
+                />
+              </>
             }
             search={searchFilter}
-            searchActive={!!feedFilter.conditions?.length || !!searchText}
+            // the quick filters show on their own buttons
+            searchActive={
+              !!searchText ||
+              !!feedFilter.conditions?.some(
+                (c) => !('key' in c && ['comments', 'checklists'].includes(c.key)),
+              )
+            }
           />
         ) : (
           searchFilter
