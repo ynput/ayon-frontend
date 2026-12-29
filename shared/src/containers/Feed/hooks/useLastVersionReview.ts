@@ -20,8 +20,15 @@ export function useLastVersionReview({
   userName,
 }: Args) {
   const existingActivity = useMemo(
-    () => activities.find((a) => a.activityType === 'version.review' && a.authorName === userName),
-    [activities, userName],
+    () =>
+      activities.find(
+        (a) =>
+          a.activityType === 'version.review' &&
+          a.authorName === userName &&
+          // the feed can show other versions' reviews too
+          (entityIds.includes(a.entityId ?? '') || entityIds.includes(a.origin?.id ?? '')),
+      ),
+    [activities, userName, entityIds.join()],
   )
 
   const skip = Boolean(entityIds.length === 0 || !enabled || loadingActivities || existingActivity)

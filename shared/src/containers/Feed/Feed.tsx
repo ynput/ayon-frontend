@@ -4,7 +4,7 @@ import ActivityItem from './components/ActivityItem'
 import CommentInput from './components/CommentInput/CommentInput'
 import { VersionReviewFeedback, type CommentDuplicate } from './components/CommentInput/types'
 import * as Styled from './Feed.styled'
-import useCommentMutations, { Activity, type CommentTarget } from './hooks/useCommentMutations'
+import useCommentMutations, { Activity } from './hooks/useCommentMutations'
 import useTransformActivities from './hooks/useTransformActivities'
 import { InView } from 'react-intersection-observer'
 import useSaveScrollPos from './hooks/useSaveScrollPos'
@@ -26,7 +26,7 @@ import FeedSearchFilter from './components/FeedSearchFilter'
 import { FeedHeaderItems } from './components/FeedHeaderItems'
 import { FeedQuickFilters } from './components/FeedQuickFilters'
 import { hasQuickFilter, toggleQuickFilter } from './helpers/quickFilters'
-import { PanelTabHeader, PanelTabs, type PanelTab } from '@shared/components/PanelTabs'
+import { PanelTabHeader, type PanelTab } from '@shared/components/PanelTabs'
 import { useLastVersionReview } from './hooks/useLastVersionReview'
 import { isValid } from 'date-fns'
 import { formatDateTime } from '@shared/util/formatDate'
@@ -35,16 +35,14 @@ import * as CreationStyled from './components/ActivityAssigneeChange/ActivityAss
 import { useOriginFrameStarts } from './hooks/useOriginFrameStarts'
 import type { FeedScope } from './helpers/feedScopes'
 
-export type { CommentTarget }
-
 // number of activities to get
 export const activitiesLast = 30
 
 const SCOPE_TABS: (PanelTab & { id: FeedScope })[] = [
   { id: 'version', label: 'Version', icon: 'layers' },
   { id: 'product', label: 'Product', icon: 'inventory_2' },
-  { id: 'folder', label: 'Folder: every version in the shot', icon: 'folder' },
-  { id: 'task', label: 'Task: the task and its versions', icon: 'task_alt' },
+  { id: 'folder', label: 'Folder', icon: 'folder' },
+  { id: 'task', label: 'Task', icon: 'task_alt' },
 ]
 
 export type FeedProps = {
@@ -52,6 +50,7 @@ export type FeedProps = {
   title?: string
   /**
    * tabs instead of the title, for the activity of the versions, their product, folder or task.
+   * New comments go on the versions, whichever is open.
    * The provider's entities must be versions, with their `product`, `folder` and `task`
    */
   scopeTabs?: boolean
@@ -67,18 +66,13 @@ export type FeedProps = {
   saveCommentDrafts?: boolean
   /** no box to write a comment, for a feed that is only looked at */
   noCommentInput?: boolean
-  /**
-   * where a new comment goes, when not on the feed's entities: e.g. a product's feed shows its
-   * versions' activity, and a comment goes on the product (which the feed's entities include)
-   */
-  commentTarget?: CommentTarget
 }
 
 export const Feed = ({
   title,
   scopeTabs = false,
   commentsOnlyByDefault = false,
-  disabled: disabledProp,
+  disabled,
   readOnly,
   statuses = [],
   entityListId,
@@ -86,12 +80,14 @@ export const Feed = ({
   versionReview = false,
   saveCommentDrafts = true,
   noCommentInput = false,
-  commentTarget,
 }: FeedProps) => {
   const {
     projectName,
-    entities,
-    entityType,
+    // the activity shown is the open scope's, comments go on the provider's entities
+    scopeEntities: entities,
+    scopeEntityType: entityType,
+    entities: commentEntities,
+    entityType: commentEntityType,
     editingId,
     projectInfo,
     setEditingId,
@@ -112,11 +108,7 @@ export const Feed = ({
     feedScope,
     setFeedScope,
     availableScopes,
-    scopeCommentTarget,
   } = useFeedContext()
-
-  // a guest comments on versions only
-  const disabled = disabledProp || (isGuest && feedScope !== 'version')
 
   const {
     openSlideOut,
@@ -285,7 +277,7 @@ export const Feed = ({
     projectName,
     entityType: entityType,
     entities,
-    commentTarget: commentTarget ?? scopeCommentTarget,
+    commentTarget: { entityType: commentEntityType, entities: commentEntities },
     filter: feedFilter,
     entityListId,
   })
@@ -408,7 +400,7 @@ export const Feed = ({
   const lastVersionReview = useLastVersionReview({
     projectName,
     enabled: versionReview,
-    entityIds: entities.map((e) => e.id),
+    entityIds: commentEntities.map((e) => e.id),
     activities: transformedActivitiesData,
     loadingActivities: isLoadingNew,
     userName,
@@ -417,7 +409,7 @@ export const Feed = ({
   let warningMessage
 
   const header = scopeTabs ? (
-    <PanelTabs
+    <Styled.ScopeTabs
       tabs={SCOPE_TABS.filter((tab) => availableScopes.includes(tab.id))}
       selected={feedScope}
       onChange={(tab) => setFeedScope(tab as FeedScope)}
@@ -507,7 +499,8 @@ export const Feed = ({
                   onReferenceClick={readOnly ? undefined : handleRefClick}
                   createdAts={entities.map((e) => e.createdAt)}
                   onFileExpand={handleFileExpand}
-                  showOrigin={entities.length > 1}
+                  // the tabs mix comments of several entities: each names its own
+                  showOrigin={scopeTabs || entities.length > 1}
                   filter={feedFilter}
                   editProps={{
                     projectName,
@@ -569,7 +562,7 @@ export const Feed = ({
             onClose={() => setEditingId(null)}
             onOpen={() => setEditingId(FEED_NEW_COMMENT)}
             disabled={disabled}
-            isLoading={isLoadingNew || !entities.length || isSaving}
+            isLoading={isLoadingNew || !commentEntities.length || isSaving}
             versionReview={versionReview}
             lastOwnVersionReview={lastVersionReview}
             onReview={submitReview}

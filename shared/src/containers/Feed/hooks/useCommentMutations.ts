@@ -9,6 +9,7 @@ import { getVerbForFeedbackBody } from '../components/ActivityVersionReview/Acti
 // Type definitions
 interface Entity {
   id: string
+  name?: string
   subTitle?: string
 }
 
@@ -48,8 +49,7 @@ interface CommentPatch {
   }
 }
 
-/** the entities a new comment goes on */
-export type CommentTarget = {
+type CommentTarget = {
   entityType: string
   entities: Entity[]
 }
@@ -58,8 +58,8 @@ interface CommentMutationsProps {
   projectName: string
   entityType: string
   entities: Entity[]
-  /** where new comments go, the feed's entities when not set */
-  commentTarget?: CommentTarget
+  /** where new comments and reviews go: a feed's scope tabs show other entities' activity */
+  commentTarget: CommentTarget
   filter: any
   entityListId?: string
 }
@@ -105,8 +105,7 @@ const useCommentMutations = ({
     value,
     files = [],
     data = {},
-    originType = entityType,
-  }: CommentPayload & { originType?: string }): CommentPatch => {
+  }: CommentPayload): CommentPatch => {
     const patch: CommentPatch = {
       body: value,
       activityType: 'comment',
@@ -121,7 +120,7 @@ const useCommentMutations = ({
       activityData: data,
       origin: {
         id: '8090c2dafcc811eeaf820242c0a80002',
-        type: originType,
+        type: commentTarget.entityType,
         name: subTitle,
       },
       author: {
@@ -140,8 +139,7 @@ const useCommentMutations = ({
   ): Promise<void> => {
     // map over all the entities and create a new comment for each
     let patchId: string | null = null
-    const target = commentTarget ?? { entityType, entities }
-    const promises = target.entities.map(({ id: entityId, subTitle }) => {
+    const promises = commentTarget.entities.map(({ id: entityId, name, subTitle = name }) => {
       const newId = getEntityId()
       if (!patchId) patchId = newId
       const fileIds = files.map((file) => file.id)
@@ -172,7 +170,6 @@ const useCommentMutations = ({
         value,
         files: optimisticFiles,
         data,
-        originType: target.entityType,
       })
 
       // we only need these args to update the cache of the original query (the feed's entities)
@@ -180,7 +177,7 @@ const useCommentMutations = ({
 
       return createEntityActivity({
         projectName,
-        entityType: target.entityType,
+        entityType: commentTarget.entityType,
         entityId,
         data: newComment,
         patch,
@@ -265,13 +262,13 @@ const useCommentMutations = ({
   const submitReview = async (feedback: VersionReviewFeedback): Promise<void> => {
     // map over all the entities and create a new comment for each
     let patchId: string | null = null
-    const promises = entities.map(({ id: entityId, subTitle }) => {
+    const promises = commentTarget.entities.map(({ id: entityId, subTitle }) => {
       const newId = getEntityId()
       if (!patchId) patchId = newId
 
       const data = { feedback, entityList: entityListId }
       const newReview = {
-        body: getVerbForFeedbackBody(feedback, entityType),
+        body: getVerbForFeedbackBody(feedback, commentTarget.entityType),
         activityType: 'version.review',
         id: newId,
         data,
@@ -282,7 +279,7 @@ const useCommentMutations = ({
 
       return createEntityActivity({
         projectName,
-        entityType,
+        entityType: commentTarget.entityType,
         entityId,
         data: newReview,
         patch,
