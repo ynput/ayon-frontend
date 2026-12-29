@@ -116,11 +116,12 @@ export interface SlotMap {
     pieces: MenuItemPieces<'detailsPanel.menuItem'>
   }
   /**
-   * A button in the header of the details panel's Activity tab, next to its search button, drawn
-   * by the host like the header's own. It shows from the description, for `entityTypes`. What a
-   * click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu
-   * (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with
-   * the tab). Set exactly one, except that `component` may draw the button of a `popover`.
+   * An item in the header of the details panel's Activity tab: in its "more" menu, or with `pinned`
+   * a button next to it, drawn by the host like the header's own. It shows from the description,
+   * for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a
+   * dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself
+   * (`component`, loaded with the tab). Set exactly one, except that `component` may draw the
+   * button of a `popover`. An item with a `menu`, `popover` or `component` is always in the header.
    */
   'activityFeed.headerItem': {
     version: 1
@@ -569,11 +570,18 @@ export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntitySco
 export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
   /** unique among the addon's activity header items */
   id: string
-  /** the button's tooltip */
+  /** the menu entry, or the button's tooltip */
   label: string
   /** entity types it shows for; all when not set */
   entityTypes?: string[]
-  /** order among addon items, lowest first */
+  /**
+   * shown as an icon button in the header, next to the "more" button, instead of in its menu;
+   * `position` and `order` then order the header buttons
+   */
+  pinned?: boolean
+  /** `top`: first in the menu; `bottom` (default): after the menu's own items */
+  position?: MenuItemPosition
+  /** order among addon items with the same position, lowest first */
   order?: number
 }
 
@@ -1367,8 +1375,8 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     required: ['label'],
     pieces: [],
     optionalPieces: buttonPieces,
-    optional: buttonFields,
-    check: checkButton,
+    optional: { ...buttonFields, ...menuItemFields },
+    check: (item) => checkPinned(item) ?? checkButton(item),
   },
   tableColumn: {
     version: 1,

@@ -149,7 +149,8 @@ const menuItemProps = ({ className, style, ...props }: PanelToolButtonProps = {}
 
 const logError = (error: unknown) => console.error(error)
 
-const PanelTools = ({
+/** The panel's tools: buttons, and the "more" menu with the items not pinned. Nothing without tools. */
+export const PanelTools = ({
   tools = [],
   moreButtonProps,
   onClose,

@@ -36,8 +36,9 @@ export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menu
   contribute('detailsPanel.menuItem', withDialogVersion(item))
 
 /**
- * A button in the header of the details panel's Activity tab, for the entity types it lists:
- * navigates, runs code, or opens a dialog, menu or popover. Its code gets the feed's filter.
+ * An item in the "more" menu of the details panel's Activity tab, or a button in its header
+ * (`pinned`), for the entity types it lists: navigates, runs code, or opens a dialog, menu or
+ * popover. Its code gets the feed's filter.
  */
 export const activityFeedHeaderItem = (item: ContributionFields<'activityFeed.headerItem'>) =>
   contribute('activityFeed.headerItem', item)

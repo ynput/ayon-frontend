@@ -1160,14 +1160,16 @@ detailsPanelMenuItem({
 
 ### `activityFeed.headerItem`: `activityFeedHeaderItem`
 
-A button in the header of the details panel's Activity tab, next to its search button, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the tab).
+An item in the header of the details panel's Activity tab: in its "more" menu, or with `pinned` a button next to it, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. An item with a `menu`, `popover` or `component` is always in the header. Loads: first click (component: with the tab).
 
 | Description field | Type | |
 |---|---|---|
 | `id` (required) | `string` | unique among the addon's activity header items |
-| `label` (required) | `string` | the button's tooltip |
+| `label` (required) | `string` | the menu entry, or the button's tooltip |
 | `entityTypes` | `string[] \| undefined` | entity types it shows for; all when not set |
-| `order` | `number \| undefined` | order among addon items, lowest first |
+| `pinned` | `boolean \| undefined` | shown as an icon button in the header, next to the "more" button, instead of in its menu; `position` and `order` then order the header buttons |
+| `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items |
+| `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `icon` | `string \| undefined` | a Material Symbols icon name; required unless the item is a `component` |
 | `tooltip` | `string \| undefined` | shown on hover; the label when not set |
 | `to` | `string \| undefined` | navigates there on click, e.g. `/dashboard/comments` (exactly one action: see the slot) |

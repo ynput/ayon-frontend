@@ -388,6 +388,25 @@ test('menu items run code or open a dialog, which needs version 2 (the helpers s
   )
 })
 
+test("an activity header item is a header button that can also be in the header's menu", () => {
+  const item = { slot: 'activityFeed.headerItem', label: 'Export comments', icon: 'download' }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...item, id: 'inMenu', position: 'top', order: 1, dialog: loader },
+      { ...item, id: 'button', pinned: true, entityTypes: ['task'], run: loader },
+      { ...item, id: 'popover', popover: loader },
+      { ...item, id: 'link', to: '/dashboard/comments' },
+      { ...item, id: 'pinnedText', pinned: 'yes', run: loader },
+      { ...item, id: 'middle', position: 'middle', run: loader },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['inMenu', 'button', 'popover', 'link'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['pinnedText', 'pinned must be true or false'],
+    ['middle', 'invalid position "middle"'],
+  ])
+})
+
 test("table shortcuts have one action and keys that parse and aren't the table's own", () => {
   const shortcut = { slot: 'table.shortcut', label: 'Copy row', run: loader }
   const { contributions, skipped } = checkManifest(addon, {
