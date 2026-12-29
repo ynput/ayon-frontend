@@ -100,7 +100,7 @@ export class DetailsPanel {
 
   /**
    * Show the search bar of the open tab (the feed's by default), with its filters: it is behind the
-   * tab header's search button and stays open once opened
+   * tab header's search button and stays open while the tab does
    */
   async openSearch(scope: Locator = this.root.locator('.feed')) {
     const toggle = scope.getByTestId('panel-tab-search-toggle')

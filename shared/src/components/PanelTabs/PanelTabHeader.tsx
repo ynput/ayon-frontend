@@ -4,10 +4,8 @@
 // icon-only button (PanelTabs) has one, so the open tab is named here and not in its button. Addon
 // tabs fill theirs through the SDK's `PanelTabHeader` (AddonPanelTabHeader), which renders into
 // the slots this exposes.
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { useLocalStorage } from '@shared/hooks'
-import { TAB_SEARCH_OPEN_KEY } from './PanelTabHeaderContextInstance'
 import * as Styled from './PanelTabHeader.styled'
 
 export interface PanelTabHeaderProps {
@@ -42,7 +40,7 @@ export const PanelTabHeader = ({
   menuClassName,
   slotRefs,
 }: PanelTabHeaderProps) => {
-  const [searchOpen, setSearchOpen] = useLocalStorage(TAB_SEARCH_OPEN_KEY, false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const searchRef = useRef<HTMLDivElement | null>(null)
 
   const toggleSearch = () => {

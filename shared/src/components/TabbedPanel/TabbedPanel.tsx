@@ -303,7 +303,10 @@ export const TabbedPanel = <S extends PanelTabSlotName>({
       {slot && <PanelSlotTab slot={slot} selected={selected} />}
       {openTab && (
         <>
-          {openTab.header !== false && <PanelTabHeader title={openTab.label} {...openTab.header} />}
+          {openTab.header !== false && (
+            // each tab opens and closes its own search bar
+            <PanelTabHeader key={openTab.id} title={openTab.label} {...openTab.header} />
+          )}
           {openTab.render()}
         </>
       )}
