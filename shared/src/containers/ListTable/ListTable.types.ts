@@ -17,6 +17,8 @@ export type ListTableGroupDisplay = {
   label?: string
   icon?: string
   color?: string
+  /** a user name: the group shows the user's avatar, e.g. when grouped by author */
+  user?: string
   sortValue?: string | number
   sortIndex?: number
 }
