@@ -65,17 +65,15 @@ export class ProductsPage {
   /** Add column menu > each submenu in turn (e.g. 'Folder fields', 'Folder attributes') > label */
   async showColumn(label: string, ...submenus: string[]) {
     await this.page.getByRole('button', { name: 'add', exact: true }).click()
-    const path = [...submenus, label]
-    for (let i = 0; i < submenus.length; i++) {
-      // a hover while the menu still opens doesn't open the submenu, and hovering the same spot
-      // again sends no new event: leave it and hover again until the submenu shows
-      await expect(async () => {
-        if (i === 0) await this.page.mouse.move(0, 0)
-        await menuItem(this.page, submenus[i]).hover()
-        await expect(menuItem(this.page, path[i + 1])).toBeVisible({ timeout: 1000 })
-      }).toPass()
-    }
-    await menuItem(this.page, label).click()
+    // a hover while the menu still opens doesn't open the submenu, a submenu can close again
+    // before the click, and hovering the same spot again sends no new event: leave it and walk
+    // the path again until the click lands. The click is the last step, so a retry never
+    // toggles the column twice
+    await expect(async () => {
+      await this.page.mouse.move(0, 0)
+      for (const submenu of submenus) await menuItem(this.page, submenu).hover({ timeout: 2000 })
+      await menuItem(this.page, label).click({ timeout: 2000 })
+    }).toPass()
     // items toggle without closing the menu; each Escape closes one (sub)menu
     for (let i = 0; i <= submenus.length; i++) await this.page.keyboard.press('Escape')
     await expect(menuItem(this.page, label)).toBeHidden()
