@@ -9,6 +9,12 @@
   },
   "license": "FSL-1.1-ALv2",
   "module": "dist/index.es.js",
+  "sideEffects": [
+    "./src/**",
+    "**/*.css",
+    "./dist/api.es.js",
+    "./dist/modules/api/**"
+  ],
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
