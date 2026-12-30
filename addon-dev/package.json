@@ -1,6 +1,6 @@
 {
   "name": "@ynput/ayon-addon-dev",
-  "version": "0.7.11",
+  "version": "0.7.12",
   "description": "Dev tooling for AYON addon frontends: Vite plugin, dev server, CLI, lint preset",
   "repository": {
     "type": "git",
@@ -43,7 +43,7 @@
     "@module-federation/vite": ">=1.26",
     "@ynput/ayon-addon": "2.6.1",
     "vite": ">=6",
-    "@ynput/ayon-frontend-shared": ">=3.9.0",
+    "@ynput/ayon-frontend-shared": ">=3.10.0",
     "@ynput/ayon-react-components": "^1.37.0",
     "react": ">=18",
     "react-dom": ">=18",
