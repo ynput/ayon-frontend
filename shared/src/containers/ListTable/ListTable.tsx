@@ -31,6 +31,7 @@ import { getListTableRowId } from './ListTableWidgets'
 import { RowCells } from './ListTableCell'
 import * as Styled from './ListTable.styled'
 import { SortableTHComponent } from './ListTableHeader'
+import { ListTableFooter } from './ListTableFooter'
 import { useTableColumnOrder } from './hooks/useTableColumnOrder'
 import { useTableSelection } from './hooks/useTableSelection'
 import { useTableEditing } from './hooks/useTableEditing'
@@ -38,6 +39,7 @@ import { useTableDnd } from './hooks/useTableDnd'
 import { useColumnWidthVars } from './hooks/useColumnWidthVars'
 import { useFittedColumnSizing } from './hooks/useFittedColumnSizing'
 import { useCreateContextMenu } from '../ContextMenu'
+import { SUMMARY_FOOTER_HEIGHT } from '../ProjectTreeTable/components/SummaryFooter.styled'
 import { isCustomGroupRowValue } from './ListTableGroupRowHelpers'
 import type { ListTableProps } from './ListTable.types'
 
@@ -104,6 +106,7 @@ export function ListTable<TData extends RowData>({
   rowHeight: dataRowHeight = Styled.DATA_ROW_HEIGHT,
   scrollToSelection = false,
   ariaLabel,
+  footer,
 }: ListTableProps<TData>) {
   const tableId = useId()
   const [sortingLocal, setSortingLocal] = useState<SortingState>([])
@@ -237,8 +240,10 @@ export function ListTable<TData extends RowData>({
     count: hasNextPage ? rows.length + 1 : rows.length,
     getScrollElement: () => tableContainerRef.current,
     estimateSize: () => rowHeight,
-    // the sticky header pushes rows down, so a row scrolled in from below needs that much extra
-    scrollPaddingEnd: !isDataVariant ? 0 : Styled.DATA_HEADER_HEIGHT,
+    // the sticky header pushes rows down, so a row scrolled in from below needs that much extra,
+    // and the footer covers the last ones
+    scrollPaddingEnd:
+      (isDataVariant ? Styled.DATA_HEADER_HEIGHT : 0) + (footer ? SUMMARY_FOOTER_HEIGHT : 0),
     overscan: isDataVariant ? 12 : 10,
   })
 
@@ -406,7 +411,11 @@ export function ListTable<TData extends RowData>({
         } as React.CSSProperties
       }
     >
-      <Styled.Table role="presentation" style={columnSizeVars as React.CSSProperties}>
+      <Styled.Table
+        role="presentation"
+        className={clsx({ 'with-footer': !!footer })}
+        style={columnSizeVars as React.CSSProperties}
+      >
         {/* Column DndContext — isolated so row useSortable hooks are unaffected during column drag */}
         <DndContext
           sensors={sensors}
@@ -545,6 +554,7 @@ export function ListTable<TData extends RowData>({
             ) : null}
           </DragOverlay>
         </DndContext>
+        {footer && <ListTableFooter table={table} {...footer} />}
       </Styled.Table>
     </Styled.TableContainer>
   )

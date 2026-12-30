@@ -9,6 +9,13 @@ import { adminCredentials, signInAs } from '@ynput/ayon-e2e'
 import { watchPageHealth } from '../support/pageHealth'
 import { button, column, defineRouteTests, expect, heading, test, visible } from './smokeFixtures'
 
+// an addon's tab (Power Pack's History) opens first in the side panel, Save is in "Changes"
+const addonSettingsReady = async (page: Page) => {
+  await visible(addonList(page))
+  await page.getByRole('button', { name: 'Changes', exact: true }).click()
+  await visible(button(page, 'Save Changes'))
+}
+
 const manager = (tab: string) => (d: { projectName: string }) =>
   `/manageProjects/${tab}?project=${d.projectName}`
 
@@ -79,7 +86,7 @@ test.describe('smoke: projects manager', () => {
     {
       name: 'project settings',
       path: manager('projectSettings'),
-      ready: (page) => visible(addonList(page), button(page, 'Save Changes')),
+      ready: addonSettingsReady,
     },
     {
       name: 'project permissions',
@@ -140,7 +147,7 @@ test.describe('smoke: studio settings', () => {
     {
       name: 'studio settings',
       path: () => '/settings/studio',
-      ready: (page) => visible(addonList(page), button(page, 'Save Changes')),
+      ready: addonSettingsReady,
     },
     {
       name: 'site settings',
@@ -230,6 +237,15 @@ test.describe('smoke: studio pages', () => {
       name: 'account: launchers',
       path: () => '/account/downloads',
       ready: (page) => visible(heading(page, 'Windows installer'), heading(page, 'All versions')),
+      skip: async ({ api }) => {
+        const { bundles } = await api.get('/api/bundles')
+        const { installers } = await api.get('/api/desktop/installers')
+        const version = bundles.find((bundle: any) => bundle.isProduction)?.installerVersion
+        return (
+          !installers.some((i: any) => i.platform === 'windows' && i.version === version) &&
+          'the production bundle has no Windows installer'
+        )
+      },
     },
     {
       name: 'API docs',

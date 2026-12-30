@@ -51,6 +51,8 @@ export class AttributesPage {
     // small steps, or the drag does not start
     await this.page.mouse.move(x, to.y + to.height / 2, { steps: 10 })
     await this.page.mouse.up()
+    // FLAG: dnd-kit swallows clicks for 50 ms after a drop, nothing on the page shows when it stops
+    await this.page.waitForTimeout(100)
   }
 
   /** Moves the row down by its handle: Space picks it up, the arrow keys move it, Space drops it */

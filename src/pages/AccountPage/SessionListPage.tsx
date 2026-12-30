@@ -24,6 +24,10 @@ const InvalidateButton = styled(Button)`
   }
 `
 
+// older servers list the raw token and no isCurrent
+const isCurrentSession = (session: UserSessionModel) =>
+  session.isCurrent || session.token === localStorage.getItem('accessToken')
+
 const getSessionId = (session: UserSessionModel) => session.token
 
 const SessionList = ({ userName = '' }: { userName?: string }) => {
@@ -37,15 +41,15 @@ const SessionList = ({ userName = '' }: { userName?: string }) => {
   const [invalidateToken] = useInvalidateUserSessionMutation()
 
   const invalidate = useCallback(
-    (token: string) => {
+    (session: UserSessionModel) => {
       invalidateToken({
         name: userName,
-        token,
+        token: session.token,
       })
         .unwrap()
         .then(() => {
           console.log('Session invalidated')
-          if (token === localStorage.getItem('accessToken')) {
+          if (isCurrentSession(session)) {
             localStorage.removeItem('accessToken')
             window.location.reload()
           } else {
@@ -93,7 +97,7 @@ const SessionList = ({ userName = '' }: { userName?: string }) => {
           <InvalidateButton
             variant="text"
             label="Invalidate"
-            onClick={() => invalidate(row.original.token)}
+            onClick={() => invalidate(row.original)}
           />
         ),
       },
@@ -102,7 +106,10 @@ const SessionList = ({ userName = '' }: { userName?: string }) => {
   )
 
   // this browser's session
-  const currentSession = useMemo(() => [localStorage.getItem('accessToken') ?? ''], [])
+  const currentSession = useMemo(
+    () => sessionList.filter(isCurrentSession).map(getSessionId),
+    [sessionList],
+  )
 
   return (
     <main>

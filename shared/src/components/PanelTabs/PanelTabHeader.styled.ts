@@ -34,6 +34,11 @@ export const Menu = styled.div`
   &:empty {
     display: none;
   }
+
+  /* a panel's tools (PanelTools) in the size of the search button */
+  .tabbed-panel-tools .hasIcon {
+    padding: 4px;
+  }
 `
 
 // the search bar and the extra content bring their own padding: the tabs' own search bars

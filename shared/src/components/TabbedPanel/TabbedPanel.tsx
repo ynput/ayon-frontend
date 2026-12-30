@@ -149,7 +149,8 @@ const menuItemProps = ({ className, style, ...props }: PanelToolButtonProps = {}
 
 const logError = (error: unknown) => console.error(error)
 
-const PanelTools = ({
+/** The panel's tools: buttons, and the "more" menu with the items not pinned. Nothing without tools. */
+export const PanelTools = ({
   tools = [],
   moreButtonProps,
   onClose,
@@ -302,7 +303,10 @@ export const TabbedPanel = <S extends PanelTabSlotName>({
       {slot && <PanelSlotTab slot={slot} selected={selected} />}
       {openTab && (
         <>
-          {openTab.header !== false && <PanelTabHeader title={openTab.label} {...openTab.header} />}
+          {openTab.header !== false && (
+            // each tab opens and closes its own search bar
+            <PanelTabHeader key={openTab.id} title={openTab.label} {...openTab.header} />
+          )}
           {openTab.render()}
         </>
       )}

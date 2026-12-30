@@ -200,6 +200,31 @@ test('a service has an id and a component', () => {
   ])
 })
 
+test('routes have a path of names and params that starts with a name', () => {
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { slot: 'project.route', id: 'editor', path: 'storyboards/:sessionId', component: loader },
+      { slot: 'project.route', id: 'rest', path: 'storyboards/files/*', component: loader },
+      { slot: 'studio.route', id: 'board', path: 'board', component: loader },
+      { slot: 'project.route', id: 'noPath', component: loader },
+      { slot: 'project.route', id: 'slash', path: '/storyboards', component: loader },
+      { slot: 'studio.route', id: 'param', path: ':id', component: loader },
+      { slot: 'studio.route', id: 'midStar', path: 'a/*/b', component: loader },
+      { slot: 'project.route', id: 'project', path: 'x/:projectName', component: loader },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['editor', 'rest', 'board'])
+  const shape = (path: string) =>
+    `path "${path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['noPath', 'missing path'],
+    ['slash', shape('/storyboards')],
+    ['param', shape(':id')],
+    ['midStar', shape('a/*/b')],
+    ['project', 'path can\'t have a ":projectName" param: AYON\'s route has it already'],
+  ])
+})
+
 test('user details sections and menu items check their selection and flags', () => {
   const section = { slot: 'userDetails.section', title: 'Rates', component: loader }
   const item = { slot: 'userDetails.menuItem', label: 'Send', icon: 'send', run: loader }
@@ -361,6 +386,25 @@ test('menu items run code or open a dialog, which needs version 2 (the helpers s
   expect(checkManifest(addon, { contributes: [opens] }, before).skipped[0].reason).toBe(
     'it was built for version 2 of the slot, but this AYON version has version 1: update AYON',
   )
+})
+
+test("an activity header item is a header button that can also be in the header's menu", () => {
+  const item = { slot: 'activityFeed.headerItem', label: 'Export comments', icon: 'download' }
+  const { contributions, skipped } = checkManifest(addon, {
+    contributes: [
+      { ...item, id: 'inMenu', position: 'top', order: 1, dialog: loader },
+      { ...item, id: 'button', pinned: true, entityTypes: ['task'], run: loader },
+      { ...item, id: 'popover', popover: loader },
+      { ...item, id: 'link', to: '/dashboard/comments' },
+      { ...item, id: 'pinnedText', pinned: 'yes', run: loader },
+      { ...item, id: 'middle', position: 'middle', run: loader },
+    ],
+  })
+  expect(contributions.map((c) => c.id)).toEqual(['inMenu', 'button', 'popover', 'link'])
+  expect(skipped.map((s) => [s.id, s.reason])).toEqual([
+    ['pinnedText', 'pinned must be true or false'],
+    ['middle', 'invalid position "middle"'],
+  ])
 })
 
 test("table shortcuts have one action and keys that parse and aren't the table's own", () => {

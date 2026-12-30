@@ -10,6 +10,7 @@ import type {
   ProjectFoldersScope,
   ProjectNameScope,
   ProjectScope,
+  RouteMeta,
   QueryFilter,
   SlicerScope,
   UserScope,
@@ -56,6 +57,30 @@ export interface SlotMap {
     pieces: { component: Loader<ComponentType<SlotProps<'studio.page'>>> }
   }
   /**
+   * A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so
+   * the component is all there is on the page. Fill it with `height: 100%`. It has the project page's
+   * providers around it (project, folders, slicer, lists, details panel). Like the project pages it is
+   * for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may
+   * not be able to read the project (`project` stays `undefined`).
+   */
+  'project.route': {
+    version: 1
+    meta: RouteMeta
+    context: ProjectScope & SlicerScope & ProjectFoldersScope
+    pieces: { component: Loader<ComponentType<SlotProps<'project.route'>>> }
+  }
+  /**
+   * A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the
+   * component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's
+   * providers around it, so `<StudioPageLayout>` and `<ProjectList>` work.
+   */
+  'studio.route': {
+    version: 1
+    meta: RouteMeta
+    context: StudioRouteContext
+    pieces: { component: Loader<ComponentType<SlotProps<'studio.route'>>> }
+  }
+  /**
    * A button in the main header, drawn by the host like its own buttons. What a click does is the
    * addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a
    * popover (`popover`); or the addon draws the item itself (`component`, loaded with the header).
@@ -91,11 +116,12 @@ export interface SlotMap {
     pieces: MenuItemPieces<'detailsPanel.menuItem'>
   }
   /**
-   * A button in the header of the details panel's Activity tab, next to its search button, drawn
-   * by the host like the header's own. It shows from the description, for `entityTypes`. What a
-   * click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu
-   * (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with
-   * the tab). Set exactly one, except that `component` may draw the button of a `popover`.
+   * An item in the header of the details panel's Activity tab: in its "more" menu, or with `pinned`
+   * a button next to it, drawn by the host like the header's own. It shows from the description,
+   * for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a
+   * dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself
+   * (`component`, loaded with the tab). Set exactly one, except that `component` may draw the
+   * button of a `popover`. An item with a `menu`, `popover` or `component` is always in the header.
    */
   'activityFeed.headerItem': {
     version: 1
@@ -544,11 +570,18 @@ export interface DetailsPanelMenuItemContext extends ProjectNameScope, EntitySco
 export interface ActivityFeedHeaderItemMeta extends ButtonMeta {
   /** unique among the addon's activity header items */
   id: string
-  /** the button's tooltip */
+  /** the menu entry, or the button's tooltip */
   label: string
   /** entity types it shows for; all when not set */
   entityTypes?: string[]
-  /** order among addon items, lowest first */
+  /**
+   * shown as an icon button in the header, next to the "more" button, instead of in its menu;
+   * `position` and `order` then order the header buttons
+   */
+  pinned?: boolean
+  /** `top`: first in the menu; `bottom` (default): after the menu's own items */
+  position?: MenuItemPosition
+  /** order among addon items with the same position, lowest first */
   order?: number
 }
 
@@ -1112,6 +1145,12 @@ export interface StudioPageContext extends ViewsScope {
   selectedProjects: string[]
 }
 
+/** Context of a studio route. */
+export interface StudioRouteContext {
+  /** projects selected in the route's `<ProjectList>`; saved per route */
+  selectedProjects: string[]
+}
+
 /** The name of a slot, e.g. `'project.page'`. */
 export type SlotName = keyof SlotMap & string
 
@@ -1273,6 +1312,14 @@ const checkListTypes = (item: Readonly<Record<string, unknown>>) =>
     ? 'entityListTypes must be a list of list types'
     : undefined
 
+// a route's path below its base, in React Router's syntax: a name first, then names and :params,
+// optionally a trailing *
+const ROUTE_PATH = /^[A-Za-z0-9_-]+(\/(:[A-Za-z_]\w*|[A-Za-z0-9_-]+))*(\/\*)?$/
+const checkRoutePath = (item: Readonly<Record<string, unknown>>) =>
+  ROUTE_PATH.test(String(item.path))
+    ? undefined
+    : `path "${item.path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
   'project.page': {
@@ -1286,6 +1333,17 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
         : undefined,
   },
   'studio.page': { version: 1, required: ['title'], pieces: ['component'], optional: pageFields },
+  'project.route': {
+    version: 1,
+    required: ['path'],
+    pieces: ['component'],
+    check: (item) =>
+      checkRoutePath(item) ??
+      (/(^|\/):projectName(\/|$)/.test(String(item.path))
+        ? 'path can\'t have a ":projectName" param: AYON\'s route has it already'
+        : undefined),
+  },
+  'studio.route': { version: 1, required: ['path'], pieces: ['component'], check: checkRoutePath },
   'header.item': {
     version: 1,
     required: ['label'],
@@ -1317,8 +1375,8 @@ export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {
     required: ['label'],
     pieces: [],
     optionalPieces: buttonPieces,
-    optional: buttonFields,
-    check: checkButton,
+    optional: { ...buttonFields, ...menuItemFields },
+    check: (item) => checkPinned(item) ?? checkButton(item),
   },
   tableColumn: {
     version: 1,

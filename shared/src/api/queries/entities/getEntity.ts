@@ -164,6 +164,7 @@ const injectedApi = gqlApi.injectEndpoints({
 const getEntityApi = injectedApi.enhanceEndpoints({
   endpoints: {
     GetProductVersions: {},
+    GetProductVersionIds: {},
   },
 })
 
@@ -173,6 +174,8 @@ export const {
   useGetEntityQuery,
   useLazyGetEntityQuery,
   useGetProductVersionsQuery,
+  useLazyGetProductVersionsQuery,
+  useGetProductVersionIdsQuery,
   useGetSearchedEntitiesInfiniteQuery,
 } = getEntityApi
 export default getEntityApi

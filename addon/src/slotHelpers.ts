@@ -12,6 +12,14 @@ export const projectPage = (page: ContributionFields<'project.page'>) =>
 export const studioPage = (page: ContributionFields<'studio.page'>) =>
   contribute('studio.page', page)
 
+/** A full-page view of a project, at `/projects/<project>/<path>`, without AYON's header. */
+export const projectRoute = (route: ContributionFields<'project.route'>) =>
+  contribute('project.route', route)
+
+/** A full-page view at studio level, at `/<path>`, without AYON's header. */
+export const studioRoute = (route: ContributionFields<'studio.route'>) =>
+  contribute('studio.route', route)
+
 /** A tab in the details panel, for the entity types it lists. */
 export const detailsPanelTab = (tab: ContributionFields<'detailsPanel.tab'>) =>
   contribute('detailsPanel.tab', tab)
@@ -28,8 +36,9 @@ export const detailsPanelMenuItem = (item: ContributionFields<'detailsPanel.menu
   contribute('detailsPanel.menuItem', withDialogVersion(item))
 
 /**
- * A button in the header of the details panel's Activity tab, for the entity types it lists:
- * navigates, runs code, or opens a dialog, menu or popover. Its code gets the feed's filter.
+ * An item in the "more" menu of the details panel's Activity tab, or a button in its header
+ * (`pinned`), for the entity types it lists: navigates, runs code, or opens a dialog, menu or
+ * popover. Its code gets the feed's filter.
  */
 export const activityFeedHeaderItem = (item: ContributionFields<'activityFeed.headerItem'>) =>
   contribute('activityFeed.headerItem', item)

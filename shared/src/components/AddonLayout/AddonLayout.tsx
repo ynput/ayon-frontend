@@ -31,7 +31,7 @@ export const ProjectPageLayoutHost = ({ sidebar, children }: ProjectPageLayoutPr
   )
 }
 
-export const SlicerHost = ({ fields }: SlicerProps) => {
+export const SlicerHost = ({ fields, enableSplit }: SlicerProps) => {
   const fieldsKey = fields.join(',')
   const sliceFields = useMemo(
     () => defaultSliceOptions.filter((field) => fields.includes(field.value)),
@@ -42,7 +42,11 @@ export const SlicerHost = ({ fields }: SlicerProps) => {
 
   return (
     <Section wrap style={{ height: '100%' }}>
-      <Slicer sliceFields={sliceFields} pinnedSliceType="hierarchy" />
+      <Slicer
+        sliceFields={sliceFields}
+        pinnedSliceType={enableSplit ? undefined : 'hierarchy'}
+        enableSplit={enableSplit}
+      />
     </Section>
   )
 }

@@ -1,42 +1,42 @@
-import { Button, FormRow } from '@ynput/ayon-react-components'
+import { Button, Icon } from '@ynput/ayon-react-components'
 import React from 'react'
-import styled from 'styled-components'
+import clsx from 'clsx'
+import PlatformVariantIcon from '@components/InstallerDownload/PlatformVariantIcon'
+import { parsePlatformTag } from '@helpers/platformTags'
+import * as Styled from './BundleDeps.styled'
 
-const StyledFormRow = styled(FormRow)`
-  .field {
-    flex-direction: row;
-    display: flex;
-    align-items: center;
-    gap: var(--base-gap-large);
-
-    & > span {
-      flex: 1;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      margin-right: 16px;
-
-      &.empty {
-        color: var(--md-sys-color-outline);
-      }
-    }
-  }
-`
-
-const BundleDepPackage = ({ children, label, onEdit }) => {
+// One bundle key with its dependency package (row: see @helpers/bundleDepGroups).
+// platform: set when the row stands for the whole platform, a variant row otherwise
+const BundleDepPackage = ({ row, platform, platformLabel, onEdit }) => {
+  const parts = parsePlatformTag(row.tag)
+  const label = platformLabel || row.label
+  const action = row.isOwnPackage ? 'Edit dependency package' : 'Add dependency package'
   return (
-    <StyledFormRow label={label}>
+    <Styled.Row className={clsx({ variant: !platform })}>
+      {platform && <span className="chevron" />}
+      <span className="info" data-tooltip={row.tooltip}>
+        <span className="platform-icon">
+          <PlatformVariantIcon
+            platform={platform || parts?.platform}
+            distro={platform ? null : parts?.distro}
+          />
+        </span>
+        <span className="text">
+          <span className="label">{label}</span>
+          <span className={clsx('value', { muted: !row.isOwnPackage || row.warning })}>
+            {row.text}
+          </span>
+        </span>
+      </span>
+      {row.warning && <Icon icon="warning" className="warning" data-tooltip={row.warning} />}
       <Button
-        icon={children ? 'edit' : 'add'}
+        icon={row.isOwnPackage ? 'edit' : 'add'}
         variant="text"
         onClick={onEdit}
-        data-tooltip={children ? 'Edit dependency package' : 'Add dependency package'}
+        aria-label={`${action}: ${label}`}
+        data-tooltip={action}
       />
-      <span data-tooltip={children || undefined} className={children ? undefined : 'empty'}>
-        {children || 'None'}
-        {/* <span> (author)</span> */}
-      </span>
-    </StyledFormRow>
+    </Styled.Row>
   )
 }
 

@@ -6,6 +6,7 @@ import {
   useViewUpdateHelper,
 } from '@shared/containers'
 import type { RecordsTableState } from '@shared/containers'
+import type { SummaryCalc } from '@shared/containers/ProjectTreeTable/types/summaryTypes'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import {
   convertColumnConfigToTanstackStates,
@@ -15,18 +16,23 @@ import {
 } from '@shared/util'
 import { readLocalStorage } from '@shared/hooks/useLocalStorage'
 import type { UsersViewSettings } from '../UsersSettings.types'
+import { migrateUsersTableState, USERS_TABLE_STATE_KEY } from '../legacyTableState'
 import { isAttributeColumn, USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
 
 const NO_FILTER: QueryFilter = { conditions: [] }
 
-// where the browser kept the layout before the page had views
-const LEGACY_TABLE_KEY = 'users-table'
+// which summary each column shows, and the values its breakdown leaves out
+export type ColumnSummaries = {
+  calc: Record<string, SummaryCalc>
+  hidden: Record<string, string[]>
+}
 
 const isLegacyColumn = ({ id }: { id: string }) => USER_COLUMN_IDS.includes(id)
 
 const toViewColumns = (
   { order = [], sizing = {}, visibility = {} }: RecordsTableState,
   columnIds: string[],
+  summaries?: ColumnSummaries,
 ) =>
   convertTanstackStatesToColumnConfig(
     {
@@ -37,6 +43,8 @@ const toViewColumns = (
         columnIds.map((id) => [id, visibility[id] ?? !isAttributeColumn(id)]),
       ),
       columnPinning: {},
+      columnSummaries: summaries?.calc,
+      columnSummaryHidden: summaries?.hidden,
     },
     columnIds,
   ).columns
@@ -54,11 +62,14 @@ export const useUsersViewState = (attributeColumnIds: string[]) => {
 
   const columnIds = useMemo(() => [...USER_COLUMN_IDS, ...attributeColumnIds], [attributeColumnIds])
 
-  const tableState = useMemo((): RecordsTableState => {
-    const { columnOrder, columnSizing, columnVisibility } = convertColumnConfigToTanstackStates({
-      columns,
-    })
-    return {
+  const { tableState, summaries } = useMemo(() => {
+    const { columnOrder, columnSizing, columnVisibility, columnSummaries, columnSummaryHidden } =
+      convertColumnConfigToTanstackStates({ columns })
+    const summaries: ColumnSummaries = {
+      calc: columnSummaries ?? {},
+      hidden: columnSummaryHidden ?? {},
+    }
+    const tableState: RecordsTableState = {
       order: columnOrder,
       sizing: columnSizing,
       visibility: {
@@ -68,20 +79,32 @@ export const useUsersViewState = (attributeColumnIds: string[]) => {
       // the server refuses a sort it doesn't know
       sorting: parseViewSorting(sortBy).filter(({ id }) => columnIds.includes(id)),
     }
+    return { tableState, summaries }
   }, [columns, sortBy, columnIds, attributeColumnIds])
 
   // several changes can come before the next render
   const layoutRef = useRef(tableState)
   layoutRef.current = tableState
+  const summariesRef = useRef(summaries)
+  summariesRef.current = summaries
 
   const setTableState = useCallback(
     ({ sorting, ...layout }: RecordsTableState) => {
       if (sorting) setSortBy(serializeViewSorting(sorting))
       if (!Object.keys(layout).length) return
       layoutRef.current = { ...layoutRef.current, ...layout }
-      setColumns(toViewColumns(layoutRef.current, columnIds))
+      setColumns(toViewColumns(layoutRef.current, columnIds, summariesRef.current))
     },
     [setColumns, setSortBy, columnIds],
+  )
+
+  const setSummary = useCallback(
+    <T extends keyof ColumnSummaries>(kind: T, id: string, value: ColumnSummaries[T][string]) => {
+      const { current } = summariesRef
+      summariesRef.current = { ...current, [kind]: { ...current[kind], [id]: value } }
+      setColumns(toViewColumns(layoutRef.current, columnIds, summariesRef.current))
+    },
+    [setColumns, columnIds],
   )
 
   // the layout this browser saved goes to the working view once, except for what that already has
@@ -90,7 +113,12 @@ export const useUsersViewState = (attributeColumnIds: string[]) => {
   useEffect(() => {
     if (isLoadingViews || isMigrating.current) return
     isMigrating.current = true
-    const { order, sizing, sorting } = readLocalStorage<RecordsTableState>(LEGACY_TABLE_KEY, {})
+    // from the table before that one
+    migrateUsersTableState()
+    const { order, sizing, sorting } = readLocalStorage<RecordsTableState>(
+      USERS_TABLE_STATE_KEY,
+      {},
+    )
     const hasColumns = !!order?.length || !!Object.keys(sizing ?? {}).length
     const migrated: UsersViewSettings = {
       ...(hasColumns && !settings?.columns?.length
@@ -113,10 +141,18 @@ export const useUsersViewState = (attributeColumnIds: string[]) => {
         if (!workingView) setSelectedView(view.id as string)
       }
       // only now: a failed save is tried again the next time
-      localStorage.removeItem(LEGACY_TABLE_KEY)
+      localStorage.removeItem(USERS_TABLE_STATE_KEY)
     }
     migrate().catch((error) => console.error('Unable to save the users table layout', error))
   }, [isLoadingViews, workingView, settings, onCreateView, setSelectedView])
 
-  return { filter, setFilter, tableState, setTableState, isLoadingViews }
+  return {
+    filter,
+    setFilter,
+    tableState,
+    setTableState,
+    summaries,
+    setSummary,
+    isLoadingViews,
+  }
 }

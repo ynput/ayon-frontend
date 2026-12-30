@@ -36,6 +36,7 @@ type PassedProps<TData> = Pick<
   | 'rowHeight'
   | 'sorting'
   | 'onSortingChange'
+  | 'footer'
 >
 
 export interface RecordsTableProps<TData extends RowData> extends PassedProps<TData> {

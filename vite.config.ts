@@ -3,12 +3,29 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'url'
 import path from 'path'
 import { existsSync, realpathSync } from 'fs'
-import { federation } from '@module-federation/vite'
-import { dependencies } from './package.json'
+import { directImports } from './vite-plugins/directImports'
+import { groupPageChunks, type PageVisit } from './vite-plugins/groupChunks'
+import { iconFont } from './vite-plugins/iconFont'
 import { lodashEs } from './vite-plugins/lodashEs'
+import { minifyTemplates } from './vite-plugins/minifyTemplates'
+import { prismLanguages } from './vite-plugins/prismLanguages'
 import { pureModules } from './vite-plugins/pureModules'
 import { redirectImports } from './vite-plugins/redirectImports'
+import { sharedFromSource } from './vite-plugins/sharedFromSource'
+import { splitModules } from './vite-plugins/splitModules'
 import { splitPrimeReactCss } from './vite-plugins/splitPrimeReactCss'
+
+// the entries of @ynput/ayon-frontend-shared that packages in node_modules import (the player)
+const SHARED_ENTRIES = Object.fromEntries(
+  Object.entries({
+    ContextMenu: './shared/src/containers/ContextMenu',
+    Feed: './shared/src/containers/Feed',
+    api: './shared/src/api',
+    components: './shared/src/components',
+    context: './shared/src/context',
+    hooks: './shared/src/hooks',
+  }).map(([entry, dir]) => [entry, fileURLToPath(new URL(dir, import.meta.url))]),
+)
 
 const CLAUDE_DIR = fileURLToPath(new URL('./.claude', import.meta.url))
 
@@ -21,6 +38,26 @@ if (existsSync(fileURLToPath(new URL('./shared/node_modules', import.meta.url)))
   )
 }
 
+const PROJECT_PAGE = 'src/pages/ProjectPage/ProjectPage'
+const DASHBOARD_PAGE = 'src/pages/UserDashboardPage/index'
+
+// what decides which chunks go together: the pages people open most, with the parts they load
+const PAGE_VISITS: PageVisit[] = [
+  { weight: 10, modules: [DASHBOARD_PAGE, 'UserDashboardTasks/UserTasksContainer'] },
+  { weight: 5, modules: [DASHBOARD_PAGE, 'src/pages/ProjectsPage/ProjectsPage'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectOverviewPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/VersionsProductsPage/index'] },
+  { weight: 10, modules: [PROJECT_PAGE, 'src/pages/ProjectListsPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/WorkfilesPage/index'] },
+  { weight: 5, modules: [PROJECT_PAGE, 'src/pages/TasksProgressPage/index'] },
+  { weight: 5, modules: ['src/pages/InboxPage/index'] },
+  // what every page loads next, when the server has addons
+  {
+    weight: 10,
+    modules: ['src/remote/federationHost', 'src/remote/hostSharedEntries', 'src/remote/shared/arc'],
+  },
+]
+
 export default ({ mode }) => {
   Object.assign(process?.env, loadEnv(mode, process?.cwd(), ''))
 
@@ -30,6 +67,13 @@ export default ({ mode }) => {
   if (process?.env?.SERVER_URL) {
     SERVER_URL = process.env.SERVER_URL
   }
+
+  const pageChunks = groupPageChunks({
+    pages: PAGE_VISITS,
+    startWeight: 60,
+    partWeight: 1,
+    requestCost: 10_000,
+  })
 
   // https://vitejs.dev/config/
   return defineConfig({
@@ -101,9 +145,25 @@ export default ({ mode }) => {
       },
     },
     plugins: [
-      lodashEs(['src', 'shared/src']),
+      // @rjsf's ES modules import `lodash/get`
+      lodashEs(['src', 'shared/src'], [/\/@rjsf\/\w+\/lib\//]),
+      directImports(['src', 'shared/src', 'addon/src']),
+      prismLanguages(),
       pureModules(['src', 'shared/src', 'addon/src']),
+      minifyTemplates(),
       splitPrimeReactCss(),
+      iconFont(),
+      splitModules([
+        /\/@ynput\/ayon-react-components\/dist\/ayon-react-components\.es\.js$/,
+        /\/@reduxjs\/toolkit\/dist\/.*\.modern\.mjs$/,
+        /\/immer\/dist\/immer\.mjs$/,
+        /\/react-redux\/dist\/react-redux\.mjs$/,
+        /\/react-router\/dist\/development\/.*\.mjs$/,
+        /\/@dnd-kit\/\w+\/dist\/\w+\.esm\.js$/,
+        /\/@tanstack\/table-core\/build\/lib\/index\.mjs$/,
+        /\/react-toastify\/dist\/react-toastify\.esm\.mjs$/,
+        /\/match-sorter\/dist\/match-sorter\.esm\.js$/,
+      ]),
       redirectImports([
         // the scrollbars of the dropdown lists load after start up
         {
@@ -120,40 +180,11 @@ export default ({ mode }) => {
           to: 'src/lazy/textareaCodeEditorUtils.ts',
         })),
       ]),
-      federation({
-        name: 'host',
-        remotes: {},
-        exposes: {},
-        filename: 'remoteEntry.js',
-        // the host has no remotes at build time, and addon servers don't publish types to download
-        dts: false,
-        shared: {
-          react: {
-            singleton: true,
-            requiredVersion: dependencies.react,
-          },
-          'react-dom': {
-            singleton: true,
-            requiredVersion: dependencies['react-dom'],
-          },
-          '@ynput/ayon-react-components': {
-            singleton: true,
-            // @module-federation/vite 1.23 resolves a file path for packages without a `require`
-            // export condition, and vite then serves that dist unbundled, so its CJS deps break.
-            // The bare name keeps it pre-bundled.
-            import: '@ynput/ayon-react-components',
-          },
-          // @reduxjs/toolkit, react-redux and @ynput/ayon-frontend-shared are provided to addons
-          // at runtime instead, see src/remote/hostSharedModules.ts
-        },
-      }),
       react(),
+      pageChunks.plugin,
     ],
     optimizeDeps: {
-      // react and react-dom are CJS: federation's shared-module wrappers make vite misdetect them
-      // as ESM during the scan, which forces an extra full reload once the real optimization finishes.
-      // @ynput/ayon-react-components is ESM with no default export, so it must not be listed here.
-      needsInterop: ['react', 'react-dom'],
+      rolldownOptions: { plugins: [sharedFromSource(SHARED_ENTRIES)] },
     },
     experimental: {
       // URLs in js (module preload lists, imported assets) resolve against import.meta.url
@@ -169,13 +200,12 @@ export default ({ mode }) => {
       modulePreload: { polyfill: false },
       // Use hash for better cache invalidation
       rollupOptions: {
-        output: {
-          // Ensure chunks don't have hardcoded base URLs
-          manualChunks: undefined,
-          // merge chunks under 20 KB into the chunks they always load with, where that adds no
-          // code that runs: lazy loading otherwise makes pages load ~150 tiny chunks
-          experimentalMinChunkSize: 20_000,
+        // Rolldown puts chunks that pages share into the chunk of one of them otherwise
+        experimental: {
+          chunkOptimization: { mergeCommonChunks: false, avoidRedundantChunkLoads: true },
         },
+        treeshake: { propertyReadSideEffects: false, unknownGlobalSideEffects: false },
+        output: pageChunks.output,
       },
     },
     resolve: {
@@ -222,32 +252,10 @@ export default ({ mode }) => {
         },
         // @ynput/ayon-player externalises these — point them at the local shared source
         // so the player shares our React contexts instead of getting a second copy
-        {
-          find: '@ynput/ayon-frontend-shared/ContextMenu',
-          replacement: fileURLToPath(
-            new URL('./shared/src/containers/ContextMenu', import.meta.url),
-          ),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/Feed',
-          replacement: fileURLToPath(new URL('./shared/src/containers/Feed', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/api',
-          replacement: fileURLToPath(new URL('./shared/src/api', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/components',
-          replacement: fileURLToPath(new URL('./shared/src/components', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/context',
-          replacement: fileURLToPath(new URL('./shared/src/context', import.meta.url)),
-        },
-        {
-          find: '@ynput/ayon-frontend-shared/hooks',
-          replacement: fileURLToPath(new URL('./shared/src/hooks', import.meta.url)),
-        },
+        ...Object.entries(SHARED_ENTRIES).map(([entry, dir]) => ({
+          find: `@ynput/ayon-frontend-shared/${entry}`,
+          replacement: dir,
+        })),
       ],
       // @ynput/ayon-player asks for a newer styled-components, which yarn installs nested —
       // two stylesheet managers on the same data-styled attribute break rehydration

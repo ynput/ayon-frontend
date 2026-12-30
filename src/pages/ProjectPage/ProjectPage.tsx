@@ -1,34 +1,27 @@
-import { useState, useEffect, useMemo, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@state/store'
-import { openViewer } from '@state/viewer'
 import { Button, Dialog, Toolbar } from '@ynput/ayon-react-components'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'
 import LoadingPage from '../LoadingPage'
 
-import { selectProject, setOpenProject } from '@state/project'
+import { selectProject } from '@state/project'
 import { useGetProjectAddonsQuery } from '@shared/api'
 import { getProjectDisplayName } from '@shared/util'
 import AppNavLinks, { NavLinkItem } from '@containers/header/AppNavLinks'
 import { RemotePageBundleDot } from '@/remote/RemotePageBundleDot'
 import { useRemoteBundle } from '@/remote/useRemoteBundle'
 import type { RemotePageBundle } from '@/remote/useRemoteBundle'
-import { SlicerProvider } from '@shared/containers/Slicer'
-import { usePrefetchViews, useViewsContext, useViewUpdateHelper } from '@shared/containers/Views'
-import { EntityListsProvider } from '@pages/ProjectListsPage/context'
+import { usePrefetchViews } from '@shared/containers/Views'
 import { Navigate } from 'react-router-dom'
-import NewListFromContext from '@pages/ProjectListsPage/components/NewListDialog/NewListFromContext'
 import {
-  EntityUpdatesProvider,
-  ProjectFoldersContextProvider,
   RemoteAddonProject,
   useDetailsPanelContext,
   useGlobalContext,
   useProjectContext,
 } from '@shared/context'
-import { VersionUploadProvider, UploadVersionDialog, JsonViewer } from '@shared/components'
-import { productSelected } from '@state/context'
+import { JsonViewer } from '@shared/components'
 import { useGetBundleAddon } from '@shared/hooks'
 import HelpButton from '@components/HelpButton/HelpButton.tsx'
 import { useLoadRemotePages } from '@/remote/useLoadRemotePages'
@@ -36,37 +29,17 @@ import { useContributions } from '@ynput/ayon-addon'
 import type { Contribution } from '@ynput/ayon-addon'
 import { contributionTags, useHiddenContributions } from '@ynput/ayon-addon/host'
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
+import { usePrefetchPage } from '@/remote/usePrefetchPage'
 import { AddonProjectPage } from '@/remote/AddonPages'
 import { useProjectDefaultTab } from '@hooks/useProjectDefaultTab'
 import GuestUserPageLocked from '@components/GuestUserPageLocked'
 import { ProjectContextProvider } from '@shared/context'
-import { WithViews } from '@/hoc/WithViews'
 import { ProjectPageRemote } from '@shared/components'
-import {
-  DetailsPanelEntityProvider,
-  ProjectDataProvider,
-} from '@shared/containers/ProjectTreeTable'
-import { NewEntityProvider } from '@shared/containers/NewEntity'
-import { useEntityListsContext } from '@pages/ProjectListsPage/context'
-import { SimpleTableRow } from '@shared/containers/SimpleTable'
-import { OnAddToList, OnOpenViewer, type SlicerViewSettings } from '@shared/containers/Slicer'
-import type { ViewSettings } from '@shared/containers/Views/context'
-import type { UpdateViewSettingsFn } from '@shared/containers/Views/utils/viewUpdateHelper'
-import { useSessionStorage } from '@shared/hooks/useSessionStorage'
 import { ProjectNewEntityHost } from './ProjectNewEntityHost'
+import { ProjectPageContexts, ProjectPageProviders } from './ProjectPageProviders'
+import { BUILT_IN_MODULES, PROJECT_TAB_OWNERS } from './ProjectPageHelpers'
 
 const BROWSER_FLAG = 'enable-legacy-version-browser'
-
-// modules rendered by this repo, they don't need to wait for addon remote modules to load
-const BUILT_IN_MODULES = [
-  'overview',
-  'tasks',
-  'browser',
-  'products',
-  'lists',
-  'reviews',
-  'workfiles',
-]
 
 // Tabs AYON always shows for an addon: its project.page with this id (or its legacy remote) fills
 // the tab and sets who sees it; without one the tab shows the Fallback
@@ -79,13 +52,21 @@ interface AddonPageConfig {
 }
 
 // each tab's page loads when it is opened
-const VersionsProductsPage = lazy(() => import('../VersionsProductsPage'))
-const ProjectOverviewPage = lazy(() => import('../ProjectOverviewPage'))
+const TAB_PAGES = {
+  overview: () => import('../ProjectOverviewPage'),
+  products: () => import('../VersionsProductsPage'),
+  tasks: () => import('../TasksProgressPage'),
+  lists: () => import('../ProjectListsPage'),
+  reviews: () => import('@pages/ProjectListsPage/ProjectReviewsPage'),
+  workfiles: () => import('../WorkfilesPage'),
+}
+const VersionsProductsPage = lazy(TAB_PAGES.products)
+const ProjectOverviewPage = lazy(TAB_PAGES.overview)
 const ProjectAddon = lazy(() => import('../ProjectAddon'))
-const WorkfilesPage = lazy(() => import('../WorkfilesPage'))
-const TasksProgressPage = lazy(() => import('../TasksProgressPage'))
-const ProjectListsPage = lazy(() => import('../ProjectListsPage'))
-const ProjectReviewsPage = lazy(() => import('@pages/ProjectListsPage/ProjectReviewsPage'))
+const WorkfilesPage = lazy(TAB_PAGES.workfiles)
+const TasksProgressPage = lazy(TAB_PAGES.tasks)
+const ProjectListsPage = lazy(TAB_PAGES.lists)
+const ProjectReviewsPage = lazy(TAB_PAGES.reviews)
 const ProjectReportsPage = lazy(() => import('@pages/ReportsPage/ProjectReportsPage'))
 const SchedulerSplashscreen = lazy(() => import('../BookingsPage/SchedulerSplashscreen'))
 const BrowserPage = lazy(() => import('@pages/BrowserPage'))
@@ -95,14 +76,14 @@ const ADDON_PAGES: AddonPageConfig[] = [
     name: 'Schedule',
     module: 'scheduler',
     viewType: 'scheduler',
-    addon: 'planner',
+    addon: PROJECT_TAB_OWNERS.scheduler,
     Fallback: SchedulerSplashscreen,
   },
   {
     name: 'Reports',
     module: 'reports',
     viewType: 'reports',
-    addon: 'reports',
+    addon: PROJECT_TAB_OWNERS.reports,
     // an older reports addon has only the legacy page
     Fallback: ProjectReportsPage,
   },
@@ -151,93 +132,6 @@ const ProjectContextInfo = () => {
   )
 }
 
-const SlicerWithViews = ({
-  children,
-  page,
-  projectName,
-  onAddToList,
-  onOpenViewer,
-}: {
-  children: React.ReactNode
-  page: string
-  projectName: string
-  onAddToList?: OnAddToList
-  onOpenViewer?: OnOpenViewer
-}) => {
-  const { viewType, viewSettings, isLoadingViews } = useViewsContext()
-  const { updateViewSettings } = useViewUpdateHelper()
-  // a page without views (classic addon pages) keeps the slicer's sort and filter for the session
-  const [localSettings, setLocalSettings] = useSessionStorage<SlicerViewSettings>(
-    `slicer-settings-${projectName}-${page}`,
-    {},
-  )
-  const updateLocalSettings = useCallback<UpdateViewSettingsFn>(
-    async (changed) => setLocalSettings((settings) => ({ ...settings, ...changed })),
-    [setLocalSettings],
-  )
-
-  return (
-    <SlicerProvider
-      page={page}
-      projectName={projectName}
-      viewSettings={viewType ? viewSettings : (localSettings as ViewSettings)}
-      isLoadingViews={isLoadingViews}
-      updateViewSettings={viewType ? updateViewSettings : updateLocalSettings}
-      onOpenViewer={onOpenViewer}
-      onAddToList={onAddToList}
-    >
-      {children}
-    </SlicerProvider>
-  )
-}
-
-const ProjectSlicerWithViews = ({
-  children,
-  page,
-  projectName,
-}: {
-  children: React.ReactNode
-  page: string
-  projectName: string
-}) => {
-  const { buildReviewContextMenu } = useEntityListsContext()
-  const dispatch = useAppDispatch()
-
-  const onOpenViewer = useCallback<OnOpenViewer>(
-    (row, currentProjectName) => {
-      const isTask = row.data?.entityType === 'task'
-      dispatch(
-        openViewer({
-          projectName: currentProjectName,
-          quickView: true,
-          ...(isTask ? { taskId: row.id } : { folderId: row.id }),
-        }),
-      )
-    },
-    [dispatch],
-  )
-
-  const onAddToList = useMemo<OnAddToList>(
-    () => (row: SimpleTableRow, selectedRows: string[]) => {
-      const entityType = row.data?.entityType === 'task' ? 'task' : 'folder'
-      const selectedEntities = selectedRows.map((entityId) => ({ entityId, entityType }))
-      return buildReviewContextMenu(entityType, selectedEntities)
-    },
-    [buildReviewContextMenu],
-  )
-
-  return (
-    <SlicerWithViews
-      page={page}
-      projectName={projectName}
-      onAddToList={onAddToList}
-      onOpenViewer={onOpenViewer}
-    >
-      {children}
-    </SlicerWithViews>
-  )
-}
-
 const ProjectPageInner = () => {
   /**
    * This component is a wrapper for all project pages
@@ -271,6 +165,11 @@ const ProjectPageInner = () => {
       module = pathParts[3]
     }
   }
+
+  // the tab's code downloads next to the project's data, not after it
+  useEffect(() => {
+    if (module in TAB_PAGES) TAB_PAGES[module as keyof typeof TAB_PAGES]().catch(() => {})
+  }, [module])
 
   const dispatch = useAppDispatch()
   const { onOpenImage, onGoToFrame, onOpenViewer, onUpdateEntity } = useDetailsPanelContext()
@@ -328,6 +227,8 @@ const ProjectPageInner = () => {
     [...ADDON_PAGES.map((p) => p.viewType), ...remotePages.map((p) => p.viewType)],
     OWNED_PAGES,
   )
+  const openAddonPage = addonPages.find((page) => page.id === module)
+  usePrefetchPage(openAddonPage)
   // the addon pages the user's exposure level hides (minExposureLevel, access)
   const hiddenPages = useHiddenContributions('project.page')
   const ownedTabs = useMemo(
@@ -481,7 +382,7 @@ const ProjectPageInner = () => {
 
     const foundAddon = addonsData?.find((item) => item.name === addonName)
     const foundRemotePage = remotePages.find((item) => item.module === module)
-    const foundAddonPage = addonPages.find((page) => page.id === module)
+    const foundAddonPage = openAddonPage
 
     if (module === 'overview') {
       component = <ProjectOverviewPage />
@@ -561,22 +462,19 @@ const ProjectPageInner = () => {
 
   const page = getPageByModuleAndAddonData(module, addonName)
 
-  const handleNewVersionUploaded = (productId: string, versionId: string) => {
-    // focus the new version in the versions
-    dispatch(productSelected({ products: [productId], versions: [versionId] }))
-  }
-
   // loading
   // only wait for what the current page needs: built in pages don't need the addon remote
   // modules, and only addon pages need the project addons list.
   // A refetch of the same project (isLoading includes isFetching) keeps the page mounted.
   const isBuiltInModule = !addonName && BUILT_IN_MODULES.includes(module)
   const isLoadingProject = isLoading && loadedProjectName !== projectName
+  // an addon's page opens as soon as its own manifest is there, not the ones of all addons
+  const isWaitingForPage = isLoadingContributions && !openAddonPage
   const loadingAll =
     !projectName ||
     isLoadingProject ||
     (!!addonName && addonsLoading) ||
-    (!isBuiltInModule && (isLoadingModules || isLoadingContributions))
+    (!isBuiltInModule && (isLoadingModules || isWaitingForPage))
 
   // if we aren't loading anymore and there hasn't been a valid page component for a while, redirect to overview
   useEffect(() => {
@@ -625,56 +523,26 @@ const ProjectPageInner = () => {
         {showContextDialog && <ProjectContextInfo />}
       </Dialog>
       <AppNavLinks links={links} currentModule={module} projectName={projectName} />
-      <VersionUploadProvider
-        projectName={projectName}
-        dispatch={dispatch}
-        onVersionCreated={handleNewVersionUploaded}
-      >
-        <EntityListsProvider projectName={projectName}>
-          <DetailsPanelEntityProvider>
-            <WithViews viewType={page.viewType} projectName={projectName}>
-              <EntityUpdatesProvider projectNames={[projectName]}>
-                <ProjectSlicerWithViews page={module} projectName={projectName}>
-                  <NewEntityProvider>
-                    {module !== 'overview' && (
-                      <ProjectNewEntityHost showButton={false} enableShortcuts={false} />
-                    )}
-                    <Suspense fallback={<LoadingPage />}>{page.component}</Suspense>
-                  </NewEntityProvider>
-                </ProjectSlicerWithViews>
-              </EntityUpdatesProvider>
-            </WithViews>
-          </DetailsPanelEntityProvider>
-          <NewListFromContext />
-        </EntityListsProvider>
-        <UploadVersionDialog />
-      </VersionUploadProvider>
+      <ProjectPageProviders projectName={projectName} page={module} viewType={page.viewType}>
+        {module !== 'overview' && (
+          <ProjectNewEntityHost showButton={false} enableShortcuts={false} />
+        )}
+        <Suspense fallback={<LoadingPage />}>{page.component}</Suspense>
+      </ProjectPageProviders>
     </ProjectContextProvider>
   )
 }
 
 const ProjectPage = () => {
   const { projectName } = useParams()
-  const dispatch = useAppDispatch()
-
-  useEffect(() => {
-    dispatch(setOpenProject(projectName))
-    return () => {
-      dispatch(setOpenProject(null))
-    }
-  }, [projectName, dispatch])
 
   // umm... projectName is required
   if (!projectName) return <Navigate to="/" />
 
   return (
-    <ProjectContextProvider projectName={projectName}>
-      <ProjectFoldersContextProvider projectName={projectName}>
-        <ProjectDataProvider projectName={projectName}>
-          <ProjectPageInner />
-        </ProjectDataProvider>
-      </ProjectFoldersContextProvider>
-    </ProjectContextProvider>
+    <ProjectPageContexts projectName={projectName}>
+      <ProjectPageInner />
+    </ProjectPageContexts>
   )
 }
 

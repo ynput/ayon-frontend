@@ -264,6 +264,64 @@ test.describe('details panel', () => {
     await expect.poll(savedDates).toEqual([null, null])
   })
 
+  test('set and clear only the start or only the end date of a subtask', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'planner')
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: folder.id,
+      name: 'layout',
+      taskType: 'Layout',
+      data: { subtasks: [{ name: 'sky', label: 'Sky is flat' }] },
+    })
+    const savedDays = async () => {
+      const [subtask] = (await api.getTask(projectName, task.id)).data.subtasks
+      return [subtask.start_date, subtask.end_date].map((date) => date?.slice(0, 10) ?? null)
+    }
+    const calendar = page.getByRole('dialog', { name: 'Choose dates' })
+    const side = (name: string) => calendar.getByRole('button', { name: new RegExp(`^${name}`) })
+    const plannerLoaded = page.waitForResponse((res) => res.url().includes('/SubtasksManager-'))
+    const { panel } = await openTask(page, projectName)
+    await plannerLoaded
+    await panel.openTab('subtasks')
+    const dates = panel.subtaskDates('Sky is flat')
+
+    // only the start: closing the calendar keeps it
+    await dates.click()
+    await expect(side('Start')).toHaveAttribute('aria-pressed', 'true')
+    await clickCalendarDay(calendar, '2026-11-17')
+    await expect(side('End')).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('Escape')
+    await expect(dates).toHaveAccessibleName('Dates: Nov 17')
+    await expect.poll(savedDays).toEqual(['2026-11-17', null])
+
+    // only the end is missing, so the next click sets that one
+    await dates.click()
+    await clickCalendarDay(calendar, '2026-11-19')
+    await expect(calendar).toBeHidden()
+    await expect.poll(savedDays).toEqual(['2026-11-17', '2026-11-19'])
+
+    // clear the start, the end stays
+    await dates.click()
+    await calendar.getByRole('button', { name: 'Clear start date' }).click()
+    await page.keyboard.press('Escape')
+    await expect(dates).toHaveAccessibleName('Dates: Nov 19')
+    await expect.poll(savedDays).toEqual([null, '2026-11-19'])
+
+    // only the end, from nothing
+    await dates.click()
+    await calendar.getByRole('button', { name: 'Clear dates' }).click()
+    await expect.poll(savedDays).toEqual([null, null])
+    await dates.click()
+    await side('End').click()
+    await clickCalendarDay(calendar, '2026-11-20')
+    await expect(calendar).toBeHidden()
+    await expect.poll(savedDays).toEqual([null, '2026-11-20'])
+  })
+
   test('set the dates of a subtask in its table cell', async ({ page, api, projectName }) => {
     await requireAddon(api, 'planner')
     const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })

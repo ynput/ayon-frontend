@@ -1,4 +1,3 @@
-import { isEqual, snakeCase } from 'lodash'
 import {
   lazy,
   Suspense,
@@ -43,7 +42,7 @@ interface Tooltip {
 type Timeout = ReturnType<typeof setTimeout>
 
 const getTooltipId = (tooltip?: string, shortcut?: string, id?: string) => {
-  return snakeCase(tooltip + ' ' + shortcut + ' ' + id)
+  return [tooltip, shortcut, id].join(' ').replace(/\s+/g, '_')
 }
 
 const useTooltip = () => {
@@ -137,7 +136,8 @@ const useTooltip = () => {
 
     const newTooltipPos = getTooltipPos(tooltip?.target, tooltipRef, tooltip?.position)
 
-    if (isActive && isEqual(tooltip?.pos, newTooltipPos)) return
+    if (isActive && tooltip.pos?.x === newTooltipPos?.x && tooltip.pos?.y === newTooltipPos?.y)
+      return
     // update state
     if (timeoutId) clearTimeout(timeoutId)
 
@@ -264,9 +264,6 @@ const useTooltip = () => {
         position: tooltipPosition,
         shortcutPosition,
       }
-
-      // check if tooltip is already set to same value
-      if (isEqual(tooltip, newTooltip) && isEqual(tooltip?.target, newTargetPos)) return
 
       if (delayData) {
         const parsedDelay = parseInt(delayData)

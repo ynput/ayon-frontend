@@ -1,11 +1,19 @@
-import { ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { loadRemote, registerRemotes } from '@module-federation/enhanced/runtime'
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { EXPOSURE, setExposureLevel, setManifestsLoading } from '@ynput/ayon-addon/host'
 import { toast } from 'react-toastify'
 import { RefreshToast } from '@shared/components/RefreshToast/RefreshToast'
 import { useListAddonsQuery, useListBundlesQuery, useListFrontendModulesQuery } from '@shared/api'
 import type { FrontendModuleListItem } from '@shared/api'
-import { getBundleModeFromUser } from '@shared/util'
+import { getBundleModeFromUser, lazyComponent } from '@shared/util'
+import { getRemoteRuntime, loadRemote, registerRemotes } from '@shared/util/remoteRuntime'
 import type { BundleMode } from '@shared/util'
 import { useGlobalContext } from '../global/GlobalContextInstance'
 import { RemoteModulesContext } from './RemoteModulesContextInstance'
@@ -19,8 +27,10 @@ import {
   readAddonDevRequests,
 } from './addonDevOverride'
 import type { AddonDevInfo, AddonDevOverride } from './addonDevOverride'
-import { AddonDevBanner } from './AddonDevBanner'
 import { loadManifests } from './loadManifests'
+
+// only with ?addonDev=...
+const AddonDevBanner = lazyComponent(() => import('./AddonDevBanner').then((m) => m.AddonDevBanner))
 
 type Module = {
   remote: string
@@ -91,6 +101,11 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
       skip: skip || isLoadingUser,
     },
   )
+
+  // the federation runtime downloads while the list does
+  useEffect(() => {
+    if (!skip) getRemoteRuntime().catch(() => {})
+  }, [skip])
 
   // the versions of every addon in the bundle, classic addon pages included
   const { data: addonsData, isFetching: isFetchingAddons } = useListAddonsQuery(
@@ -174,11 +189,15 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
   const [registered, setRegistered] = useState<Registered>()
   const [registeredBundle, setRegisteredBundle] = useState<BundleAddons>()
 
-  // Doesn't hold up registering the remotes: only pages that need the versions wait for it
+  // Doesn't hold up registering the remotes: only pages that need the versions wait for it.
+  // A snapshot taken after the addon list failed has no versions, so the first list that does
+  // load (a retry, a reconnect) replaces it.
+  const isBundleFromList = useRef(false)
   useEffect(() => {
-    if (skip || isLoadingUser || registeredBundle || !registered || isFetchingBundle) return
+    if (skip || isLoadingUser || isBundleFromList.current || !registered || isFetchingBundle) return
+    isBundleFromList.current = !!addonsData
     setRegisteredBundle(liveBundle)
-  }, [skip, isLoadingUser, registeredBundle, registered, isFetchingBundle, liveBundle])
+  }, [skip, isLoadingUser, registered, isFetchingBundle, addonsData, liveBundle])
 
   // Module federation can't swap a remote once registered, so after an addon update
   // (server restart or bundle change) the page would keep running the old addon build
@@ -265,6 +284,8 @@ export const RemoteModulesProvider = ({ children, skip }: Props) => {
     registerRemotes(
       allRemotes.map((r) => {
         const devAddon = devAddons.get(r.addon)
+        // a new address on every load: after an addon update or a bundle change, a remote entry from
+        // the cache (the browser's or a proxy's) asks for files that are gone, and the page crashes
         return {
           name: r.remote,
           alias: r.remote,

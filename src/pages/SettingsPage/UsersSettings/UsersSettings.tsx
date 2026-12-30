@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type Id, toast } from 'react-toastify'
-import { Button, Section, Spacer, Toolbar } from '@ynput/ayon-react-components'
+import { Button, Section, Toolbar } from '@ynput/ayon-react-components'
 // Comps
 import SetPasswordDialog from './SetPasswordDialog'
 import RenameUserDialog from './RenameUserDialog'
@@ -15,7 +15,6 @@ import UserDetail from './userDetail'
 import UserList from './UserList'
 import { Splitter, SplitterPanel } from '@shared/components/Splitter'
 import { getRequestErrorString } from '@shared/util'
-import UsersOverview from './UsersOverview'
 import { useSearchParams } from 'react-router-dom'
 import NewUser from './newUser'
 import NewServiceUser from './newServiceUser'
@@ -40,6 +39,7 @@ import { useUsersViewState } from './hooks/useUsersViewState'
 import { useUsersData } from './hooks/useUsersData'
 import { useSelectedUsers } from './hooks/useSelectedUsers'
 import { useUserAttributes } from './hooks/useUserAttributes'
+import { useUsersSummary } from './hooks/useUsersSummary'
 import {
   getAttributeColumnId,
   toServerSort,
@@ -88,7 +88,7 @@ const UsersSettingsContent = () => {
   )
 
   // the filter, sort and table layout of the selected view
-  const { filter, setFilter, tableState, setTableState, isLoadingViews } =
+  const { filter, setFilter, tableState, setTableState, summaries, setSummary, isLoadingViews } =
     useUsersViewState(attributeColumnIds)
   const { isPanelOpen: isSettingsOpen } = useSettingsPanel()
 
@@ -116,6 +116,16 @@ const UsersSettingsContent = () => {
     fetchNextPage,
     error,
   } = useUsersData(usersArgs, selfName, isLoadingViews || isLoadingAttributes)
+
+  const summaryFooter = useUsersSummary({
+    usersArgs,
+    attributes,
+    tableState,
+    summaries,
+    setSummary,
+    selectedCount: selectedUsers.length,
+    skip: isLoadingViews || isLoadingAttributes,
+  })
 
   useEffect(() => {
     if (error) toast.error(`Unable to load users: ${getRequestErrorString(error)}`)
@@ -241,19 +251,6 @@ const UsersSettingsContent = () => {
       <main>
         <Section>
           <Toolbar>
-            <UsersOverview />
-            <Spacer />
-            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses('true')} />
-            <TableExportButton onImport={() => openImportDialog('user')} />
-            <UsersExportSource
-              usersArgs={usersArgs}
-              selectedUsers={selectedUsers}
-              tableState={tableState}
-              attributes={attributes}
-            />
-            <CustomizeButton />
-          </Toolbar>
-          <Toolbar>
             <Button
               onClick={openNewUser}
               label="Add new user"
@@ -263,6 +260,15 @@ const UsersSettingsContent = () => {
             />
             <Button onClick={openNewServiceUser} label="Add service user" icon="person_add" />
             <UsersSearchFilter filter={knownFilter} onChange={setFilter} attributes={attributes} />
+            <Button label="Licenses" icon="groups" onClick={() => setShowLicenses('true')} />
+            <TableExportButton onImport={() => openImportDialog('user')} />
+            <UsersExportSource
+              usersArgs={usersArgs}
+              selectedUsers={selectedUsers}
+              tableState={tableState}
+              attributes={attributes}
+            />
+            <CustomizeButton />
           </Toolbar>
           <Splitter
             style={{ width: '100%', height: '100%' }}
@@ -287,6 +293,7 @@ const UsersSettingsContent = () => {
                     tableState={tableState}
                     onTableStateChange={setTableState}
                     scrollResetKey={JSON.stringify(usersArgs)}
+                    footer={users.length ? summaryFooter : undefined}
                     {...{
                       selectedUsers,
                       setShowSetPassword,

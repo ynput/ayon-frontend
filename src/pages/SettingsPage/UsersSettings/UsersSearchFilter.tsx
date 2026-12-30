@@ -21,7 +21,7 @@ import {
 } from '@shared/containers/ProjectTreeTable/utils'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import { usePowerpack } from '@shared/context'
-import { getUserColumnLabel } from './usersColumns'
+import { ACCESS_LEVELS, getUserColumnLabel, INVITATIONS } from './usersColumns'
 
 const Wrapper = styled.div`
   flex: 1;
@@ -56,20 +56,6 @@ const yesNo = (id: string, label: string, icon: string): Option => ({
     { id: 'false', label: 'No' },
   ],
 })
-
-const ACCESS_LEVELS = [
-  { id: 'admin', label: 'Admin' },
-  { id: 'manager', label: 'Manager' },
-  { id: 'user', label: 'User' },
-  { id: 'service', label: 'Service' },
-]
-
-const INVITATIONS = [
-  { id: 'none', label: 'Not invited' },
-  { id: 'pending', label: 'Pending' },
-  { id: 'accepted', label: 'Accepted' },
-  { id: 'expired', label: 'Expired' },
-]
 
 // The ids are keys of the server's users filter
 const useUserFilterOptions = (): Option[] => {

@@ -1,74 +1,18 @@
-import { FC, ReactNode } from 'react'
+import { FC } from 'react'
 import styled from 'styled-components'
 import { Table } from '@tanstack/react-table'
 import type { Virtualizer } from '@tanstack/react-virtual'
 import clsx from 'clsx'
-import { Button, Icon } from '@ynput/ayon-react-components'
 
 import type { TableRow } from '../types/table'
 import {
   ADD_COLUMN_BUTTON_SPACE,
   DRAG_HANDLE_COLUMN_ID,
   ROW_SELECTION_COLUMN_ID,
-  ROW_SELECTION_COLUMN_WIDTH,
 } from '../constants'
 import { getCommonPinningStyles, getColumnWidth } from '../utils/pinningUtils'
-import { copyToClipboard } from '@shared/util'
-
-const Footer = styled.tfoot`
-  display: grid !important;
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  background-color: var(--md-sys-color-surface-container-lowest);
-`
-
-const FooterRowEl = styled.tr`
-  display: flex;
-  background-color: var(--md-sys-color-surface-container-low);
-
-  &.clickable {
-    cursor: pointer;
-  }
-`
-
-const FooterCell = styled.td`
-  position: relative;
-  box-shadow: inset 1px 1px 0 0 var(--md-sys-color-surface-container);
-  background-color: var(--md-sys-color-surface-container-lowest);
-  display: flex;
-  align-items: center;
-  height: 34px !important;
-  padding: 0 !important;
-  overflow: visible;
-
-  &.last-pinned-left {
-    box-shadow: inset 1px 1px 0 0 var(--md-sys-color-surface-container),
-      inset -2px 0 0 0 var(--md-sys-color-surface-container);
-  }
-
-  /* the main summary ("160 folders | 265 tasks | 1 selected") can be wider than the name
-     column: let it run over the next cells instead of cutting it off */
-  &.name {
-    > button {
-      flex-shrink: 0;
-      overflow: visible;
-      width: max-content;
-      min-width: 100%;
-      background-color: var(--md-sys-color-surface-container-lowest);
-    }
-  }
-
-  /* match the special fixed widths used by header/body cells */
-  &.__row_selection__ {
-    width: ${ROW_SELECTION_COLUMN_WIDTH}px !important;
-    min-width: unset;
-  }
-  &.drag-handle {
-    width: 24px !important;
-    min-width: unset;
-  }
-`
+import { Footer, FooterCell, FooterRowEl } from './SummaryFooter.styled'
+import { SummaryFooterContent, type SummaryFooterState } from './SummaryFooter'
 
 // the space of the header's add column slot, like the body rows' trailing cell
 const FooterTrailingCell = styled.td`
@@ -79,69 +23,13 @@ const FooterTrailingCell = styled.td`
   box-shadow: inset 1px 1px 0 0 var(--md-sys-color-surface-container);
 `
 
-const CellContent = styled.div`
-  display: flex;
-  align-items: center;
-  gap: var(--base-gap-small);
-  width: 100%;
-  height: 100%;
-  padding: 0 8px;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--md-sys-color-on-surface-variant);
-
-  .label {
-    color: var(--md-sys-color-outline);
-  }
-  .value {
-    font-weight: 600;
-    color: var(--md-sys-color-on-surface);
-  }
-`
-
-// Shimmer placeholder shown per cell while the footer stats are loading.
-// Reuses the global `.loading.shimmer-dark` effect (loadingShimmer.scss) used
-// by the table header/body.
-const CellSkeleton = styled.div`
-  width: calc(100% - 1px);
-  height: calc(100% - 3px);
-  margin-left: 1px;
-
-  &.selection {
-    width: calc(100% - 3px);
-    margin-left: 1px;
-  }
-`
-
-// Same shimmer, laid over the still-rendered (and still-clickable) cell content
-// while only the stats are loading. pointer-events: none lets clicks fall
-// through to the summary control underneath, so the footer never goes dead.
-const CellSkeletonOverlay = styled(CellSkeleton)`
-  position: absolute;
-  inset: 1px 0 2px 1px;
-  width: auto;
-  height: auto;
-  margin: 0;
-  pointer-events: none;
-`
-
-export interface TableFooterRowProps {
+export interface TableFooterRowProps extends SummaryFooterState {
   columnVirtualizer: Virtualizer<HTMLDivElement, HTMLTableCellElement>
   table: Table<TableRow>
   virtualPaddingLeft: number | undefined
   virtualPaddingRight: number | undefined
-  // cell content, provided by the powerpack summaries remote
-  renderCellContent?: (columnId: string) => ReactNode
   // when set, the whole row is clickable (used for the locked/upsell state)
   onClick?: () => void
-  // full-cell skeleton while the summaries remote module itself is still loading
-  isLoading?: boolean
-  // stats still loading but the module is ready — keep cells clickable and show
-  // a click-through shimmer over the (as yet empty) values
-  statsLoading?: boolean
-  // error fetching stats
-  error?: any
 }
 
 // Structural summary footer: the host owns the row, cell borders, widths and
@@ -163,9 +51,6 @@ export const TableFooterRow: FC<TableFooterRowProps> = ({
     ...table.getRightVisibleLeafColumns(),
   ]
   const virtualColumns = columnVirtualizer.getVirtualItems()
-
-  const errorMessage =
-    error instanceof Error ? error.message : typeof error === 'string' ? error : ''
 
   return (
     <Footer>
@@ -192,42 +77,14 @@ export const TableFooterRow: FC<TableFooterRowProps> = ({
                 ...(column.id === 'name' && !column.getIsPinned() && { zIndex: 1 }),
               }}
             >
-              {isLoading ? (
-                <CellSkeleton
-                  className={clsx('loading', 'shimmer-dark', {
-                    selection: column.id === ROW_SELECTION_COLUMN_ID,
-                  })}
-                />
-              ) : error ? (
-                column.id === 'name' ? (
-                  <CellContent style={{ color: 'var(--md-sys-color-error)' }}>
-                    Error loading stats
-                    <Icon
-                      icon="info"
-                      style={{ fontSize: 16, cursor: 'help' }}
-                      data-tooltip={errorMessage}
-                      data-tooltip-as="markdown"
-                    />
-                    <Button
-                      icon="content_copy"
-                      data-tooltip="Copy error message"
-                      onClick={() => copyToClipboard(errorMessage)}
-                      iconProps={{ style: { fontSize: 16 } }}
-                      style={{ padding: 2 }}
-                      variant="text"
-                    />
-                  </CellContent>
-                ) : null
-              ) : (
-                !isUtility && (
-                  <>
-                    {renderCellContent?.(column.id)}
-                    {statsLoading && (
-                      <CellSkeletonOverlay className={clsx('loading', 'shimmer-dark')} />
-                    )}
-                  </>
-                )
-              )}
+              <SummaryFooterContent
+                columnId={column.id}
+                isUtility={isUtility}
+                renderCellContent={renderCellContent}
+                isLoading={isLoading}
+                statsLoading={statsLoading}
+                error={error}
+              />
             </FooterCell>
           )
         })}

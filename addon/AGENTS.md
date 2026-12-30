@@ -1,5 +1,5 @@
 <!-- Generated from src/slots.ts by scripts/generate-docs.mjs. Edit those, not this file. -->
-# @ynput/ayon-addon 2.5.0
+# @ynput/ayon-addon 2.6.1
 
 The API for AYON addon frontends. An addon declares what it puts into AYON's **slots** (places in the
 web UI) in one manifest module; AYON reads the descriptions at startup and loads each piece of code
@@ -207,6 +207,39 @@ projectTableColumnMenuItem({
 })
 ```
 
+## Full-page views: `projectRoute`, `studioRoute`
+
+A view that needs the whole window (an editor, a player) is a route, not a page: AYON shows no
+header and no tabs on it, so the component is all there is. Don't render a `projectPage` with
+`position: fixed` over AYON's UI.
+
+```ts
+projectRoute({
+  id: 'editor',
+  // /projects/<project>/storyboards/<sessionId>
+  path: 'storyboards/:sessionId',
+  component: () => import('./EditorRoute'),
+})
+```
+
+- `path` is below `/projects/<project>/` (`projectRoute`) or from the root, `/`
+  (`studioRoute`), in React Router's syntax. Read its params with `useParams` (`projectName`
+  too, in a project route). Its first part is a name: in a project route usually your own page's
+  id, so the route sits under your page (`storyboards` and `storyboards/:sessionId`); in a
+  studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
+  a project, and AYON's own URLs at the root (`dashboard`, `projects`, `settings`, `api`, ...)
+  are not shown.
+- The component fills the window with `height: 100%` (or `flex: 1`). Link back to a page with
+  `Link` or `navigate`: there is no header to leave by.
+- A project route has the project page's providers around it, without its tabs: the project, its
+  folders, the slicer's selection, lists, uploads and the details panel's entities; the context
+  is a `projectPage`'s without `views`. A studio route has the dashboard's: `<StudioPageLayout>`
+  and `<ProjectList>` work, and `selectedProjects` is its list's selection.
+- Its code loads as soon as the route opens. A project route is for users from `EXPOSURE.user`
+  up, as AYON's project pages; lower ones are sent home. Set `minExposureLevel: EXPOSURE.guest`
+  to open it to guests (a review session a guest was invited to): `project` stays `undefined`
+  when they can't read the project, and your server checks what they may see.
+
 ## Dialogs without AYON's header: `dialogHeader: false`
 
 A `dialog` piece (`header.item`, `projectTable.toolbarItem`, `projectTable.columnMenuItem`,
@@ -259,6 +292,7 @@ Look in the browser console first: every message starts with `[addon <name>]`.
 | `… must be a loader: () => import('./File')` | A piece is a component or a static import. Pieces are dynamic imports of local files |
 | `duplicate id in slot "…"` | Ids are unique within a slot, across the whole addon |
 | `page "x" (project.page) is not shown: …` | The page id or `viewType` is one AYON, a legacy page or an earlier addon page already uses |
+| `route "x" (project.route) is not shown: …` | The first part of its `path` is one of AYON's tabs or another addon's page id, or an earlier route has the same path |
 | `useSlot(…) was called in a component rendered in slot '…'` or `… outside any addon slot` | The component is used in a slot you did not name: `useSlot(['a', 'b'])` names every slot it is used in. Outside a slot it has no context at all |
 | `the file has no default export` / `"run" has no default export function` | A piece's file must `export default` its component or function |
 | `x (addon): <message>` toast, and `[addon <name>] … failed` in the console | A `run`, `menu` or dialog piece threw. `… crashed` is a component that threw while rendering: it stays inside its own area |
@@ -955,6 +989,63 @@ studioPage({
 })
 ```
 
+### `project.route`: `projectRoute`
+
+A full-page view of a project, at `/projects/<project>/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the project page's providers around it (project, folders, slicer, lists, details panel). Like the project pages it is for users from `EXPOSURE.user` up; `minExposureLevel: EXPOSURE.guest` opens it to guests, who may not be able to read the project (`project` stays `undefined`). Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'project.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `project` (required) | `ProjectInfo \| undefined` | the project; `undefined` while it loads |
+| `projectName` (required) | `string` |  |
+| `slicer` (required) | `SlicerSelection` | empty until the user selects something in a `<Slicer>` the page places |
+| `projectFolders` (required) | `ProjectFolders` | every folder of the project, with lookups for parents and children |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+projectRoute({
+  id: 'example',
+  path: 'example-route',
+  component: () => import('./Component'),
+})
+```
+
+### `studio.route`: `studioRoute`
+
+A full-page view at studio level, at `/<path>`: AYON shows no header or tabs, so the component is all there is on the page. Fill it with `height: 100%`. It has the dashboard's providers around it, so `<StudioPageLayout>` and `<ProjectList>` work. Loads: when the route opens.
+
+| Description field | Type | |
+|---|---|---|
+| `id` (required) | `string` | unique among the addon's routes of the slot |
+| `path` (required) | `string` | The route's path below `/projects/<project>/` (`project.route`) or from the root, `/` (`studio.route`), in React Router's syntax: names, `:params` and an optional trailing `*`, e.g. `storyboards/:sessionId`. The first part is a name, not a param: AYON's own tabs there (`overview`, `tasks`, ...), another addon's page id, and at the root AYON's own URLs (`dashboard`, `projects`, `settings`, `api`, ...) are not shown. Your own page's id is fine. Read the params with `useParams`. |
+
+| Context (props, `useSlot`) | Type | |
+|---|---|---|
+| `slot` (required) | `'studio.route'` | the slot this is rendered in |
+| `user` (required) | `AddonUser` | the signed-in user |
+| `selectedProjects` (required) | `string[]` | projects selected in the route's `<ProjectList>`; saved per route |
+
+Pieces: `component`.
+
+Example (what developer mode's Show slots renders here):
+
+```ts
+studioRoute({
+  id: 'example',
+  path: 'example-route',
+  component: () => import('./Component'),
+})
+```
+
 ### `header.item`: `headerItem`
 
 A button in the main header, drawn by the host like its own buttons. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the header). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the page).
@@ -1069,14 +1160,16 @@ detailsPanelMenuItem({
 
 ### `activityFeed.headerItem`: `activityFeedHeaderItem`
 
-A button in the header of the details panel's Activity tab, next to its search button, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. Loads: first click (component: with the tab).
+An item in the header of the details panel's Activity tab: in its "more" menu, or with `pinned` a button next to it, drawn by the host like the header's own. It shows from the description, for `entityTypes`. What a click does is the addon's: navigate (`to`), run code (`run`), open a dialog (`dialog`), a menu (`menu`) or a popover (`popover`); or the addon draws the item itself (`component`, loaded with the tab). Set exactly one, except that `component` may draw the button of a `popover`. An item with a `menu`, `popover` or `component` is always in the header. Loads: first click (component: with the tab).
 
 | Description field | Type | |
 |---|---|---|
 | `id` (required) | `string` | unique among the addon's activity header items |
-| `label` (required) | `string` | the button's tooltip |
+| `label` (required) | `string` | the menu entry, or the button's tooltip |
 | `entityTypes` | `string[] \| undefined` | entity types it shows for; all when not set |
-| `order` | `number \| undefined` | order among addon items, lowest first |
+| `pinned` | `boolean \| undefined` | shown as an icon button in the header, next to the "more" button, instead of in its menu; `position` and `order` then order the header buttons |
+| `position` | `MenuItemPosition \| undefined` | `top`: first in the menu; `bottom` (default): after the menu's own items |
+| `order` | `number \| undefined` | order among addon items with the same position, lowest first |
 | `icon` | `string \| undefined` | a Material Symbols icon name; required unless the item is a `component` |
 | `tooltip` | `string \| undefined` | shown on hover; the label when not set |
 | `to` | `string \| undefined` | navigates there on click, e.g. `/dashboard/comments` (exactly one action: see the slot) |

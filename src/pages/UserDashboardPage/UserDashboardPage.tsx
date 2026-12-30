@@ -23,6 +23,7 @@ import { useRemoteBundle } from '@/remote/useRemoteBundle'
 import { useContributions } from '@ynput/ayon-addon'
 import { contributionTags } from '@ynput/ayon-addon/host'
 import { useAddonPages } from '@/remote/AddonPagesHelpers'
+import { usePrefetchPage } from '@/remote/usePrefetchPage'
 import { AddonStudioPage } from '@/remote/AddonPages'
 import {
   StudioPageLayoutHost,
@@ -34,6 +35,7 @@ import LoadingPage from '@pages/LoadingPage'
 import { WithViews } from '@/hoc/WithViews'
 import { ViewType } from '@shared/containers'
 import { useGetBundleAddon } from '@shared/hooks'
+import { BUILT_IN_MODULES } from './UserDashboardPageHelpers'
 
 interface DashboardAddon {
   name: string
@@ -69,11 +71,7 @@ const UserTasksContainer = lazy(() => import('./UserDashboardTasks/UserTasksCont
 const ProjectsPage = lazy(() =>
   import('@pages/ProjectsPage/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
 )
-const BookingsSplashscreen = lazy(() => import('../BookingsPage/BookingsSplashscreen'))
 const DashboardAddon = lazy(() => import('./DashboardAddon'))
-
-// pages rendered by this repo, they don't need to wait for addon remote modules to load
-const BUILT_IN_MODULES = ['tasks', 'projects']
 
 const UserDashboardPage: React.FC = () => {
   const { module, addonName } = useParams<{ module?: string; addonName?: string }>()
@@ -100,22 +98,23 @@ const UserDashboardPage: React.FC = () => {
     skip: false,
   })
 
-  const hasPlanner = !!getBundleAddonVersion('planner')
   const { getAddonBundle } = useRemoteBundle()
 
   // pages addons contribute to the studio.page slot; built-in and legacy pages win on an id clash
   const { contributions: studioPageContributions, isLoading: isLoadingContributions } =
     useContributions('studio.page')
+
   const addonStudioPages = useAddonPages(
     studioPageContributions,
     [
       ...BUILT_IN_MODULES,
-      'planner',
       ...(addonsData as DashboardAddon[]).map((a) => a.name),
       ...remotePages.map((p) => p.module),
     ],
     remotePages.map((p) => p.viewType),
   )
+  const addonStudioPage = addonStudioPages.find((page) => page.id === module)
+  usePrefetchPage(addonStudioPage)
 
   const navigate = useNavigate()
   const [showNewProject, setShowNewProject] = useState<boolean>(false)
@@ -195,20 +194,6 @@ const UserDashboardPage: React.FC = () => {
         showProjectList: false,
         requiresProjects: true,
       },
-      // Show bookings splash when planner addon is not installed;
-      // when installed the remote page from the planner addon handles /dashboard/bookings
-      ...(!hasPlanner
-        ? [
-            {
-              name: 'Planner',
-              path: '/dashboard/planner',
-              module: 'planner',
-              accessLevels: [],
-              component: <BookingsSplashscreen />,
-              showProjectList: false,
-            },
-          ]
-        : []),
       // Add legacy dashboard addons
       ...(addonsData as DashboardAddon[])
         .filter((addon) => {
@@ -294,7 +279,6 @@ const UserDashboardPage: React.FC = () => {
       isManager,
       addonName,
       module,
-      hasPlanner,
     ],
   )
 
@@ -318,7 +302,9 @@ const UserDashboardPage: React.FC = () => {
   // the built in pages render while the projects load (the projects list shows its own loading
   // state), so their data, e.g. the tasks of the selected projects, starts loading straight away
   const isBuiltInPage = !addonName && (!module || BUILT_IN_MODULES.includes(module))
-  if (!isBuiltInPage && (isLoadingProjects || isLoadingRemotePages || isLoadingContributions))
+  // an addon's page opens as soon as its own manifest is there, not the ones of all addons
+  const isWaitingForPage = isLoadingContributions && !addonStudioPage
+  if (!isBuiltInPage && (isLoadingProjects || isLoadingRemotePages || isWaitingForPage))
     return <LoadingPage />
 
   if (isGuest) {

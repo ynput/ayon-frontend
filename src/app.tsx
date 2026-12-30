@@ -24,24 +24,22 @@ const TrialEnded = lazy(() => import('@containers/TrialEnded/TrialEnded'))
 const PasswordResetPage = lazy(() => import('@pages/PasswordResetPage'))
 const AcceptInvitePage = lazy(() => import('@pages/AcceptInvitePage'))
 const DetailsPipPage = lazy(() => import('@pages/DetailsPipPage/DetailsPipPage'))
+const CompleteProfilePrompt = lazyComponent(() =>
+  import('@components/CompleteProfilePrompt/CompleteProfilePrompt').then((m) => m.default),
+)
+const TrialBanner = lazyComponent(() =>
+  import('@components/TrialBanner/TrialBanner').then((m) => m.default),
+)
 
 // components
-import ShareDialog from '@components/ShareDialog'
 import ErrorFallback from '@components/ErrorFallback'
 import { GlobalContextMenu, ContextMenuProvider } from '@shared/containers/ContextMenu'
 import Favicon from '@components/Favicon/Favicon'
-import { ConfirmDialog } from '@shared/components/ConfirmDialog'
 import { toast } from 'react-toastify'
-import TrialBanner from '@components/TrialBanner/TrialBanner'
+import { HideOnAddonRoute } from './remote/HideOnAddonRoute'
 
 // context
-import {
-  NotificationsProvider,
-  PasteModal,
-  PasteProvider,
-  RestartProvider,
-  ShortcutsProvider,
-} from '@context'
+import { NotificationsProvider, PasteProvider, RestartProvider, ShortcutsProvider } from '@context'
 import { PiPProvider } from '@shared/context'
 import {
   RemoteModulesProvider,
@@ -57,10 +55,11 @@ import {
   DeleteEntitiesProvider,
   TableExportProvider,
 } from '@shared/context'
-import { consumeUriHandoff } from '@shared/util'
+import { consumeUriHandoff, lazyComponent } from '@shared/util'
 
 // containers
 import Header from '@containers/header'
+import AppDialogs from '@containers/AppDialogs'
 import FileUploadPreviewContainer from '@containers/FileUploadPreviewContainer'
 import { ViewerDialog } from '@containers/Viewer'
 
@@ -79,7 +78,7 @@ import { getAuthReturn } from '@helpers/authReturn'
 import useTooltip from '@hooks/Tooltip/useTooltip'
 import { useAppTheme } from '@hooks/useAppTheme'
 import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerOutlet'
-import getTrialDates from '@components/TrialBanner/helpers/getTrialDates'
+import getTrialEnd from '@components/TrialBanner/helpers/getTrialEnd'
 import {
   DetailsPanelFloating,
   goToFrameFromPip,
@@ -87,12 +86,11 @@ import {
   openViewerFromPip,
   usePipNavigate,
 } from '@shared/containers'
-import { FeedbackProvider, PowerpackDialog, SplitterStyles } from '@shared/components'
+import { FeedbackProvider, SplitterStyles } from '@shared/components'
 import AppRemoteLoader from './remote/AppRemoteLoader'
 import AppAddonServices from './remote/AppAddonServices'
 import { AddonDialogOutlet } from '@shared/components/AddonLayout/AddonDialogOutlet'
 import { AddonHostImport, AddonHostNavigation } from './remote/addonHost'
-import CompleteProfilePrompt from '@components/CompleteProfilePrompt/CompleteProfilePrompt'
 import { goToFrame, openViewer } from '@state/viewer'
 import { onCommentImageOpen } from '@state/context'
 import AppRoutes from './containers/AppRoutes'
@@ -159,7 +157,8 @@ const App = () => {
 
   // get subscriptions info
   const { data: ynputConnect } = useGetYnputCloudInfoQuery(undefined, { skip: !user.name })
-  const { isTrialing, left } = getTrialDates(ynputConnect?.subscriptions)
+  const trialEnd = getTrialEnd(ynputConnect?.subscriptions)
+  const isTrialing = !!trialEnd
 
   useEffect(() => {
     setLoading(true)
@@ -233,6 +232,7 @@ const App = () => {
   }, [])
 
   const isUser = user?.data?.isUser
+  const hasProfile = !!(user?.attrib?.email?.trim() || user?.attrib?.fullName?.trim())
 
   // DEFINE ALL HIGH LEVEL COMPONENT PAGES HERE
   const mainComponent = useMemo(
@@ -250,7 +250,6 @@ const App = () => {
                       <ContextMenuProvider>
                         <GlobalContextMenu />
                         <PasteProvider>
-                          <PasteModal />
                           <BrowserRouter>
                             <MenuProvider useNavigate={useNavigate}>
                               <QueryParamProvider
@@ -278,32 +277,37 @@ const App = () => {
                                               <TableExportProvider>
                                                 {isDetailsPip ? (
                                                   <>
-                                                    <ShareDialog />
-                                                    <ConfirmDialog />
-                                                    <PowerpackDialog />
+                                                    <AppDialogs />
                                                     <FileUploadPreviewContainer />
                                                     <AddonHostNavigation />
                                                     <DetailsPipPage />
                                                   </>
                                                 ) : (
                                                   <>
-                                                    <Header />
-                                                    <ShareDialog />
+                                                    <HideOnAddonRoute>
+                                                      <Header />
+                                                    </HideOnAddonRoute>
                                                     <ViewerDialog />
-                                                    <ConfirmDialog />
+                                                    <AppDialogs />
                                                     <ImportDialog />
                                                     <FileUploadPreviewContainer />
                                                     <ReleaseInstallerDialog />
-                                                    <CompleteProfilePrompt />
-                                                    <AppRoutes />
+                                                    {!hasProfile && <CompleteProfilePrompt />}
+                                                    {/* a boundary of its own: a page that is still
+                                                    downloading would hold back the effects of
+                                                    everything above, e.g. the list of addons */}
+                                                    <Suspense fallback={<LoadingPage />}>
+                                                      <AppRoutes />
+                                                    </Suspense>
                                                     <DetailsPanelFloating />
-                                                    <PowerpackDialog />
                                                     <AppRemoteLoader />
                                                     <AppAddonServices />
                                                     <AddonDialogOutlet />
                                                     <AddonHostNavigation />
                                                     <AddonHostImport />
-                                                    <TrialBanner />
+                                                    <HideOnAddonRoute>
+                                                      {isTrialing && <TrialBanner />}
+                                                    </HideOnAddonRoute>
                                                   </>
                                                 )}
                                               </TableExportProvider>
@@ -328,7 +332,7 @@ const App = () => {
         </Suspense>
       </>
     ),
-    [user, isUser, isTrialing, user.name],
+    [user, isUser, isTrialing, hasProfile, user.name],
   )
 
   const loadingComponent = useMemo(() => <LoadingPage />, [])
@@ -440,7 +444,7 @@ const App = () => {
   if (user.name && authReturn) return loadingComponent
 
   // Trial has finished and it's a cloud-managed instance, show trial ended page
-  if (isTrialing && left?.finished && ynputConnect?.managed) {
+  if (trialEnd && trialEnd < new Date() && ynputConnect?.managed) {
     return (
       <GlobalProvider>
         <FeedbackProvider>

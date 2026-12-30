@@ -266,6 +266,8 @@ test.describe('projects manager', () => {
 
   test('the projects list keeps its width on every frame when the tab changes', async ({
     page,
+    // without a project, Project access has no panels
+    projectName,
   }) => {
     await page.addInitScript(() => {
       localStorage.setItem('projects-list-splitter', JSON.stringify([25, 75]))
@@ -284,7 +286,7 @@ test.describe('projects manager', () => {
     const takeBorders = () =>
       page.evaluate(() => (window as unknown as { seenBorders: string[][] }).seenBorders.splice(0))
     const manager = new ProjectsManagerPage(page)
-    await manager.goto()
+    await manager.goto('anatomy', projectName)
     await expect(page.locator('.splitter-gutter')).toHaveCount(1)
     const [width] = (await takeBorders()).at(-1)!
 

@@ -864,7 +864,10 @@ const AddonSettings = ({
   const canCommit = useMemo(() => Object.keys(changedKeys).length > 0, [changedKeys])
   // leaving with unsaved changes asks first; staying shows them in the side panel
   const [revealChanges, setRevealChanges] = useState(0)
-  useUnsavedChangesPrompt(canCommit, () => setRevealChanges((n) => n + 1))
+  useUnsavedChangesPrompt(canCommit, {
+    onLeave: onRevertAllChanges,
+    onStay: () => setRevealChanges((n) => n + 1),
+  })
 
   editor.current = {
     addons: shownAddons,

@@ -23,6 +23,21 @@ export const USER_COLUMNS = [
   { value: 'invitation', label: 'Invitation' },
 ] as const satisfies readonly SettingsPanelItem[]
 
+/** The values of the access level and invitation, as the server names them */
+export const ACCESS_LEVELS = [
+  { id: 'admin', label: 'Admin' },
+  { id: 'manager', label: 'Manager' },
+  { id: 'user', label: 'User' },
+  { id: 'service', label: 'Service' },
+]
+
+export const INVITATIONS = [
+  { id: 'none', label: 'Not invited' },
+  { id: 'pending', label: 'Pending' },
+  { id: 'accepted', label: 'Accepted' },
+  { id: 'expired', label: 'Expired' },
+]
+
 export type UserColumnId = (typeof USER_COLUMNS)[number]['value']
 
 export const USER_COLUMN_IDS: string[] = USER_COLUMNS.map(({ value }) => value)

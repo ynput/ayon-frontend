@@ -9,13 +9,12 @@ import {
   useProjectPageSlotContext,
   useStudioPageSlotContext,
 } from '@shared/components/AddonLayout/pageSlotContext'
-import { useLocalStorage } from '@shared/hooks/useLocalStorage'
 import { useDetailsPanelContext } from '@shared/context'
-import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import LoadingPage from '@pages/LoadingPage'
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useState } from 'react'
 import { StudioPageSelectionProvider } from '@shared/components/AddonLayout/StudioPageLayout'
 import { AddonDetailsPanel } from './AddonDetailsPanel'
+import { useStudioPageSelection } from './AddonPagesHelpers'
 
 // Pages contributed through the project.page and studio.page slots (@ynput/ayon-addon). A page
 // whose `access` (or `minExposureLevel`) the user lacks never gets here: the registry hides it.
@@ -121,19 +120,11 @@ export const AddonStudioPage = ({
   onNewProject?: () => void
 }) => {
   // each addon studio page keeps its own project selection, for its ProjectList
-  const [selection, setSelection] = useLocalStorage<string[]>(
+  const { selectedProjects, studioPage } = useStudioPageSelection(
     `dashboard/${contribution.id}/selectedProjects`,
-    [],
-  )
-  const selectedProjects = useMemo(
-    () => selection.filter((id) => !parseProjectFolderRowId(id)),
-    [selection],
+    onNewProject,
   )
   const context = useStudioPageSlotContext(selectedProjects)
-  const studioPage = useMemo(
-    () => ({ selection, onSelect: setSelection, onNewProject }),
-    [selection, setSelection, onNewProject],
-  )
   return (
     <StudioPageSelectionProvider value={studioPage}>
       {/* untagged: the page's tab carries the slot inspector's tags, not the whole page */}

@@ -1,4 +1,7 @@
 import { gqlApi } from '@shared/api/generated'
+import { normalizeFieldStats } from '../columnStats/columnStats'
+import type { FieldStats } from '../columnStats/columnStats'
+import type { MetricTarget } from '../columnStats/metricTargets'
 import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 import { CLOUD_USER, transformUserNode, USER_LIST_FIELDS } from './usersHelpers'
 import type { UserListItem } from './usersHelpers'
@@ -38,17 +41,15 @@ const USER_NAMES_QUERY = `
   }
 `
 
-const COUNT = `calculateSpecificStatistics: [{ field: "name", aggregations: [COUNT] }]`
-
-const USER_COUNTS_QUERY = `
-  query UserCounts(
-    $total: String, $active: String, $admins: String, $managers: String, $services: String
-  ) {
-    total: users(filter: $total, ${COUNT}) { fieldStats { count } }
-    active: users(filter: $active, ${COUNT}) { fieldStats { count } }
-    admins: users(filter: $admins, ${COUNT}) { fieldStats { count } }
-    managers: users(filter: $managers, ${COUNT}) { fieldStats { count } }
-    services: users(filter: $services, ${COUNT}) { fieldStats { count } }
+const USER_STATS_QUERY = `
+  query UserStats($filter: String, $search: String, $targets: [MetricTargetInput!]) {
+    users(filter: $filter, search: $search, calculateSpecificStatistics: $targets) {
+      fieldStats {
+        columnName valueFilledCount percentageFilled valueNotFilledCount percentageNotFilled
+        checkedCount checkedPercentage notCheckedCount notCheckedPercentage
+        min max avg sum count distribution
+      }
+    }
   }
 `
 
@@ -62,8 +63,6 @@ export type UsersPageArgs = {
 
 export type UsersPage = { users: UserListItem[]; cursor?: string; hasMore: boolean }
 
-export type UserCounts = Record<'total' | 'active' | 'admins' | 'managers' | 'services', number>
-
 const buildFilter = (...conditions: NonNullable<QueryFilter['conditions']>) =>
   JSON.stringify({
     operator: 'and',
@@ -74,12 +73,6 @@ const buildVariables = ({ filter, search, sortBy }: UsersPageArgs) => ({
   filter: filter?.conditions?.length ? buildFilter(filter) : buildFilter(),
   search: search || undefined,
   sortBy: sortBy?.length ? sortBy : undefined,
-})
-
-const isLevel = (operator: 'in' | 'notin', level: string) => ({
-  key: 'accessLevel',
-  operator,
-  value: [level],
 })
 
 const LIST_TAG = { type: 'user', id: 'LIST' } as const
@@ -149,24 +142,13 @@ const usersPagesApi = gqlApi.injectEndpoints({
       // read once when needed: the users can change while nothing shows the names
       keepUnusedDataFor: 0,
     }),
-    getUserCounts: build.query<UserCounts, void>({
-      query: () => ({
-        document: USER_COUNTS_QUERY,
-        variables: {
-          total: buildFilter(isLevel('notin', 'service')),
-          active: buildFilter(isLevel('notin', 'service'), { key: 'active', value: true as any }),
-          admins: buildFilter(isLevel('in', 'admin')),
-          managers: buildFilter(isLevel('in', 'manager')),
-          services: buildFilter(isLevel('in', 'service')),
-        },
+    /** Statistics of all users the filter finds; column names are column ids */
+    getUserStats: build.query<FieldStats[], UsersPageArgs & { targets: MetricTarget[] }>({
+      query: ({ targets, ...args }) => ({
+        document: USER_STATS_QUERY,
+        variables: { ...buildVariables({ ...args, sortBy: undefined }), targets },
       }),
-      transformResponse: (res: any) =>
-        Object.fromEntries(
-          Object.entries(res).map(([key, users]: [string, any]) => [
-            key,
-            users.fieldStats?.[0]?.count ?? 0,
-          ]),
-        ) as UserCounts,
+      transformResponse: (res: any) => normalizeFieldStats(res.users.fieldStats ?? []),
       providesTags: [LIST_TAG],
     }),
   }),
@@ -177,5 +159,5 @@ export const {
   useGetUsersPagesInfiniteQuery,
   useGetUsersByNamesQuery,
   useGetUserNamesQuery,
-  useGetUserCountsQuery,
+  useGetUserStatsQuery,
 } = usersPagesApi

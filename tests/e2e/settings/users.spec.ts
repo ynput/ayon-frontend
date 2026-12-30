@@ -9,6 +9,8 @@ import { LoginPage } from '../pages/LoginPage'
 import { ExportDialog } from '../pages/ExportDialog'
 import { requireTableExport } from '../tableExport/requireTableExport'
 import { randomBytes } from 'crypto'
+import type { Locator } from '@playwright/test'
+import { pickSummary, readMainCount, summaryCell } from '../support/summary'
 
 test.describe('users settings', () => {
   test('create a user who can then log in', async ({ page, api, browser }) => {
@@ -230,7 +232,7 @@ test.describe('users settings', () => {
     await expect(users.activeRow.getByRole('checkbox')).not.toBeChecked()
   })
 
-  test('the toolbar has two rows, and invites are in the menu of the users', async ({
+  test('the toolbar is one row, and invites are in the menu of the users', async ({
     page,
     api,
     createUser,
@@ -245,14 +247,15 @@ test.describe('users settings', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await users.goto({ filter: prefix })
 
-    const buttonTop = async (name: string) =>
-      (await page.getByRole('button', { name }).boundingBox())!.y
-    const top = await buttonTop('Licenses')
-    expect(await buttonTop('Customize')).toBe(top)
-    const second = await buttonTop('Add new user')
-    expect(second).toBeGreaterThan(top)
-    expect(await buttonTop('Add service user')).toBe(second)
-    expect((await users.filterBar.root.boundingBox())!.y).toBeGreaterThan(top)
+    const middle = async (locator: Locator) => {
+      const box = await locator.boundingBox()
+      return Math.round(box!.y + box!.height / 2)
+    }
+    const row = await middle(users.filterBar.root)
+    for (const name of ['Add new user', 'Add service user', 'Licenses', 'Customize']) {
+      const difference = Math.abs((await middle(page.getByRole('button', { name }))) - row)
+      expect(difference, name).toBeLessThanOrEqual(2)
+    }
     await expect(page.getByRole('button', { name: 'Send invite' })).toHaveCount(0)
 
     await users.select(a)
@@ -428,6 +431,128 @@ test.describe('users settings', () => {
       await users.expectLoaded()
       await expect.poll(() => users.visibleNames()).toEqual([a, b, c])
       expect(await users.columnNames()).not.toContain(site.title)
+    })
+  })
+
+  test.describe('summary of the columns', () => {
+    test('counts the users the filter finds, by column', async ({ page, api, createUser }) => {
+      await requireAddon(api, 'powerpack', { license: true, minVersion: '1.10.2' })
+      const prefix = uniqueName('summary')
+      const [a, b, c] = ['a', 'b', 'c'].map((letter) => `${prefix}_${letter}`)
+      await createUser({ name: a })
+      await createUser({ name: b, isManager: true })
+      await createUser({ name: c, isManager: true })
+      await api.patch(`/api/users/${a}`, { active: false, attrib: { email: `${a}@example.com` } })
+      await page.route('**/api/auth/pools', (route) =>
+        route.fulfill({
+          json: ['Artists', 'Freelancers'].map((label, i) => ({
+            ...{ id: `pool${i}`, label, type: 'fixed', valid: true, note: '', exp: 0 },
+            ...{ used: 3 + i, max: 10 },
+          })),
+        }),
+      )
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: prefix })
+      const cell = (id: string) => summaryCell(users.table, id)
+
+      expect(await readMainCount(users.table)).toEqual({ user: 3 })
+      await expect(cell('active')).toContainText('2')
+      await expect(cell('userPool')).toContainText('7/20')
+      // the numbers are no longer in the toolbar
+      await expect(page.getByText('Total users')).toHaveCount(0)
+
+      await cell('active').hover()
+      await expect(cell('active')).toContainText('Checked267%Not checked133%')
+      await cell('accessLevel').hover()
+      await expect(cell('accessLevel')).toContainText('Manager267%User133%')
+      await cell('userPool').hover()
+      await expect(cell('userPool')).toContainText('Artists3/10Freelancers4/10')
+
+      await users.select(a)
+      await expect(cell('name')).toContainText('1selected')
+
+      await users.filterBar.add('Access level', 'Manager')
+      await users.filterBar.close()
+      await expect(cell('name')).toContainText('2users')
+      await cell('active').hover()
+      await expect(cell('active')).toContainText('Checked2100%')
+
+      // the other columns show one that someone picks, which the view keeps
+      await users.filterBar.remove('Access level')
+      await expect(cell('email')).toHaveText('—')
+      await pickSummary(cell('email'), 'Filled')
+      await expect(cell('email')).toContainText('1filled')
+      await users.resizeColumn('Email', 40)
+      await expect
+        .poll(async () => {
+          const { settings } = await api.get('/api/views/users/working')
+          const email = settings.columns?.find(({ name }: { name: string }) => name === 'email')
+          return [email?.summary, !!email?.width]
+        })
+        .toEqual(['filled', true])
+      await page.reload()
+      await users.expectLoaded()
+      await expect(cell('email')).toContainText('1filled')
+    })
+
+    test('summarizes user attributes by their type', async ({ page, api, createUser }) => {
+      await requireAddon(api, 'powerpack', { license: true, minVersion: '1.10.2' })
+      const id = randomBytes(4).toString('hex')
+      const attribute = (key: string, data: { type: string; enum?: any[] }) => ({
+        name: `e2e${key}${id}`,
+        title: `${key} ${id}`,
+        ...data,
+      })
+      const level = attribute('level', { type: 'integer' })
+      const remote = attribute('remote', { type: 'boolean' })
+      const site = attribute('site', {
+        type: 'string',
+        enum: ['Rome', 'Oslo'].map((label) => ({ value: label.toLowerCase(), label })),
+      })
+      const phone = attribute('phone', { type: 'string' })
+      const prefix = uniqueName('attribsum')
+      const values = [[10, true, 'rome', '123'], [5, false, 'oslo'], [], [], []]
+      const definitions = [level, remote, site, phone]
+
+      await withUserAttributes(api, definitions, async () => {
+        for (const [i, row] of values.entries()) {
+          await createUser({ name: `${prefix}_${i}` })
+          await api.patch(`/api/users/${prefix}_${i}`, {
+            attrib: Object.fromEntries(row.map((value, j) => [definitions[j].name, value])),
+          })
+        }
+        const users = new UsersSettingsPage(page)
+        await users.goto({ filter: prefix })
+        await users.showAttributeColumns(...definitions.map(({ title }) => title))
+        const cell = ({ name }: { name: string }) => summaryCell(users.table, `attrib_${name}`)
+        const pick = (attribute: { name: string }, option: string) =>
+          pickSummary(cell(attribute), option)
+
+        await pick(level, 'Sum')
+        await expect(cell(level)).toContainText('15sum')
+        await pick(level, 'Average')
+        await expect(cell(level)).toContainText('7.5avg')
+        await pick(remote, 'Not checked')
+        // not set is not checked
+        await expect(cell(remote)).toContainText('4not checked(80%)')
+        await pick(phone, 'Empty')
+        await expect(cell(phone)).toContainText('4empty(80%)')
+        await pick(site, 'Breakdown')
+        await users.header('Username').hover()
+        await cell(site).hover()
+        await expect(cell(site)).toContainText('Rome120%Oslo120%Empty360%')
+      })
+    })
+
+    test('is a power feature', async ({ page, createUser }) => {
+      await withoutPowerLicense(page)
+      const name = uniqueName('nosummary')
+      await createUser({ name })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: name })
+      await expect(users.row(name)).toBeVisible()
+      await expect(users.table.locator('tfoot')).toHaveCount(0)
+      await expect(page.getByText('Total users')).toHaveCount(0)
     })
   })
 
@@ -791,6 +916,58 @@ test.describe('users settings', () => {
     await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
   })
 
+  test('the table keeps the widths, order and sort from before it was replaced', async ({
+    page,
+    createUser,
+  }) => {
+    const prefix = uniqueName('old')
+    const [a, b] = ['a', 'b'].map((letter) => `${prefix}_${letter}`)
+    await createUser({ name: a })
+    await createUser({ name: b })
+    // what the old table saved: fields for columns, and the widths in the order they were shown
+    await page.addInitScript(() => {
+      if (localStorage.getItem('users-table')) return
+      localStorage.setItem(
+        'users-datatable',
+        JSON.stringify({
+          sortField: 'name',
+          sortOrder: -1,
+          columnOrder: [
+            'attrib.email',
+            'name',
+            'attrib.fullName',
+            'userPool',
+            'accessLevel',
+            'defaultAccessGroups',
+            'hasPassword',
+            'active',
+            'inviteSentAt',
+          ],
+          columnWidths: '333,222,180,150,120,190,120,80,210',
+          tableWidth: '1605px',
+        }),
+      )
+    })
+    const users = new UsersSettingsPage(page)
+    await users.goto({ filter: prefix })
+
+    await expect
+      .poll(async () => (await users.columnNames()).slice(0, 2))
+      .toEqual(['Email', 'Username'])
+    // Z to A by username; the first column shows the emails now
+    await expect
+      .poll(() => users.visibleNames())
+      .toEqual([expect.stringContaining(b), expect.stringContaining(a)])
+    await expect.poll(() => users.columnWidth('Email')).toBe(333)
+    expect(await page.evaluate(() => localStorage.getItem('users-datatable'))).toBeNull()
+
+    // from here on it is the new table's own
+    await users.resizeColumn('Email', 40)
+    await expect.poll(() => users.columnWidth('Email')).toBe(373)
+    await page.reload()
+    await expect.poll(() => users.columnWidth('Email')).toBe(373)
+  })
+
   test.describe('with thousands of users', () => {
     const COUNT = 3000
     const bulkName = (i: number) => `bulk_${String(i).padStart(4, '0')}`
@@ -807,6 +984,11 @@ test.describe('users settings', () => {
       }))
       await page.route('**/graphql', async (route) => {
         const { query = '', variables = {} } = route.request().postDataJSON() ?? {}
+        if (/query UserStats\b/.test(query)) {
+          const count = bulk.filter(({ name }) => name.includes(variables.search ?? '')).length
+          const stats = { columnName: 'name', valueFilledCount: count, valueNotFilledCount: 0 }
+          return route.fulfill({ json: { data: { users: { fieldStats: [stats] } } } })
+        }
         if (!/query (UsersPage|UsersByNames|UserNames)\b/.test(query)) return route.continue()
         const { names, search = '', sortBy = [], first, after = '0' } = variables
         const found = bulk.filter(

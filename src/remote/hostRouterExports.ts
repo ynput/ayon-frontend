@@ -5,6 +5,7 @@
 // bundle (about 370 KB). An export left out here is undefined in an addon that shares the router.
 // The data router contexts are here although the host has no data router: libraries read them
 // with useContext and expect null without one (use-query-params' adapter), not undefined.
+import { dependencies } from '../../package.json'
 import {
   BrowserRouter,
   HashRouter,
@@ -92,4 +93,18 @@ export const routerExports = {
   useResolvedPath,
   useRoutes,
   useSearchParams,
+}
+
+// Both names must expose the host contexts from the first lookup. With an async get,
+// a same-version remote can supply its own router during startup. Keep __esModule for
+// older federation plugins, as in hostSharedModules.ts.
+const routerModule = { __esModule: true, ...routerExports }
+const routerShare = {
+  lib: () => routerModule,
+  shareConfig: { singleton: true, requiredVersion: false as const },
+}
+
+export const routerShares = {
+  'react-router': { ...routerShare, version: dependencies['react-router'] },
+  'react-router-dom': { ...routerShare, version: dependencies['react-router-dom'] },
 }

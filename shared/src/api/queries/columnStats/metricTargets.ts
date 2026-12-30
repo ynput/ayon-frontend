@@ -73,7 +73,7 @@ export const hasNewTargetFields = (current?: TargetsArg, previous?: TargetsArg):
   return targetFields(current).some((t) => !prevFields.has(t.field))
 }
 
-const COUNTS: StatsOperation[] = [StatsOperation.Filled, StatsOperation.NotFilled]
+export const COUNTS: StatsOperation[] = [StatsOperation.Filled, StatsOperation.NotFilled]
 // FILLED rides along so combined-scope averages can be weighted exactly
 const NUMERIC: StatsOperation[] = [
   StatsOperation.Min,
@@ -84,11 +84,30 @@ const NUMERIC: StatsOperation[] = [
   StatsOperation.NotFilled,
 ]
 // enum columns: counts power the fallback display, distribution the colored bar
-const ENUM: StatsOperation[] = [
+export const ENUM: StatsOperation[] = [
   StatsOperation.Filled,
   StatsOperation.NotFilled,
   StatsOperation.Distribution,
 ]
+
+export const CHECKS: StatsOperation[] = [StatsOperation.Checked, StatsOperation.NotChecked]
+
+/** What to ask for an attribute; none for a type without a summary */
+export const getAttributeAggregations = (
+  data?: AttribFieldLike['data'],
+): StatsOperation[] | undefined => {
+  switch (data?.type) {
+    case 'integer':
+    case 'float':
+      return NUMERIC
+    case 'string':
+      return hasEnumOptions(data) ? ENUM : COUNTS
+    case 'list_of_strings':
+    case 'list_of_integers':
+      // backend buckets the whole array as one serialized value; normalizeDistribution unnests it
+      return ENUM
+  }
+}
 
 // The table's unified subType column per entity (result columnName maps back
 // to subType via COLUMN_ALIASES in columnStats).
@@ -186,15 +205,8 @@ export const buildMetricTargets = ({
     if (['folder', 'task'].includes(entity)) {
       field = `inherited_attributes.${attrib.name}`
     }
-    const type = attrib.data?.type
-    if (type === 'integer' || type === 'float') {
-      targets.push({ field, aggregations: NUMERIC })
-    } else if (type === 'string') {
-      targets.push({ field, aggregations: hasEnumOptions(attrib.data) ? ENUM : COUNTS })
-    } else if (type === 'list_of_strings' || type === 'list_of_integers') {
-      // backend buckets the whole array as one serialized value; normalizeDistribution unnests it
-      targets.push({ field, aggregations: ENUM })
-    }
+    const aggregations = getAttributeAggregations(attrib.data)
+    if (aggregations) targets.push({ field, aggregations })
   }
 
   return targets

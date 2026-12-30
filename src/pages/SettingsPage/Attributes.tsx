@@ -22,6 +22,7 @@ import {
 import { isEqual, omit } from 'lodash'
 import { JsonParam, useQueryParam } from 'use-query-params'
 import DetailsPanelSplitter from '@components/DetailsPanelSplitter'
+import { useUnsavedChangesPrompt } from '@containers/AddonSettings/useUnsavedChangesPrompt'
 
 const TABLE_COLUMNS: AttributesTableColumn[] = [
   'title',
@@ -156,6 +157,11 @@ const Attributes = () => {
     resetSave()
   }
 
+  useUnsavedChangesPrompt(isChanges, {
+    onLeave: onClear,
+    message: 'The attributes have unsaved changes. Leave the page and lose them?',
+  })
+
   const onNewAttribute = () => setShowCreate(true)
 
   const onDelete = (selected?: AttributeModel) => {
@@ -196,6 +202,8 @@ const Attributes = () => {
             existingNames={existingAttrNames}
             onEdit={onCreate}
             onHide={() => setShowCreate(false)}
+            // the dialog only adds it to the list, "Save changes" saves the list
+            createLabel="Add attribute"
           />
         )}
         <Section>

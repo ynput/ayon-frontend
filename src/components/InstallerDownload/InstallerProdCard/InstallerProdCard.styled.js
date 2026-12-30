@@ -12,29 +12,131 @@ export const Card = styled.div`
   /* border: 1px solid var(--md-sys-color-surface-container-low); */
 
   flex: 1;
+  min-width: 0;
 
   &.featured {
     background-color: var(--md-sys-color-secondary-container);
     border-color: light-dark(var(--md-sys-color-primary), var(--primary-color));
   }
+`
+
+export const Header = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--base-gap-small);
 
   svg {
     width: 40px;
     height: 40px;
     fill: var(--md-sys-color-on-surface);
   }
+
+  h2 {
+    margin: 4px 0 0 0;
+  }
+
+  .version {
+    font-size: 12px;
+    color: var(--md-sys-color-outline);
+  }
 `
 
-export const DownloadLinks = styled.div`
+// helps the user pick a variant when the browser can't tell which one fits
+export const Hint = styled.p`
+  margin: var(--base-gap) 0 0 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--md-sys-color-on-surface-variant);
+`
+
+export const Variants = styled.div`
   display: flex;
   flex-direction: column;
-  gap: var(--base-gap);
-  margin-top: var(--base-gap);
+  gap: var(--base-gap-small);
+  margin-top: var(--base-gap-large);
 
   overflow: hidden;
   width: 100%;
+`
 
-  button {
-    white-space: pre-wrap;
+// one installer variant (e.g. Linux distribution, macOS Apple Silicon)
+export const Variant = styled.button`
+  display: flex;
+  align-items: center;
+  gap: var(--base-gap-large);
+  width: 100%;
+  padding: var(--padding-s) var(--padding-m);
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-m);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+
+  & > .icon {
+    margin-left: auto;
+    color: var(--md-sys-color-outline);
+  }
+
+  &:hover {
+    background-color: var(--md-sys-color-surface-container-high);
+  }
+
+  /* the variant matching the user's machine, same colors as a filled button */
+  &.recommended {
+    background-color: var(--md-sys-color-primary-fixed);
+    color: var(--md-sys-color-on-primary-fixed);
+
+    svg {
+      fill: var(--md-sys-color-on-primary-fixed);
+    }
+
+    .detail,
+    .filename {
+      color: var(--md-sys-color-on-primary-fixed);
+      opacity: 0.75;
+    }
+
+    &:hover {
+      background-color: var(--md-sys-color-primary-fixed-hover);
+    }
+    &:active {
+      background-color: var(--md-sys-color-primary-fixed-active);
+    }
+  }
+`
+
+export const VariantIcon = styled.span`
+  display: flex;
+  flex-shrink: 0;
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: var(--md-sys-color-on-surface);
+  }
+`
+
+export const VariantText = styled.span`
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  .label {
+    font-weight: 600;
+  }
+
+  .detail {
+    font-size: 11px;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .filename {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--md-sys-color-outline);
   }
 `

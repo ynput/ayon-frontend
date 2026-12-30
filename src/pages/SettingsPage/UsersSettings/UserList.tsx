@@ -49,12 +49,12 @@ const getUserId = (user: SettingsUser) => user.name
 
 const isInactive = (user: SettingsUser) => !user.active
 
-type PagingProps = Pick<
+type TableProps = Pick<
   RecordsTableProps<SettingsUser>,
-  'fetchNextPage' | 'hasNextPage' | 'isFetchingNextPage' | 'scrollResetKey'
+  'fetchNextPage' | 'hasNextPage' | 'isFetchingNextPage' | 'scrollResetKey' | 'footer'
 >
 
-interface UserListProps extends PagingProps {
+interface UserListProps extends TableProps {
   selectedUsers: string[]
   // the selected users, also the ones the table has not loaded
   selectedUserList: SettingsUser[]
@@ -93,7 +93,7 @@ const UserList = ({
   onSelectUsers,
   selfName,
   managerDisabled,
-  ...pagingProps
+  ...tableProps
 }: UserListProps) => {
   // GET LICENSE USER POOLS
   const { data: userPools } = useGetUserPoolsQuery()
@@ -266,7 +266,7 @@ const UserList = ({
           selectedRows={selectedUsers}
           onSelectedRowsChange={onSelectUsers}
           selectOnContextMenu={false}
-          {...pagingProps}
+          {...tableProps}
           rowContextMenuBuilders={[(_e, { selectedRows }) => ctxMenuItems(selectedRows)]}
         />
       </TablePanel>

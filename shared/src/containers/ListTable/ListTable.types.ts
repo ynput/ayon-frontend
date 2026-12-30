@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table'
 import { ContextMenuItemType } from '../ContextMenu'
 import { CellWrapperRenderer } from './ListTableCell'
+import type { SummaryFooterState } from '../ProjectTreeTable/components/SummaryFooter'
 import { ListTableColumnAttributeData, ListTableDataTypeWidgets } from './ListTableWidgets'
 
 export type ListTableGroupDisplay = {
@@ -17,6 +18,8 @@ export type ListTableGroupDisplay = {
   label?: string
   icon?: string
   color?: string
+  /** a user name: the group shows the user's avatar, e.g. when grouped by author */
+  user?: string
   sortValue?: string | number
   sortIndex?: number
 }
@@ -129,4 +132,6 @@ export interface ListTableProps<TData> {
   scrollToSelection?: boolean
   // Name of the table for screen readers
   ariaLabel?: string
+  // A row with a summary of each column, always in view under the rows
+  footer?: SummaryFooterState
 }
