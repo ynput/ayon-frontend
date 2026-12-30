@@ -19,6 +19,7 @@ import {
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { placeSubmenu } from './placeSubmenu'
+import { useActiveItem } from './useActiveItem'
 import { Icon, type IconType } from '@ynput/ayon-react-components'
 
 /** Renders the given items as the sub-menu's list. */
@@ -68,8 +69,8 @@ interface SubmenuProps {
 }
 
 const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
-  const [activeItem, setActiveItem] = useState<ContextMenuModelItem | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const { activeItem, onPointer } = useActiveItem(listRef)
 
   useLayoutEffect(() => {
     const list = listRef.current
@@ -131,7 +132,8 @@ const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
             id={item.id}
             className={clsx('context-menu-item', { active }, item.className)}
             style={item.style}
-            onMouseEnter={() => !item.disabled && setActiveItem(item)}
+            onMouseEnter={(event) => onPointer(event, item)}
+            onMouseMove={(event) => onPointer(event, item)}
           >
             {content}
             {active && item.items && <Submenu model={item.items} onLeafClick={onLeafClick} />}

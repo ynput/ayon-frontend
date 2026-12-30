@@ -424,4 +424,57 @@ test.describe('web actions in right-click menus', () => {
       runs.pop()
     }
   })
+
+  test('let the pointer cross another item on its way to an open sub-menu', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    await api.createTask(projectName, { folderId: shot.id, name: 'comp' })
+    const runs = await fakeActions(page, () => DONE, [nukeAction])
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+    const row = overview.row('comp')
+    await expect(row).toBeVisible()
+    // as wide as the browser extension's popup: the sub-menu is below its item, over the next one
+    await page.setViewportSize({ width: 440, height: 800 })
+    const { y, height } = (await row.boundingBox())!
+    const nuke = menuItem(page, 'Nuke 16.0')
+
+    for (const x of [120, 150]) {
+      await page.mouse.click(x, y + height / 2, { button: 'right' })
+      const from = (await menuItem(page, 'Open with').boundingBox())!
+      const start = { x: from.x + 60, y: from.y + from.height / 2 }
+      await page.mouse.move(start.x, start.y)
+      await expect(nuke).toBeVisible()
+      const to = (await nuke.boundingBox())!
+      const end = { x: to.x + 40, y: to.y + to.height / 2 }
+      const next = (await menuItem(page, 'Actions').boundingBox())!
+      expect(end.y).toBeGreaterThan(next.y)
+
+      // a straight line in about 300 ms
+      const steps = 15
+      for (let step = 1; step <= steps; step++) {
+        await page.mouse.move(
+          start.x + ((end.x - start.x) * step) / steps,
+          start.y + ((end.y - start.y) * step) / steps,
+        )
+        await page.waitForTimeout(20)
+      }
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect.poll(() => runs.length).toBe(1)
+      expect(runs.pop()).toMatchObject({ entityType: 'task' })
+    }
+
+    // resting on the item in between opens its own sub-menu
+    await page.mouse.click(120, y + height / 2, { button: 'right' })
+    await menuItem(page, 'Open with').hover({ position: { x: 60, y: 10 } })
+    await expect(nuke).toBeVisible()
+    await menuItem(page, 'Actions').hover({ position: { x: 60, y: 10 } })
+    await expect(menuItem(page, action.label)).toBeVisible()
+    await expect(nuke).toBeHidden()
+  })
 })
