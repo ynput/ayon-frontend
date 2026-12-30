@@ -90,6 +90,7 @@ export const handleActivityRealtimeUpdates = async (
       const activityTopics = new Map<string, string>()
       const activityIds = new Set<string>()
       const activityEntityIds = new Set<string>()
+      let commentsChanged = false
 
       updates.forEach(({ topic, message }) => {
         const activityId = message.summary?.activity_id
@@ -100,6 +101,10 @@ export const handleActivityRealtimeUpdates = async (
           .map((reference) => reference.entity_id)
         const isRelevant = queryEntityIds.some((entityId) => entityIds.includes(entityId))
         if (!isRelevant && queryEntityIds.length > 0) return
+
+        if (topic === 'activity.deleted' || message.summary?.activity_type === 'comment') {
+          commentsChanged = true
+        }
 
         if (topic === 'activity.deleted') {
           deletedIds.push(activityId)
@@ -123,6 +128,16 @@ export const handleActivityRealtimeUpdates = async (
       }
 
       const activityIdList = [...activityIds]
+      // the count of the feed's checklists is its own query
+      if (commentsChanged) {
+        void waitForRealtimeJitter().then(() =>
+          dispatch(
+            gqlApi.util.invalidateTags(
+              queryEntityIds.map((id) => ({ type: 'entityActivities', id: `checklist-${id}` })),
+            ),
+          ),
+        )
+      }
       if (!activityIdList.length) return
 
       try {
