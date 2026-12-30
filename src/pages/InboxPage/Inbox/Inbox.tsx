@@ -17,8 +17,8 @@ import { InView } from 'react-intersection-observer'
 import { toast } from 'react-toastify'
 import { compareAsc } from 'date-fns'
 // Queries
-import { useGetInboxInfiniteInfiniteQuery } from '@queries/inbox/getInbox'
-import { useGetProjectInboxInfinite } from '@queries/inbox/getProjectInbox'
+import { useGetInboxInfiniteInfiniteQuery } from '@shared/api/queries/inbox/getInbox'
+import { useGetProjectInboxInfinite } from '@shared/api/queries/inbox/getProjectInbox'
 import {
   useGetProjectsCategoriesQuery,
   useGetProjectsInfoQuery,
@@ -60,7 +60,7 @@ import type {
   InboxContextMenuItem,
   SelectModifiers,
 } from '../types'
-import type { InboxMessage as InboxMessageType } from '@/services/inbox/inboxTransform'
+import type { InboxMessage as InboxMessageType } from '@shared/api/queries/inbox/inboxTransform'
 
 const placeholderMessages: PlaceholderMessage[] = Array.from({ length: 100 }, (_, i) => ({
   activityId: `placeholder-${i}`,

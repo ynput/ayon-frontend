@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom'
 import AppNavLinks from '@containers/header/AppNavLinks'
 import Inbox from './Inbox/Inbox'
-import { useGetInboxUnreadCountQuery } from '@queries/inbox/getInbox'
+import { useGetInboxUnreadCountQuery } from '@shared/api/queries/inbox/getInbox'
 import { UnreadCount } from './Inbox/Inbox.styled'
 import DocumentTitle from '@components/DocumentTitle/DocumentTitle'
 import useTitle from '@hooks/useTitle'

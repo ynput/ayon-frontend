@@ -8,7 +8,7 @@ import UserImage from '@shared/components/UserImage'
 import { useMemo, MouseEvent, HTMLAttributes } from 'react'
 import Typography from '@/theme/typography.module.css'
 import { getEntityTypeIcon, getInboxBody, getInboxDate, getInboxType } from '@shared/util'
-import type { InboxMessage as InboxMessageType } from '@/services/inbox/inboxTransform'
+import type { InboxMessage as InboxMessageType } from '@shared/api/queries/inbox/inboxTransform'
 import type { InboxActivityType, InboxStatusChange, ProjectsInfo } from '../types'
 import type { ProjectsCategories } from '@shared/api'
 

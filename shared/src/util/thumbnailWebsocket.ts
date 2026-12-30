@@ -96,6 +96,9 @@ const connectWS = () => {
     return
   }
 
+  // in a browser extension's page there is no AYON server at the page's address
+  if (!window.location.protocol.startsWith('http')) return
+
   const proto = window.location.protocol.replace('http', 'ws')
   const wsAddress = `${proto}//${window.location.host}/ws`
 

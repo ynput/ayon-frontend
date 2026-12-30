@@ -1,4 +1,4 @@
-import { useManageInboxItemMutation } from '@queries/inbox/updateInbox'
+import { useManageInboxItemMutation } from '@shared/api/queries/inbox/updateInbox'
 import { ManageInboxItemFilter, ManageInboxItemRequest } from '@shared/api'
 
 type Config = {
