@@ -306,7 +306,7 @@ export const VersionReviewButtons = styled.div`
   display: grid;
   gap: var(--base-gap-medium);
   grid-template-columns: 1fr 1fr;
-  margin-top: var(--padding-s);
+  margin-top: var(--padding-m);
 `
 
 export const VersionReviewButton = styled(Button)`

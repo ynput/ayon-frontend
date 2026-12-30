@@ -1,125 +1,16 @@
 import * as Styled from './InboxMessage.styled'
 import clsx from 'clsx'
 import { Icon } from '@ynput/ayon-react-components'
-import { isToday, isValid } from 'date-fns'
 
 import InboxMessageStatus from './InboxMessageStatus/InboxMessageStatus'
 import InboxCategoryDots from './InboxCategoryDots'
 import UserImage from '@shared/components/UserImage'
-import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
 import { useMemo, MouseEvent, HTMLAttributes } from 'react'
-import RemoveMarkdown from 'remove-markdown'
 import Typography from '@/theme/typography.module.css'
-import { formatDateTime, formatTime, getEntityTypeIcon } from '@shared/util'
-import type { InboxMessage as InboxMessageType } from '@/services/inbox/inboxTransform'
+import { getEntityTypeIcon, getInboxBody, getInboxDate, getInboxType } from '@shared/util'
+import type { InboxMessage as InboxMessageType } from '@shared/api/queries/inbox/inboxTransform'
 import type { InboxActivityType, InboxStatusChange, ProjectsInfo } from '../types'
 import type { ProjectsCategories } from '@shared/api'
-import { VersionReviewFeedback } from '@shared/containers/Feed/components/CommentInput/types'
-
-interface MessageForBody {
-  isRead?: boolean
-  author?: {
-    name?: string
-    attrib?: {
-      fullName?: string
-    }
-  }
-  body?: string
-  activityType?: string
-}
-
-const getMessageBody = (messages: MessageForBody[] = []): string => {
-  const unreadMessages = messages.filter((m) => !m.isRead)
-  // const messagesToShow = unreadMessages.length > 0 ? unreadMessages : messages
-  const messagesToShow = unreadMessages.slice(0, 1)
-
-  return messagesToShow
-    .slice()
-    .reverse()
-    .map((m) => {
-      const authorName = m.author?.attrib?.fullName || m.author?.name
-      const parsedBody = RemoveMarkdown(m.body || '')
-      const messageBody =
-        m.activityType === 'comment' && parsedBody.length > 75
-          ? parsedBody.substring(0, 75) + '...'
-          : parsedBody
-      return `${authorName}: ${messageBody}`
-    })
-    .join(' > ')
-}
-
-type ActivityTypeIconResolver = (message: InboxMessageType) => string
-
-const activityTypeIcons: Record<string, string | ActivityTypeIconResolver> = {
-  comment: 'chat',
-  'version.publish': 'layers',
-  'version.review': (message: InboxMessageType) => {
-    const data = message.activityData as unknown as { feedback: VersionReviewFeedback }
-    switch (data.feedback) {
-      case VersionReviewFeedback.APPROVE:
-        return 'task_alt'
-      case VersionReviewFeedback.REQUEST_CHANGES:
-        return 'refresh'
-      default:
-        return 'forum'
-    }
-  },
-  'assignee.add': 'person_add',
-  'assignee.remove': 'person_remove',
-  'assignee.reassign': 'swap_horiz',
-  reviewable: 'play_circle',
-}
-
-const activityTypeIconsMultiple: Record<string, string> = {
-  comment: 'forum',
-  'version.publish': 'layers',
-  'version.review': 'forum',
-  'assignee.add': 'group_add',
-  'assignee.remove': 'group_remove',
-  'assignee.reassign': 'swap_horiz',
-}
-
-type ActivityTypeLabelResolver = (message: InboxMessageType) => string
-
-const activityTypeLabels: Record<string, string | ActivityTypeLabelResolver> = {
-  comment: 'Comment',
-  'version.publish': 'Version published',
-  'version.review': (message: InboxMessageType) => {
-    const data = message.activityData as unknown as { feedback: VersionReviewFeedback }
-    switch (data.feedback) {
-      case VersionReviewFeedback.APPROVE:
-        return 'Approved'
-      case VersionReviewFeedback.REQUEST_CHANGES:
-        return 'Changes requested'
-      default:
-        return 'Review'
-    }
-  },
-  'assignee.add': 'Assigned',
-  'assignee.remove': 'Unassigned',
-  'assignee.reassign': 'Reassigned',
-  reviewable: 'Reviewable uploaded',
-}
-
-const activityTypeLabelsMultiple: Record<string, string> = {
-  comment: 'Comments',
-  'version.publish': 'Versions published',
-  'version.review': 'Reviews',
-  'assignee.add': 'Assigned',
-  'assignee.remove': 'Unassigned',
-  'assignee.reassign': 'Reassigned',
-  reviewable: 'Versions published',
-}
-
-// under a day divider the row shows only the time, the divider already says the day
-const getDateString = (date: string, timeOnly?: boolean): string => {
-  const dateObj = new Date(date)
-  if (!isValid(dateObj)) return ''
-
-  if (isToday(dateObj)) return getFuzzyDate(dateObj)
-
-  return timeOnly ? formatTime(dateObj) : formatDateTime(dateObj)
-}
 
 const getCategoryNames = (messages: InboxMessageType[] = []): string[] => {
   const names: string[] = []
@@ -193,47 +84,11 @@ const InboxMessage = ({
   rowIndex = 0,
   ...props
 }: InboxMessageProps) => {
-  const typeIcon = useMemo(() => {
-    if (!type || !messages || messages.length === 0) {
-      return 'notifications'
-    }
-
-    if (isMultiple) {
-      return activityTypeIconsMultiple[type]
-    }
-
-    const icon = activityTypeIcons[type]
-    if (typeof icon === 'function') {
-      return icon(messages[0])
-    }
-
-    return icon
-  }, [type])
-
-  const typeTooltip = useMemo(() => {
-    if (!type || !messages || messages.length === 0) return undefined
-
-    if (isMultiple) return activityTypeLabelsMultiple[type]
-
-    const label = activityTypeLabels[type]
-    return typeof label === 'function' ? label(messages[0]) : label
-  }, [type, messages, isMultiple])
-
-  const iconColor = useMemo(() => {
-    if (type !== 'version.review' || !messages || messages.length === 0) {
-      return 'inherit'
-    }
-
-    const data = messages[0].activityData as unknown as { feedback: VersionReviewFeedback }
-    switch (data.feedback) {
-      case VersionReviewFeedback.APPROVE:
-        return 'var(--md-sys-color-tertiary)'
-      case VersionReviewFeedback.REQUEST_CHANGES:
-        return 'var(--md-sys-color-error)'
-      default:
-        return 'inherit'
-    }
-  }, [messages])
+  const {
+    icon: typeIcon,
+    label: typeTooltip,
+    color: iconColor,
+  } = useMemo(() => getInboxType(type, messages, isMultiple), [type, messages, isMultiple])
 
   const handleOnClick = (e: MouseEvent<HTMLLIElement>): void => {
     // call the parent onClick if it exists
@@ -249,7 +104,7 @@ const InboxMessage = ({
   }
 
   const body = useMemo<string>(
-    () => (customBody ? customBody : getMessageBody(messages as MessageForBody[])),
+    () => (customBody ? customBody : getInboxBody(messages)),
     [customBody, messages],
   )
 
@@ -350,7 +205,7 @@ const InboxMessage = ({
               {clearLabel}
             </Styled.ClearButton>
           )}
-          <Styled.Date className="date">{getDateString(date || '', timeOnly)}</Styled.Date>
+          <Styled.Date className="date">{getInboxDate(date, { timeOnly })}</Styled.Date>
         </Styled.DateContainer>
       </Styled.Right>
     </Styled.Message>

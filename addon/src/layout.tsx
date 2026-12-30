@@ -35,6 +35,8 @@ export interface ProjectListProps {
    * `selectedProjects` is empty, so the page reads an empty selection as every project.
    */
   allProjects?: boolean
+  /** list the planning (skeleton) projects too, labelled "(planning)"; left out by default */
+  showPlanning?: boolean
 }
 
 /** Shown instead of a host component this AYON frontend doesn't provide. */

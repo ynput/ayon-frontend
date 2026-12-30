@@ -1,11 +1,15 @@
-query GetEntitiesChecklists($projectName: String!, $entityIds: [String!]!) {
+query GetEntitiesChecklists(
+  $projectName: String!
+  $entityIds: [String!]!
+  $referenceTypes: [String!]
+) {
   project(name: $projectName) {
     name
     activities(
       entityIds: $entityIds
       last: 1000
       activityTypes: ["checklist"]
-      referenceTypes: ["origin", "relation"]
+      referenceTypes: $referenceTypes
     ) {
       edges {
         cursor

@@ -2,7 +2,7 @@ import { FC } from 'react'
 import styled from 'styled-components'
 import { UserImage } from '@shared/components/UserImage/UserImage'
 import type { EntityComment } from '@shared/api'
-import { getFuzzyDate } from '@shared/containers/Feed/components/ActivityDateHelpers'
+import { getFuzzyDate } from '@shared/util/getFuzzyDate'
 import { WidgetBaseProps } from './CellWidget'
 import { lazyComponent } from '@shared/util/lazyComponent'
 

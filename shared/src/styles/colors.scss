@@ -1,0 +1,13 @@
+// Colours of AYON beyond the ones of ayon-react-components, for apps outside of it too: they are in
+// the package's style.css. AYON's src/styles/index.scss loads this file.
+:root {
+  // hover and press of the top bar's buttons and the page tabs. They sit on the page background, which is also the
+  // nav buttons' own hover colour, so a shade of the text colour instead, visible on both themes
+  --color-nav-hover: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
+  --color-nav-active: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+
+  // table and list rows
+  --color-table-row: light-dark(var(--md-sys-color-surface-container-lowest), hsl(216 15% 11.5%));
+  // hover is grey and a step past the group rows (--color-table-row-high)
+  --color-table-row-hover: var(--md-sys-color-surface-container);
+}

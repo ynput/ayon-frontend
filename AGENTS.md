@@ -22,7 +22,7 @@ Some parts of the codebase have their own `AGENTS.md` next to the code. It expla
 - A package used by `shared/src` goes in both `package.json` files, at the same version: the root one installs it, and `shared/package.json` declares it for the published `@ynput/ayon-frontend-shared`. Build tools for `yarn build:shared` go in the root `devDependencies`.
 - Never run `yarn install` inside `shared/`. The dev server warns when `shared/node_modules` exists.
 - Worktrees can symlink the root `node_modules` to the main checkout's.
-- `yarn typecheck` and `npx tsc` are TypeScript 7 (the `typescript-7` package). `typescript` 5.9 stays for the tools that use its API: ESLint and the type declarations of `yarn build:shared`. `develop` has about 390 type errors: compare with it and add none.
+- `yarn typecheck`, `npx tsc` and the type declarations of `yarn build:shared` (`vite-plugins/sharedTypes.ts`) are TypeScript 7 (the `typescript-7` package). `typescript` 5.9 stays for the tools that use its API: ESLint and the type declarations of `addon/`. `develop` has about 390 type errors: compare with it and add none.
 
 ## Load performance
 Every page load waits on `/api/info`, then the route's own queries. Keep anything else off that path, and check changes with the page load benchmarks (`yarn perf:build`, see the guide).

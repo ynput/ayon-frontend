@@ -1,3 +1,4 @@
+import { uniqBy } from 'lodash'
 import type {
   ActivityFragmentFragment,
   GetEntitiesChecklistsQuery,
@@ -241,7 +242,11 @@ export const transformTooltipData = (data: EntityTooltipQuery['data']['project']
 type CountCheckLists = (data: GetEntitiesChecklistsQuery) => ChecklistCount
 
 export const countChecklists: CountCheckLists = (data) => {
-  const activities = data?.project?.activities?.edges?.map((edge) => edge?.node)
+  // an activity comes once per entity it references (a task's comment for each of its versions)
+  const activities = uniqBy(
+    data?.project?.activities?.edges?.map((edge) => edge?.node),
+    'activityId',
+  )
   // get all bodies from each activity
   const bodies = activities.map((a) => a.body)
   const ids = activities.map((a) => a.activityId)

@@ -28,8 +28,8 @@ interface Tooltip {
   id: string
   tooltip: string
   shortcut: string
-  // center top of the element the tooltip is for
-  target: Position
+  // center top of the element the tooltip is for, and its bottom
+  target: Position & { bottom: number }
   // where the tooltip is shown, once it has been measured
   pos?: Position
   hide: boolean
@@ -83,7 +83,7 @@ const useTooltip = () => {
   )
 
   const getTooltipPos = (
-    target: Position | undefined,
+    target: Tooltip['target'] | undefined,
     ref: RefObject<HTMLElement>,
     position?: string,
   ) => {
@@ -100,6 +100,9 @@ const useTooltip = () => {
       tooltipTop = target.y + 35
     } else {
       tooltipTop = target.y - tooltipHeight
+      // no room above: under the element, unless that is outside of the window too
+      const under = target.bottom + 4
+      if (tooltipTop < 0 && under + tooltipHeight <= window.innerHeight) tooltipTop = under
     }
 
     // make sure tooltip is not outside of viewport
@@ -169,9 +172,10 @@ const useTooltip = () => {
       }
   }, [tooltip, isActive])
 
-  // a press closes the tooltip, and the pressed element's tooltip stays closed until the pointer
+  // a press or a key closes the tooltip, and the element's tooltip stays closed until the pointer
   // leaves it, so it does not cover the menu or context menu the press opened
   const pressedTargetRef = useRef<Element | null>(null)
+  const hoveredTargetRef = useRef<Element | null>(null)
   useEffect(() => {
     const handlePress = (e: MouseEvent) => {
       const pressed = e.target instanceof Element ? e.target : null
@@ -180,11 +184,17 @@ const useTooltip = () => {
       pressedTargetRef.current = pressed?.closest('[data-tooltip], [data-shortcut]') || null
       setTooltip(null)
     }
+    const handleKey = () => {
+      pressedTargetRef.current = hoveredTargetRef.current
+      setTooltip(null)
+    }
     window.addEventListener('pointerdown', handlePress, true)
+    window.addEventListener('keydown', handleKey, true)
     // also covers the keyboard context menu key
     window.addEventListener('contextmenu', handlePress, true)
     return () => {
       window.removeEventListener('pointerdown', handlePress, true)
+      window.removeEventListener('keydown', handleKey, true)
       window.removeEventListener('contextmenu', handlePress, true)
     }
   }, [])
@@ -196,6 +206,7 @@ const useTooltip = () => {
 
       // if we are hovering over the tooltip, don't do anything
       if (hovered.closest('.tooltip')) return
+      hoveredTargetRef.current = target
 
       if (pressedTargetRef.current) {
         if (target === pressedTargetRef.current) return
@@ -252,7 +263,7 @@ const useTooltip = () => {
       if (asData === 'markdown' && (clickableData === undefined || clickable === true))
         clickable = true
 
-      const newTargetPos = { x: targetCenter, y: targetTop }
+      const newTargetPos = { x: targetCenter, y: targetTop, bottom: targetRect.bottom }
       const newTooltip: Tooltip = {
         tooltip: tooltipData ?? '',
         shortcut: shortcutData ?? '',

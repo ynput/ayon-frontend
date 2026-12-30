@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useGetInboxHasUnreadQuery } from '@queries/inbox/getInboxHasUnread'
+import { useGetInboxHasUnreadQuery } from '@shared/api/queries/inbox/getInboxHasUnread'
 import { useAppSelector } from '@state/store'
 
 // the icons index.html links to, by selector: base path and extension

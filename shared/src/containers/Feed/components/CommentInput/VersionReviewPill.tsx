@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import * as Styled from './CommentInput.styled'
 import { REFRESH_INTERVAL_MS } from '../ActivityDate'
-import { getFuzzyDate } from '../ActivityDateHelpers'
+import { getFuzzyDate } from '@shared/util/getFuzzyDate'
 import { Icon } from '@ynput/ayon-react-components'
 import {
   getIconForFeedback,

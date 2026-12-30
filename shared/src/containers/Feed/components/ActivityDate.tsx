@@ -12,7 +12,7 @@ import clsx from 'clsx'
 import styled from 'styled-components'
 import { useEffect, useMemo, useState } from 'react'
 import { theme } from '@ynput/ayon-react-components'
-import { getFuzzyDate } from './ActivityDateHelpers'
+import { getFuzzyDate } from '@shared/util/getFuzzyDate'
 
 export const REFRESH_INTERVAL_MS = 10_000
 
