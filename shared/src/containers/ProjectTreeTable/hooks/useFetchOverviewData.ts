@@ -616,7 +616,9 @@ export const useFetchOverviewData = ({
     skip: !taskAttribNames || !projectName,
     load: (ids, names) => loadTaskAttribs(dispatch, projectName, ids, names),
     apply: (values, ids, names) =>
-      dispatch((_dispatch, getState) => fillTaskAttribs(dispatch, getState(), { values, ids, names })),
+      dispatch((_dispatch, getState) =>
+        fillTaskAttribs(dispatch, getState(), { values, ids, names }),
+      ),
   })
 
   // Get visible tasks for link fetching

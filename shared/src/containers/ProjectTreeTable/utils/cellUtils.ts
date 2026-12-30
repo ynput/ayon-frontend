@@ -5,13 +5,7 @@
 import type { TaskLink } from '@shared/api'
 import { parseRowId } from '../context'
 import { getScopedColumnId, parseScopedColumnId } from './columnIds'
-import {
-  EMapResult,
-  EntitiesMap,
-  EntityScope,
-  getScopedValue,
-  TableRow,
-} from '../types'
+import { EMapResult, EntitiesMap, EntityScope, getScopedValue, TableRow } from '../types'
 
 // Type definitions for cell identifiers
 export type CellId = string

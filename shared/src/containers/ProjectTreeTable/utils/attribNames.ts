@@ -39,7 +39,8 @@ export const getRequiredAttribNames = ({
   for (const scope of scopes) {
     for (const { name } of attributes) {
       const id = getScopedColumnId(scope, name, true)
-      const isVisible = columnVisibility[id] ?? checkColumnVisibility({}, id, defaultColumnVisibility)
+      const isVisible =
+        columnVisibility[id] ?? checkColumnVisibility({}, id, defaultColumnVisibility)
       if (isVisible) add(scope, name)
     }
   }

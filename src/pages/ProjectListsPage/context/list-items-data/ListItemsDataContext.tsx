@@ -245,7 +245,8 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   const { listAttributes } = useListsAttributesContext()
   const listItemsSorting = reviewSorting ?? columns.sorting ?? NO_SORTING
   const { attribNames, folderAttribNames } = useMemo(() => {
-    if (!isTableView) return {}
+    // cards, or no attribute definitions yet: all of them
+    if (!isTableView || !attribFields.length) return {}
     const names = getRequiredAttribNames({
       attributes: [...attribFields, ...listAttributes.map(({ name }) => ({ name }))],
       columnVisibility: columns.columnVisibility,

@@ -66,13 +66,22 @@ export class ProductsPage {
     return this.table.locator(`th[data-column-id="${columnId}"]`)
   }
 
-  async showColumn(label: string, submenu?: string) {
+  /** Add column menu > each submenu in turn (e.g. 'Folder fields', 'Folder attributes') > label */
+  async showColumn(label: string, ...submenus: string[]) {
     await this.page.getByRole('button', { name: 'add', exact: true }).click()
-    if (submenu) await menuItem(this.page, submenu).hover()
+    const path = [...submenus, label]
+    for (let i = 0; i < submenus.length; i++) {
+      // a hover while the menu still opens doesn't open the submenu, and hovering the same spot
+      // again sends no new event: leave it and hover again until the submenu shows
+      await expect(async () => {
+        if (i === 0) await this.page.mouse.move(0, 0)
+        await menuItem(this.page, submenus[i]).hover()
+        await expect(menuItem(this.page, path[i + 1])).toBeVisible({ timeout: 1000 })
+      }).toPass()
+    }
     await menuItem(this.page, label).click()
-    // items toggle without closing the menu; the first Escape closes the submenu, the second the menu
-    if (submenu) await this.page.keyboard.press('Escape')
-    await this.page.keyboard.press('Escape')
+    // items toggle without closing the menu; each Escape closes one (sub)menu
+    for (let i = 0; i <= submenus.length; i++) await this.page.keyboard.press('Escape')
     await expect(menuItem(this.page, label)).toBeHidden()
   }
 
@@ -131,7 +140,10 @@ export class ProductsPage {
   /** Views menu > Working view > "Reset to Default", to AYON's defaults (no project or studio default view) */
   async resetWorkingView() {
     // FLAG: the views button is an icon next to the page tab, not a button
-    await this.page.locator('.icon', { hasText: /^view_quilt$/ }).first().click()
+    await this.page
+      .locator('.icon', { hasText: /^view_quilt$/ })
+      .first()
+      .click()
     await this.page
       .locator('li', { hasText: 'Working' })
       .getByRole('button', { name: 'restart_alt', exact: true })

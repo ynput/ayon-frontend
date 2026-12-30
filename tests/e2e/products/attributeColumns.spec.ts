@@ -27,7 +27,7 @@ test.describe('products attribute columns', () => {
     await expect(products.cell('renderMain - v001', 'attrib_fps')).toHaveText('30')
     await expect(products.cell('renderMain - v002', 'attrib_fps')).toHaveText('')
 
-    await products.showColumn('Folder FPS', 'Folder fields')
+    await products.showColumn('FPS', 'Folder fields', 'Folder attributes')
 
     await expect(products.cell('renderMain - v001', 'folder_attrib_fps')).toHaveText('24')
     await expect(products.cell('renderMain - v002', 'folder_attrib_fps')).toHaveText('24')

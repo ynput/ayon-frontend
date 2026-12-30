@@ -149,6 +149,8 @@ export const ProjectOverviewProvider = ({
 
   // only the tasks' attributes the table shows are loaded (folders come with all of theirs)
   const taskAttribNames = useMemo(() => {
+    // without the attribute definitions yet, all of them
+    if (!attribFields.length) return undefined
     const { primary } = getRequiredAttribNames({
       attributes: attribFields,
       columnVisibility,

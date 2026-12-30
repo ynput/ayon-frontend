@@ -196,6 +196,24 @@ export type QueryArguments = {
   withFolderAttrib?: boolean
 }
 
+const NO_ATTRIB_NAMES: string[] = []
+
+// the attributes the versions and products queries load (not set: all of them)
+type VersionAttribArgs = Pick<
+  QueryArguments,
+  | 'versionAttribNames'
+  | 'taskAttribNames'
+  | 'withTaskAttrib'
+  | 'productParentAttribNames'
+  | 'withProductAttrib'
+  | 'folderAttribNames'
+  | 'withFolderAttrib'
+>
+type ProductAttribArgs = Pick<
+  QueryArguments,
+  'versionAttribNames' | 'folderAttribNames' | 'withFolderAttrib'
+> & { productAttribNames?: string[] }
+
 interface VersionsDataProviderProps {
   projectName: string
   children: ReactNode
@@ -229,7 +247,12 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
   )
 
   // only the attributes the table shows are loaded, the parents' only for their columns
-  const { versionAttribArgs, productAttribArgs } = useMemo(() => {
+  const { versionAttribArgs, productAttribArgs } = useMemo((): {
+    versionAttribArgs: VersionAttribArgs
+    productAttribArgs: ProductAttribArgs
+  } => {
+    // without the attribute definitions yet, all of them
+    if (!attribFields.length) return { versionAttribArgs: {}, productAttribArgs: {} }
     const names = getRequiredAttribNames({
       attributes: attribFields,
       columnVisibility: columns.columnVisibility,
@@ -862,8 +885,8 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
   )
   useAttribBackfill({
     entities: loadedVersions,
-    names: versionAttribArgs.versionAttribNames,
-    skip: isLoadingSlicerData,
+    names: versionAttribArgs.versionAttribNames || NO_ATTRIB_NAMES,
+    skip: isLoadingSlicerData || !versionAttribArgs.versionAttribNames,
     load: (ids, names) => loadVersionAttribs(dispatch, projectName, ids, names),
     apply: (values, ids, names) =>
       dispatch((_dispatch, getState) =>
@@ -872,8 +895,8 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
   })
   useAttribBackfill({
     entities: products,
-    names: productAttribArgs.productAttribNames,
-    skip: isLoadingSlicerData || !showProducts,
+    names: productAttribArgs.productAttribNames || NO_ATTRIB_NAMES,
+    skip: isLoadingSlicerData || !showProducts || !productAttribArgs.productAttribNames,
     load: (ids, names) => loadProductAttribs(dispatch, projectName, ids, names),
     apply: (values, ids, names) =>
       dispatch((_dispatch, getState) =>
