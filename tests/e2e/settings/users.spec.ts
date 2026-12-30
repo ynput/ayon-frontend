@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures'
 import { dialog, formRow, menuItem, signInAs, toast, uniqueName } from '@ynput/ayon-e2e'
-import { requireAddon, withoutPowerLicense } from '../support/addons'
+import { requireAddon, withoutPowerLicense, withPowerpackVersion } from '../support/addons'
 import { apiAs } from '../support/api'
 import { withUserAttributes } from '../support/userAttributes'
 import { answerConfirm, expectConfirm, recordChanges } from '../support/confirm'
@@ -569,6 +569,21 @@ test.describe('users settings', () => {
       await expect(users.row(name)).toBeVisible()
       await expect(users.table.locator('tfoot')).toHaveCount(0)
       await expect(page.getByText('Total users')).toHaveCount(0)
+    })
+
+    test('an older Power Pack asks for an update', async ({ page, api, createUser }) => {
+      await requireAddon(api, 'powerpack', { license: true })
+      await withPowerpackVersion(page, '1.10.1')
+      const name = uniqueName('oldsummary')
+      await createUser({ name })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: name })
+      await expect(users.row(name)).toBeVisible()
+      await expect(users.table.locator('tfoot')).toContainText(
+        'Update Power Pack to 1.10.2 or newer to see column summaries (installed: 1.10.1)',
+      )
+      // no half empty row of summaries
+      await expect(users.table.locator('tfoot td')).toHaveCount(1)
     })
   })
 

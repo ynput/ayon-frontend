@@ -89,3 +89,30 @@ export const withoutPowerLicense = async (page: Page) => {
     })
   })
 }
+
+/**
+ * The page sees an older Power Pack version than the server has. Its modules still load, from the
+ * installed version. Call it before the page loads.
+ */
+export const withPowerpackVersion = async (page: Page, version: string) => {
+  let installed = ''
+  await page.route('**/api/frontendModules*', async (route) => {
+    const response = await route.fetch()
+    const modules = await response.json()
+    await route.fulfill({
+      response,
+      json: modules.map((m: any) => {
+        if (m.addonName !== 'powerpack') return m
+        installed = m.addonVersion
+        return { ...m, addonVersion: version }
+      }),
+    })
+  })
+  await page.route(`**/addons/powerpack/${version}/frontend/modules/**`, async (route) => {
+    const url = route
+      .request()
+      .url()
+      .replace(`/addons/powerpack/${version}/`, `/addons/powerpack/${installed}/`)
+    await route.fulfill({ response: await route.fetch({ url }) })
+  })
+}

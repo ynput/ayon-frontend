@@ -28,6 +28,9 @@ import type { useUsersViewState } from './useUsersViewState'
 
 const SummaryCellFallback: FC<SummaryCellContentProps> = () => null
 
+// the first Power Pack version that knows the columns of the users table
+const POWERPACK_VERSION = '1.10.2'
+
 const LABELS = { primary: 'users' }
 
 // shown until someone picks another one; the other columns start without a summary
@@ -108,11 +111,14 @@ export const useUsersSummary = ({
   skip,
 }: UsersSummaryProps): RecordsTableProps<SettingsUser>['footer'] => {
   const { powerLicense } = usePowerpack()
-  const [SummaryCell, { isLoaded, isLoading }] = useLoadModule<FC<SummaryCellContentProps>>({
+  const [SummaryCell, { isLoaded, isLoading, outdated }] = useLoadModule<
+    FC<SummaryCellContentProps>
+  >({
     addon: 'powerpack',
     remote: 'views',
     module: 'SummaryCellContent',
     fallback: SummaryCellFallback,
+    minVersion: POWERPACK_VERSION,
     skip: !powerLicense,
   })
   const isEnabled = powerLicense && (isLoaded || isLoading)
@@ -142,6 +148,10 @@ export const useUsersSummary = ({
     [stats],
   )
 
+  if (powerLicense && outdated)
+    return {
+      message: `Update Power Pack to ${outdated.required} or newer to see column summaries (installed: ${outdated.current})`,
+    }
   if (!isEnabled) return undefined
 
   return {

@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-table'
 import { ContextMenuItemType } from '../ContextMenu'
 import { CellWrapperRenderer } from './ListTableCell'
-import type { SummaryFooterState } from '../ProjectTreeTable/components/SummaryFooter'
+import type { ListTableFooterState } from './ListTableFooter'
 import { ListTableColumnAttributeData, ListTableDataTypeWidgets } from './ListTableWidgets'
 
 export type ListTableGroupDisplay = {
@@ -133,5 +133,5 @@ export interface ListTableProps<TData> {
   // Name of the table for screen readers
   ariaLabel?: string
   // A row with a summary of each column, always in view under the rows
-  footer?: SummaryFooterState
+  footer?: ListTableFooterState
 }

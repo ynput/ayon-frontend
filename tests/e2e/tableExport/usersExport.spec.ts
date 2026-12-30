@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures'
 import { menuItem, signInAs, uniqueName } from '@ynput/ayon-e2e'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { column, ExportDialog, pick } from '../pages/ExportDialog'
-import { requireAddon } from '../support/addons'
+import { requireAddon, withPowerpackVersion } from '../support/addons'
 import { withUserAttributes } from '../support/userAttributes'
 import { requireTableExport } from './requireTableExport'
 
@@ -270,26 +270,7 @@ test.describe('users table export', () => {
   })
 
   test('an older Power Pack asks for an update before opening user export', async ({ page }) => {
-    let installed = ''
-    await page.route('**/api/frontendModules*', async (route) => {
-      const response = await route.fetch()
-      const modules = await response.json()
-      await route.fulfill({
-        response,
-        json: modules.map((m: any) => {
-          if (m.addonName !== 'powerpack') return m
-          installed = m.addonVersion
-          return { ...m, addonVersion: '1.7.0' }
-        }),
-      })
-    })
-    await page.route('**/addons/powerpack/1.7.0/frontend/modules/**', async (route) => {
-      const url = route
-        .request()
-        .url()
-        .replace('/addons/powerpack/1.7.0/', `/addons/powerpack/${installed}/`)
-      await route.fulfill({ response: await route.fetch({ url }) })
-    })
+    await withPowerpackVersion(page, '1.7.0')
     const users = new UsersSettingsPage(page)
     await users.goto()
     await page.getByTestId('table-import-export').click()
