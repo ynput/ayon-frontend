@@ -1,4 +1,4 @@
-import { getFuzzyDate } from '../components/ActivityDateHelpers'
+import { getFuzzyDate } from '@shared/util/getFuzzyDate'
 import { getEntityTypeIcon } from '@shared/util'
 import type { VersionSuggestionItem } from '@shared/api/generated'
 import type { ProjectContextValue } from '@shared/context'

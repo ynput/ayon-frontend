@@ -6,7 +6,7 @@ import { updateUserPreferences } from '@state/user'
 import { useSetFrontendPreferencesMutation } from '@shared/api'
 import { getRequestErrorString } from '@shared/util'
 import { useThemePreference } from '@hooks/useAppTheme'
-import type { ThemePreference } from '@helpers/theme'
+import type { ThemePreference } from '@shared/util/theme'
 import * as Styled from './UserMenu.styled'
 
 const OPTIONS = [
