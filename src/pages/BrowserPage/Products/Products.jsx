@@ -11,6 +11,7 @@ import { DetailsDialog, EmptyPlaceholder, ValuePill } from '@shared/components'
 import { useLocalStorage, useScopedStatuses } from '@shared/hooks'
 import api, { useUpdateEntitiesMutation } from '@shared/api'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions'
 import { groupResult, confirmDelete, getEntityTypeIcon } from '@shared/util'
 import { extractIdFromClassList } from '@shared/containers/Feed'
 
@@ -620,6 +621,8 @@ const Products = () => {
     })
   }
 
+  const buildActionsItem = useEntityActionsMenuItem()
+
   const ctxMenuItems = (id, selectedProducts, selectedVersions) => {
     const selectedProductsData = productsData.filter((p) => selectedProducts.includes(p.id))
     const firstProductData = selectedProductsData[0] || {}
@@ -631,6 +634,10 @@ const Products = () => {
         icon: 'play_circle',
         shortcut: 'Spacebar',
       },
+      // like the details panel: of the versions shown for the products
+      buildActionsItem(
+        selectedVersions.filter(Boolean).map((id) => ({ id, projectName, entityType: 'version' })),
+      ),
       {
         label: 'Upload version',
         command: () => onOpenVersionUpload({ productId: selectedProducts[0] }),

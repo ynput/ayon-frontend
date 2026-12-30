@@ -20,11 +20,16 @@ import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import { Icon, type IconType } from '@ynput/ayon-react-components'
 
+/** Renders the given items as the sub-menu's list. */
+export type RenderSubmenu = (model: ContextMenuModelItem[]) => ReactNode
+
 export interface ContextMenuModelItem {
   label?: string
   icon?: string
   template?: ReactNode
   items?: ContextMenuModelItem[]
+  /** a sub-menu that makes its own items, e.g. loads them; it mounts when it opens */
+  submenu?: (render: RenderSubmenu) => ReactNode
   separator?: boolean
   disabled?: boolean
   visible?: boolean
@@ -56,10 +61,12 @@ type Point = { pageX: number; pageY: number }
 interface SubmenuProps {
   model: ContextMenuModelItem[]
   root?: boolean
+  // any number of items: scrolls instead of leaving the window (its items have no sub-menus)
+  scrollable?: boolean
   onLeafClick: (event: ReactMouseEvent) => void
 }
 
-const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
+const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
   const [activeItem, setActiveItem] = useState<ContextMenuModelItem | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -93,7 +100,7 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
   return (
     <ul
       ref={listRef}
-      className={clsx('context-menu-list', { submenu: !root })}
+      className={clsx('context-menu-list', { submenu: !root, scrollable })}
       role={root ? 'none' : 'menu'}
     >
       {model.map((item, index) => {
@@ -129,6 +136,10 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
           >
             {content}
             {active && item.items && <Submenu model={item.items} onLeafClick={onLeafClick} />}
+            {active &&
+              item.submenu?.((items) => (
+                <Submenu model={items} scrollable onLeafClick={onLeafClick} />
+              ))}
           </li>
         )
       })}

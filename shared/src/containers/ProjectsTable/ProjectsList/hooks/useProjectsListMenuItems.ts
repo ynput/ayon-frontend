@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { useSlotMenuItems } from '@ynput/ayon-addon'
 import type { SlotMenuItem } from '@ynput/ayon-addon'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions/useEntityActionsMenuItem'
 import { usePowerpack } from '@shared/context'
 import { EntityListFolderModel, ProjectFolderModel, ListProjectsItemModel } from '@shared/api'
 import { getPlatformShortcutKey, KeyMode, buildFolderHierarchy } from '@shared/util'
@@ -127,6 +128,7 @@ const useProjectsListMenuItems = ({
   const { setPowerpackDialog } = usePowerpack()
   // items addons contribute (projectList.menuItem slot, @ynput/ayon-addon)
   const buildSlotItems = useSlotMenuItems('projectList.menuItem')
+  const buildActionsItem = useEntityActionsMenuItem()
   // Remove allPinned, singleProject from hook scope, move to buildMenuItems
   const handlePin = (allPinned: boolean, selection: string[]) => {
     if (onPin) {
@@ -371,6 +373,18 @@ const useProjectsListMenuItems = ({
       const projectFolderSubmenu = createProjectFolderSubmenu()
       const folderFolderSubmenu = createFolderFolderSubmenu()
 
+      // the project's web actions, only in the right-click menu
+      const actionsItem =
+        command && singleProject
+          ? (buildActionsItem([
+              {
+                id: singleProject.name,
+                projectName: singleProject.name,
+                entityType: 'project',
+              },
+            ]) as MenuItem | undefined)
+          : undefined
+
       const moveMenuItem: MenuItem | null = powerLicense
         ? {
             id: 'move-project',
@@ -415,6 +429,7 @@ const useProjectsListMenuItems = ({
           [command ? 'command' : 'onClick']: () => singleProject && onManage?.(singleProject.name),
           hidden: userLevel < 500 || isSelectedRowFolder,
         },
+        ...(actionsItem ? [actionsItem] : []),
         {
           id: 'show-archived',
           label: 'Show archived',
@@ -560,6 +575,7 @@ const useProjectsListMenuItems = ({
       hidden,
       isMenuItemEnabled,
       buildSlotItems,
+      buildActionsItem,
     ],
   )
 

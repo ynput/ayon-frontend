@@ -22,6 +22,7 @@ import {
   parseCellId,
   type CellMark,
   useAddonEntityMenuItems,
+  useEntityActionsCellItem,
 } from '@shared/containers/ProjectTreeTable'
 import { useEntityListsContext } from '../entity-lists/EntityListsContextInstance'
 import useReorderListItem, { UseReorderListItemReturn } from '../../hooks/useReorderListItem'
@@ -492,6 +493,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonEntityTopItems = useAddonEntityMenuItems('lists', 'top')
   const addonEntityItems = useAddonEntityMenuItems('lists')
+  const actionsItem = useEntityActionsCellItem()
 
   // inject in custom add to list context menu items
   const contextMenuItems: ContextMenuItemConstructors = [
@@ -501,6 +503,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     'show-details',
     'open-viewer',
     openFolderMenuItems,
+    actionsItem,
     'separator',
     // add context menu to add to lists but filter out own list
     menuItemsAddToList((item) => item.id !== selectedListId),

@@ -1,0 +1,25 @@
+import type { BaseActionManifest } from '@shared/api'
+
+// hardcoded for now, other categories follow in alphabetical order
+const CATEGORY_ORDER = ['application', 'admin', 'workflow']
+
+export type ActionGroup = { category: string; actions: BaseActionManifest[] }
+
+/** Actions by category, in the order the categories are shown. */
+export const groupActionsByCategory = (actions: BaseActionManifest[]): ActionGroup[] => {
+  const groups = new Map<string, BaseActionManifest[]>()
+  for (const action of actions) {
+    const category = action.category || 'uncategorized'
+    groups.set(category, [...(groups.get(category) || []), action])
+  }
+  const unordered = [...groups.keys()]
+    .filter((category) => !CATEGORY_ORDER.includes(category))
+    .sort((a, b) => a.localeCompare(b))
+  return [...CATEGORY_ORDER, ...unordered].flatMap((category) => {
+    const grouped = groups.get(category)
+    return grouped ? [{ category, actions: grouped }] : []
+  })
+}
+
+export const getActionLabel = ({ groupLabel, label }: BaseActionManifest) =>
+  groupLabel ? `${groupLabel} ${label}` : label

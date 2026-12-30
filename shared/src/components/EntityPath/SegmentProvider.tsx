@@ -3,6 +3,7 @@ import { ActiveSegment } from './EntityPath.styled'
 import clsx from 'clsx'
 import { PathSegment } from './EntityPath'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu/useCreateContextMenu'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions/useEntityActionsMenuItem'
 import { copyToClipboard } from '@shared/util'
 import { useDetailsPanelContext } from '@shared/context'
 
@@ -35,7 +36,10 @@ const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
       })
     }
 
-    const buildContextMenu = (id: string) => [
+    const buildActionsItem = useEntityActionsMenuItem()
+
+    const buildContextMenu = ({ id, type, subType }: PathSegment) => [
+      buildActionsItem([{ id, projectName, entityType: type, subType }]),
       {
         label: `ID: ${id}`,
         icon: 'content_copy',
@@ -47,7 +51,7 @@ const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
 
     const handleOnContext = (e: MouseEvent<HTMLDivElement>) => {
       if (!segment) return
-      const menu = buildContextMenu(segment.id)
+      const menu = buildContextMenu(segment)
 
       contextMenuShow(e, menu)
     }

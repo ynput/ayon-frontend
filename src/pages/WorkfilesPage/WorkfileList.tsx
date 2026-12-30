@@ -4,6 +4,7 @@ import { Section } from '@ynput/ayon-react-components'
 import type { Workfile } from '@queries/getWorkfiles'
 import useFocusedFoldersTasks from '@hooks/useFocusedFoldersTasks'
 import { useGetAllProjectUsersAsAssigneeQuery, type Assignees } from '@shared/api'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions'
 import { DetailsDialog } from '@shared/components'
 import { useProjectContext } from '@shared/context'
 import SimpleTable, {
@@ -109,6 +110,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
 
   const deleteWorkfile = useDeleteWorkfile(projectName)
 
+  const buildActionsItem = useEntityActionsMenuItem()
   const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId, row }) => {
     // the menu acts on the selected workfile
     if (!focusedWorkfiles?.includes(rowId)) selectWorkfiles([rowId])
@@ -119,6 +121,7 @@ const WorkfileList = ({ filter, onFilterChange }: ListFilterProps) => {
         command: () => setShowDetail(true),
         icon: 'database',
       },
+      buildActionsItem([{ id: rowId, projectName: projectName ?? '', entityType: 'workfile' }]),
       {
         label: 'Delete file',
         icon: 'delete',

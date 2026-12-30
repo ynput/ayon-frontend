@@ -33,7 +33,12 @@ const getEntityPathData = (entity: DetailsPanelEntityData, folders: FoldersMap) 
   const allParents = firstParentFolder ? getAllParents(firstParentFolder, folders) : []
 
   allParents.forEach((folder) => {
-    segments.push({ type: 'folder', label: folder.label || folder.name, id: folder.id })
+    segments.push({
+      type: 'folder',
+      label: folder.label || folder.name,
+      id: folder.id,
+      subType: folder.folderType,
+    })
   })
 
   if (entity.entityType === 'version') {
@@ -43,7 +48,12 @@ const getEntityPathData = (entity: DetailsPanelEntityData, folders: FoldersMap) 
   }
   if (entity.entityType === 'task') {
     // add task
-    segments.push({ type: 'task', label: entity.label || entity.name, id: entity.id })
+    segments.push({
+      type: 'task',
+      label: entity.label || entity.name,
+      id: entity.id,
+      subType: entity.task?.taskType,
+    })
   }
 
   return segments

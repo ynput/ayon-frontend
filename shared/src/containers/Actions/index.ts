@@ -1,3 +1,7 @@
 export * from './Actions'
 export { default as ActionIcon } from './ActionIcon'
 export { useEntityActions } from './useEntityActions'
+export { EntityActionsMenuProvider } from './EntityActionsMenuProvider'
+export { EntityActionsMenuContext } from './EntityActionsMenuContextInstance'
+export { useEntityActionsMenuItem } from './useEntityActionsMenuItem'
+export type { ActionsMenuEntity } from './useEntityActionsMenuItem'

@@ -11,6 +11,7 @@ export type PathSegment = {
   type: DetailsPanelEntityType | 'product' | 'project' | 'workfile'
   label: string
   id: string
+  subType?: string // folder or task type
 }
 
 const dropdownStates = ['more', 'versions']

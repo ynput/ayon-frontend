@@ -1,4 +1,5 @@
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions'
 import { copyToClipboard } from '@shared/util'
 import { onTaskSelected } from '@state/dashboard'
 import { useSelector } from 'react-redux'
@@ -8,6 +9,8 @@ import { getPlatformShortcutKey, KeyMode } from '@shared/util/platform'
 
 export const useGetTaskContextMenu = (tasks, dispatch, { onOpenInOverview } = {}) => {
   const selectedTasks = useSelector((state) => state.dashboard.tasks.selected)
+  const selectedTasksData = useSelector((state) => state.dashboard.tasks.selectedData)
+  const buildActionsItem = useEntityActionsMenuItem()
   const { setOpen, isOpen } = useScopedDetailsPanel('dashboard')
 
   const openTaskInViewer = useOpenTaskInViewer()
@@ -53,6 +56,14 @@ export const useGetTaskContextMenu = (tasks, dispatch, { onOpenInOverview } = {}
         icon: 'open_in_new',
         shortcut: `${getPlatformShortcutKey('Double Click', [KeyMode.Ctrl])}`,
       },
+      buildActionsItem(
+        (isSelected ? selectedTasksData : [task]).map(({ id, projectName, taskType }) => ({
+          id,
+          projectName,
+          entityType: 'task',
+          subType: taskType,
+        })),
+      ),
       {
         label: 'Copy task ID',
         command: () => copyToClipboard(task.id),

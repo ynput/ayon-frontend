@@ -19,7 +19,7 @@ const SpinningIcon = styled(Icon)`
 `
 
 interface ActionIconProps {
-  icon: IconModel | undefined
+  icon: IconModel | null | undefined
   isExecuting?: boolean
 }
 

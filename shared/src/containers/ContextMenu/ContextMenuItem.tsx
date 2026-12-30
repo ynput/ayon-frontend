@@ -2,6 +2,7 @@ import React, { RefObject, useContext } from 'react'
 import { Icon, ShortcutTag } from '@ynput/ayon-react-components'
 import './ContextMenu.scss'
 import clsx from 'clsx'
+import type { ContextMenuModelItem } from './ContextMenuPopup'
 import type { PowerpackFeature } from '@shared/context'
 import { PowerpackContext } from '@shared/context/powerpack/PowerpackContextInstance'
 
@@ -25,6 +26,7 @@ export interface ContextMenuItemProps {
   disabled?: boolean
   hidden?: boolean
   items?: any[]
+  submenu?: ContextMenuModelItem['submenu']
   isSave?: boolean
   danger?: boolean
   developer?: boolean
@@ -46,6 +48,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   disabled,
   hidden,
   items,
+  submenu,
   isSave,
   danger,
   developer,
@@ -63,6 +66,9 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   if (hidden) return null
 
   const onCommand = (e: React.MouseEvent) => {
+    // it only opens its sub-menu, on hover
+    if (submenu) return e.preventDefault()
+
     // hide the context menu
     contextMenuRef.current?.hide()
     e.preventDefault()
@@ -129,7 +135,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
         />
       )}
 
-      {!!items?.length && (
+      {(!!items?.length || submenu) && (
         <Icon
           icon="chevron_right"
           style={{

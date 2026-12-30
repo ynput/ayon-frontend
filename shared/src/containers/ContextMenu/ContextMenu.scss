@@ -38,6 +38,16 @@
     margin-top: calc(-1 * (var(--menu-padding) + var(--menu-border-width)));
   }
 
+  // no taller than the window, to which the popup moves it up
+  .scrollable {
+    max-height: 100vh;
+    overflow-y: auto;
+
+    .context-menu-label {
+      white-space: nowrap;
+    }
+  }
+
   .context-menu-item {
     position: relative;
   }
@@ -50,6 +60,13 @@
 
   .context-menu-label {
     line-height: 1;
+  }
+
+  // icons that are images (web actions), as large as the others
+  .context-menu-link > img {
+    width: 20px;
+    height: 20px;
+    object-fit: contain;
   }
 
   .context-menu-arrow {

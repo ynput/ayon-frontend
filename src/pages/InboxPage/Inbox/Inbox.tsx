@@ -35,7 +35,8 @@ import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import InboxSearchFilter from '../components/InboxSearchFilter'
 import { InboxDateDivider, getDayKey } from '@shared/components/InboxDateDivider'
 // Hooks
-import { useCreateContextMenu } from '@shared/containers/ContextMenu'
+import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
+import { useEntityActionsMenuItem, type ActionsMenuEntity } from '@shared/containers/Actions'
 import useGroupMessages from '../hooks/useGroupMessages'
 import useKeydown, { MESSAGE_ID_PREFIX } from '../hooks/useKeydown'
 import useUpdateInboxMessage from '../hooks/useUpdateInboxMessage'
@@ -543,7 +544,12 @@ const Inbox = ({ filter }: InboxProps) => {
     if (id) handleClearMessage(id)
   }
 
-  const contextMenu = (id: string, isMulti = false): InboxContextMenuItem[] => {
+  const buildActionsItem = useEntityActionsMenuItem()
+
+  const contextMenu = (
+    id: string,
+    isMulti = false,
+  ): (InboxContextMenuItem | ContextMenuItemType | undefined)[] => {
     if (isMulti) {
       const groups = getSelectedGroups()
       const allRead = groups.every((g) => g.read)
@@ -596,6 +602,15 @@ const Inbox = ({ filter }: InboxProps) => {
             isRead,
           ),
       },
+      { id: 'divider' },
+      buildActionsItem([
+        {
+          id: group.entityId ?? '',
+          projectName: group.projectName,
+          entityType: group.entityType as ActionsMenuEntity['entityType'],
+          subType: group.entitySubType,
+        },
+      ]),
     ]
   }
 

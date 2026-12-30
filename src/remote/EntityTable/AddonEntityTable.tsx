@@ -9,6 +9,7 @@ import {
   DetailsPanelEntityProvider,
   ProjectDataProvider,
   UNGROUPED_VALUE,
+  useEntityActionsCellItem,
   useOptionalProjectDataContext,
   useProjectTableContext,
 } from '@shared/containers/ProjectTreeTable'
@@ -63,6 +64,7 @@ const ProjectProviders = ({
 // No details panel here: the entity opens on Overview instead
 const useReadOnlyMenu = (projectName: string): ContextMenuItemConstructors => {
   const navigate = useNavigate()
+  const actionsItem = useEntityActionsCellItem()
   return useMemo(() => {
     const openInOverview: ContextMenuItemConstructor = (_e, cell) => {
       const url = entityUrl({ projectName, entityType: cell.entityType ?? '', id: cell.entityId })
@@ -74,8 +76,16 @@ const useReadOnlyMenu = (projectName: string): ContextMenuItemConstructors => {
         hidden: !url || cell.isGroup,
       }
     }
-    return [openInOverview, 'open-viewer', 'expand-collapse', 'separator', 'copy-paste', 'export']
-  }, [projectName, navigate])
+    return [
+      openInOverview,
+      'open-viewer',
+      actionsItem,
+      'expand-collapse',
+      'separator',
+      'copy-paste',
+      'export',
+    ]
+  }, [projectName, navigate, actionsItem])
 }
 
 // A single group (e.g. a clicked chart point) opens expanded, once

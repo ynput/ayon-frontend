@@ -33,6 +33,7 @@ const TrialBanner = lazyComponent(() =>
 
 // components
 import ErrorFallback from '@components/ErrorFallback'
+import { EntityActionsMenuProvider } from '@shared/containers/Actions/EntityActionsMenuProvider'
 import { GlobalContextMenu, ContextMenuProvider } from '@shared/containers/ContextMenu'
 import Favicon from '@components/Favicon/Favicon'
 import { toast } from 'react-toastify'
@@ -274,43 +275,45 @@ const App = () => {
                                         <PiPProvider>
                                           <ImportDialogProvider>
                                             <DeleteEntitiesProvider>
-                                              <TableExportProvider>
-                                                {isDetailsPip ? (
-                                                  <>
-                                                    <AppDialogs />
-                                                    <FileUploadPreviewContainer />
-                                                    <AddonHostNavigation />
-                                                    <DetailsPipPage />
-                                                  </>
-                                                ) : (
-                                                  <>
-                                                    <HideOnAddonRoute>
-                                                      <Header />
-                                                    </HideOnAddonRoute>
-                                                    <ViewerDialog />
-                                                    <AppDialogs />
-                                                    <ImportDialog />
-                                                    <FileUploadPreviewContainer />
-                                                    <ReleaseInstallerDialog />
-                                                    {!hasProfile && <CompleteProfilePrompt />}
-                                                    {/* a boundary of its own: a page that is still
+                                              <EntityActionsMenuProvider>
+                                                <TableExportProvider>
+                                                  {isDetailsPip ? (
+                                                    <>
+                                                      <AppDialogs />
+                                                      <FileUploadPreviewContainer />
+                                                      <AddonHostNavigation />
+                                                      <DetailsPipPage />
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <HideOnAddonRoute>
+                                                        <Header />
+                                                      </HideOnAddonRoute>
+                                                      <ViewerDialog />
+                                                      <AppDialogs />
+                                                      <ImportDialog />
+                                                      <FileUploadPreviewContainer />
+                                                      <ReleaseInstallerDialog />
+                                                      {!hasProfile && <CompleteProfilePrompt />}
+                                                      {/* a boundary of its own: a page that is still
                                                     downloading would hold back the effects of
                                                     everything above, e.g. the list of addons */}
-                                                    <Suspense fallback={<LoadingPage />}>
-                                                      <AppRoutes />
-                                                    </Suspense>
-                                                    <DetailsPanelFloating />
-                                                    <AppRemoteLoader />
-                                                    <AppAddonServices />
-                                                    <AddonDialogOutlet />
-                                                    <AddonHostNavigation />
-                                                    <AddonHostImport />
-                                                    <HideOnAddonRoute>
-                                                      {isTrialing && <TrialBanner />}
-                                                    </HideOnAddonRoute>
-                                                  </>
-                                                )}
-                                              </TableExportProvider>
+                                                      <Suspense fallback={<LoadingPage />}>
+                                                        <AppRoutes />
+                                                      </Suspense>
+                                                      <DetailsPanelFloating />
+                                                      <AppRemoteLoader />
+                                                      <AppAddonServices />
+                                                      <AddonDialogOutlet />
+                                                      <AddonHostNavigation />
+                                                      <AddonHostImport />
+                                                      <HideOnAddonRoute>
+                                                        {isTrialing && <TrialBanner />}
+                                                      </HideOnAddonRoute>
+                                                    </>
+                                                  )}
+                                                </TableExportProvider>
+                                              </EntityActionsMenuProvider>
                                             </DeleteEntitiesProvider>
                                           </ImportDialogProvider>
                                         </PiPProvider>

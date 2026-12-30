@@ -10,6 +10,7 @@ import {
   getEntityViewierIds,
   isProductWithoutVersion,
   useAddonEntityMenuItems,
+  useEntityActionsMenuItem,
 } from '@shared/containers'
 import { useProjectTableState } from '@shared/containers/ProjectTreeTable'
 import { useVersionsDataContext } from '../context/vp-data'
@@ -43,6 +44,7 @@ export interface VPContextMenuItems {
   showDetailsItem: ContextMenuItemConstructor
   openViewerItem: ContextMenuItemConstructor
   openInOverviewItem: ContextMenuItemConstructor
+  actionsItem: ContextMenuItemConstructor
   uploadVersionItem: ContextMenuItemConstructor
   addToListItem: ContextMenuItemConstructor
   productDetailItem: ContextMenuItemConstructor
@@ -233,6 +235,27 @@ export const useVPContextMenu = (callbacks?: {
       return { label: 'Open in overview', icon: 'open_in_new', href: link.href, command: link.command }
     },
     [entitiesMap, getFolderLink],
+  )
+
+  // web actions of the versions; a product stands for its featured version, like in the details panel
+  const buildActionsItem = useEntityActionsMenuItem()
+  const actionsItem: ContextMenuItemConstructor = useCallback(
+    (_e: any, cell: any, _selected: any, meta: any) => {
+      if (cell.isGroup) return undefined
+      const entities = resolveSelectedEntityIds(meta, cell).map((id) => entitiesMap.get(id) as any)
+      const versions = entities.flatMap((entity) => {
+        const version = entity?.entityType === 'product' ? entity.featuredVersion : entity
+        return version?.id ? [version] : []
+      })
+      const item = buildActionsItem(
+        versions.map(({ id }) => ({ id, projectName, entityType: 'version' })),
+      )
+      // name the version a product's actions run on
+      if (item && entities.length === 1 && entities[0].entityType === 'product')
+        item.label = `Actions (${versions[0].name})`
+      return item
+    },
+    [entitiesMap, buildActionsItem, projectName],
   )
 
   // Upload version context menu item
@@ -501,6 +524,7 @@ export const useVPContextMenu = (callbacks?: {
     showDetailsItem,
     openViewerItem,
     openInOverviewItem,
+    actionsItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,

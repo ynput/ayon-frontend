@@ -17,6 +17,7 @@ import {
 } from '@shared/context'
 import type { OpenMoveDialog } from '@shared/containers/MoveEntityDialog/types'
 import { useOptionalVersionUploadContext } from '@shared/components/VersionUploader/context/version-upload'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions/useEntityActionsMenuItem'
 import { SliceMap } from '../types'
 
 const divider: SimpleTableRowContextMenuBuilder = () => MENU_DIVIDER
@@ -49,6 +50,7 @@ export const useHierarchyContextMenuItems = (
   const versionUpload = useOptionalVersionUploadContext()
   const [updateEntities] = useUpdateOverviewEntitiesMutation()
   const { deleteEntities } = useDeleteEntitiesContext()
+  const buildActionsItem = useEntityActionsMenuItem()
   const [renamingRow, setRenamingRow] = useState<SimpleTableRow | null>(null)
 
   const getSelectedRows = useCallback(
@@ -154,6 +156,15 @@ export const useHierarchyContextMenuItems = (
         command: () => actions.onOpenViewer(row.original),
         hidden: !onOpenViewer,
       }),
+      (_e, { row, selectedRows }) =>
+        buildActionsItem(
+          getSelectedRows(row.original, selectedRows).map(({ id, data }) => ({
+            id,
+            projectName,
+            entityType: data?.entityType === 'task' ? 'task' : 'folder',
+            subType: data?.subType,
+          })),
+        ),
       (_e, { selectedTableRows }) => ({
         label: 'Expand all children',
         icon: 'expand_all',
@@ -221,7 +232,7 @@ export const useHierarchyContextMenuItems = (
           }),
       }),
     ],
-    [actions, getSelectedRows, onOpenNew],
+    [actions, getSelectedRows, onOpenNew, buildActionsItem, projectName],
   )
 
   // kept apart so other items (addon items) can go above it: Delete is always last

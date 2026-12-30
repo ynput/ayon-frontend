@@ -11,6 +11,7 @@ import SimpleTable, {
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
+import { useEntityActionsMenuItem } from '@shared/containers/Actions'
 import { FilterPane, useScopeAttributes, type ListFilterProps } from '@shared/containers/RowsFilter'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import {
@@ -161,6 +162,7 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
   }
 
   // CONTEXT MENU
+  const buildActionsItem = useEntityActionsMenuItem()
   const getMenuItems: SimpleTableRowContextMenuBuilder = (
     _e,
     { rowId, selectedRows: selected },
@@ -178,6 +180,16 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
         shortcut: 'Spacebar',
         command: () => openInViewer(selected[0], false),
       },
+      buildActionsItem(
+        tasks
+          .filter((task) => selected.includes(task.id))
+          .map(({ id, taskType }) => ({
+            id,
+            projectName: projectName ?? '',
+            entityType: 'task',
+            subType: taskType,
+          })),
+      ),
       {
         label: 'Upload version',
         icon: 'upload',
