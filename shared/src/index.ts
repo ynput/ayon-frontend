@@ -2,6 +2,7 @@
 
 // in the package's style.css
 import './styles/colors.scss'
+import './styles/loadingShimmer.scss'
 
 // components
 import { EmptyPlaceholder, ThumbnailSimple, UserImage } from './components'
