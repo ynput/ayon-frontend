@@ -493,7 +493,7 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonEntityTopItems = useAddonEntityMenuItems('lists', 'top')
   const addonEntityItems = useAddonEntityMenuItems('lists')
-  const actionsItem = useEntityActionsCellItem()
+  const actionsItem = useEntityActionsCellItem({ hasReviewMenu: true })
 
   // inject in custom add to list context menu items
   const contextMenuItems: ContextMenuItemConstructors = [

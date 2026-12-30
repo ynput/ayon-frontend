@@ -14,6 +14,11 @@ export interface ActionsMenuEntity {
   subType?: string | null
 }
 
+export interface ActionsMenuOptions {
+  // the menu has the "Review" item, which already offers what the Review addon's actions do
+  hasReviewMenu?: boolean
+}
+
 /**
  * Builds the "Actions" item of an entity's right-click menu: the web actions addons offer for the
  * entities the menu acts on, loaded when its sub-menu opens. An action runs on one type of entity
@@ -23,7 +28,10 @@ export const useEntityActionsMenuItem = () => {
   const menu = useContext(EntityActionsMenuContext)
 
   return useCallback(
-    (entities: ActionsMenuEntity[]): ContextMenuItemType | undefined => {
+    (
+      entities: ActionsMenuEntity[],
+      { hasReviewMenu }: ActionsMenuOptions = {},
+    ): ContextMenuItemType | undefined => {
       if (!menu || !entities.length) return undefined
       const [{ entityType, projectName }] = entities
       if (!entityType || !projectName) return undefined
@@ -47,7 +55,14 @@ export const useEntityActionsMenuItem = () => {
         id: 'web-actions',
         label: 'Actions',
         icon: 'category',
-        submenu: (render) => <EntityActionsSubmenu {...menu} target={target} render={render} />,
+        submenu: (render) => (
+          <EntityActionsSubmenu
+            {...menu}
+            target={target}
+            hideReviewActions={hasReviewMenu}
+            render={render}
+          />
+        ),
       }
     },
     [menu],

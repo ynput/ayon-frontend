@@ -164,6 +164,8 @@ export const useHierarchyContextMenuItems = (
             entityType: data?.entityType === 'task' ? 'task' : 'folder',
             subType: data?.subType,
           })),
+          // its items come with "Add to list"
+          { hasReviewMenu: !!onAddToList },
         ),
       (_e, { selectedTableRows }) => ({
         label: 'Expand all children',
@@ -232,7 +234,7 @@ export const useHierarchyContextMenuItems = (
           }),
       }),
     ],
-    [actions, getSelectedRows, onOpenNew, buildActionsItem, projectName],
+    [actions, getSelectedRows, onOpenNew, buildActionsItem, projectName, onAddToList],
   )
 
   // kept apart so other items (addon items) can go above it: Delete is always last

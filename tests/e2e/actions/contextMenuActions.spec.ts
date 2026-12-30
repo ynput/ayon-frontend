@@ -19,13 +19,21 @@ const action = {
   icon: { type: 'material-symbols', name: 'edit' },
 }
 
+// the Review addon's actions are left out of menus that have a "Review" item
+const reviewAction = {
+  ...action,
+  identifier: 'e2e.review',
+  label: 'Review action',
+  addonName: 'review',
+}
+
 const DONE = { type: 'simple', success: true, message: 'Action done' }
 
 /** Answers the page's action requests; returns the contexts the action was run with. */
 const fakeActions = async (page: Page, answer: (context: any) => object = () => DONE) => {
   const runs: any[] = []
   await page.route('**/api/actions/list?*', (route) =>
-    route.fulfill({ json: { actions: [action] } }),
+    route.fulfill({ json: { actions: [action, reviewAction] } }),
   )
   await page.route('**/api/actions/execute?*', (route) => {
     const context = route.request().postDataJSON()
@@ -56,6 +64,9 @@ test.describe('web actions in right-click menus', () => {
     await overview.goto(projectName)
 
     await overview.nameCell('sh010').click({ button: 'right' })
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, action.label)).toBeVisible()
+    await expect(menuItem(page, reviewAction.label)).toBeHidden()
     await runFromMenu(page)
     await expect(toast(page, 'Action done')).toBeVisible()
     await expect(menuItem(page, 'Actions')).toBeHidden()
@@ -132,7 +143,10 @@ test.describe('web actions in right-click menus', () => {
     await dashboard.goto()
     await dashboard.selectProject(projectName)
 
+    // no "Review" item here
     await dashboard.card(task.id).click({ button: 'right' })
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, reviewAction.label)).toBeVisible()
     await runFromMenu(page)
     const formDialog = dialog(page, 'Action form')
     await expect(formDialog).toBeVisible()

@@ -3,12 +3,15 @@ import { useProjectContext } from '@shared/context'
 import {
   useEntityActionsMenuItem,
   type ActionsMenuEntity,
+  type ActionsMenuOptions,
 } from '@shared/containers/Actions/useEntityActionsMenuItem'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { getMenuCells } from '../utils/getMenuCells'
 
 /** The web actions of the selected entities in the cells' right-click menu ("Actions"). */
-export const useEntityActionsCellItem = (): ContextMenuItemConstructor => {
+export const useEntityActionsCellItem = ({
+  hasReviewMenu,
+}: ActionsMenuOptions = {}): ContextMenuItemConstructor => {
   const { projectName } = useProjectContext()
   const buildActionsItem = useEntityActionsMenuItem()
 
@@ -31,7 +34,8 @@ export const useEntityActionsCellItem = (): ContextMenuItemConstructor => {
             subType: subTypes[entityType as string],
           }
         }),
+        { hasReviewMenu },
       ),
-    [buildActionsItem, projectName],
+    [buildActionsItem, projectName, hasReviewMenu],
   )
 }

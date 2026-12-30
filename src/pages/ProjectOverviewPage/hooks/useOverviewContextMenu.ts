@@ -29,7 +29,7 @@ const useOverviewContextMenu = ({ openMoveDialog, tableState }: OverviewContextM
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonTopItems = useAddonEntityMenuItems('overview', 'top', tableState)
   const addonItems = useAddonEntityMenuItems('overview', 'bottom', tableState)
-  const actionsItem = useEntityActionsCellItem()
+  const actionsItem = useEntityActionsCellItem({ hasReviewMenu: true })
 
   // right click on a group header to un group the tasks
   const unGroupTasksItem: ContextMenuItemConstructor = useCallback(

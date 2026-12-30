@@ -13,6 +13,7 @@ import { useAvailableActions, type ActionsTarget } from './useAvailableActions'
 
 interface EntityActionsSubmenuProps extends EntityActionsMenuContextValue {
   target: ActionsTarget
+  hideReviewActions?: boolean
   render: RenderSubmenu
 }
 
@@ -44,18 +45,31 @@ const useEntitiesWithSubTypes = ({ entities, entityType }: ActionsTarget) => {
 /** The list of the "Actions" item in right-click menus. The actions load when it opens. */
 export const EntityActionsSubmenu = ({
   target,
+  hideReviewActions,
   bundleMode,
   runAction,
   render,
 }: EntityActionsSubmenuProps) => {
   const { ref } = useContextMenu()
   const { entities, isFetching: isFetchingSubTypes } = useEntitiesWithSubTypes(target)
-  const { context, actions, isFetchingActions, isFetchingBundles, isError } = useAvailableActions({
+  const {
+    context,
+    actions: allActions,
+    isFetchingActions,
+    isFetchingBundles,
+    isError,
+  } = useAvailableActions({
     ...target,
     entities,
     bundleMode,
   })
   const isLoading = isFetchingSubTypes || isFetchingActions || isFetchingBundles
+
+  const actions = useMemo(
+    () =>
+      hideReviewActions ? allActions.filter(({ addonName }) => addonName !== 'review') : allActions,
+    [allActions, hideReviewActions],
+  )
 
   const model = useMemo<ContextMenuModelItem[]>(() => {
     if (isLoading) return [{ label: 'Loading actions...', disabled: true }]

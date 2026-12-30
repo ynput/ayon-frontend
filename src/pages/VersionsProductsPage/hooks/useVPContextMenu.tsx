@@ -249,6 +249,7 @@ export const useVPContextMenu = (callbacks?: {
       })
       const item = buildActionsItem(
         versions.map(({ id }) => ({ id, projectName, entityType: 'version' })),
+        { hasReviewMenu: true },
       )
       // name the version a product's actions run on
       if (item && entities.length === 1 && entities[0].entityType === 'product')
