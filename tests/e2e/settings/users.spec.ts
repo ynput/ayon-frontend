@@ -585,7 +585,7 @@ test.describe('users settings', () => {
       await users.goto({ filter: name })
       await expect(users.row(name)).toBeVisible()
       await expect(users.table.locator('tfoot')).toContainText(
-        'Update Power Pack to 1.10.2 or newer to see column summaries (installed: 1.10.1)',
+        'Update Power Pack to 1.10.2 or newer to see total users and other statistics (installed: 1.10.1)',
       )
       // no half empty row of summaries
       await expect(users.table.locator('tfoot td')).toHaveCount(1)

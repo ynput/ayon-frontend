@@ -157,7 +157,7 @@ export const useUsersSummary = ({
     return {
       message: (
         <>
-          {`Update Power Pack to ${outdated.required} or newer to see column summaries (installed: ${outdated.current})`}
+          {`Update Power Pack to ${outdated.required} or newer to see total users and other statistics (installed: ${outdated.current})`}
           {isAdmin && (
             <Link to="/market?selected=powerpack">
               <Button variant="tertiary" style={{ padding: '2px 8px' }}>
