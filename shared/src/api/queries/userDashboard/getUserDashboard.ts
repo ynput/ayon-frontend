@@ -168,9 +168,11 @@ const enhancedDashboardGraphqlApi = gqlApi.enhanceEndpoints<TagTypes, UpdatedDef
           }[] = []
 
           updates.forEach(({ topic, message }) => {
-            // First check the project name as selected.
+            // First check the project name as selected. Without selected projects the query
+            // returns the tasks of every project, so every project counts.
             const project = message.project
-            if (!project || !selectedProjects.includes(project)) return
+            if (!project) return
+            if (selectedProjects.length && !selectedProjects.includes(project)) return
 
             const taskId = message.summary?.entityId
             if (!taskId) return
