@@ -11,15 +11,16 @@ import {
   isSummaryActive,
   useGetUserPoolsQuery,
   useGetUserStatsQuery,
+  useListAddonsQuery,
 } from '@shared/api'
-import type { AttributeModel, MetricTarget, UsersPageArgs } from '@shared/api'
+import type { AddonListItem, AttributeModel, MetricTarget, UsersPageArgs } from '@shared/api'
 import type { RecordsTableProps, RecordsTableState } from '@shared/containers'
 import type { SummaryCellContentProps } from '@shared/containers/ProjectTreeTable/types'
 import type { SummaryCalc } from '@shared/containers/ProjectTreeTable/types/summaryTypes'
 import { usePowerpack } from '@shared/context'
 import { useAppSelector } from '@state/store'
-import { useLoadModule } from '@shared/hooks'
-import { getRequestErrorString } from '@shared/util'
+import { useGetBundleAddon, useLoadModule } from '@shared/hooks'
+import { getRequestErrorString, isVersionAtLeast } from '@shared/util'
 import type { SettingsUser } from '../UsersSettings.types'
 import {
   ACCESS_LEVELS,
@@ -44,6 +45,22 @@ const PowerFeatureButton = styled(Button)`
     color: var(--md-sys-color-tertiary);
   }
 `
+
+// the newest version on the server that has the summaries, whether a bundle uses it or not
+const getInstalledUpdate = (addons: AddonListItem[] = []) => {
+  const { versions = {} } = addons.find(({ name }) => name === 'powerpack') ?? {}
+  return Object.keys(versions)
+    .filter(
+      (version) =>
+        !versions[version].isBroken &&
+        // as useLoadModule: the -dev build of the version will do
+        (version === `${POWERPACK_VERSION}-dev` || isVersionAtLeast(version, POWERPACK_VERSION)),
+    )
+    .reduce<string | undefined>(
+      (newest, version) => (newest && isVersionAtLeast(newest, version) ? newest : version),
+      undefined,
+    )
+}
 
 const LABELS = { primary: 'users' }
 
@@ -125,7 +142,7 @@ export const useUsersSummary = ({
   skip,
 }: UsersSummaryProps): RecordsTableProps<SettingsUser>['footer'] => {
   const { powerLicense, isLoading: isCheckingLicense, setPowerpackDialog } = usePowerpack()
-  // the server only shows the market to admins
+  // the server only shows the market and the bundles to admins
   const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const [SummaryCell, { isLoaded, isLoading, outdated }] = useLoadModule<
     FC<SummaryCellContentProps>
@@ -137,6 +154,11 @@ export const useUsersSummary = ({
     minVersion: POWERPACK_VERSION,
     skip: !powerLicense,
   })
+  const { bundleVariant } = useGetBundleAddon()
+  const { data: addonList, isLoading: isLoadingAddons } = useListAddonsQuery(
+    {},
+    { skip: !outdated },
+  )
   const isEnabled = powerLicense && (isLoaded || isLoading)
 
   const calcs = useMemo(() => ({ ...DEFAULT_SUMMARIES, ...summaries.calc }), [summaries.calc])
@@ -179,22 +201,40 @@ export const useUsersSummary = ({
       ),
     }
   }
-  if (outdated)
+  if (outdated) {
+    if (isLoadingAddons) return undefined
+    const update = getInstalledUpdate(addonList?.addons)
+    const purpose = 'to see total users and other statistics'
+    const marketLink = { to: '/market?selected=powerpack', label: 'Open in Market' }
+    const bundleLink = {
+      // production: a copy of the production bundle with the new version, as from the market
+      to:
+        bundleVariant === 'production'
+          ? `/settings/bundles?duplicate=prod&addon=powerpack&versions=${encodeURIComponent(
+              JSON.stringify({ powerpack: update }),
+            )}`
+          : '/settings/bundles',
+      label: 'Update bundle',
+    }
+    const link = update ? bundleLink : marketLink
     return {
       message: (
         <>
           <Icon icon="info" />
-          {`Update Power Pack to ${outdated.required} or newer to see total users and other statistics (installed: ${outdated.current})`}
+          {update
+            ? `Power Pack ${update} is installed. Update the ${bundleVariant} bundle to use it ${purpose} (in use: ${outdated.current})`
+            : `Update Power Pack to ${outdated.required} or newer ${purpose} (installed: ${outdated.current})`}
           {isAdmin && (
-            <Link to="/market?selected=powerpack">
+            <Link to={link.to}>
               <Button variant="tertiary" style={{ padding: '2px 8px' }}>
-                Open in Market <Icon icon="arrow_right_alt" />
+                {link.label} <Icon icon="arrow_right_alt" />
               </Button>
             </Link>
           )}
         </>
       ),
     }
+  }
   if (!isEnabled) return undefined
 
   return {

@@ -609,6 +609,48 @@ test.describe('users settings', () => {
         await context.close()
       }
     })
+
+    test('a newer Power Pack that is installed but not in the bundle points to the bundle', async ({
+      page,
+      api,
+      browser,
+      createUser,
+    }) => {
+      await requireAddon(api, 'powerpack', { license: true })
+      const versions = ['1.10.1', '1.10.2', '1.10.10']
+      const message =
+        'Power Pack 1.10.10 is installed. Update the production bundle to use it to see total users and other statistics (in use: 1.10.1)'
+      await withPowerpackVersion(page, '1.10.1', versions)
+      const name = uniqueName('bundlesummary')
+      await createUser({ name })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: name })
+      await expect(users.table.locator('tfoot')).toContainText(message)
+      await expect(users.table.getByRole('link', { name: 'Open in Market' })).toHaveCount(0)
+
+      // a copy of the production bundle, not saved yet, with the new version picked
+      await users.table.getByRole('link', { name: 'Update bundle' }).click()
+      await expect(page.getByLabel('Bundle name')).toBeVisible()
+      const powerpack = page
+        .getByRole('grid', { name: 'Addons' })
+        .getByRole('row')
+        .filter({ hasText: '1.10.10' })
+      await expect(powerpack).toHaveCount(1)
+      await expect(powerpack).toHaveAttribute('aria-selected', 'true')
+
+      // the bundles are only for admins
+      const manager = await createUser({ isManager: true })
+      const { context, page: managerPage } = await signInAs(browser, manager.name, manager.password)
+      try {
+        await withPowerpackVersion(managerPage, '1.10.1', versions)
+        const managerUsers = new UsersSettingsPage(managerPage)
+        await managerUsers.goto({ filter: name })
+        await expect(managerUsers.table.locator('tfoot')).toContainText(message)
+        await expect(managerPage.getByRole('link', { name: 'Update bundle' })).toHaveCount(0)
+      } finally {
+        await context.close()
+      }
+    })
   })
 
   test('a custom range of dates and typed numbers filter by user attributes', async ({
