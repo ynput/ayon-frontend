@@ -1,10 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
-import dts from 'unplugin-dts/vite'
 import { resolve } from 'path'
 import { readFileSync } from 'fs'
-import { shortHookTypes } from '../vite-plugins/shortHookTypes'
+import { sharedTypes } from '../vite-plugins/sharedTypes'
 
 // Extract peerDependencies from package.json to automatically externalize them
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url)).toString())
@@ -56,21 +55,8 @@ const entryNames = new Map(Object.entries(entries).map(([name, file]) => [file, 
 export default defineConfig({
   plugins: [
     react(),
-    // the types take most of the build: SHARED_TYPES=0 leaves them out (tests/unit/sharedPackage.spec.ts)
-    process.env.SHARED_TYPES !== '0' &&
-      dts({
-        insertTypesEntry: true,
-        include: ['src/**/*.ts', 'src/**/*.tsx'],
-        exclude: ['**/*.test.*', '**/*.stories.*', 'node_modules/**'],
-        outDirs: 'dist/types',
-        tsconfigPath: './tsconfig.json',
-        entryRoot: 'src',
-        bundleTypes: true,
-        clearPureImport: false,
-        // a peer package: its types stay imports of @ynput/ayon-addon, not paths into ../addon
-        aliasesExclude: [/^@ynput\/ayon-addon(\/|$)/],
-        beforeWriteFile: (_filePath, content) => ({ content: shortHookTypes(content) }),
-      }),
+    // SHARED_TYPES=0 leaves the types out (tests/unit/sharedPackage.spec.ts)
+    process.env.SHARED_TYPES !== '0' && sharedTypes(),
   ],
   resolve: {
     alias: {

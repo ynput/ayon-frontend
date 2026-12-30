@@ -124,7 +124,6 @@
     "@graphql-codegen/typescript-rtk-query": "4.0.4",
     "@graphql-eslint/eslint-plugin": "4.4.1",
     "@graphql-typed-document-node/core": "3.2.0",
-    "@microsoft/api-extractor": "^7.59.2",
     "@module-federation/enhanced": "2.9.2",
     "@module-federation/vite": "1.26.3",
     "@playwright/test": "1.63.0",
@@ -173,10 +172,7 @@
     "**/eslint/minimatch": "11.0.10",
     "**/@eslint/config-array/minimatch": "11.0.10",
     "**/@typescript-eslint/typescript-estree/minimatch": "11.0.10",
-    "**/graphql-config/minimatch": "11.0.10",
-    "**/@microsoft/api-extractor/minimatch": "11.0.10",
-    "**/@microsoft/api-extractor/semver": "7.8.6",
-    "**/@rushstack/node-core-library/semver": "7.8.6"
+    "**/graphql-config/minimatch": "11.0.10"
   },
   "lint-staged": {
     "src/**/*.{js,jsx}": [

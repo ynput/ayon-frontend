@@ -33,7 +33,7 @@ const PlayableIconStyled = styled.span`
   }
 `
 
-interface PlayableIconProps extends React.HTMLAttributes<HTMLDivElement> {}
+export interface PlayableIconProps extends React.HTMLAttributes<HTMLDivElement> {}
 
 export const PlayableIcon = forwardRef<HTMLDivElement, PlayableIconProps>(
   ({ className, ...props }, ref) => {
