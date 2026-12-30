@@ -1,30 +1,33 @@
 import { toast } from 'react-toastify'
-import { inboxApi, ManageInboxItemApiArg } from '@shared/api'
+import { inboxApi } from '@shared/api/generated'
+import type { ManageInboxItemApiArg, ManageInboxItemApiResponse } from '@shared/api/generated'
+import type { ApiBaseQuery } from '@shared/api/base'
 import { current } from '@reduxjs/toolkit'
+import type { TypedUseMutation } from '@reduxjs/toolkit/query/react'
 import { enhancedInboxGraphql, inboxInfiniteApi, type InboxInfiniteArgs } from './getInbox'
 import { projectInboxApi, type ProjectInboxInfiniteArgs } from './getProjectInbox'
 import type { InboxMessage, InboxPagesDraft } from './inboxTransform'
 import { getRequestErrorString } from '@shared/util'
 
 // add some extra types for the patching
-export interface Arg extends ManageInboxItemApiArg {
+export interface ManageInboxItemArgs extends ManageInboxItemApiArg {
   active: boolean
   important: boolean
   isActiveChange: boolean
   isRead: boolean
+  // every message of the project, also those not loaded: `ids` is left out
   isAll?: boolean
   // clears read rows only - mirrors itemFilter.read on the request
   onlyRead?: boolean
 }
 
 // When reading a message, we need to update the unread count
-const patchUnreadCount = (dispatch: any, count: number, important: boolean) => {
+const patchUnreadCount = (dispatch: any, count: number, important: boolean): { undo: () => void } =>
   dispatch(
     enhancedInboxGraphql.util.updateQueryData('GetInboxUnreadCount', { important }, (draft) =>
       Math.max(0, draft - count),
     ),
   )
-}
 
 const cacheArgsFor = (state: any, endpointName: string, matches: (args: any) => boolean): any[] =>
   Object.values(state?.[inboxApi.reducerPath]?.queries || {})
@@ -56,11 +59,12 @@ const enhancedRest = inboxApi.enhanceEndpoints({
           isRead,
           onlyRead,
           isAll,
-          manageInboxItemRequest: { ids = [], status, projectName },
-        }: Arg,
+          manageInboxItemRequest: { ids: requestedIds, status, projectName },
+        }: ManageInboxItemArgs,
         { dispatch, getState, queryFulfilled },
       ) {
-        let newRead, newActive
+        const ids = requestedIds ?? []
+        let newRead: boolean, newActive: boolean
 
         switch (status) {
           case 'read':
@@ -85,16 +89,16 @@ const enhancedRest = inboxApi.enhanceEndpoints({
 
         const patches: { undo: () => void }[] = []
 
-        // clearing all is one project on the backend, so the cross-project cache must keep the rest
-        const isLeaving = isAll
+        // "all" is one project on the backend, so the cross-project cache must keep the rest
+        const isChanged = isAll
           ? (m: InboxMessage) => m.projectName === projectName && (!onlyRead || m.read)
           : (m: InboxMessage) => ids.includes(m.referenceId)
 
         const removeLeaving =
           (onRemoved?: (m: InboxMessage) => void) => (draft: InboxPagesDraft) => {
             draft.pages.forEach((page) => {
-              if (onRemoved) page.messages.filter(isLeaving).forEach(onRemoved)
-              page.messages = page.messages.filter((m) => !isLeaving(m))
+              if (onRemoved) page.messages.filter(isChanged).forEach(onRemoved)
+              page.messages = page.messages.filter((m) => !isChanged(m))
             })
           }
 
@@ -183,15 +187,8 @@ const enhancedRest = inboxApi.enhanceEndpoints({
           // the cursor
           const setReadStatus = (draft: InboxPagesDraft) => {
             for (const page of draft.pages) {
-              for (const id of ids) {
-                const messageIndex = page.messages.findIndex((m) => m.referenceId === id)
-                if (messageIndex !== -1) {
-                  page.messages[messageIndex] = {
-                    ...page.messages[messageIndex],
-                    read: newRead,
-                    active: newActive,
-                  }
-                }
+              for (const message of page.messages) {
+                if (isChanged(message)) Object.assign(message, { read: newRead, active: newActive })
               }
             }
           }
@@ -203,17 +200,22 @@ const enhancedRest = inboxApi.enhanceEndpoints({
         // we need to update the unread count
         if (isActiveChange && status === 'inactive') {
           // clearing marks the rows read, so only the unread ones move the badge
-          if (clearedUnread.size) patchUnreadCount(dispatch, clearedUnread.size, important)
+          if (clearedUnread.size) {
+            patches.push(patchUnreadCount(dispatch, clearedUnread.size, important))
+          }
           // clearing all goes beyond what the cache held, so the exact figure must come from the server
           // clearing read rows only cannot move the badge, so it needs no refetch
           if (isAll && !onlyRead) tagsToInvalidate.push({ type: 'inbox', id: 'unreadCount' })
+        } else if (isAll) {
+          // goes beyond what the cache held too
+          tagsToInvalidate.push({ type: 'inbox', id: 'unreadCount' })
         } else if (status === 'unread' && !isActiveChange) {
           // a message being marked as unread (in other or important)
           // so increase the unread count
-          patchUnreadCount(dispatch, -ids.length, important)
+          patches.push(patchUnreadCount(dispatch, -ids.length, important))
         } else if (status === 'read' && !isRead) {
           // invalidating the unread count
-          patchUnreadCount(dispatch, ids.length, important)
+          patches.push(patchUnreadCount(dispatch, ids.length, important))
         }
 
         try {
@@ -233,5 +235,11 @@ const enhancedRest = inboxApi.enhanceEndpoints({
   },
 })
 
-export const { useManageInboxItemMutation } = enhancedRest
+// enhanceEndpoints can't change an endpoint's argument type
+export const useManageInboxItemMutation =
+  enhancedRest.useManageInboxItemMutation as unknown as TypedUseMutation<
+    ManageInboxItemApiResponse,
+    ManageInboxItemArgs,
+    ApiBaseQuery
+  >
 export { enhancedRest as inboxQueries }

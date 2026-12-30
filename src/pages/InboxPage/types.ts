@@ -1,4 +1,4 @@
-import type { InboxMessage } from '@/services/inbox/inboxTransform'
+import type { InboxMessage } from '@shared/api/queries/inbox/inboxTransform'
 import type { GetProjectsInfoResponse } from '@shared/api'
 
 // Activity types that can appear in the inbox

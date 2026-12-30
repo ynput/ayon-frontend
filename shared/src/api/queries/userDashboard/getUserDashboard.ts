@@ -391,9 +391,9 @@ const injectedDashboardRestApi = enhancedDashboardGraphqlApi.injectEndpoints({
       async queryFn({ projects = [], anatomy = true }, { dispatch }) {
         try {
           // get project info for each project
-          const projectInfo: Record<string, ProjectModeWithAnatomy | undefined> = {}
-          for (const project of projects) {
-            const projectName = project as string
+          const loadProject = async (
+            projectName: string,
+          ): Promise<ProjectModeWithAnatomy | undefined> => {
             // hopefully this will be cached
             // it also allows for different combination of projects but still use the cache
             const responses = [
@@ -419,13 +419,16 @@ const injectedDashboardRestApi = enhancedDashboardGraphqlApi.injectEndpoints({
                 ? (settled[1].value as Anatomy)
                 : undefined
 
-            if (projectData) {
-              projectInfo[projectName] = {
-                ...projectData,
-                anatomy: anatomyData,
-              } as ProjectModeWithAnatomy
-            }
+            if (!projectData) return undefined
+            return { ...projectData, anatomy: anatomyData } as ProjectModeWithAnatomy
           }
+          const loaded = await Promise.all(projects.map(loadProject))
+
+          // in the order asked for
+          const projectInfo: GetProjectsInfoResponse = {}
+          projects.forEach((projectName, i) => {
+            if (loaded[i]) projectInfo[projectName] = loaded[i]
+          })
 
           return { data: projectInfo, meta: undefined, error: undefined }
         } catch (error: any) {

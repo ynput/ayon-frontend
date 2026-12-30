@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { HeaderButton } from '@shared/components'
 import clsx from 'clsx'
-import { useGetInboxHasUnreadQuery } from '@queries/inbox/getInboxHasUnread'
+import { useGetInboxHasUnreadQuery } from '@shared/api/queries/inbox/getInboxHasUnread'
 
 const InboxNotificationIcon = () => {
   // reading or clearing messages sends no event, so another tab catches up when it gets focus

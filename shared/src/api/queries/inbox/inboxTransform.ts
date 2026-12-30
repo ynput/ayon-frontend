@@ -1,7 +1,12 @@
-import { GetInboxMessagesQuery, GetInboxMessagesQueryVariables } from '@shared/api'
+import type { GetInboxMessagesQuery, GetInboxMessagesQueryVariables } from '@shared/api/generated'
 
 type MessageNode = GetInboxMessagesQuery['inbox']['edges'][0]['node']
-export interface InboxMessage extends MessageNode {
+export interface InboxMessage
+  extends Omit<MessageNode, 'activityData' | 'createdAt' | 'updatedAt'> {
+  // parsed below
+  activityData: Record<string, any>
+  createdAt: string
+  updatedAt: string
   folderName: string
   thumbnail: { icon: string }
   entityId: string | null | undefined
@@ -51,7 +56,7 @@ export const transformInboxMessages = (
       entityType: entityType,
       important: !!important,
       path: path,
-    }
+    } as unknown as InboxMessage
 
     type JsonFields = keyof MessageNode
 

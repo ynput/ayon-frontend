@@ -1,5 +1,5 @@
-import { gqlApi } from '@shared/api'
-import type { GetInboxUnreadCountQuery } from '@shared/api'
+import { gqlApi } from '@shared/api/generated'
+import type { GetInboxUnreadCountQuery } from '@shared/api/generated'
 import { TagTypesFromApi } from '@reduxjs/toolkit/query'
 import {
   EMPTY_INBOX_PAGE,

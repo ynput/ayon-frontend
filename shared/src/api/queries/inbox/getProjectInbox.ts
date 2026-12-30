@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
-import { gqlApi } from '@shared/api'
-import type { GetProjectInboxQuery, GetProjectInboxQueryVariables } from '@shared/api'
+import { gqlApi } from '@shared/api/generated'
+import type { GetProjectInboxQuery, GetProjectInboxQueryVariables } from '@shared/api/generated'
 import { createRealtimeBatcher, PubSub } from '@shared/util'
 import {
   EMPTY_INBOX_PAGE,

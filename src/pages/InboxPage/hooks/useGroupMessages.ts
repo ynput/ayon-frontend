@@ -1,7 +1,7 @@
 import { isSameDay, parseISO } from 'date-fns'
 import { useMemo } from 'react'
 import RemoveMarkdown from 'remove-markdown'
-import type { InboxMessage } from '@/services/inbox/inboxTransform'
+import type { InboxMessage } from '@shared/api/queries/inbox/inboxTransform'
 import type { GroupedMessage, ActivityData, MessageAuthor } from '../types'
 
 interface UseGroupMessagesProps {
