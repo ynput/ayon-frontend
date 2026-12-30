@@ -130,6 +130,14 @@ export class UsersSettingsPage {
     await expect(this.page.getByText('Create new view', { exact: true })).toHaveCount(0)
   }
 
+  /** The reset button of the working view */
+  async resetToDefault() {
+    await this.openViews()
+    await this.page.getByRole('button', { name: 'restart_alt', exact: true }).click()
+    await this.page.keyboard.press('Escape')
+    await this.expectUpToDate()
+  }
+
   async selectView(name: string) {
     await this.openViews()
     // FLAG: the views menu has no role; it comes after the button, which can show the same name

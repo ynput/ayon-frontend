@@ -966,6 +966,11 @@ test.describe('users settings', () => {
     await users.expectLoaded()
     await expect.poll(() => users.columnNames()).toEqual(reordered)
     await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
+
+    // "Reset to Default" in the views menu takes back both
+    await users.resetToDefault()
+    await expect.poll(() => users.columnNames()).toEqual(order)
+    await expect.poll(() => users.columnWidth('Email')).toBe(width)
   })
 
   test('the table keeps the widths, order and sort from before it was replaced', async ({
