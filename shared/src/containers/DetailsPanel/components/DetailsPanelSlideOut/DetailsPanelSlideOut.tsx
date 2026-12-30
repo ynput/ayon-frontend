@@ -8,7 +8,7 @@ import type { DetailsPanelEntityListsContext } from '../DetailsPanelMoreMenu/typ
 export type DetailsPanelSlideOutProps = {
   projectsInfo: Record<string, ProjectModel>
   scope: string
-  // the page's lists, for "Add to list" and "Review"
+  // the page's lists, for "Add to list"
   entityListsContext?: DetailsPanelEntityListsContext
 }
 

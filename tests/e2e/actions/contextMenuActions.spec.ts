@@ -305,10 +305,7 @@ test.describe('web actions in right-click menus', () => {
     await dashboard.goto()
     await dashboard.selectProject(projectName)
 
-    // no "Review" item here
     await dashboard.card(task.id).click({ button: 'right' })
-    await menuItem(page, 'Actions').hover()
-    await expect(menuItem(page, reviewAction.label)).toBeVisible()
     await runFromMenu(page)
     const formDialog = dialog(page, 'Action form')
     await expect(formDialog).toBeVisible()
@@ -322,6 +319,77 @@ test.describe('web actions in right-click menus', () => {
       entityIds: [task.id],
       formData: { code: 'sh010' },
     })
+  })
+
+  test('the home page has the Review item, with its dialogs', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'review')
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const task = await api.createTask(projectName, {
+      folderId: shot.id,
+      name: 'comp',
+      assignees: [adminCredentials().name],
+    })
+    await fakeActions(page)
+    const dashboard = new DashboardTasksPage(page)
+    await dashboard.goto()
+    await dashboard.selectProject(projectName)
+
+    await dashboard.card(task.id).click({ button: 'right' })
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, action.label)).toBeVisible()
+    await expect(menuItem(page, reviewAction.label)).toBeHidden()
+    await menuItem(page, 'Review').hover()
+    await menuItem(page, 'Add to review list').click()
+    const addDialog = dialog(page, 'Add to review list')
+    await expect(addDialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(addDialog).toBeHidden()
+
+    // again, and another dialog
+    await dashboard.card(task.id).click({ button: 'right' })
+    await menuItem(page, 'Review').hover()
+    await menuItem(page, 'Create new session').click()
+    await expect(dialog(page, 'Create Review Session')).toBeVisible()
+  })
+
+  test('stay inside a narrow window and in reach of the pointer', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const longAction = { ...action, identifier: 'e2e.long', label: 'A very long label '.repeat(8) }
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const runs = await fakeActions(page, () => DONE, [longAction])
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const row = overview.row('sh010')
+    await expect(row).toBeVisible()
+    // as wide as the browser extension's popup
+    await page.setViewportSize({ width: 440, height: 800 })
+    const { y, height } = (await row.boundingBox())!
+
+    for (const x of [120, 150]) {
+      await page.mouse.click(x, y + height / 2, { button: 'right' })
+      const item = menuItem(page, 'Actions')
+      await item.hover()
+      const list = page.locator('.context-menu .submenu')
+      await expect(menuItem(page, action.label)).toBeVisible()
+      const box = (await list.boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(440)
+
+      // step by step, as a hand moves
+      const target = (await menuItem(page, action.label).boundingBox())!
+      await page.mouse.move(target.x + 40, target.y + target.height / 2, { steps: 15 })
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect.poll(() => runs.length).toBe(1)
+      runs.pop()
+    }
   })
 
   test('run on the entities of inbox messages, a group of versions on their folder', async ({

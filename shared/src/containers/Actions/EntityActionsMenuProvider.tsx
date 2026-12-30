@@ -10,6 +10,8 @@ import { useRunAction } from './useRunAction'
 export interface EntityActionsMenuProviderProps extends ActionTriggersProps {
   children: ReactNode
   bundleMode: BundleMode
+  /** without it, menus only have the "Review" item their page adds */
+  buildReviewItem?: EntityActionsMenuContextValue['buildReviewItem']
 }
 
 /**
@@ -21,6 +23,7 @@ export interface EntityActionsMenuProviderProps extends ActionTriggersProps {
 export const EntityActionsMenuProvider = ({
   children,
   bundleMode,
+  buildReviewItem,
   ...triggers
 }: EntityActionsMenuProviderProps) => {
   const { runAction, formDialog } = useRunAction(triggers)
@@ -32,9 +35,10 @@ export const EntityActionsMenuProvider = ({
   const value = useMemo<EntityActionsMenuContextValue>(
     () => ({
       bundleMode,
+      buildReviewItem,
       runAction: (action, context) => void runActionRef.current(action, context),
     }),
-    [bundleMode],
+    [bundleMode, buildReviewItem],
   )
 
   return (

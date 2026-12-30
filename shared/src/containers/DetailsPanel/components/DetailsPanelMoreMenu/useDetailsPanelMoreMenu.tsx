@@ -13,9 +13,9 @@ import {
 import { useAddonMenuTools } from './hooks/useAddonMenuTools'
 import { useContextAccess } from './hooks/useContextAccess'
 import { useWebActionsTools } from './hooks/useWebActionsTools'
+import { useBuildReviewItem } from './hooks/useBuildReviewItem'
 import { useMenuOptions } from './hooks/useMenuOptions'
 import { ShareDialog } from './components/ShareDialog'
-import { hasReviewMenu } from './types'
 import type { DetailsPanelEntityListsContext, SelectedEntityRef } from './types'
 
 const SLOT = 'detailsPanel.menuItem'
@@ -169,11 +169,12 @@ export const useDetailsPanelMoreMenu = ({
   const { contributions } = useContributions(SLOT)
   const addonTools = useAddonMenuTools(contributions, addonContext)
 
+  const buildReviewItem = useBuildReviewItem(selectedEntities.map((e) => e.projectName))
   const actionsTools = useWebActionsTools({
     entityType,
     entities: selectedEntities,
     entitySubTypes,
-    hideReviewActions: hasReviewMenu(entityListsContext),
+    hideReviewActions: !!buildReviewItem,
   })
 
   const { items } = useMenuOptions({
@@ -189,6 +190,7 @@ export const useDetailsPanelMoreMenu = ({
     canDelete,
     entityListsContext,
     actionsTools,
+    buildReviewItem,
     extraTopItems: addonTools.top,
     extraItems: addonTools.bottom,
     onPip: () => onOpenPip?.(),

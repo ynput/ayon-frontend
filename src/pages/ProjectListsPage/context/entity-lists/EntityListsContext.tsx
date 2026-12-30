@@ -22,6 +22,7 @@ import {
   ListSubMenuItem,
   ListEntityInput,
 } from '../../hooks/useBuildListMenuItems'
+import { MIN_REVIEW_ACTIONS_VERSION, MIN_REVIEW_VERSION } from '../../util/reviewMenuItem'
 import { lazyComponent } from '@shared/util/lazyComponent'
 import { EntityListsContext } from './EntityListsContextInstance'
 
@@ -29,9 +30,6 @@ import { EntityListsContext } from './EntityListsContextInstance'
 const AddToListDialog = lazyComponent(() =>
   import('../../components/AddToListDialog/AddToListDialog').then((m) => m.AddToListDialog),
 )
-
-const MIN_REVIEW_VERSION = '0.0.3'
-const MIN_REVIEW_ACTIONS_VERSION = '0.5.0'
 
 interface EntityListsContextProps {
   projectName: string

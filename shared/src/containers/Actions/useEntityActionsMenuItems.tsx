@@ -1,7 +1,7 @@
 import { useCallback, useContext } from 'react'
 import type { ActionContext } from '@shared/api'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu/useCreateContextMenu'
-import { EntityActionsMenuContext } from './EntityActionsMenuContextInstance'
+import { EntityActionsMenuContext, isReviewEntityType } from './EntityActionsMenuContextInstance'
 import { EntityActionsSubmenu } from './EntityActionsSubmenu'
 import { isOpenWithAction, isReviewMenuAction } from './groupActions'
 import type { ActionsTarget } from './useAvailableActions'
@@ -13,10 +13,11 @@ export interface ActionsMenuEntity {
   // folder, task or product type, `<entity type>:<list type>` for a list. A folder's or task's is
   // looked up when missing; products and lists have no actions without it
   subType?: string | null
+  hasReviewables?: boolean // of a version
 }
 
 export interface ActionsMenuOptions {
-  // the menu has the "Review" item, which already offers the Review addon's entity actions
+  // the page adds the "Review" item itself
   hasReviewMenu?: boolean
 }
 
@@ -25,6 +26,8 @@ export interface ActionsMenuOptions {
  * - "Open with", for a single task (an application opens one): the applications of the Applications
  *   addon
  * - "Actions": the other actions addons offer
+ * - "Review", for folders, tasks and versions, unless the page has it: what the Review addon's
+ *   actions for them do, so "Actions" leaves those out
  * The actions load when one of the sub-menus opens. An action runs on one type of entity in one
  * project, so there are no items for a mixed selection.
  */
@@ -55,23 +58,39 @@ export const useEntityActionsMenuItems = () => {
         projectActionsProjectName: entityType === 'project' ? projectName : undefined,
       }
 
+      const reviewItem =
+        !hasReviewMenu && isReviewEntityType(entityType)
+          ? menu.buildReviewItem?.(
+              projectName,
+              entityType,
+              unique.map(({ id, hasReviewables }) => ({
+                entityId: id,
+                entityType,
+                hasReviewables,
+              })),
+            )
+          : undefined
+      const hideReviewActions = hasReviewMenu || !!reviewItem
+
       const actionsItem: ContextMenuItemType = {
         id: 'web-actions',
         label: 'Actions',
         icon: 'category',
         submenu: (render) => (
           <EntityActionsSubmenu
-            {...menu}
+            bundleMode={menu.bundleMode}
+            runAction={menu.runAction}
             target={target}
             filter={(action) =>
-              !isOpenWithAction(action) && !(hasReviewMenu && isReviewMenuAction(action))
+              !isOpenWithAction(action) && !(hideReviewActions && isReviewMenuAction(action))
             }
             emptyLabel="No actions available"
             render={render}
           />
         ),
       }
-      if (entityType !== 'task' || unique.length > 1) return [actionsItem]
+      const items = reviewItem ? [actionsItem, reviewItem] : [actionsItem]
+      if (entityType !== 'task' || unique.length > 1) return items
 
       const openWithItem: ContextMenuItemType = {
         id: 'open-with',
@@ -79,7 +98,8 @@ export const useEntityActionsMenuItems = () => {
         icon: 'apps',
         submenu: (render) => (
           <EntityActionsSubmenu
-            {...menu}
+            bundleMode={menu.bundleMode}
+            runAction={menu.runAction}
             target={target}
             filter={isOpenWithAction}
             emptyLabel="No applications available"
@@ -87,7 +107,7 @@ export const useEntityActionsMenuItems = () => {
           />
         ),
       }
-      return [openWithItem, actionsItem]
+      return [openWithItem, ...items]
     },
     [menu],
   )

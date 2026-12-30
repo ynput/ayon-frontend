@@ -26,7 +26,7 @@ import {
 import DetailsPanelHeader from './components/DetailsPanelHeader/DetailsPanelHeader'
 import NewerVersionBanner, { type ResolveVersionJump } from './components/NewerVersionBanner'
 import { getNewerLatestVersion } from './components/NewerVersionBanner/NewerVersionBannerHelpers'
-import { hasReviewMenu } from './components/DetailsPanelMoreMenu/types'
+import { useBuildReviewItem } from './components/DetailsPanelMoreMenu/hooks/useBuildReviewItem'
 import {
   useDetailsPanelMoreMenu,
   type DetailsPanelEntityListsContext,
@@ -418,12 +418,13 @@ DetailsPanelProps) => {
   // waits, so its items never act on that
   const menuEntities = currentEntitiesData ?? []
   const menuEntity: DetailsPanelEntityData | undefined = menuEntities[0]
-  // "Add to list" and "Review" need the lists of the entity's project
+  // "Add to list" needs the lists of the entity's project
   const listsContext =
     entityListsContext?.projectName && entityListsContext.projectName !== firstProject
       ? undefined
       : entityListsContext
 
+  const buildReviewItem = useBuildReviewItem(entitiesToQuery.map((e) => e.projectName))
   const moreMenu = useDetailsPanelMoreMenu({
     entityType: activeEntityType,
     entityId: menuEntity?.id,
@@ -657,7 +658,7 @@ DetailsPanelProps) => {
                 <DetailsPanelHeader
                   entityType={activeEntityType}
                   entitySubTypes={activeEntitySubTypes}
-                  hideReviewActions={hasReviewMenu(listsContext)}
+                  hideReviewActions={!!buildReviewItem}
                   entities={entityDetailsData}
                   users={projectUsers}
                   disabledAssignees={disabledProjectUsers}

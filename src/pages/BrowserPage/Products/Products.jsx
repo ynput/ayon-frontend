@@ -636,7 +636,12 @@ const Products = () => {
       },
       // like the details panel: of the versions shown for the products
       ...buildActionsItems(
-        selectedVersions.filter(Boolean).map((id) => ({ id, projectName, entityType: 'version' })),
+        selectedVersions.filter(Boolean).map((id) => ({
+          id,
+          projectName,
+          entityType: 'version',
+          hasReviewables: productsData.find((p) => p.versionId === id)?.hasReviewables,
+        })),
       ),
       {
         label: 'Upload version',

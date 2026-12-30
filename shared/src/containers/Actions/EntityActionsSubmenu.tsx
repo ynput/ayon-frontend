@@ -11,7 +11,8 @@ import type { EntityActionsMenuContextValue } from './EntityActionsMenuContextIn
 import { getActionLabel, groupActionsByCategory } from './groupActions'
 import { useAvailableActions, type ActionsTarget } from './useAvailableActions'
 
-interface EntityActionsSubmenuProps extends EntityActionsMenuContextValue {
+interface EntityActionsSubmenuProps
+  extends Pick<EntityActionsMenuContextValue, 'bundleMode' | 'runAction'> {
   target: ActionsTarget
   filter: (action: BaseActionManifest) => boolean
   emptyLabel: string
