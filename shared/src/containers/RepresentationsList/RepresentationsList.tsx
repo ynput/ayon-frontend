@@ -11,7 +11,7 @@ import SimpleTable, {
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
-import { useEntityActionsMenuItem } from '@shared/containers/Actions/useEntityActionsMenuItem'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions/useEntityActionsMenuItems'
 import { EmptyPlaceholder } from '@shared/components/EmptyPlaceholder'
 import { DetailsDialog } from '@shared/components/DetailsDialog/DetailsDialog'
 import versionsToRepresentations from './versionsToRepresentations'
@@ -231,7 +231,7 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
     copyToClipboard(resolved, true)
   }
 
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
   const getMenuItems: SimpleTableRowContextMenuBuilder = (_e, { rowId: id, row }) => {
     // a group has no menu
     if (row.getCanExpand()) return []
@@ -243,7 +243,7 @@ export const RepresentationsList = ({ entities = [], title }: Props) => {
         command: () => setShowDetail(id),
         icon: 'database',
       },
-      buildActionsItem([{ id, projectName: projectName ?? '', entityType: 'representation' }]),
+      ...buildActionsItems([{ id, projectName: projectName ?? '', entityType: 'representation' }]),
       {
         label: 'Copy path',
         icon: 'content_copy',

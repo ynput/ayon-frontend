@@ -33,7 +33,7 @@ import { getSelectableAssignees } from '@shared/util'
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { InView } from 'react-intersection-observer'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
-import { useEntityActionsMenuItem } from '@shared/containers/Actions'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions'
 import { useTaskProgressViewSettings } from '@shared/containers'
 
 // Helpers
@@ -195,7 +195,7 @@ export const TasksProgressTable = ({
 
   const { openAddToListDialog } = useEntityListsContext()
 
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
 
   const buildContextMenu = (selection: string[], taskId: string) => {
     const taskTypesById = new Map<string, string>()
@@ -219,7 +219,7 @@ export const TasksProgressTable = ({
         shortcut: 'Spacebar',
         command: () => onOpenViewer({ taskId, quickView: true }),
       },
-      buildActionsItem(
+      ...buildActionsItems(
         selection.map((id) => ({
           id,
           projectName,

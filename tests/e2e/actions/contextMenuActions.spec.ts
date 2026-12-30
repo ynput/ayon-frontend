@@ -29,13 +29,27 @@ const reviewAction = {
   addonName: 'review',
 }
 
+// opens a task in an application: under "Open with"
+const nukeAction = {
+  ...action,
+  identifier: 'application.launch.nuke/16-0',
+  label: '16.0',
+  groupLabel: 'Nuke',
+  category: 'Applications',
+  addonName: 'applications',
+}
+
 const DONE = { type: 'simple', success: true, message: 'Action done' }
 
 /** Answers the page's action requests; returns the contexts the action was run with. */
-const fakeActions = async (page: Page, answer: (context: any) => object = () => DONE) => {
+const fakeActions = async (
+  page: Page,
+  answer: (context: any) => object = () => DONE,
+  extraActions: object[] = [],
+) => {
   const runs: any[] = []
   await page.route('**/api/actions/list?*', (route) =>
-    route.fulfill({ json: { actions: [action, reviewAction] } }),
+    route.fulfill({ json: { actions: [action, reviewAction, ...extraActions] } }),
   )
   await page.route('**/api/actions/execute?*', (route) => {
     const context = route.request().postDataJSON()
@@ -128,6 +142,43 @@ test.describe('web actions in right-click menus', () => {
     await expect(menuItem(page, 'Create new session')).toBeVisible()
     await menuItem(page, 'Add to review list').click()
     await expect(dialog(page, 'Add to review list')).toBeVisible()
+  })
+
+  test('applications a task opens in are under Open with', async ({ page, api, projectName }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const [comp] = await Promise.all(
+      ['comp', 'light'].map((name) => api.createTask(projectName, { folderId: shot.id, name })),
+    )
+    const runs = await fakeActions(page, () => DONE, [nukeAction])
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+
+    await overview.nameCell('comp').click({ button: 'right' })
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, action.label)).toBeVisible()
+    await expect(menuItem(page, 'Nuke 16.0')).toBeHidden()
+    await menuItem(page, 'Open with').hover()
+    await expect(menuItem(page, action.label)).toBeHidden()
+    await menuItem(page, 'Nuke 16.0').click()
+    await expect.poll(() => runs.length).toBe(1)
+    expect(runs.pop()).toMatchObject({ entityType: 'task', entityIds: [comp.id] })
+
+    // an application opens one task
+    await overview.nameCell('light').click({ modifiers: ['ControlOrMeta'] })
+    await overview.nameCell('light').click({ button: 'right' })
+    await expect(menuItem(page, 'Actions')).toBeVisible()
+    await expect(menuItem(page, 'Open with')).toBeHidden()
+    await page.keyboard.press('Escape')
+
+    await overview.nameCell('comp').dblclick()
+    const panel = new DetailsPanel(page)
+    await panel.expectOpenFor('comp')
+    await panel.openMoreMenu()
+    await menuItem(page, 'Open with').hover()
+    await menuItem(page, 'Nuke 16.0').click()
+    await expect.poll(() => runs.length).toBe(1)
+    expect(runs.pop()).toMatchObject({ entityType: 'task', entityIds: [comp.id] })
   })
 
   test('the more menu never offers the actions of the previous selection', async ({

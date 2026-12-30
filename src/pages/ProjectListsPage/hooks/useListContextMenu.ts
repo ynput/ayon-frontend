@@ -10,7 +10,7 @@ import { buildFolderMap, wouldCreateCircularDependency } from '../util/listFolde
 import { EntityListFolderModel } from '@shared/api'
 import { getPlatformShortcutKey, KeyMode } from '@shared/util'
 import { usePowerpack, useProjectContext } from '@shared/context'
-import { useEntityActionsMenuItem } from '@shared/containers/Actions'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions'
 import { useImportDialogContext } from '@containers/ImportDialog/context/ImportDialogProviderInstance'
 import {
   canEditList,
@@ -67,7 +67,7 @@ const useListContextMenu = (extraBuilders: ListRowContextMenuBuilder[] = [], ena
 
   const { clearListItems } = useClearListItems({ projectName })
   const buildSlotItems = useListsSlotItems()
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
 
   const handleCreateReviewSessionList: (listId: string) => void = useCallback(
     async (listId) => {
@@ -282,15 +282,16 @@ const useListContextMenu = (extraBuilders: ListRowContextMenuBuilder[] = [], ena
           command: () => selectAllLists({ rowIds: selectedRows }),
         },
         ...extraItems,
-        allSelectedRowsAreLists &&
-          buildActionsItem(
-            newSelectedLists.map(({ id, entityType, entityListType }) => ({
-              id,
-              projectName,
-              entityType: 'list',
-              subType: `${entityType}:${entityListType}`,
-            })),
-          ),
+        ...(allSelectedRowsAreLists
+          ? buildActionsItems(
+              newSelectedLists.map(({ id, entityType, entityListType }) => ({
+                id,
+                projectName,
+                entityType: 'list',
+                subType: `${entityType}:${entityListType}`,
+              })),
+            )
+          : []),
         ...slotItems.bottom.map(toMenuItem),
         {
           label: 'Details',
@@ -361,7 +362,7 @@ const useListContextMenu = (extraBuilders: ListRowContextMenuBuilder[] = [], ena
       openImportDialog,
       projectName,
       buildSlotItems,
-      buildActionsItem,
+      buildActionsItems,
     ],
   )
 

@@ -12,7 +12,7 @@ import {
 
 import { useAddonMenuTools } from './hooks/useAddonMenuTools'
 import { useContextAccess } from './hooks/useContextAccess'
-import { useWebActionsTool } from './hooks/useWebActionsTool'
+import { useWebActionsTools } from './hooks/useWebActionsTools'
 import { useMenuOptions } from './hooks/useMenuOptions'
 import { ShareDialog } from './components/ShareDialog'
 import { hasReviewMenu } from './types'
@@ -169,7 +169,7 @@ export const useDetailsPanelMoreMenu = ({
   const { contributions } = useContributions(SLOT)
   const addonTools = useAddonMenuTools(contributions, addonContext)
 
-  const actionsTool = useWebActionsTool({
+  const actionsTools = useWebActionsTools({
     entityType,
     entities: selectedEntities,
     entitySubTypes,
@@ -188,7 +188,7 @@ export const useDetailsPanelMoreMenu = ({
     canOpenViewer,
     canDelete,
     entityListsContext,
-    actionsTool,
+    actionsTools,
     extraTopItems: addonTools.top,
     extraItems: addonTools.bottom,
     onPip: () => onOpenPip?.(),

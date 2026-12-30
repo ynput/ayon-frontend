@@ -13,7 +13,7 @@ export interface EntityActionsMenuProviderProps extends ActionTriggersProps {
 }
 
 /**
- * Runs the actions picked in right-click menus (useEntityActionsMenuItem). It is above the pages, so
+ * Runs the actions picked in right-click menus (useEntityActionsMenuItems). It is above the pages, so
  * an action's form stays open when the menu, or the row it was opened on, is gone.
  * The menus list and run actions with AYON's API client: the store and GlobalProvider go above this
  * and above the ContextMenuProvider. A page outside AYON (the browser extension) sets `urlHost`.

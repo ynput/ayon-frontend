@@ -1,10 +1,10 @@
 import { useCallback } from 'react'
 import { useProjectContext } from '@shared/context'
 import {
-  useEntityActionsMenuItem,
+  useEntityActionsMenuItems,
   type ActionsMenuEntity,
   type ActionsMenuOptions,
-} from '@shared/containers/Actions/useEntityActionsMenuItem'
+} from '@shared/containers/Actions/useEntityActionsMenuItems'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { getMenuCells } from '../utils/getMenuCells'
 
@@ -13,11 +13,11 @@ export const useEntityActionsCellItem = ({
   hasReviewMenu,
 }: ActionsMenuOptions = {}): ContextMenuItemConstructor => {
   const { projectName } = useProjectContext()
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
 
   return useCallback<ContextMenuItemConstructor>(
     (_e, cell, selectedCells, meta) =>
-      buildActionsItem(
+      buildActionsItems(
         getMenuCells(cell, selectedCells, meta).map(({ entityId, entityType, data }) => {
           const types = data as
             | { folderType?: string; taskType?: string; productType?: string }
@@ -36,6 +36,6 @@ export const useEntityActionsCellItem = ({
         }),
         { hasReviewMenu },
       ),
-    [buildActionsItem, projectName, hasReviewMenu],
+    [buildActionsItems, projectName, hasReviewMenu],
   )
 }

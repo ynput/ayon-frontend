@@ -36,7 +36,7 @@ import InboxSearchFilter from '../components/InboxSearchFilter'
 import { InboxDateDivider, getDayKey } from '@shared/components/InboxDateDivider'
 // Hooks
 import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
-import { useEntityActionsMenuItem, type ActionsMenuEntity } from '@shared/containers/Actions'
+import { useEntityActionsMenuItems, type ActionsMenuEntity } from '@shared/containers/Actions'
 import useGroupMessages from '../hooks/useGroupMessages'
 import useKeydown, { MESSAGE_ID_PREFIX } from '../hooks/useKeydown'
 import useUpdateInboxMessage from '../hooks/useUpdateInboxMessage'
@@ -544,10 +544,10 @@ const Inbox = ({ filter }: InboxProps) => {
     if (id) handleClearMessage(id)
   }
 
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
   // the web actions of the entities the messages are about
-  const buildGroupsActionsItem = (groups: GroupedMessage[]) =>
-    buildActionsItem(
+  const buildGroupsActionsItems = (groups: GroupedMessage[]) =>
+    buildActionsItems(
       groups.map(({ entityId, entityType, entitySubType, projectName }) => ({
         id: entityId ?? '',
         projectName,
@@ -580,7 +580,7 @@ const Inbox = ({ filter }: InboxProps) => {
           command: toggleReadSelected,
         },
         { id: 'divider' },
-        buildGroupsActionsItem(groups),
+        ...buildGroupsActionsItems(groups),
       ]
     }
 
@@ -615,7 +615,7 @@ const Inbox = ({ filter }: InboxProps) => {
           ),
       },
       { id: 'divider' },
-      buildGroupsActionsItem([group]),
+      ...buildGroupsActionsItems([group]),
     ]
   }
 

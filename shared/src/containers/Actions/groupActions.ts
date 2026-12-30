@@ -34,3 +34,7 @@ export const isReviewMenuAction = ({ addonName, identifier }: BaseActionManifest
   /^review-(create-session|save-session|add-to-session)-from-(folder|task|version)s$/.test(
     identifier,
   )
+
+/** The Applications addon's actions that open a task in an application ("Open with"). */
+export const isOpenWithAction = ({ addonName, identifier }: BaseActionManifest) =>
+  addonName === 'applications' && identifier.startsWith('application.')

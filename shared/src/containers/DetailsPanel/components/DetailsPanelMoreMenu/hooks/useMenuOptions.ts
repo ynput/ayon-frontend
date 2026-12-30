@@ -25,8 +25,8 @@ interface UseMenuOptionsParams {
   canOpenViewer: boolean
   canDelete: boolean
   entityListsContext: DetailsPanelEntityListsContext | undefined
-  /** the entity's web actions, a sub-menu */
-  actionsTool?: PanelTool
+  /** the entity's web actions: "Open with" and "Actions" */
+  actionsTools: PanelTool[]
   // items addons contribute (detailsPanel.menuItem slot), shown before "View data"
   /** first in the menu (addon items with position `top`) */
   extraTopItems?: PanelTool[]
@@ -80,7 +80,7 @@ export const useMenuOptions = ({
   canOpenViewer,
   canDelete,
   entityListsContext,
-  actionsTool,
+  actionsTools,
   extraTopItems = [],
   extraItems = [],
   onPip,
@@ -126,7 +126,7 @@ export const useMenuOptions = ({
       })
     }
 
-    if (actionsTool) items.push(actionsTool)
+    items.push(...actionsTools)
 
     // sections: view, upload, lists and sharing, addon items, data; the menu drops empty ones
     items.push(MENU_DIVIDER)
@@ -250,7 +250,7 @@ export const useMenuOptions = ({
     canDelete,
     deleteEntities,
     entityListsContext,
-    actionsTool,
+    actionsTools,
     extraTopItems,
     extraItems,
     projectName,

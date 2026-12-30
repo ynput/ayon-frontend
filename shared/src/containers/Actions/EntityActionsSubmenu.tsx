@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useGetEntitiesDetailsPanelQuery } from '@shared/api'
+import { useGetEntitiesDetailsPanelQuery, type BaseActionManifest } from '@shared/api'
 import { useContextMenu } from '@shared/containers/ContextMenu/context/context-menu'
 import ContextMenuItem from '@shared/containers/ContextMenu/ContextMenuItem'
 import type {
@@ -8,12 +8,13 @@ import type {
 } from '@shared/containers/ContextMenu/ContextMenuPopup'
 import ActionIcon from './ActionIcon'
 import type { EntityActionsMenuContextValue } from './EntityActionsMenuContextInstance'
-import { getActionLabel, groupActionsByCategory, isReviewMenuAction } from './groupActions'
+import { getActionLabel, groupActionsByCategory } from './groupActions'
 import { useAvailableActions, type ActionsTarget } from './useAvailableActions'
 
 interface EntityActionsSubmenuProps extends EntityActionsMenuContextValue {
   target: ActionsTarget
-  hideReviewActions?: boolean
+  filter: (action: BaseActionManifest) => boolean
+  emptyLabel: string
   render: RenderSubmenu
 }
 
@@ -42,10 +43,11 @@ const useEntitiesWithSubTypes = ({ entities, entityType }: ActionsTarget) => {
   return { entities: withSubTypes, isFetching }
 }
 
-/** The list of the "Actions" item in right-click menus. The actions load when it opens. */
+/** The list of the "Actions" or "Open with" item in right-click menus. The actions load when it opens. */
 export const EntityActionsSubmenu = ({
   target,
-  hideReviewActions,
+  filter,
+  emptyLabel,
   bundleMode,
   runAction,
   render,
@@ -65,16 +67,11 @@ export const EntityActionsSubmenu = ({
   })
   const isLoading = isFetchingSubTypes || isFetchingActions || isFetchingBundles
 
-  const actions = useMemo(
-    () =>
-      hideReviewActions ? allActions.filter((action) => !isReviewMenuAction(action)) : allActions,
-    [allActions, hideReviewActions],
-  )
-
   const model = useMemo<ContextMenuModelItem[]>(() => {
     if (isLoading) return [{ label: 'Loading actions...', disabled: true }]
     if (isError) return [{ label: 'Could not load the actions', disabled: true }]
-    if (!actions.length) return [{ label: 'No actions available', disabled: true }]
+    const actions = allActions.filter(filter)
+    if (!actions.length) return [{ label: emptyLabel, disabled: true }]
 
     return groupActionsByCategory(actions).flatMap((group, index) => [
       // a line between the categories
@@ -93,7 +90,7 @@ export const EntityActionsSubmenu = ({
         ),
       })),
     ])
-  }, [isLoading, isError, actions, context, runAction, ref])
+  }, [isLoading, isError, allActions, filter, emptyLabel, context, runAction, ref])
 
   return <>{render(model)}</>
 }

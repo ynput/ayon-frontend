@@ -10,7 +10,7 @@ import {
   getEntityViewierIds,
   isProductWithoutVersion,
   useAddonEntityMenuItems,
-  useEntityActionsMenuItem,
+  useEntityActionsMenuItems,
 } from '@shared/containers'
 import { useProjectTableState } from '@shared/containers/ProjectTreeTable'
 import { useVersionsDataContext } from '../context/vp-data'
@@ -238,7 +238,7 @@ export const useVPContextMenu = (callbacks?: {
   )
 
   // web actions of the versions; a product stands for its featured version, like in the details panel
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
   const actionsItem: ContextMenuItemConstructor = useCallback(
     (_e: any, cell: any, _selected: any, meta: any) => {
       if (cell.isGroup) return undefined
@@ -247,7 +247,7 @@ export const useVPContextMenu = (callbacks?: {
         const version = entity?.entityType === 'product' ? entity.featuredVersion : entity
         return version?.id ? [version] : []
       })
-      const item = buildActionsItem(
+      const [item] = buildActionsItems(
         versions.map(({ id }) => ({ id, projectName, entityType: 'version' })),
         { hasReviewMenu: true },
       )
@@ -256,7 +256,7 @@ export const useVPContextMenu = (callbacks?: {
         item.label = `Actions (${versions[0].name})`
       return item
     },
-    [entitiesMap, buildActionsItem, projectName],
+    [entitiesMap, buildActionsItems, projectName],
   )
 
   // Upload version context menu item

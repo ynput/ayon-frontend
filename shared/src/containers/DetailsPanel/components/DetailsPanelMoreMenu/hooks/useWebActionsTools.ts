@@ -1,5 +1,5 @@
 import { useContext, useMemo } from 'react'
-import type { ActionContext } from '@shared/api'
+import type { ActionContext, BaseActionManifest } from '@shared/api'
 import type { PanelToolItem } from '@shared/components/TabbedPanel'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import { MENU_DIVIDER } from '@shared/components/Menu/menuSections'
@@ -7,6 +7,7 @@ import { EntityActionsMenuContext } from '@shared/containers/Actions/EntityActio
 import {
   getActionLabel,
   groupActionsByCategory,
+  isOpenWithAction,
   isReviewMenuAction,
 } from '@shared/containers/Actions/groupActions'
 import { useAvailableActions } from '@shared/containers/Actions/useAvailableActions'
@@ -14,7 +15,7 @@ import type { SelectedEntityRef } from '../types'
 
 const noop = () => {}
 
-interface WebActionsToolProps {
+interface WebActionsToolsProps {
   entityType: string
   entities: SelectedEntityRef[]
   entitySubTypes?: string[]
@@ -23,15 +24,15 @@ interface WebActionsToolProps {
 }
 
 /**
- * The "Actions" sub-menu of the details panel's "more" menu. The panel's header shows the same
+ * The "Open with" (the applications a task opens in, when there are any) and "Actions" sub-menus of the details panel's "more" menu. The panel's header shows the same
  * actions, so this asks for them with the same arguments: one request for both.
  */
-export const useWebActionsTool = ({
+export const useWebActionsTools = ({
   entityType,
   entities,
   entitySubTypes,
   hideReviewActions,
-}: WebActionsToolProps): PanelToolItem | undefined => {
+}: WebActionsToolsProps): PanelToolItem[] => {
   const menu = useContext(EntityActionsMenuContext)
   // an action runs in one project
   const isOneProject = new Set(entities.map((entity) => entity.projectName)).size === 1
@@ -56,13 +57,23 @@ export const useWebActionsTool = ({
   const isLoading = isFetchingActions || isFetchingBundles
 
   return useMemo(() => {
-    if (!menu || !target.length) return undefined
+    if (!menu || !target.length) return []
 
     // an id for each: an open sub-menu only updates when its items' ids change
     const note = (id: string, label: string): MenuItemType[] => [{ id, label, disabled: true }]
-    const shown = hideReviewActions
-      ? actions.filter((action) => !isReviewMenuAction(action))
-      : actions
+    const toItem = (action: BaseActionManifest): MenuItemType => ({
+      id: action.identifier,
+      label: getActionLabel(action),
+      ...(action.icon?.type === 'url'
+        ? { img: action.icon.url ?? undefined }
+        : { icon: action.icon?.name || 'category' }),
+      'data-tooltip': action.description || undefined,
+      onClick: () => menu.runAction(action, context),
+    })
+    const openWith = actions.filter(isOpenWithAction)
+    const shown = actions.filter(
+      (action) => !isOpenWithAction(action) && !(hideReviewActions && isReviewMenuAction(action)),
+    )
     const items = isLoading
       ? note('actions-loading', 'Loading actions...')
       : isError
@@ -72,19 +83,22 @@ export const useWebActionsTool = ({
       : groupActionsByCategory(shown).flatMap((group, index) => [
           // a line between the categories
           ...(index ? [MENU_DIVIDER] : []),
-          ...group.actions.map(
-            (action): MenuItemType => ({
-              id: action.identifier,
-              label: getActionLabel(action),
-              ...(action.icon?.type === 'url'
-                ? { img: action.icon.url ?? undefined }
-                : { icon: action.icon?.name || 'category' }),
-              'data-tooltip': action.description || undefined,
-              onClick: () => menu.runAction(action, context),
-            }),
-          ),
+          ...group.actions.map(toItem),
         ])
 
-    return { id: 'web-actions', label: 'Actions', icon: 'category', onClick: noop, items }
+    return [
+      ...(openWith.length && !isLoading
+        ? [
+            {
+              id: 'open-with',
+              label: 'Open with',
+              icon: 'apps',
+              onClick: noop,
+              items: openWith.map(toItem),
+            },
+          ]
+        : []),
+      { id: 'web-actions', label: 'Actions', icon: 'category', onClick: noop, items },
+    ]
   }, [menu, target, actions, context, isLoading, isError, hideReviewActions])
 }

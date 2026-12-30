@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { useSlotMenuItems } from '@ynput/ayon-addon'
 import type { SlotMenuItem } from '@ynput/ayon-addon'
-import { useEntityActionsMenuItem } from '@shared/containers/Actions/useEntityActionsMenuItem'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions/useEntityActionsMenuItems'
 import { usePowerpack } from '@shared/context'
 import { EntityListFolderModel, ProjectFolderModel, ListProjectsItemModel } from '@shared/api'
 import { getPlatformShortcutKey, KeyMode, buildFolderHierarchy } from '@shared/util'
@@ -128,7 +128,7 @@ const useProjectsListMenuItems = ({
   const { setPowerpackDialog } = usePowerpack()
   // items addons contribute (projectList.menuItem slot, @ynput/ayon-addon)
   const buildSlotItems = useSlotMenuItems('projectList.menuItem')
-  const buildActionsItem = useEntityActionsMenuItem()
+  const buildActionsItems = useEntityActionsMenuItems()
   // Remove allPinned, singleProject from hook scope, move to buildMenuItems
   const handlePin = (allPinned: boolean, selection: string[]) => {
     if (onPin) {
@@ -376,13 +376,13 @@ const useProjectsListMenuItems = ({
       // the project's web actions, only in the right-click menu
       const actionsItem =
         command && singleProject
-          ? (buildActionsItem([
+          ? (buildActionsItems([
               {
                 id: singleProject.name,
                 projectName: singleProject.name,
                 entityType: 'project',
               },
-            ]) as MenuItem | undefined)
+            ])[0] as MenuItem | undefined)
           : undefined
 
       const moveMenuItem: MenuItem | null = powerLicense
@@ -575,7 +575,7 @@ const useProjectsListMenuItems = ({
       hidden,
       isMenuItemEnabled,
       buildSlotItems,
-      buildActionsItem,
+      buildActionsItems,
     ],
   )
 
