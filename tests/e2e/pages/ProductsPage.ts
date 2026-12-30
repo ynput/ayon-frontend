@@ -62,10 +62,6 @@ export class ProductsPage {
     return this.table.locator(`th[data-column-id="${columnId}"]`)
   }
 
-  columnHeader(columnId: string) {
-    return this.table.locator(`th[data-column-id="${columnId}"]`)
-  }
-
   /** Add column menu > each submenu in turn (e.g. 'Folder fields', 'Folder attributes') > label */
   async showColumn(label: string, ...submenus: string[]) {
     await this.page.getByRole('button', { name: 'add', exact: true }).click()

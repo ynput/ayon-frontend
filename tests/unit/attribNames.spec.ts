@@ -1,8 +1,11 @@
 import { expect, test } from '@playwright/test'
 import {
+  fillMissingAttribs,
   filterAttribNamesByScope,
+  getMissingAttribNames,
   getRequiredAttribNames,
   isAttribPending,
+  markEditedAttribs,
   mergeLoadedAttribNames,
   omitRowAttribNames,
 } from '../../shared/src/containers/ProjectTreeTable/utils/attribNames'
@@ -90,4 +93,37 @@ test("the rows' attribute names are left out of the cache keys, the parents' are
       withFolderAttrib: true,
     }),
   ).toEqual({ projectName: 'p', folderAttribNames: ['priority'], withFolderAttrib: true })
+})
+
+test('a late backfill response only fills the names a row still misses', () => {
+  // loaded with all its attributes since (e.g. a realtime refetch): the older response is ignored
+  const refetched = { attrib: { fps: 30 }, loadedAttribNames: null }
+  expect(fillMissingAttribs(refetched, { fps: 24 }, ['fps'])).toBe(false)
+  expect(refetched.attrib).toEqual({ fps: 30 })
+
+  // fps was loaded in the meantime, priority is still missing
+  const row = { attrib: { fps: 30 }, loadedAttribNames: ['fps'] }
+  expect(getMissingAttribNames(row, ['fps', 'priority'])).toEqual(['priority'])
+  expect(fillMissingAttribs(row, { fps: 24, priority: 'high' }, ['fps', 'priority'])).toBe(true)
+  expect(row).toEqual({
+    attrib: { fps: 30, priority: 'high' },
+    loadedAttribNames: ['fps', 'priority'],
+  })
+
+  // an empty value removes what the row had for that name
+  const stale = { attrib: { comment: 'old' }, loadedAttribNames: [] as string[] }
+  fillMissingAttribs(stale, {}, ['comment'])
+  expect(stale).toEqual({ attrib: {}, loadedAttribNames: ['comment'] })
+})
+
+test('an edited attribute is not overwritten by a column being filled in', () => {
+  const row = { attrib: { priority: 'urgent' }, loadedAttribNames: ['fps'] }
+  markEditedAttribs(row, { priority: 'urgent' })
+  expect(row.loadedAttribNames).toEqual(['fps', 'priority'])
+  expect(fillMissingAttribs(row, { priority: 'low' }, ['priority'])).toBe(false)
+  expect(row.attrib).toEqual({ priority: 'urgent' })
+  // a row with all its attributes stays so
+  const full = { loadedAttribNames: null }
+  markEditedAttribs(full, { priority: 'urgent' })
+  expect(full.loadedAttribNames).toBe(null)
 })

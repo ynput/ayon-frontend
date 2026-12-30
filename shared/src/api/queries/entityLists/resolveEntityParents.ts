@@ -47,18 +47,22 @@ export const resolveEntityParents = async (
   if (entityIds.taskIds.length || entityIds.versionIds.length || entityIds.productIds.length) {
     // only the parent ids: the table queries would also load every attribute
     const { project } = await dispatch(
-      gqlApi.endpoints.GetEntityParents.initiate({
-        projectName,
-        taskIds: entityIds.taskIds,
-        versionIds: entityIds.versionIds,
-        productIds: entityIds.productIds,
-        taskCount: entityIds.taskIds.length,
-        versionCount: entityIds.versionIds.length,
-        productCount: entityIds.productIds.length,
-        withTasks: !!entityIds.taskIds.length,
-        withVersions: !!entityIds.versionIds.length,
-        withProducts: !!entityIds.productIds.length,
-      }),
+      gqlApi.endpoints.GetEntityParents.initiate(
+        {
+          projectName,
+          taskIds: entityIds.taskIds,
+          versionIds: entityIds.versionIds,
+          productIds: entityIds.productIds,
+          taskCount: entityIds.taskIds.length,
+          versionCount: entityIds.versionIds.length,
+          productCount: entityIds.productIds.length,
+          withTasks: !!entityIds.taskIds.length,
+          withVersions: !!entityIds.versionIds.length,
+          withProducts: !!entityIds.productIds.length,
+        },
+        // a fresh lookup each time (an entity may have moved since), without keeping a cache entry
+        { subscribe: false, forceRefetch: true },
+      ),
     ).unwrap()
 
     // Tasks → parent folderIds

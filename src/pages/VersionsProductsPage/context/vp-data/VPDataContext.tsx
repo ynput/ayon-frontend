@@ -886,21 +886,23 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
   useAttribBackfill({
     entities: loadedVersions,
     names: versionAttribArgs.versionAttribNames || NO_ATTRIB_NAMES,
+    scope: projectName,
     skip: isLoadingSlicerData || !versionAttribArgs.versionAttribNames,
     load: (ids, names) => loadVersionAttribs(dispatch, projectName, ids, names),
-    apply: (values, ids, names) =>
+    apply: (values, names) =>
       dispatch((_dispatch, getState) =>
-        fillVersionAttribs(dispatch, getState(), { values, ids, names }),
+        fillVersionAttribs(dispatch, getState(), { values, names }),
       ),
   })
   useAttribBackfill({
     entities: products,
     names: productAttribArgs.productAttribNames || NO_ATTRIB_NAMES,
+    scope: projectName,
     skip: isLoadingSlicerData || !showProducts || !productAttribArgs.productAttribNames,
     load: (ids, names) => loadProductAttribs(dispatch, projectName, ids, names),
-    apply: (values, ids, names) =>
+    apply: (values, names) =>
       dispatch((_dispatch, getState) =>
-        fillProductAttribs(dispatch, getState(), { values, ids, names }),
+        fillProductAttribs(dispatch, getState(), { values, names }),
       ),
   })
 

@@ -2,7 +2,7 @@
 // (see useAttribBackfill)
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { gqlApi } from '@shared/api/generated'
-import { mergeLoadedAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
+import { fillMissingAttribs } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import type { AttribValuesById } from '@shared/hooks/useAttribBackfill'
 import { parseAttrib } from '../overview/parseJSONField'
 import {
@@ -15,7 +15,7 @@ import {
 } from './getVersionsProducts'
 
 type Dispatch = ThunkDispatch<any, any, UnknownAction>
-type Fill = { values: AttribValuesById; ids: string[]; names: string[] }
+type Fill = { values: AttribValuesById; names: string[] }
 
 export const loadVersionAttribs = async (
   dispatch: Dispatch,
@@ -51,24 +51,22 @@ export const loadProductAttribs = async (
   )
 }
 
-const filler = <T extends { id: string; attrib: Record<string, any> }>({
-  values,
-  ids,
-  names,
-}: Fill) => {
-  const entityIds = new Set(ids)
-  return (entity: (T & { loadedAttribNames?: string[] | null }) | null | undefined) => {
-    if (!entity || !entityIds.has(entity.id)) return
-    entity.attrib = { ...entity.attrib, ...values.get(entity.id) }
-    entity.loadedAttribNames = mergeLoadedAttribNames(entity.loadedAttribNames, names)
+// fills the entities the response has, only with the names they miss
+const filler =
+  <T extends { id: string; attrib: Record<string, any> }>({ values, names }: Fill) =>
+  (entity: (T & { loadedAttribNames?: string[] | null }) | null | undefined) => {
+    const entityValues = entity && values.get(entity.id)
+    if (entity && entityValues) fillMissingAttribs(entity, entityValues, names)
   }
-}
+
+const tagsOf = (type: 'version' | 'product', { values }: Fill) =>
+  [...values.keys()].map((id) => ({ type, id }))
 
 // patches the versions, also the products' featured versions, in every cache that holds them
 export const fillVersionAttribs = (dispatch: Dispatch, state: any, fill: Fill) => {
   const fillVersion = filler<VersionNode>(fill)
   const util = injectedVersionsPageApi.util
-  const tags = fill.ids.map((id) => ({ type: 'version' as const, id }))
+  const tags = tagsOf('version', fill)
 
   for (const { endpointName, originalArgs } of util.selectInvalidatedBy(state, tags)) {
     if (endpointName === 'getVersionsInfinite') {
@@ -105,7 +103,7 @@ export const fillVersionAttribs = (dispatch: Dispatch, state: any, fill: Fill) =
 export const fillProductAttribs = (dispatch: Dispatch, state: any, fill: Fill) => {
   const fillProduct = filler<ProductNode>(fill)
   const util = injectedVersionsPageApi.util
-  const tags = fill.ids.map((id) => ({ type: 'product' as const, id }))
+  const tags = tagsOf('product', fill)
 
   for (const { endpointName, originalArgs } of util.selectInvalidatedBy(state, tags)) {
     if (endpointName !== 'getProductsInfinite') continue

@@ -82,6 +82,46 @@ export const mergeLoadedAttribNames = (
   added: readonly string[],
 ): LoadedAttribNames => (current ? [...new Set([...current, ...added])].sort() : current)
 
+// The names a backfill may still write to an entity: the ones it misses. An entity loaded with
+// all its attributes, or with these names, or edited since (see markEditedAttribs), keeps its
+// newer values when an older backfill response arrives.
+export const getMissingAttribNames = (
+  entity: { loadedAttribNames?: LoadedAttribNames },
+  names: readonly string[],
+): string[] => {
+  const loaded = entity.loadedAttribNames
+  return loaded ? names.filter((name) => !loaded.includes(name)) : []
+}
+
+// Writes a backfill's values into an entity's attrib, only for the names it misses. `values`
+// are the entity's values without the empty ones (an empty value removes a stale key).
+export const fillMissingAttribs = (
+  entity: { attrib?: Record<string, any>; loadedAttribNames?: LoadedAttribNames },
+  values: Record<string, any>,
+  names: readonly string[],
+): boolean => {
+  const missing = getMissingAttribNames(entity, names)
+  if (!missing.length) return false
+  const attrib = { ...entity.attrib }
+  for (const name of missing) {
+    if (name in values) attrib[name] = values[name]
+    else delete attrib[name]
+  }
+  entity.attrib = attrib
+  entity.loadedAttribNames = mergeLoadedAttribNames(entity.loadedAttribNames, missing)
+  return true
+}
+
+// An optimistic edit holds the newest value of the attributes it sets: mark them loaded
+export const markEditedAttribs = (
+  entity: { loadedAttribNames?: LoadedAttribNames },
+  attrib: object | undefined,
+) => {
+  if (attrib && entity.loadedAttribNames) {
+    entity.loadedAttribNames = mergeLoadedAttribNames(entity.loadedAttribNames, Object.keys(attrib))
+  }
+}
+
 export const isAttribPending = (
   entity: { loadedAttribNames?: LoadedAttribNames } | undefined,
   name: string,

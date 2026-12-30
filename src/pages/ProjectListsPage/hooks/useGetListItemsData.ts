@@ -44,6 +44,7 @@ import { COMPARE_ENTITY_COLUMN_PREFIX } from '../listValues/columns'
 import { toEntityValueKeys } from '../listValues/entityValueFilter'
 
 const NO_ATTRIB_NAMES: string[] = []
+const NO_ITEMS: GetListItemsResult['items'] = []
 
 // Extend EntityListItem to include links
 export type EntityListItemWithLinks = Omit<EntityListItem, 'subtasks'> & {
@@ -218,6 +219,7 @@ const useGetListItemsData = ({
 
   const {
     data: itemsInfiniteData,
+    currentData: currentItemsInfiniteData,
     isLoading: isLoadingRaw,
     isFetching: isFetchingListItems,
     isFetchingNextPage,
@@ -354,15 +356,21 @@ const useGetListItemsData = ({
     )
   }, [itemsInfiniteData?.pages])
 
-  // a column shown after the items were loaded is filled in for them
+  // a column shown after the items were loaded is filled in for them. Only the items of the
+  // shown list: `data` keeps the previous list's items while another list loads.
+  const currentItems = useMemo(
+    () => currentItemsInfiniteData?.pages.flatMap((page) => page.items || []) || NO_ITEMS,
+    [currentItemsInfiniteData?.pages],
+  )
   useAttribBackfill({
-    entities: data,
+    entities: currentItems,
     names: attribNames || NO_ATTRIB_NAMES,
+    scope: `${projectName}/${listId}`,
     skip: !attribNames || !listId,
     load: (ids, names) => loadListItemAttribs(dispatch, projectName, listId || '', ids, names),
-    apply: (values, ids, names) =>
+    apply: (values, names) =>
       dispatch((_dispatch, getState) =>
-        fillListItemAttribs(dispatch, getState(), { values, ids, names }),
+        fillListItemAttribs(dispatch, getState(), { values, names }),
       ),
   })
 

@@ -1,10 +1,12 @@
 // Fills in a shown column for the Lists table's loaded items (see useAttribBackfill)
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { gqlApi } from '@shared/api/generated'
-import { mergeLoadedAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
+import {
+  getMissingAttribNames,
+  mergeLoadedAttribNames,
+} from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import type { AttribValuesById } from '@shared/hooks/useAttribBackfill'
 import { parseAttrib } from '../overview/parseJSONField'
-import { patchListItemEntityValues, patchListItemListValues } from './listItemValues'
 import type { EntityListItem, GetListItemsResult } from './types'
 import listsApi from './getLists'
 
@@ -40,22 +42,35 @@ export const loadListItemAttribs = async (
   )
 }
 
-// patches the items of the list in every cache that holds them
+// both maps, only for the names the item misses (newer values win over an older response)
+const fillItem = (item: EntityListItem, values: Record<string, any>, names: string[]) => {
+  const missing = getMissingAttribNames(item, names)
+  if (!missing.length) return
+  const listAttrib = { ...item.listAttrib }
+  const entityAttrib = { ...item.entityAttrib }
+  for (const name of missing) {
+    if (name in values.listAttrib) listAttrib[name] = values.listAttrib[name]
+    else delete listAttrib[name]
+    if (name in values.entityAttrib) entityAttrib[name] = values.entityAttrib[name]
+    else delete entityAttrib[name]
+  }
+  item.listAttrib = listAttrib
+  item.entityAttrib = entityAttrib
+  item.loadedAttribNames = mergeLoadedAttribNames(item.loadedAttribNames, missing)
+}
+
+// patches the items the response has in every cache of the list that holds them
 export const fillListItemAttribs = (
   dispatch: Dispatch,
   state: any,
-  { values, ids, names }: { values: AttribValuesById; ids: string[]; names: string[] },
+  { values, names }: { values: AttribValuesById; names: string[] },
 ) => {
-  const itemIds = new Set(ids)
   const fill = (item: EntityListItem) => {
-    if (!itemIds.has(item.id)) return
     const itemValues = values.get(item.id)
-    patchListItemListValues(item, itemValues?.listAttrib)
-    patchListItemEntityValues(item, itemValues?.entityAttrib)
-    item.loadedAttribNames = mergeLoadedAttribNames(item.loadedAttribNames, names)
+    if (itemValues) fillItem(item, itemValues, names)
   }
 
-  const tags = ids.map((id) => ({ type: 'entityListItem' as const, id }))
+  const tags = [...values.keys()].map((id) => ({ type: 'entityListItem' as const, id }))
   for (const { endpointName, originalArgs } of listsApi.util.selectInvalidatedBy(state, tags)) {
     if (endpointName !== 'getListItemsInfinite') continue
     dispatch(

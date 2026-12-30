@@ -613,12 +613,11 @@ export const useFetchOverviewData = ({
   useAttribBackfill({
     entities: resolvedTasks,
     names: taskAttribNames || NO_ATTRIB_NAMES,
+    scope: projectName,
     skip: !taskAttribNames || !projectName,
     load: (ids, names) => loadTaskAttribs(dispatch, projectName, ids, names),
-    apply: (values, ids, names) =>
-      dispatch((_dispatch, getState) =>
-        fillTaskAttribs(dispatch, getState(), { values, ids, names }),
-      ),
+    apply: (values, names) =>
+      dispatch((_dispatch, getState) => fillTaskAttribs(dispatch, getState(), { values, names })),
   })
 
   // Get visible tasks for link fetching

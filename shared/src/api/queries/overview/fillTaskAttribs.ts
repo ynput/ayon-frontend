@@ -2,7 +2,7 @@
 import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { gqlApi } from '@shared/api/generated'
 import type { EditorTaskNode } from '@shared/containers/ProjectTreeTable/types/table'
-import { mergeLoadedAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
+import { fillMissingAttribs } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import type { AttribValuesById } from '@shared/hooks/useAttribBackfill'
 import overviewApi, { type GetGroupedTasksListResult, type GetTasksListResult } from './getOverview'
 import { parseAttrib } from './parseJSONField'
@@ -26,20 +26,18 @@ export const loadTaskAttribs = async (
   )
 }
 
-// patches the tasks in every overview cache that holds them
+// patches the tasks the response has in every overview cache that holds them
 export const fillTaskAttribs = (
   dispatch: Dispatch,
   state: any,
-  { values, ids, names }: { values: AttribValuesById; ids: string[]; names: string[] },
+  { values, names }: { values: AttribValuesById; names: string[] },
 ) => {
-  const taskIds = new Set(ids)
   const fill = (task: EditorTaskNode) => {
-    if (!taskIds.has(task.id)) return
-    task.attrib = { ...task.attrib, ...values.get(task.id) }
-    task.loadedAttribNames = mergeLoadedAttribNames(task.loadedAttribNames, names)
+    const taskValues = values.get(task.id)
+    if (taskValues) fillMissingAttribs(task, taskValues, names)
   }
 
-  const tags = ids.map((id) => ({ type: 'overviewTask' as const, id }))
+  const tags = [...values.keys()].map((id) => ({ type: 'overviewTask' as const, id }))
   for (const { endpointName, originalArgs } of overviewApi.util.selectInvalidatedBy(state, tags)) {
     if (endpointName === 'getOverviewTasksByFolders') {
       dispatch(

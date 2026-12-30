@@ -21,6 +21,7 @@ import { patchParentEntitiesInVersions, patchVersions } from './patchVersions'
 import { patchProducts } from './patchProducts'
 import { patchListItemEntityValues } from '../entityLists/listItemValues'
 import { normalizeQueryError } from '@shared/api/base/queryError'
+import { markEditedAttribs } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 // these operations are dedicated to the overview page
 // this mean cache updates are custom for the overview page here
 
@@ -38,6 +39,8 @@ const updateEntityWithOperation = (entity: any, operationData: any) => {
       ...entity.attrib,
       ...operationData.attrib,
     }
+    // the edited values are newer than a column being filled in (useAttribBackfill)
+    markEditedAttribs(entity, operationData.attrib)
   }
 
   // Handle links merging
