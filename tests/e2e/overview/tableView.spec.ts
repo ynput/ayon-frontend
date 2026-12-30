@@ -112,4 +112,33 @@ test.describe('overview table view', () => {
     await expect(overview.row('fx')).toBeVisible()
     await expect(overview.row('comp')).toBeHidden()
   })
+
+  // the rows are put into their groups by their attribute value, so the tasks load the group-by
+  // attribute even when its column is hidden
+  test('group tasks by an attribute whose column is hidden', async ({ page, api, projectName }) => {
+    const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    for (const [name, priority] of [
+      ['anim', 'high'],
+      ['comp', 'low'],
+      ['fx', 'high'],
+    ]) {
+      const task = await api.createTask(projectName, { folderId: folder.id, name })
+      await api.updateTask(projectName, task.id, { attrib: { priority } })
+    }
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.columnMenu('attrib_priority', 'Hide column')
+    await expect.poll(columnVisibility(api, projectName, 'attrib_priority')).toBe(false)
+
+    await overview.groupBy('Priority')
+
+    await expect(overview.groupRow('High')).toContainText('2 (67%)')
+    await expect(overview.groupRow('Low')).toContainText('1 (33%)')
+    await overview.expand('High')
+    await expect(overview.row('anim')).toBeVisible()
+    await expect(overview.row('fx')).toBeVisible()
+    await expect(overview.row('comp')).toBeHidden()
+    await overview.expand('Low')
+    await expect(overview.row('comp')).toBeVisible()
+  })
 })
