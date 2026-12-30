@@ -4,6 +4,7 @@ import type { PanelToolItem } from '@shared/components/TabbedPanel'
 import type { MenuItemType } from '@shared/components/Menu/Menu'
 import { MENU_DIVIDER } from '@shared/components/Menu/menuSections'
 import { EntityActionsMenuContext } from '@shared/containers/Actions/EntityActionsMenuContextInstance'
+import { getBundleModeProps } from '@shared/containers/Actions/bundleModeItem'
 import {
   getActionLabel,
   groupActionsByCategory,
@@ -88,6 +89,7 @@ export const useWebActionsTools = ({
           ...group.actions.map(toItem),
         ])
 
+    const buttonProps = getBundleModeProps(menu.bundleMode)
     return [
       ...(openWith.length && !isLoading && !isError
         ? [
@@ -97,10 +99,11 @@ export const useWebActionsTools = ({
               icon: 'apps',
               onClick: noop,
               items: openWith.map(toItem),
+              buttonProps,
             },
           ]
         : []),
-      { id: 'web-actions', label: 'Actions', icon: 'category', onClick: noop, items },
+      { id: 'web-actions', label: 'Actions', icon: 'category', onClick: noop, items, buttonProps },
     ]
   }, [menu, target, actions, context, isLoading, isError, hideReviewActions])
 }

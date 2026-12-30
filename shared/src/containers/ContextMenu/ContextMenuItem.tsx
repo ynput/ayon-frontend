@@ -27,6 +27,7 @@ export interface ContextMenuItemProps {
   hidden?: boolean
   items?: any[]
   submenu?: ContextMenuModelItem['submenu']
+  className?: string
   isSave?: boolean
   danger?: boolean
   developer?: boolean
@@ -49,6 +50,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   hidden,
   items,
   submenu,
+  className,
   isSave,
   danger,
   developer,
@@ -93,12 +95,16 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
 
   return (
     <a
-      className={clsx('context-menu-link', {
-        disabled: disabled || noItems,
-        danger,
-        developer,
-        save: isSave,
-      })}
+      className={clsx(
+        'context-menu-link',
+        {
+          disabled: disabled || noItems,
+          danger,
+          developer,
+          save: isSave,
+        },
+        className,
+      )}
       role="menuitem"
       href="#"
       onClick={onCommand}

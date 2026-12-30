@@ -140,6 +140,15 @@
       }
     }
 
+    // the icon says when the actions are of the staging or a developer bundle
+    &.bundle-developer > .icon:first-child {
+      color: var(--color-hl-developer);
+    }
+
+    &.bundle-staging > .icon:first-child {
+      color: var(--color-hl-staging-text);
+    }
+
     &.save {
       background-color: var(--md-sys-color-primary);
       &,

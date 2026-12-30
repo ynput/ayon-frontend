@@ -1,6 +1,7 @@
 import { useCallback, useContext } from 'react'
 import type { ActionContext } from '@shared/api'
 import type { ContextMenuItemType } from '@shared/containers/ContextMenu/useCreateContextMenu'
+import { getBundleModeProps } from './bundleModeItem'
 import { EntityActionsMenuContext, isReviewEntityType } from './EntityActionsMenuContextInstance'
 import { EntityActionsSubmenu } from './EntityActionsSubmenu'
 import { isOpenWithAction, isReviewMenuAction } from './groupActions'
@@ -76,6 +77,7 @@ export const useEntityActionsMenuItems = () => {
         id: 'web-actions',
         label: 'Actions',
         icon: 'category',
+        ...getBundleModeProps(menu.bundleMode),
         submenu: (render) => (
           <EntityActionsSubmenu
             bundleMode={menu.bundleMode}
@@ -96,6 +98,7 @@ export const useEntityActionsMenuItems = () => {
         id: 'open-with',
         label: 'Open with',
         icon: 'apps',
+        ...getBundleModeProps(menu.bundleMode),
         submenu: (render) => (
           <EntityActionsSubmenu
             bundleMode={menu.bundleMode}

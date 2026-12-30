@@ -263,6 +263,15 @@ export const Item = styled.li`
     }
   }
 
+  /* the icon says when the actions are of the staging or a developer bundle */
+  &.bundle-developer > .icon:first-child {
+    color: var(--color-hl-developer);
+  }
+
+  &.bundle-staging > .icon:first-child {
+    color: var(--color-hl-staging-text);
+  }
+
   /* needs a Power Pack license: a bolt at the end of the row */
   .power-bolt {
     margin-left: auto;

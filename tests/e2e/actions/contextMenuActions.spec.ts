@@ -355,6 +355,40 @@ test.describe('web actions in right-click menus', () => {
     await expect(dialog(page, 'Create Review Session')).toBeVisible()
   })
 
+  for (const mode of ['production', 'staging', 'developer'] as const)
+    test(`say when they are from another bundle: ${mode}`, async ({ page, api, projectName }) => {
+      await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+      await fakeActions(page)
+      // the mode is the user's: changed for the page only
+      await page.route('**/api/info?*', async (route) => {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.user.attrib = { ...json.user.attrib, developerMode: mode === 'developer' }
+        json.user.data = {
+          ...json.user.data,
+          frontendPreferences: {
+            ...json.user.data?.frontendPreferences,
+            stagingMode: mode === 'staging',
+          },
+        }
+        await route.fulfill({ response, json })
+      })
+      const overview = new OverviewPage(page)
+      await overview.goto(projectName)
+      const marked = page.locator('[data-bundle-mode]')
+
+      await overview.nameCell('sh010').click({ button: 'right' })
+      await expect(menuItem(page, 'Actions')).toBeVisible()
+      await expect(marked).toHaveCount(mode === 'production' ? 0 : 1)
+      if (mode !== 'production') await expect(marked).toHaveAttribute('data-bundle-mode', mode)
+      await page.keyboard.press('Escape')
+
+      const panel = await overview.openDetails('sh010')
+      await panel.openMoreMenu()
+      await expect(menuItem(page, 'Actions')).toBeVisible()
+      await expect(marked).toHaveCount(mode === 'production' ? 0 : 1)
+    })
+
   test('stay inside a narrow window and in reach of the pointer', async ({
     page,
     api,
