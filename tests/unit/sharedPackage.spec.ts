@@ -11,6 +11,9 @@ const ROOT = path.resolve(__dirname, '../..')
 const DIR = path.join(ROOT, 'node_modules/.cache/shared-package')
 const PACKAGE = path.join(DIR, 'node_modules/@ynput/ayon-frontend-shared')
 
+// one after the other in one worker: they share the built package and the entry file
+test.describe.configure({ mode: 'default' })
+
 test.beforeAll(() => {
   rmSync(DIR, { recursive: true, force: true })
   mkdirSync(PACKAGE, { recursive: true })
