@@ -236,11 +236,17 @@ export const FeedProvider = ({ children, ...providerProps }: FeedContextProps) =
     projectName: props.projectName,
   })
 
-  // get checklists count
+  // get checklists count, of the comments the feed shows
   const { data: checklistCount } = useGetEntitiesChecklistsQuery(
     {
       projectName: props.projectName,
       entityIds: props.scopeEntities.map((e) => e.id),
+      // versions don't show their relations (see useTransformActivities)
+      referenceTypes: [
+        'origin',
+        'mention',
+        ...(props.scopeEntityType === 'version' ? [] : ['relation']),
+      ],
     },
     { skip: !props.projectName || !props.scopeEntities.length },
   )

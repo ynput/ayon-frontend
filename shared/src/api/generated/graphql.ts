@@ -1798,6 +1798,7 @@ export type GetActivitiesQuery = { project: { name: string, activities: { pageIn
 export type GetEntitiesChecklistsQueryVariables = Exact<{
   projectName: string;
   entityIds: Array<string> | string;
+  referenceTypes?: Array<string> | string | null | undefined;
 }>;
 
 
@@ -3034,14 +3035,14 @@ export const GetActivitiesDocument = new TypedDocumentString(`
   }
 }`);
 export const GetEntitiesChecklistsDocument = new TypedDocumentString(`
-    query GetEntitiesChecklists($projectName: String!, $entityIds: [String!]!) {
+    query GetEntitiesChecklists($projectName: String!, $entityIds: [String!]!, $referenceTypes: [String!]) {
   project(name: $projectName) {
     name
     activities(
       entityIds: $entityIds
       last: 1000
       activityTypes: ["checklist"]
-      referenceTypes: ["origin", "relation"]
+      referenceTypes: $referenceTypes
     ) {
       edges {
         cursor
