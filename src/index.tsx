@@ -20,7 +20,7 @@ import 'react-toastify/dist/ReactToastify.css'
 import 'virtual:primereact-core.css'
 // ARC's styles, with the theme of the primereact components in use (the rest: below)
 import 'virtual:arc-core.css'
-import './styles/loadingShimmer.scss'
+import '@shared/styles/loadingShimmer.scss'
 import './styles/index.scss'
 import 'react-perfect-scrollbar/dist/css/styles.css'
 

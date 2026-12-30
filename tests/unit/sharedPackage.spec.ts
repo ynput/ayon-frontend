@@ -81,3 +81,9 @@ test('every entry has the types of its source', () => {
   )
   expect(Object.fromEntries(types)).toEqual(sources)
 })
+
+test("the stylesheet has AYON's loading skeletons", () => {
+  const css = readFileSync(path.join(PACKAGE, 'dist/style.css'), 'utf8')
+  expect(css).toContain('@keyframes shimmer')
+  expect(css).toMatch(/\.loading[^{]*\{[^}]*--shimmer-hue/)
+})
