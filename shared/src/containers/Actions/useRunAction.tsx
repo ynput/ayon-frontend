@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { toast } from 'react-toastify'
 import { ActionContext, useExecuteActionMutation, type BaseActionManifest } from '@shared/api'
 import type { ActionTriggersProps } from '@shared/hooks/useActionTriggers'
@@ -16,7 +16,9 @@ export const useRunAction = (triggers: ActionTriggersProps) => {
   // special triggers the actions can make to perform stuff on the client
   const { handleActionPayload } = useActionTriggers(triggers)
   // the form an action asked for, and what to run again with its values
+  const formId = useRef(0)
   const [pendingForm, setPendingForm] = useState<{
+    id: number
     form: any
     action: BaseActionManifest
     context: ActionContext | null
@@ -86,7 +88,7 @@ export const useRunAction = (triggers: ActionTriggersProps) => {
             submitIcon: payload['submit_icon'],
             cancelIcon: payload['cancel_icon'],
           }
-          setPendingForm({ form, action, context })
+          setPendingForm({ id: ++formId.current, form, action, context })
         } else {
           handleActionPayload(response.type as string, response.payload)
         }
@@ -102,6 +104,8 @@ export const useRunAction = (triggers: ActionTriggersProps) => {
 
   const formDialog = pendingForm && (
     <InteractiveActionDialog
+      // a form that takes the place of another one doesn't keep the values typed into that
+      key={pendingForm.id}
       interactiveForm={pendingForm.form}
       onClose={closeForm}
       onSubmit={(_identifier, formData) => {

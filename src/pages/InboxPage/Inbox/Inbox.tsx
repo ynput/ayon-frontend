@@ -545,6 +545,16 @@ const Inbox = ({ filter }: InboxProps) => {
   }
 
   const buildActionsItem = useEntityActionsMenuItem()
+  // the web actions of the entities the messages are about
+  const buildGroupsActionsItem = (groups: GroupedMessage[]) =>
+    buildActionsItem(
+      groups.map(({ entityId, entityType, entitySubType, projectName }) => ({
+        id: entityId ?? '',
+        projectName,
+        entityType: entityType as ActionsMenuEntity['entityType'],
+        subType: entitySubType,
+      })),
+    )
 
   const contextMenu = (
     id: string,
@@ -569,6 +579,8 @@ const Inbox = ({ filter }: InboxProps) => {
           shortcut: 'x',
           command: toggleReadSelected,
         },
+        { id: 'divider' },
+        buildGroupsActionsItem(groups),
       ]
     }
 
@@ -603,14 +615,7 @@ const Inbox = ({ filter }: InboxProps) => {
           ),
       },
       { id: 'divider' },
-      buildActionsItem([
-        {
-          id: group.entityId ?? '',
-          projectName: group.projectName,
-          entityType: group.entityType as ActionsMenuEntity['entityType'],
-          subType: group.entitySubType,
-        },
-      ]),
+      buildGroupsActionsItem([group]),
     ]
   }
 
