@@ -155,6 +155,33 @@ test.describe('details panel', () => {
       .toEqual({ frameStart: 1009, own: true })
   })
 
+  test('a search still shows after opening another tab and coming back', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await setup(api, projectName)
+    const { panel } = await openTask(page, projectName)
+    await panel.openTab('details')
+    const search = panel.root.getByPlaceholder('Search attributes and details...')
+    await expect(search).toBeHidden()
+
+    await panel.root.getByTestId('panel-tab-search-toggle').click()
+    await search.fill('Start frame')
+    await panel.openTab('feed')
+    await expect(search).toBeHidden()
+    await panel.openTab('details')
+
+    await expect(search).toBeVisible()
+    await expect(search).toHaveValue('Start frame')
+
+    // emptying it leaves the bar open, and it can still be hidden
+    await search.fill('')
+    await expect(search).toBeVisible()
+    await panel.root.getByTestId('panel-tab-search-toggle').click()
+    await expect(search).toBeHidden()
+  })
+
   test('add a tag when the project anatomy has no tags', async ({ page, api, projectName }) => {
     await api.patch(`/api/projects/${projectName}`, { tags: [] })
     const { task } = await setup(api, projectName)

@@ -1,6 +1,6 @@
 // The header of a panel tab: its title on the left, an optional "more" menu on the right, then a
-// search button at the far right that shows or hides the search and filter bar below it (hidden by
-// default, it takes room on small screens), then any other content of the header. Every tab with an
+// search button at the far right that shows or hides the search and filter bar below it (hidden until
+// it is set, it takes room on small screens), then any other content of the header. Every tab with an
 // icon-only button (PanelTabs) has one, so the open tab is named here and not in its button. Addon
 // tabs fill theirs through the SDK's `PanelTabHeader` (AddonPanelTabHeader), which renders into
 // the slots this exposes.
@@ -40,7 +40,10 @@ export const PanelTabHeader = ({
   menuClassName,
   slotRefs,
 }: PanelTabHeaderProps) => {
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [openState, setSearchOpen] = useState<boolean>()
+  // a search kept from before (back on its tab) shows, also when it is only known after the mount
+  if (searchActive && openState === undefined) setSearchOpen(true)
+  const searchOpen = !!openState
   const searchRef = useRef<HTMLDivElement | null>(null)
 
   const toggleSearch = () => {
