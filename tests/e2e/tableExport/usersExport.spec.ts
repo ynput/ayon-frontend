@@ -29,6 +29,7 @@ test.describe('users table export', () => {
     await users.goto()
     await users.filter(user.name)
     await expect(users.row(user.name)).toBeVisible()
+    await users.showColumns('Default projects access', 'Has password')
     const exporter = new ExportDialog(page)
     await exporter.openFromToolbar()
     await exporter.expectChosen('Whole table', 'Excel (.xlsx)', 'Readable')
@@ -94,6 +95,7 @@ test.describe('users table export', () => {
     await users.goto()
     await users.filter(prefix)
     await expect(users.table.locator('tbody tr')).toHaveCount(2)
+    await users.showColumns('Default projects access', 'Has password')
     for (const header of [
       'Username',
       'Full name',
@@ -126,8 +128,8 @@ test.describe('users table export', () => {
     const before = await users.columnNames()
     await users.reorderColumn('Email', 'Username')
     await expect.poll(() => users.columnNames()).not.toEqual(before)
+    // only the columns the table shows
     const headers = await users.columnNames()
-    headers.splice(headers.indexOf('Default projects access') + 1, 0, 'Projects access')
     const exporter = new ExportDialog(page)
     await exporter.openFromToolbar()
     const file = await exporter.export()
@@ -235,10 +237,10 @@ test.describe('users table export', () => {
     await exporter.useImportSettings()
     const file = await exporter.export()
     expect(file.rows[0]).toEqual([
+      'active',
       'name',
       'attrib.fullName',
       'attrib.email',
-      'active',
       'data.isAdmin',
       'data.isDeveloper',
     ])

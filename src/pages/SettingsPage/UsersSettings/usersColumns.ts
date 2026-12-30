@@ -11,16 +11,16 @@ export const USERS_VIEW_TYPE = 'users'
  * The server sorts by the same ids (`sortBy` of the users query).
  */
 export const USER_COLUMNS = [
+  { value: 'active', label: 'Active' },
   { value: 'name', label: 'Username' },
   { value: 'fullName', label: 'Full name' },
-  { value: 'email', label: 'Email' },
+  { value: 'accessLevel', label: 'Access level' },
   // only with licenses
   { value: 'userPool', label: 'License' },
-  { value: 'accessLevel', label: 'Access level' },
+  { value: 'email', label: 'Email' },
+  { value: 'invitation', label: 'Invitation' },
   { value: 'defaultAccessGroups', label: 'Default projects access' },
   { value: 'hasPassword', label: 'Has password' },
-  { value: 'active', label: 'Active' },
-  { value: 'invitation', label: 'Invitation' },
 ] as const satisfies readonly SettingsPanelItem[]
 
 /** The values of the access level and invitation, as the server names them */
@@ -50,6 +50,10 @@ const ATTRIBUTE_KEY = 'attrib.'
 export const getAttributeColumnId = (name: string) => `${ATTRIBUTE_COLUMN}${name}`
 
 export const isAttributeColumn = (id: string) => id.startsWith(ATTRIBUTE_COLUMN)
+
+/** Whether the table shows the column until someone changes that */
+export const isShownByDefault = (id: string) =>
+  !isAttributeColumn(id) && !['defaultAccessGroups', 'hasPassword'].includes(id)
 
 export const getAttributeColumns = (attributes: AttributeModel[]): AddColumnItem[] =>
   attributes.map(({ name, data, scope, builtin }) => ({

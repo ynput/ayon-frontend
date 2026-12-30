@@ -170,15 +170,21 @@ const UserList = ({
   const columns = useMemo(() => {
     const columns: (ColumnDef<SettingsUser, any> | false)[] = [
       {
+        id: 'active',
+        size: 58,
+        minSize: 58,
+        cell: ({ row }) => <BooleanValue value={!!row.original.active} />,
+      },
+      {
         id: 'name',
-        size: 200,
+        size: 270,
         cell: ({ row }) => <UserCell name={row.original.name} self={row.original.self} />,
       },
-      { id: 'fullName', size: 180, accessorFn: (u) => u.attrib?.fullName },
-      { id: 'email', size: 240, accessorFn: (u) => u.attrib?.email },
+      { id: 'fullName', size: 232, accessorFn: (u) => u.attrib?.fullName },
+      { id: 'accessLevel', size: 98, minSize: 98, accessorFn: getUserRole },
       !!userPools?.length && {
         id: 'userPool',
-        size: 150,
+        size: 192,
         cell: ({ row }) => {
           const { userPool } = row.original
           if (!userPool) return null
@@ -190,7 +196,12 @@ const UserList = ({
           )
         },
       },
-      { id: 'accessLevel', size: 120, accessorFn: getUserRole },
+      { id: 'email', size: 286, accessorFn: (u) => u.attrib?.email },
+      {
+        id: 'invitation',
+        size: 210,
+        cell: ({ row }) => <InvitationStatus user={row.original} plain />,
+      },
       {
         id: 'defaultAccessGroups',
         size: 190,
@@ -200,16 +211,6 @@ const UserList = ({
         id: 'hasPassword',
         size: 120,
         cell: ({ row }) => <BooleanValue value={!!row.original.hasPassword} />,
-      },
-      {
-        id: 'active',
-        size: 80,
-        cell: ({ row }) => <BooleanValue value={!!row.original.active} />,
-      },
-      {
-        id: 'invitation',
-        size: 210,
-        cell: ({ row }) => <InvitationStatus user={row.original} plain />,
       },
     ]
     for (const attribute of attributes) {

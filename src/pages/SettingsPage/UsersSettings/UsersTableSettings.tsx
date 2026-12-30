@@ -5,7 +5,7 @@ import { ColumnsSettings } from '@shared/components/ProjectTableSettings/Columns
 import { useGetUserPoolsQuery } from '@shared/api'
 import type { AttributeModel } from '@shared/api'
 import type { RecordsTableState } from '@shared/containers'
-import { getAttributeColumns, USER_COLUMNS } from './usersColumns'
+import { getAttributeColumns, isShownByDefault, USER_COLUMNS } from './usersColumns'
 
 interface UsersTableSettingsProps {
   tableState: RecordsTableState
@@ -21,10 +21,9 @@ const UsersTableSettings = ({
 }: UsersTableSettingsProps) => {
   const { order = [], sizing = {}, visibility = {}, sorting = [] } = tableState
   const { data: userPools } = useGetUserPoolsQuery()
-  const attributeColumns = getAttributeColumns(attributes)
   const columns = [
     ...USER_COLUMNS.filter(({ value }) => value !== 'userPool' || userPools?.length),
-    ...attributeColumns,
+    ...getAttributeColumns(attributes),
   ]
   const visibleCount = columns.filter(({ value }) => visibility[value] !== false).length
   const [firstSort, ...otherSorts] = sorting
@@ -41,7 +40,7 @@ const UsersTableSettings = ({
           columns={columns}
           columnVisibility={visibility}
           defaultColumnVisibility={Object.fromEntries(
-            columns.map((column) => [column.value, !attributeColumns.includes(column)]),
+            columns.map(({ value }) => [value, isShownByDefault(value)]),
           )}
           updateColumnVisibility={(visibility) => onTableStateChange({ visibility })}
           columnPinning={{}}

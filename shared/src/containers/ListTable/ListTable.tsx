@@ -181,9 +181,13 @@ export function ListTable<TData extends RowData>({
 
   // Use controlled column sizing if provided, otherwise internal state
   const savedColumnSizing = columnSizingProp ?? columnSizingLocal
+  const visibleColumns = useMemo(
+    () => columns.filter(({ id }) => !id || resolvedColumnVisibility[id]),
+    [columns, resolvedColumnVisibility],
+  )
   const fittedColumnSizing = useFittedColumnSizing(
     tableContainerRef,
-    columns,
+    visibleColumns,
     fitColumns && !Object.keys(savedColumnSizing).length,
   )
   const columnSizing = fittedColumnSizing ?? savedColumnSizing

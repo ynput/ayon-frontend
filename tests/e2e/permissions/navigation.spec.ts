@@ -11,7 +11,9 @@ const openAppMenu = async (page: Page) => {
   await expect(menuItem(page, 'Projects Settings')).toBeVisible()
 }
 
-const navTab = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
+// a tab whose page has views also holds their button, an icon
+const navTab = (page: Page, name: string) =>
+  page.getByRole('link', { name: new RegExp(`^${name}( view_quilt)?$`) })
 
 test.describe('permissions: studio and project access', () => {
   test('a user only sees and opens the projects they have access to', async ({

@@ -17,7 +17,7 @@ import {
 import { readLocalStorage } from '@shared/hooks/useLocalStorage'
 import type { UsersViewSettings } from '../UsersSettings.types'
 import { migrateUsersTableState, USERS_TABLE_STATE_KEY } from '../legacyTableState'
-import { isAttributeColumn, USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
+import { isShownByDefault, USER_COLUMN_IDS, USERS_VIEW_TYPE } from '../usersColumns'
 
 const NO_FILTER: QueryFilter = { conditions: [] }
 
@@ -38,10 +38,8 @@ const toViewColumns = (
     {
       columnOrder: order,
       columnSizing: sizing,
-      // the table only lists the columns that differ from the default
-      columnVisibility: Object.fromEntries(
-        columnIds.map((id) => [id, visibility[id] ?? !isAttributeColumn(id)]),
-      ),
+      // the table only lists the hidden columns
+      columnVisibility: Object.fromEntries(columnIds.map((id) => [id, visibility[id] ?? true])),
       columnPinning: {},
       columnSummaries: summaries?.calc,
       columnSummaryHidden: summaries?.hidden,
@@ -73,14 +71,14 @@ export const useUsersViewState = (attributeColumnIds: string[]) => {
       order: columnOrder,
       sizing: columnSizing,
       visibility: {
-        ...Object.fromEntries(attributeColumnIds.map((id) => [id, false])),
+        ...Object.fromEntries(columnIds.map((id) => [id, isShownByDefault(id)])),
         ...columnVisibility,
       },
       // the server refuses a sort it doesn't know
       sorting: parseViewSorting(sortBy).filter(({ id }) => columnIds.includes(id)),
     }
     return { tableState, summaries }
-  }, [columns, sortBy, columnIds, attributeColumnIds])
+  }, [columns, sortBy, columnIds])
 
   // several changes can come before the next render
   const layoutRef = useRef(tableState)

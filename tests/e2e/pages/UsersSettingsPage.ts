@@ -78,18 +78,27 @@ export class UsersSettingsPage {
     await expect(column).toHaveCount(0)
   }
 
+  /** Customize > Columns > Add column; leaves the settings panel closed */
+  async showColumns(...titles: string[]) {
+    await this.addColumns(titles)
+  }
+
   /** Customize > Columns > Add column > Attributes; leaves the settings panel closed */
   async showAttributeColumns(...titles: string[]) {
+    await this.addColumns(titles, 'Attributes')
+  }
+
+  private async addColumns(titles: string[], submenu?: string) {
     const customize = this.page.getByRole('button', { name: 'settings Customize', exact: true })
     await customize.click()
     // FLAG: the entries of the settings panel have no role
     await this.page.locator('.setting-option').filter({ hasText: 'Columns' }).click()
     await this.page.getByRole('button', { name: 'Add column' }).click()
-    await menuItem(this.page, 'Attributes').hover()
+    if (submenu) await menuItem(this.page, submenu).hover()
     for (const title of titles) await menuItem(this.page, title).click()
     for (const title of titles) await expect(this.header(title)).toBeVisible()
     // items toggle without closing the menu: Escape closes the submenu, then the menu
-    await this.page.keyboard.press('Escape')
+    if (submenu) await this.page.keyboard.press('Escape')
     await this.page.keyboard.press('Escape')
     await customize.click()
   }
@@ -157,7 +166,8 @@ export class UsersSettingsPage {
   }
 
   async visibleNames() {
-    return this.table.locator('tbody tr td:first-child').allInnerTexts()
+    const column = (await this.columnNames()).indexOf('Username') + 1
+    return this.table.locator(`tbody tr td:nth-child(${column})`).allInnerTexts()
   }
 
   /** Import / Export > Import: the import wizard for users (admins only) */

@@ -814,6 +814,42 @@ test.describe('users settings', () => {
     await expect(formRow(page, 'Username').getByRole('textbox')).toHaveValue(user.name)
   })
 
+  test('the default columns, and showing one that is hidden by default', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const user = await createUser()
+    const users = new UsersSettingsPage(page)
+    await page.setViewportSize({ width: 1500, height: 800 })
+    await users.goto({ filter: user.name })
+    const { length: poolCount } = await api.get('/api/auth/pools')
+    const columns = [
+      ...['Active', 'Username', 'Full name', 'Access level'],
+      ...(poolCount ? ['License'] : []),
+      ...['Email', 'Invitation'],
+    ]
+    expect(await users.columnNames()).toEqual(columns)
+    expect(await users.columnWidth('Active')).toBe(58)
+    expect(await users.columnWidth('Username')).toBe(270)
+
+    await users.showColumns('Has password')
+    expect(await users.columnNames()).toEqual([...columns, 'Has password'])
+    // hiding another one leaves it alone
+    await users.hideColumn('Email')
+    const shown = [...columns.filter((name) => name !== 'Email'), 'Has password']
+    await expect.poll(() => users.columnNames()).toEqual(shown)
+    await expect
+      .poll(async () => {
+        const { settings } = await api.get('/api/views/users/working')
+        return settings.columns?.find(({ name }: any) => name === 'email')?.visible
+      })
+      .toBe(false)
+    await page.reload()
+    await users.expectLoaded()
+    expect(await users.columnNames()).toEqual(shown)
+  })
+
   test('hidden columns and the filter are kept after a reload', async ({
     page,
     api,
@@ -915,7 +951,7 @@ test.describe('users settings', () => {
 
     await users.resizeColumn('Email', 80)
     await expect.poll(() => users.columnWidth('Email')).toBe(width + 80)
-    await users.reorderColumn('Email', 'Username')
+    await users.reorderColumn('Email', 'Active')
     await expect.poll(() => users.columnNames()).not.toEqual(order)
     const reordered = await users.columnNames()
     await expect
@@ -970,7 +1006,7 @@ test.describe('users settings', () => {
     await expect
       .poll(async () => (await users.columnNames()).slice(0, 2))
       .toEqual(['Email', 'Username'])
-    // Z to A by username; the first column shows the emails now
+    // Z to A by username
     await expect
       .poll(() => users.visibleNames())
       .toEqual([expect.stringContaining(b), expect.stringContaining(a)])

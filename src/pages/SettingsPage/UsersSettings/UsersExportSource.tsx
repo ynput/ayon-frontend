@@ -15,16 +15,16 @@ import { getAttributeColumns, getUserColumnLabel, type UserColumnId } from './us
 // The export columns of the table's columns (by column id), in the table's default order.
 // Projects access isn't a table column, it follows the default access.
 const EXPORT_COLUMNS: { id: UserColumnId; key: string; label?: string }[] = [
+  { id: 'active', key: 'active' },
   { id: 'name', key: 'name' },
   { id: 'fullName', key: 'attrib.fullName' },
-  { id: 'email', key: 'attrib.email' },
-  { id: 'userPool', key: 'user_pool' },
   { id: 'accessLevel', key: 'access_level' },
+  { id: 'userPool', key: 'user_pool' },
+  { id: 'email', key: 'attrib.email' },
+  { id: 'invitation', key: 'invitation' },
   { id: 'defaultAccessGroups', key: 'default_access_groups' },
   { id: 'defaultAccessGroups', key: 'access_groups', label: 'Projects access' },
   { id: 'hasPassword', key: 'has_password' },
-  { id: 'active', key: 'active' },
-  { id: 'invitation', key: 'invitation' },
 ]
 
 // what Import CSV needs besides the name to restore the access level it can set
