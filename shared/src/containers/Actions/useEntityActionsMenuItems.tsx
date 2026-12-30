@@ -10,8 +10,8 @@ export interface ActionsMenuEntity {
   id: string // the name, for a project
   projectName: string
   entityType: ActionContext['entityType']
-  // folder, task or product type, `<entity type>:<list type>` for a list. A folder's or task's is
-  // looked up when missing; products and lists have no actions without it
+  // folder, task or product type, `<entity type>:<list type>` for a list. Without it, folders,
+  // tasks, products and lists have no actions
   subType?: string | null
   hasReviewables?: boolean // of a version
 }

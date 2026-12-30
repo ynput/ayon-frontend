@@ -43,9 +43,17 @@ const NO_TASKS: TaskGroup[] = []
 interface TaskListProps extends ListFilterProps {
   style?: CSSProperties
   autoSelect?: boolean
+  /** the tasks' web actions in the right-click menu */
+  showActions?: boolean
 }
 
-const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: TaskListProps) => {
+const TaskList = ({
+  style = {},
+  autoSelect = false,
+  showActions = false,
+  filter,
+  onFilterChange,
+}: TaskListProps) => {
   const { getTaskType } = useProjectContext()
 
   const dispatch = useAppDispatch()
@@ -180,16 +188,18 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
         shortcut: 'Spacebar',
         command: () => openInViewer(selected[0], false),
       },
-      ...buildActionsItems(
-        tasks
-          .filter((task) => selected.includes(task.id))
-          .map(({ id, taskType }) => ({
-            id,
-            projectName: projectName ?? '',
-            entityType: 'task',
-            subType: taskType,
-          })),
-      ),
+      ...(showActions
+        ? buildActionsItems(
+            tasks
+              .filter((task) => selected.includes(task.id))
+              .map(({ id, taskType }) => ({
+                id,
+                projectName: projectName ?? '',
+                entityType: 'task',
+                subType: taskType,
+              })),
+          )
+        : []),
       {
         label: 'Upload version',
         icon: 'upload',

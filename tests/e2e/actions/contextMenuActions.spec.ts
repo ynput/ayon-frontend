@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test'
-import { adminCredentials, dialog, menuItem, signInAs, toast } from '@ynput/ayon-e2e'
+import { adminCredentials, dialog, menuItem, toast } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { HierarchySlicer } from '../pages/HierarchySlicer'
-import { InboxPage } from '../pages/InboxPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
 import { requireAddon } from '../support/addons'
@@ -389,57 +388,6 @@ test.describe('web actions in right-click menus', () => {
       await page.mouse.up()
       await expect.poll(() => runs.length).toBe(1)
       runs.pop()
-    }
-  })
-
-  test('run on the entities of inbox messages, a group of versions on their folder', async ({
-    api,
-    projectName,
-    createUser,
-    accessGroup,
-    browser,
-  }) => {
-    const artist = await createUser({ accessGroups: { [projectName]: [accessGroup] } })
-    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
-    const [comp, light] = await Promise.all(
-      ['comp', 'light'].map((name) =>
-        api.createTask(projectName, { folderId: shot.id, name, assignees: [artist.name] }),
-      ),
-    )
-    const render = await api.createProduct(projectName, { folderId: shot.id, name: 'renderMain' })
-    for (const version of [1, 2])
-      await api.createVersion(projectName, { productId: render.id, version, taskId: comp.id })
-    for (const task of [comp, light])
-      await api.updateTask(projectName, task.id, { status: 'In progress' })
-
-    const { context, page } = await signInAs(browser, artist.name, artist.password)
-    try {
-      const runs = await fakeActions(page)
-      const inbox = new InboxPage(page)
-      await inbox.goto('other')
-      const messages = ['comp', 'light'].map((task) => inbox.message(`sh010 - ${task}`))
-      for (const message of messages) await expect(message).toBeVisible({ timeout: 30_000 })
-
-      await messages[0].click()
-      await messages[1].click({ modifiers: ['ControlOrMeta'] })
-      await messages[1].click({ button: 'right' })
-      await runFromMenu(page)
-      await expect.poll(() => runs.length).toBe(1)
-      const run = runs.pop()
-      expect(run.entityType).toBe('task')
-      expect(run.entityIds.sort()).toEqual([comp.id, light.id].sort())
-
-      // the message doesn't have the folder's type: it is looked up
-      await inbox.message(/2 versions|renderMain/).click({ button: 'right' })
-      await runFromMenu(page)
-      await expect.poll(() => runs.length).toBe(1)
-      expect(runs.pop()).toMatchObject({
-        entityType: 'folder',
-        entityIds: [shot.id],
-        entitySubtypes: ['Shot'],
-      })
-    } finally {
-      await context.close()
     }
   })
 })

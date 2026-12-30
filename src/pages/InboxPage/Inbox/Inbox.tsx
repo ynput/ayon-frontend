@@ -35,8 +35,7 @@ import { parseProjectFolderRowId } from '@shared/containers/ProjectsTable'
 import InboxSearchFilter from '../components/InboxSearchFilter'
 import { InboxDateDivider, getDayKey } from '@shared/components/InboxDateDivider'
 // Hooks
-import { useCreateContextMenu, type ContextMenuItemType } from '@shared/containers/ContextMenu'
-import { useEntityActionsMenuItems, type ActionsMenuEntity } from '@shared/containers/Actions'
+import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import useGroupMessages from '../hooks/useGroupMessages'
 import useKeydown, { MESSAGE_ID_PREFIX } from '../hooks/useKeydown'
 import useUpdateInboxMessage from '../hooks/useUpdateInboxMessage'
@@ -544,22 +543,7 @@ const Inbox = ({ filter }: InboxProps) => {
     if (id) handleClearMessage(id)
   }
 
-  const buildActionsItems = useEntityActionsMenuItems()
-  // the web actions of the entities the messages are about
-  const buildGroupsActionsItems = (groups: GroupedMessage[]) =>
-    buildActionsItems(
-      groups.map(({ entityId, entityType, entitySubType, projectName }) => ({
-        id: entityId ?? '',
-        projectName,
-        entityType: entityType as ActionsMenuEntity['entityType'],
-        subType: entitySubType,
-      })),
-    )
-
-  const contextMenu = (
-    id: string,
-    isMulti = false,
-  ): (InboxContextMenuItem | ContextMenuItemType | undefined)[] => {
+  const contextMenu = (id: string, isMulti = false): InboxContextMenuItem[] => {
     if (isMulti) {
       const groups = getSelectedGroups()
       const allRead = groups.every((g) => g.read)
@@ -579,8 +563,6 @@ const Inbox = ({ filter }: InboxProps) => {
           shortcut: 'x',
           command: toggleReadSelected,
         },
-        { id: 'divider' },
-        ...buildGroupsActionsItems(groups),
       ]
     }
 
@@ -614,8 +596,6 @@ const Inbox = ({ filter }: InboxProps) => {
             isRead,
           ),
       },
-      { id: 'divider' },
-      ...buildGroupsActionsItems([group]),
     ]
   }
 

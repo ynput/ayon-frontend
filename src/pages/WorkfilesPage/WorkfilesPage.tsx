@@ -41,7 +41,12 @@ const WorkfilesPage = () => {
                 style={{ width: '100%', height: '100%' }}
               >
                 <SplitterPanel size={25} style={{ display: 'flex', minWidth: 150 }}>
-                  <TaskList autoSelect filter={taskFilter} onFilterChange={setTaskFilter} />
+                  <TaskList
+                    autoSelect
+                    showActions
+                    filter={taskFilter}
+                    onFilterChange={setTaskFilter}
+                  />
                 </SplitterPanel>
                 <SplitterPanel size={40} style={{ display: 'flex', minWidth: 200 }}>
                   <WorkfileList filter={workfileFilter} onFilterChange={setWorkfileFilter} />
