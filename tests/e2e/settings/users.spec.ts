@@ -442,7 +442,7 @@ test.describe('users settings', () => {
       await createUser({ name: a })
       await createUser({ name: b, isManager: true })
       await createUser({ name: c, isManager: true })
-      await api.patch(`/api/users/${a}`, { active: false, attrib: { email: `${a}@example.com` } })
+      await api.patch(`/api/users/${a}`, { active: false, attrib: { fullName: 'Ada Berg' } })
       await page.route('**/api/auth/pools', (route) =>
         route.fulfill({
           json: ['Artists', 'Freelancers'].map((label, i) => ({
@@ -477,22 +477,29 @@ test.describe('users settings', () => {
       await cell('active').hover()
       await expect(cell('active')).toContainText('Checked2100%')
 
+      // nobody found: the licenses still count everyone
+      await users.filterBar.add('Active', 'No')
+      await users.filterBar.close()
+      await expect(cell('name')).toContainText('0users')
+      await expect(cell('userPool')).toContainText('7/20')
+      await users.filterBar.remove('Active')
+
       // the other columns show one that someone picks, which the view keeps
       await users.filterBar.remove('Access level')
-      await expect(cell('email')).toHaveText('—')
-      await pickSummary(cell('email'), 'Filled')
-      await expect(cell('email')).toContainText('1filled')
-      await users.resizeColumn('Email', 40)
+      await expect(cell('fullName')).toHaveText('—')
+      await pickSummary(cell('fullName'), 'Filled')
+      await expect(cell('fullName')).toContainText('1filled')
+      await users.resizeColumn('Full name', 40)
       await expect
         .poll(async () => {
           const { settings } = await api.get('/api/views/users/working')
-          const email = settings.columns?.find(({ name }: { name: string }) => name === 'email')
-          return [email?.summary, !!email?.width]
+          const column = settings.columns?.find(({ name }: { name: string }) => name === 'fullName')
+          return [column?.summary, !!column?.width]
         })
         .toEqual(['filled', true])
       await page.reload()
       await users.expectLoaded()
-      await expect(cell('email')).toContainText('1filled')
+      await expect(cell('fullName')).toContainText('1filled')
     })
 
     test('summarizes user attributes by their type', async ({ page, api, createUser }) => {
@@ -510,9 +517,14 @@ test.describe('users settings', () => {
         enum: ['Rome', 'Oslo'].map((label) => ({ value: label.toLowerCase(), label })),
       })
       const phone = attribute('phone', { type: 'string' })
+      // a number with options shows them, not a sum
+      const grade = attribute('grade', {
+        type: 'integer',
+        enum: [1, 2].map((value) => ({ value, label: `Grade ${value}` })),
+      })
       const prefix = uniqueName('attribsum')
-      const values = [[10, true, 'rome', '123'], [5, false, 'oslo'], [], [], []]
-      const definitions = [level, remote, site, phone]
+      const values = [[10, true, 'rome', '123', 2], [5, false, 'oslo'], [], [], []]
+      const definitions = [level, remote, site, phone, grade]
 
       await withUserAttributes(api, definitions, async () => {
         for (const [i, row] of values.entries()) {
@@ -541,6 +553,10 @@ test.describe('users settings', () => {
         await users.header('Username').hover()
         await cell(site).hover()
         await expect(cell(site)).toContainText('Rome120%Oslo120%Empty360%')
+        await pick(grade, 'Breakdown')
+        await users.header('Username').hover()
+        await cell(grade).hover()
+        await expect(cell(grade)).toContainText('Grade 2120%Empty480%')
       })
     })
 

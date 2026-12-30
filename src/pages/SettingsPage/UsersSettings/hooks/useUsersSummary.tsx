@@ -5,6 +5,7 @@ import {
   COUNTS,
   ENUM,
   getAttributeAggregations,
+  isSummaryActive,
   useGetUserPoolsQuery,
   useGetUserStatsQuery,
 } from '@shared/api'
@@ -71,7 +72,7 @@ const getTargets = (
   calcs: Record<string, SummaryCalc>,
   visibility: RecordsTableState['visibility'] = {},
 ): MetricTarget[] => {
-  const isShown = (id: string) => !!calcs[id] && visibility[id] !== false
+  const isShown = (id: string) => isSummaryActive(id, calcs) && visibility[id] !== false
   // the number of users
   const targets: MetricTarget[] = [{ field: 'name', aggregations: COUNTS }]
   for (const [id, target] of Object.entries(COLUMN_TARGETS)) {

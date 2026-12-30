@@ -293,7 +293,7 @@ const UsersSettingsContent = () => {
                     tableState={tableState}
                     onTableStateChange={setTableState}
                     scrollResetKey={JSON.stringify(usersArgs)}
-                    footer={users.length ? summaryFooter : undefined}
+                    footer={summaryFooter}
                     {...{
                       selectedUsers,
                       setShowSetPassword,

@@ -96,12 +96,13 @@ export const CHECKS: StatsOperation[] = [StatsOperation.Checked, StatsOperation.
 export const getAttributeAggregations = (
   data?: AttribFieldLike['data'],
 ): StatsOperation[] | undefined => {
+  if (hasEnumOptions(data)) return ENUM
   switch (data?.type) {
     case 'integer':
     case 'float':
       return NUMERIC
     case 'string':
-      return hasEnumOptions(data) ? ENUM : COUNTS
+      return COUNTS
     case 'list_of_strings':
     case 'list_of_integers':
       // backend buckets the whole array as one serialized value; normalizeDistribution unnests it
