@@ -25,22 +25,52 @@ const packageNameFromPath = (id: string) => {
   return first.startsWith('@') ? `${first}/${second}` : first
 }
 
+const entries: Record<string, string> = {
+  index: resolve(__dirname, 'src/index.ts'),
+  api: resolve(__dirname, 'src/api/index.ts'),
+  components: resolve(__dirname, 'src/components/index.ts'),
+  util: resolve(__dirname, 'src/util/index.ts'),
+  hooks: resolve(__dirname, 'src/hooks/index.ts'),
+  context: resolve(__dirname, 'src/context/index.ts'),
+  // containers
+  Actions: resolve(__dirname, 'src/containers/Actions/index.ts'),
+  ContextMenu: resolve(__dirname, 'src/containers/ContextMenu/index.ts'),
+  DetailsPanel: resolve(__dirname, 'src/containers/DetailsPanel/index.ts'),
+  Feed: resolve(__dirname, 'src/containers/Feed/index.ts'),
+  ProjectTreeTable: resolve(__dirname, 'src/containers/ProjectTreeTable/index.ts'),
+  RepresentationsList: resolve(__dirname, 'src/containers/RepresentationsList/index.ts'),
+  Slicer: resolve(__dirname, 'src/containers/Slicer/index.ts'),
+  Views: resolve(__dirname, 'src/containers/Views/index.ts'),
+  SimpleTable: resolve(__dirname, 'src/containers/SimpleTable/index.ts'),
+  ProjectsTable: resolve(__dirname, 'src/containers/ProjectsTable/index.ts'),
+  EntityPickerDialog: resolve(__dirname, 'src/containers/EntityPickerDialog/index.ts'),
+  ListPicker: resolve(__dirname, 'src/containers/ListPicker/index.ts'),
+  ListTable: resolve(__dirname, 'src/containers/ListTable/index.ts'),
+  NewEntity: resolve(__dirname, 'src/containers/NewEntity/index.ts'),
+  MarkdownEditor: resolve(__dirname, 'src/components/MarkdownEditor/index.ts'),
+}
+
+// the public files keep their names (dist/components.es.js), whatever their source is called
+const entryNames = new Map(Object.entries(entries).map(([name, file]) => [file, name]))
+
 export default defineConfig({
   plugins: [
     react(),
-    dts({
-      insertTypesEntry: true,
-      include: ['src/**/*.ts', 'src/**/*.tsx'],
-      exclude: ['**/*.test.*', '**/*.stories.*', 'node_modules/**'],
-      outDirs: 'dist/types',
-      tsconfigPath: './tsconfig.json',
-      entryRoot: 'src',
-      bundleTypes: true,
-      clearPureImport: false,
-      // a peer package: its types stay imports of @ynput/ayon-addon, not paths into ../addon
-      aliasesExclude: [/^@ynput\/ayon-addon(\/|$)/],
-      beforeWriteFile: (_filePath, content) => ({ content: shortHookTypes(content) }),
-    }),
+    // the types take most of the build: SHARED_TYPES=0 leaves them out (tests/unit/sharedPackage.spec.ts)
+    process.env.SHARED_TYPES !== '0' &&
+      dts({
+        insertTypesEntry: true,
+        include: ['src/**/*.ts', 'src/**/*.tsx'],
+        exclude: ['**/*.test.*', '**/*.stories.*', 'node_modules/**'],
+        outDirs: 'dist/types',
+        tsconfigPath: './tsconfig.json',
+        entryRoot: 'src',
+        bundleTypes: true,
+        clearPureImport: false,
+        // a peer package: its types stay imports of @ynput/ayon-addon, not paths into ../addon
+        aliasesExclude: [/^@ynput\/ayon-addon(\/|$)/],
+        beforeWriteFile: (_filePath, content) => ({ content: shortHookTypes(content) }),
+      }),
   ],
   resolve: {
     alias: {
@@ -49,30 +79,7 @@ export default defineConfig({
   },
   build: {
     lib: {
-      entry: {
-        index: resolve(__dirname, 'src/index.ts'),
-        api: resolve(__dirname, 'src/api/index.ts'),
-        components: resolve(__dirname, 'src/components/index.ts'),
-        util: resolve(__dirname, 'src/util/index.ts'),
-        hooks: resolve(__dirname, 'src/hooks/index.ts'),
-        context: resolve(__dirname, 'src/context/index.ts'),
-        // containers
-        Actions: resolve(__dirname, 'src/containers/Actions/index.ts'),
-        ContextMenu: resolve(__dirname, 'src/containers/ContextMenu/index.ts'),
-        DetailsPanel: resolve(__dirname, 'src/containers/DetailsPanel/index.ts'),
-        Feed: resolve(__dirname, 'src/containers/Feed/index.ts'),
-        ProjectTreeTable: resolve(__dirname, 'src/containers/ProjectTreeTable/index.ts'),
-        RepresentationsList: resolve(__dirname, 'src/containers/RepresentationsList/index.ts'),
-        Slicer: resolve(__dirname, 'src/containers/Slicer/index.ts'),
-        Views: resolve(__dirname, 'src/containers/Views/index.ts'),
-        SimpleTable: resolve(__dirname, 'src/containers/SimpleTable/index.ts'),
-        ProjectsTable: resolve(__dirname, 'src/containers/ProjectsTable/index.ts'),
-        EntityPickerDialog: resolve(__dirname, 'src/containers/EntityPickerDialog/index.ts'),
-        ListPicker: resolve(__dirname, 'src/containers/ListPicker/index.ts'),
-        ListTable: resolve(__dirname, 'src/containers/ListTable/index.ts'),
-        NewEntity: resolve(__dirname, 'src/containers/NewEntity/index.ts'),
-        MarkdownEditor: resolve(__dirname, 'src/components/MarkdownEditor/index.ts'),
-      },
+      entry: entries,
       name: 'AyonFrontendShared',
       formats: ['es'],
       // one stylesheet for the whole package (dist/style.css, exported as ./style.css): the
@@ -101,14 +108,12 @@ export default defineConfig({
         return isRuntimePackage(id)
       },
       output: {
-        entryFileNames: (chunkInfo) => `${chunkInfo.name}.[format].js`,
-        // Preserve directory structure for chunks
-        chunkFileNames: (chunkInfo) => {
-          const name = chunkInfo.name.replace(/^_/, '')
-          return `chunks/${name}.[format].js`
-        },
-        // preserveModules: true,
-        // preserveModulesRoot: 'src',
+        // A file per module. In a few big ones, an app that imports one small thing gets everything
+        // that shares a file with it. See also "sideEffects" in package.json.
+        preserveModules: true,
+        preserveModulesRoot: resolve(__dirname, 'src'),
+        entryFileNames: ({ facadeModuleId, name }) =>
+          `${entryNames.get(facadeModuleId ?? '') ?? `modules/${name}`}.[format].js`,
         globals: {
           react: 'React',
           'react-dom': 'ReactDOM',
