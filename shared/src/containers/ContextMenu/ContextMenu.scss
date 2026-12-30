@@ -36,6 +36,8 @@
   .submenu {
     z-index: 1;
     margin-top: calc(-1 * (var(--menu-padding) + var(--menu-border-width)));
+    box-sizing: border-box;
+    max-width: 100vw;
   }
 
   // no taller than the window, to which the popup moves it up
@@ -44,7 +46,12 @@
     overflow-y: auto;
 
     .context-menu-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
+      // room for descenders, which the overflow would cut
+      line-height: 1.4;
     }
   }
 

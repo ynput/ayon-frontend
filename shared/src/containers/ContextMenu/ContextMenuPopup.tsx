@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
+import { placeSubmenu } from './placeSubmenu'
 import { Icon, type IconType } from '@ynput/ayon-react-components'
 
 /** Renders the given items as the sub-menu's list. */
@@ -70,21 +71,19 @@ const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
   const [activeItem, setActiveItem] = useState<ContextMenuModelItem | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
-  // a sub-menu opens to the right of its item, or to the left when there is no room, and moves
-  // up when it would run off the bottom
   useLayoutEffect(() => {
     const list = listRef.current
     const parentItem = list?.parentElement
     if (root || !list || !parentItem) return
     const rect = parentItem.getBoundingClientRect()
-    const itemWidth = parentItem.children[0]?.getBoundingClientRect().width ?? 0
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
-    const bottom = rect.top + list.offsetHeight
-    list.style.top = bottom > window.innerHeight ? `${window.innerHeight - bottom}px` : '0px'
-    list.style.left =
-      rect.left + itemWidth + list.offsetWidth > window.innerWidth - scrollbarWidth
-        ? `${-list.offsetWidth}px`
-        : `${itemWidth}px`
+    const width = parentItem.children[0]?.getBoundingClientRect().width ?? 0
+    const { left, top } = placeSubmenu(
+      { left: rect.left, top: rect.top, width, height: rect.height },
+      { width: list.offsetWidth, height: list.offsetHeight },
+      { width: document.documentElement.clientWidth, height: window.innerHeight },
+    )
+    list.style.left = `${left}px`
+    list.style.top = `${top}px`
   }, [root, model])
 
   const onItemClick = (event: ReactMouseEvent, item: ContextMenuModelItem) => {
