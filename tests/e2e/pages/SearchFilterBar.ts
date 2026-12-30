@@ -39,6 +39,14 @@ export class SearchFilterBar {
     await this.page.keyboard.press('Enter')
   }
 
+  /** a free text value of a field, on a bar without scopes */
+  async addTyped(field: string, text: string) {
+    await this.open()
+    await this.option(field).click()
+    await this.root.locator('input:focus').fill(text)
+    await this.page.keyboard.press('Enter')
+  }
+
   /** a search for free text, not limited to a field */
   async search(text: string) {
     await this.open()
@@ -79,6 +87,16 @@ export class SearchFilterBar {
   async expectChip(label: string, value: string) {
     const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     await expect(this.chip(label)).toHaveAttribute('data-tooltip', new RegExp(escaped))
+  }
+
+  /** takes every filter off, also a search */
+  async clear() {
+    const chips = this.root.locator('.search-filter-item')
+    while (await chips.count()) {
+      const count = await chips.count()
+      await chips.first().getByRole('button', { name: 'close', exact: true }).click()
+      await expect(chips).toHaveCount(count - 1)
+    }
   }
 
   /** opens the chip's value list */

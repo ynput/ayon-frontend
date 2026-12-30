@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { fromOldUsersTableState } from '../../src/pages/SettingsPage/UsersSettings/tableSorting'
+import { fromOldUsersTableState } from '../../src/pages/SettingsPage/UsersSettings/legacyTableState'
 
 // The Users table was a primereact DataTable: its saved widths, order and sort are taken over once.
 

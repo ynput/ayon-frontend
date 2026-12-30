@@ -11,7 +11,9 @@ const openAppMenu = async (page: Page) => {
   await expect(menuItem(page, 'Projects Settings')).toBeVisible()
 }
 
-const navTab = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
+// a tab whose page has views also holds their button, an icon
+const navTab = (page: Page, name: string) =>
+  page.getByRole('link', { name: new RegExp(`^${name}( view_quilt)?$`) })
 
 test.describe('permissions: studio and project access', () => {
   test('a user only sees and opens the projects they have access to', async ({
@@ -90,7 +92,7 @@ test.describe('permissions: studio and project access', () => {
       await expect(navTab(page, 'Site settings')).toBeVisible()
       await expect(navTab(page, 'Users')).toHaveCount(0)
       await expect(navTab(page, 'Studio settings')).toHaveCount(0)
-      await expect(page.getByPlaceholder('Filter users')).toHaveCount(0)
+      await expect(page.getByRole('grid', { name: 'Users' })).toHaveCount(0)
 
       await page.goto('/events')
       await expect(page).toHaveURL(/\/dashboard\/tasks$/, { timeout: 30_000 })

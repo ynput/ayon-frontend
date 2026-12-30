@@ -1,7 +1,7 @@
 import { expect, Locator } from '@playwright/test'
 
 /**
- * The summary footer of a project table (overview, products). Its name cell shows the main
+ * The summary footer of a project table (overview, products) or of the users. Its name cell shows the main
  * count, e.g. "9 folders | 5 tasks" or "4 products | 6 versions".
  * The footer is a power feature: it only renders with the power pack addon.
  */
@@ -47,6 +47,13 @@ export const rowLabels = (table: Locator) =>
 /** The footer cell of a column, e.g. `subType` */
 export const summaryCell = (table: Locator, columnId: string) =>
   table.locator(`tfoot td.${columnId}`)
+
+/** Click a footer cell and pick one of its aggregations, e.g. `Sum` */
+export const pickSummary = async (cell: Locator, option: string) => {
+  await cell.click()
+  // the current one has a check icon after its name
+  await cell.getByRole('button', { name: new RegExp(`^${option}\\s*(check)?$`) }).click()
+}
 
 /** Hover a footer cell and return its "Breakdown" popover (heading, then label, count and percent per row) */
 export const readBreakdown = async (table: Locator, columnId: string) => {

@@ -214,6 +214,8 @@ const UserDetail = ({
   const [changesMade, setChangesMade] = useState([])
   const [formUsers, setFormUsers] = useState([])
   const toastId = useRef(null)
+  // the users the form shows
+  const builtFromRef = useRef(null)
 
   const attributes = ayonClient.getAttribsByScope('user')
   const dispatch = useDispatch()
@@ -221,6 +223,9 @@ const UserDetail = ({
   useEffect(() => {
     // have the selected users changed?
     if (selectedUsers.length === 0 || isFetchingUsers) return
+    // loading other users into the table must not drop unsaved changes
+    if (builtFromRef.current === selectedUserList) return
+    builtFromRef.current = selectedUserList
 
     setFormUsers(selectedUserList)
 
@@ -367,6 +372,8 @@ const UserDetail = ({
     try {
       await updateUsers(updates).unwrap()
 
+      // show what the server saved, also when that is what it had
+      builtFromRef.current = null
       setChangesMade([])
       toast.update(toastId.current, {
         render: `Updated ${usersString} successfully`,

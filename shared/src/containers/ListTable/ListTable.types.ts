@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-table'
 import { ContextMenuItemType } from '../ContextMenu'
 import { CellWrapperRenderer } from './ListTableCell'
+import type { ListTableFooterState } from './ListTableFooter'
 import { ListTableColumnAttributeData, ListTableDataTypeWidgets } from './ListTableWidgets'
 
 export type ListTableGroupDisplay = {
@@ -112,6 +113,10 @@ export interface ListTableProps<TData> {
   enableSorting?: boolean
   sorting?: SortingState
   onSortingChange?: (sorting: SortingState) => void
+  // The rows come sorted (by the server): the table shows and changes the sorting, not the rows
+  manualSorting?: boolean
+  // Scrolls back to the top when it changes: other rows, e.g. of a new filter
+  scrollResetKey?: string
   // Expanding
   enableExpanding?: boolean
   expanded?: ExpandedState
@@ -127,4 +132,6 @@ export interface ListTableProps<TData> {
   scrollToSelection?: boolean
   // Name of the table for screen readers
   ariaLabel?: string
+  // A row with a summary of each column, always in view under the rows
+  footer?: ListTableFooterState
 }

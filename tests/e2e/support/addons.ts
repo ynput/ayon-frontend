@@ -89,3 +89,49 @@ export const withoutPowerLicense = async (page: Page) => {
     })
   })
 }
+
+/**
+ * The page sees an older Power Pack version than the server has. Its modules still load, from the
+ * installed version. Call it before the page loads. `onServer`: the versions the page sees on the
+ * server, by default only the one in the bundle.
+ */
+export const withPowerpackVersion = async (
+  page: Page,
+  version: string,
+  onServer: string[] = [version],
+) => {
+  let installed = ''
+  await page.route(
+    (url) => url.pathname === '/api/addons',
+    async (route) => {
+      const response = await route.fetch()
+      const data = await response.json()
+      for (const addon of data.addons) {
+        if (addon.name !== 'powerpack') continue
+        const [details] = Object.values(addon.versions)
+        addon.versions = Object.fromEntries(onServer.map((v) => [v, details]))
+        addon.productionVersion = version
+      }
+      await route.fulfill({ response, json: data })
+    },
+  )
+  await page.route('**/api/frontendModules*', async (route) => {
+    const response = await route.fetch()
+    const modules = await response.json()
+    await route.fulfill({
+      response,
+      json: modules.map((m: any) => {
+        if (m.addonName !== 'powerpack') return m
+        installed = m.addonVersion
+        return { ...m, addonVersion: version }
+      }),
+    })
+  })
+  await page.route(`**/addons/powerpack/${version}/frontend/modules/**`, async (route) => {
+    const url = route
+      .request()
+      .url()
+      .replace(`/addons/powerpack/${version}/`, `/addons/powerpack/${installed}/`)
+    await route.fulfill({ response: await route.fetch({ url }) })
+  })
+}

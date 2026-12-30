@@ -10,7 +10,7 @@ import clsx from 'clsx'
 import { ListTable } from './ListTable'
 import type { ListTableProps } from './ListTable.types'
 import * as Styled from './RecordsTable.styled'
-import { useRecordsTableState } from './hooks/useRecordsTableState'
+import { RecordsTableState, useRecordsTableState } from './hooks/useRecordsTableState'
 
 type PassedProps<TData> = Pick<
   ListTableProps<TData>,
@@ -25,6 +25,9 @@ type PassedProps<TData> = Pick<
   | 'enableColumnReordering'
   | 'onReorderRows'
   | 'enableSorting'
+  | 'enableColumnVisibility'
+  | 'manualSorting'
+  | 'scrollResetKey'
   | 'getIsRowInactive'
   | 'getRowClassName'
   | 'scrollToSelection'
@@ -33,6 +36,7 @@ type PassedProps<TData> = Pick<
   | 'rowHeight'
   | 'sorting'
   | 'onSortingChange'
+  | 'footer'
 >
 
 export interface RecordsTableProps<TData extends RowData> extends PassedProps<TData> {
@@ -48,8 +52,13 @@ export interface RecordsTableProps<TData extends RowData> extends PassedProps<TD
   getRowId: (row: TData) => string
   /** localStorage key that keeps the user's column widths, order and sort */
   stateKey?: string
+  /** Widths, order, visibility and sort kept by the page (e.g. in a view) instead of a stateKey */
+  tableState?: RecordsTableState
+  onTableStateChange?: (change: RecordsTableState) => void
   defaultSorting?: SortingState
   isLoading?: boolean
+  /** Other rows are on their way (e.g. of a new filter): the last ones stay, faded */
+  isStale?: boolean
   /** How many rows shimmer while loading */
   loadingRows?: number
   /** Shown under the header when there are no rows */
@@ -113,9 +122,12 @@ export const RecordsTable = <TData extends RowData>({
   columns,
   getRowId,
   stateKey,
+  tableState,
+  onTableStateChange,
   defaultSorting = [],
   selectOnContextMenu = true,
   isLoading = false,
+  isStale = false,
   loadingRows = 10,
   emptyMessage,
   className,
@@ -131,12 +143,14 @@ export const RecordsTable = <TData extends RowData>({
   onSortingChange,
   ...props
 }: RecordsTableProps<TData>) => {
-  const [state, setState] = useRecordsTableState(stateKey)
+  const [localState, setLocalState] = useRecordsTableState(stateKey)
+  const state = tableState ?? localState
+  const setState = onTableStateChange ?? setLocalState
 
   const tableColumns = useStableCells(columns)
 
   // ListTable hides columns that have no default
-  const columnVisibility = useMemo(
+  const defaultColumnVisibility = useMemo(
     () => Object.fromEntries(columns.map((column) => [column.id as string, true])),
     [columns],
   )
@@ -154,9 +168,13 @@ export const RecordsTable = <TData extends RowData>({
 
   return (
     <Styled.Wrapper
-      className={clsx('records-table', { selectable: !!onSelectedRowsChange }, className)}
+      className={clsx(
+        'records-table',
+        { selectable: !!onSelectedRowsChange, stale: isStale },
+        className,
+      )}
       style={style}
-      aria-busy={isLoading || undefined}
+      aria-busy={isLoading || isStale || undefined}
     >
       <ListTable
         {...props}
@@ -164,7 +182,9 @@ export const RecordsTable = <TData extends RowData>({
         ariaLabel={ariaLabel}
         data={tableData}
         columns={tableColumns}
-        defaultColumnVisibility={columnVisibility}
+        defaultColumnVisibility={defaultColumnVisibility}
+        columnVisibility={state.visibility ?? {}}
+        onColumnVisibilityChange={(visibility) => setState({ visibility })}
         getRowId={(row) => (isLoadingRow(row) ? row.__recordsTableLoading : getRowId(row))}
         getRowClassName={(row) =>
           isLoadingRow(row) ? 'loading shimmer-light' : getRowClassName?.(row)

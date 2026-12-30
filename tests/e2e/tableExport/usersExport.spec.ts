@@ -2,7 +2,8 @@ import { expect, test } from '../fixtures'
 import { menuItem, signInAs, uniqueName } from '@ynput/ayon-e2e'
 import { UsersSettingsPage } from '../pages/UsersSettingsPage'
 import { column, ExportDialog, pick } from '../pages/ExportDialog'
-import { requireAddon } from '../support/addons'
+import { requireAddon, withPowerpackVersion } from '../support/addons'
+import { withUserAttributes } from '../support/userAttributes'
 import { requireTableExport } from './requireTableExport'
 
 test.describe('users table export', () => {
@@ -28,6 +29,7 @@ test.describe('users table export', () => {
     await users.goto()
     await users.filter(user.name)
     await expect(users.row(user.name)).toBeVisible()
+    await users.showColumns('Default projects access', 'Has password')
     const exporter = new ExportDialog(page)
     await exporter.openFromToolbar()
     await exporter.expectChosen('Whole table', 'Excel (.xlsx)', 'Readable')
@@ -93,6 +95,7 @@ test.describe('users table export', () => {
     await users.goto()
     await users.filter(prefix)
     await expect(users.table.locator('tbody tr')).toHaveCount(2)
+    await users.showColumns('Default projects access', 'Has password')
     for (const header of [
       'Username',
       'Full name',
@@ -125,12 +128,43 @@ test.describe('users table export', () => {
     const before = await users.columnNames()
     await users.reorderColumn('Email', 'Username')
     await expect.poll(() => users.columnNames()).not.toEqual(before)
+    // only the columns the table shows
     const headers = await users.columnNames()
-    headers.splice(headers.indexOf('Default projects access') + 1, 0, 'Projects access')
     const exporter = new ExportDialog(page)
     await exporter.openFromToolbar()
     const file = await exporter.export()
     expect(file.rows[0]).toEqual(headers)
+  })
+
+  test('user attributes are exported when their columns are shown', async ({
+    page,
+    api,
+    createUser,
+  }) => {
+    const id = uniqueName('').replace(/[^a-zA-Z0-9]/g, '')
+    const site = {
+      name: `site${id}`,
+      title: `Site ${id}`,
+      type: 'string',
+      enum: [{ value: 'oslo', label: 'Oslo' }],
+    }
+    const level = { name: `level${id}`, title: `Level ${id}`, type: 'integer' }
+    await withUserAttributes(api, [site, level], async () => {
+      const user = await createUser()
+      await api.patch(`/api/users/${user.name}`, {
+        attrib: { [site.name]: 'oslo', [level.name]: 7 },
+      })
+      const users = new UsersSettingsPage(page)
+      await users.goto({ filter: user.name })
+      await users.showAttributeColumns(site.title)
+      const exporter = new ExportDialog(page)
+      await exporter.openFromToolbar()
+      await exporter.choose('CSV', 'Readable')
+      const file = await exporter.export()
+      expect(column(file, 'Username')).toEqual([user.name])
+      expect(column(file, site.title)).toEqual(['Oslo'])
+      expect(file.rows[0]).not.toContain(level.title)
+    })
   })
 
   test('an export error stays visible and the user can retry', async ({ page, createUser }) => {
@@ -203,10 +237,10 @@ test.describe('users table export', () => {
     await exporter.useImportSettings()
     const file = await exporter.export()
     expect(file.rows[0]).toEqual([
+      'active',
       'name',
       'attrib.fullName',
       'attrib.email',
-      'active',
       'data.isAdmin',
       'data.isDeveloper',
     ])
@@ -236,26 +270,7 @@ test.describe('users table export', () => {
   })
 
   test('an older Power Pack asks for an update before opening user export', async ({ page }) => {
-    let installed = ''
-    await page.route('**/api/frontendModules*', async (route) => {
-      const response = await route.fetch()
-      const modules = await response.json()
-      await route.fulfill({
-        response,
-        json: modules.map((m: any) => {
-          if (m.addonName !== 'powerpack') return m
-          installed = m.addonVersion
-          return { ...m, addonVersion: '1.7.0' }
-        }),
-      })
-    })
-    await page.route('**/addons/powerpack/1.7.0/frontend/modules/**', async (route) => {
-      const url = route
-        .request()
-        .url()
-        .replace('/addons/powerpack/1.7.0/', `/addons/powerpack/${installed}/`)
-      await route.fulfill({ response: await route.fetch({ url }) })
-    })
+    await withPowerpackVersion(page, '1.7.0')
     const users = new UsersSettingsPage(page)
     await users.goto()
     await page.getByTestId('table-import-export').click()

@@ -124,7 +124,8 @@ interface ColumnsSettingsProps {
   columnVisibility: VisibilityState
   updateColumnVisibility: (visibility: VisibilityState) => void
   columnPinning: ColumnPinningState
-  updateColumnPinning: (pinning: ColumnPinningState) => void
+  // without it, the table has no pinned columns and the list no pins
+  updateColumnPinning?: (pinning: ColumnPinningState) => void
   columnOrder: ColumnOrderState
   setColumnsConfig: (config: ColumnsConfig) => void
   columnSizing: ColumnSizingState
@@ -380,7 +381,8 @@ export const ColumnsSettings: FC<ColumnsSettingsProps> = ({
   })
 
   // Toggle column pinning
-  const togglePinning = (columnId: string) => {
+  const handleTogglePinning = (columnId: string) => {
+    if (!updateColumnPinning) return
     const newState = { ...columnPinning }
 
     // If column is currently pinned, unpin it
@@ -405,6 +407,8 @@ export const ColumnsSettings: FC<ColumnsSettingsProps> = ({
       }),
     )
   }
+
+  const togglePinning = updateColumnPinning && handleTogglePinning
 
   // When drag starts
   const handleDragStart = (event: DragStartEvent) => {
@@ -632,6 +636,7 @@ export const ColumnsSettings: FC<ColumnsSettingsProps> = ({
               isPinned={columnPinning.left?.includes(activeColumn.value) || false}
               isHidden={false}
               isHighlighted={highlighted === activeColumn.value}
+              onTogglePinning={togglePinning}
               dragOverlay={true}
             />
           )}

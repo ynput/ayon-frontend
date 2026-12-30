@@ -19,7 +19,7 @@ const FormRowStyled = styled(FormRow)`
   }
 `
 
-const NewServiceUser = ({ onHide, open, onSuccess }) => {
+const NewServiceUser = ({ onHide, open, onSuccess = undefined }) => {
   const { formData, setFormData, apiKey, setApiKey, addedUsers, setAddedUsers } = useUserMutations(
     {},
   )

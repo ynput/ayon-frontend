@@ -79,4 +79,10 @@ export interface SummaryCellContentProps {
   selectedCount?: number
   // absent = host fetches no subType distributions, addon hides the Breakdown aggregation
   mainBreakdownFields?: MainBreakdownFields
+  // labels and colors of the column's values, for columns that `fieldOptions` doesn't have
+  options?: EnumOption[]
+  // how much of each license pool is used, shown instead of a summary of the rows
+  quotas?: SummaryQuota[]
 }
+
+export type SummaryQuota = { label: string; used: number; max: number }

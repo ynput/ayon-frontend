@@ -125,8 +125,10 @@ const convertFilterToCondition = (filter: FilterForQuery): QueryCondition | Quer
   }
 
   // Determine if this is likely a list field based on filter type
+  // (an attribute can have any name, only its type counts)
   const isListField =
-    filter.type?.startsWith('list_of_') || key.includes('tags') || key.includes('assignees')
+    filter.type?.startsWith('list_of_') ||
+    (!key.startsWith('attrib.') && (key.includes('tags') || key.includes('assignees')))
   const isDateField = filter.type === 'datetime'
   const isBooleanField = filter.type === 'boolean'
   // Version field is a special numeric field that should use exact matching
@@ -266,6 +268,7 @@ const convertValueByType = (value: string, type?: string): string | number | boo
 
   switch (type) {
     case 'integer':
+    case 'list_of_integers':
       return parseInt(value, 10)
     case 'float':
       return parseFloat(value)

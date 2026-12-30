@@ -248,6 +248,12 @@ export const TableContainer = styled.div`
     display: grid;
   }
 
+  /* the rows take the free space, which keeps the footer at the bottom */
+  table.with-footer {
+    min-height: 100%;
+    grid-template-rows: auto 1fr auto;
+  }
+
   tbody {
     position: relative;
     display: grid;

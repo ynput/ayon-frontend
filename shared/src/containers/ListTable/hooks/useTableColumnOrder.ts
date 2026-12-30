@@ -23,10 +23,11 @@ export function useTableColumnOrder<TData extends RowData>(
     withAllColumns(columnOrderProp ?? [], columns),
   )
 
-  // Sync external column order when it changes (e.g. after view settings load), and new columns
+  // Sync external column order when it changes (e.g. after view settings load), and new columns.
+  // An empty one is the default order, e.g. of a view that was reset.
   useEffect(() => {
     setColumnOrder((current) => {
-      const next = withAllColumns(columnOrderProp?.length ? columnOrderProp : current, columns)
+      const next = withAllColumns(columnOrderProp ?? current, columns)
       return next.length === current.length && next.every((id, i) => id === current[i])
         ? current
         : next

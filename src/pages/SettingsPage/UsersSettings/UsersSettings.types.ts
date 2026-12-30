@@ -1,13 +1,11 @@
-import type { UserAttribModel, UserNode } from '@shared/api'
+import type { ColumnItemModel, UserListItem } from '@shared/api'
+import type { QueryFilter } from '@shared/containers/ProjectTreeTable/types/operations'
 
-// a user as getUsers returns it
-export interface SettingsUser
-  extends Omit<UserNode, 'accessGroups' | 'attrib' | 'inviteSentAt' | 'inviteAcceptedAt'> {
-  self: boolean
-  avatarUrl: string
-  // by project
-  accessGroups: Record<string, string[]>
-  attrib: UserAttribModel
-  inviteSentAt?: string | null
-  inviteAcceptedAt?: string | null
+export type SettingsUser = UserListItem
+
+/** What a view of the users page stores, in the format of the other pages' views */
+export type UsersViewSettings = {
+  filter?: QueryFilter
+  columns?: ColumnItemModel[]
+  sortBy?: string[]
 }
