@@ -70,7 +70,9 @@ export const useWebActionsTools = ({
       'data-tooltip': action.description || undefined,
       onClick: () => menu.runAction(action, context),
     })
-    const openWith = actions.filter(isOpenWithAction)
+    const openWith = groupActionsByCategory(actions.filter(isOpenWithAction)).flatMap(
+      (group) => group.actions,
+    )
     const shown = actions.filter(
       (action) => !isOpenWithAction(action) && !(hideReviewActions && isReviewMenuAction(action)),
     )

@@ -5,10 +5,20 @@ const CATEGORY_ORDER = ['application', 'admin', 'workflow']
 
 export type ActionGroup = { category: string; actions: BaseActionManifest[] }
 
-/** Actions by category, in the order the categories are shown. */
+// what the server gives an action without an order
+const DEFAULT_ORDER = 100
+
+/**
+ * Actions by category, in the order the categories are shown. In a category, by the `order` their
+ * addon gives them, else as the server lists them: applications as set in their addon's settings,
+ * then the terminal.
+ */
 export const groupActionsByCategory = (actions: BaseActionManifest[]): ActionGroup[] => {
   const groups = new Map<string, BaseActionManifest[]>()
-  for (const action of actions) {
+  const sorted = [...actions].sort(
+    (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER),
+  )
+  for (const action of sorted) {
     const category = action.category || 'uncategorized'
     groups.set(category, [...(groups.get(category) || []), action])
   }
