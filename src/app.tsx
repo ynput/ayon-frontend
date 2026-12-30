@@ -75,7 +75,7 @@ import { withServiceUserAccess } from '@helpers/serviceUser'
 import { getAuthReturn } from '@helpers/authReturn'
 
 // hooks
-import useTooltip from '@hooks/Tooltip/useTooltip'
+import useTooltip from '@shared/hooks/Tooltip/useTooltip'
 import { useAppTheme } from '@hooks/useAppTheme'
 import ReleaseInstallerDialog from '@containers/ReleaseInstallerDialog/ReleaseInstallerOutlet'
 import getTrialEnd from '@components/TrialBanner/helpers/getTrialEnd'

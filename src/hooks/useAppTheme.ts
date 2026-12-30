@@ -8,7 +8,7 @@ import {
   storeThemePreference,
   systemLightQuery,
   ThemePreference,
-} from '@helpers/theme'
+} from '@shared/util/theme'
 
 // the user's theme preference; without one (logged out, never picked) this browser's last choice
 export const useThemePreference = (): ThemePreference => {

@@ -1,14 +1,37 @@
-import React, { forwardRef } from 'react'
+import { forwardRef, type HTMLAttributes, type MouseEvent } from 'react'
 import * as Styled from './ListItem.styled'
 import { Icon } from '@ynput/ayon-react-components'
 import { EnumCellValue } from '@shared/containers/ProjectTreeTable/widgets/EnumCellValue'
-import { addDays, formatDistanceToNow, isSameDay, isValid } from 'date-fns'
+import { getDueDate } from '@shared/util/dueDate'
 import clsx from 'clsx'
+import type { EnumItem } from '@shared/api'
+import type { TransformedKanbanTask } from '@pages/UserDashboardPage/UserDashboardTasks/transformKanbanTasks'
+import type { $Any } from '@types'
 
-const ListItem = forwardRef(
+interface ListItemProps extends Omit<HTMLAttributes<HTMLLIElement>, 'onClick'> {
+  task?: TransformedKanbanTask & $Any
+  /** the row that says there are no tasks */
+  none?: boolean
+  isLast?: boolean
+  isFirst?: boolean
+  selected?: boolean
+  selectedLength?: number
+  statusesOptions?: $Any[]
+  disabledStatuses?: string[]
+  disabledProjectUsers?: string[]
+  /** without an event when a dropdown of the row opens */
+  onClick?: (event?: MouseEvent<HTMLLIElement>) => void
+  onUpdate?: (field: string, value: $Any) => void
+  allUsers?: $Any[]
+  priorities?: $Any[]
+  minWidths?: { folder?: number; task?: number }
+  inView?: boolean
+}
+
+const ListItem = forwardRef<HTMLLIElement, ListItemProps>(
   (
     {
-      task = {},
+      task = {} as TransformedKanbanTask & $Any,
       none,
       isLast,
       isFirst,
@@ -19,8 +42,8 @@ const ListItem = forwardRef(
       disabledProjectUsers,
       onClick,
       onUpdate,
-      allUsers,
-      priorities,
+      allUsers = [],
+      priorities = [],
       className,
       minWidths = {},
       inView,
@@ -43,28 +66,10 @@ const ListItem = forwardRef(
 
     const tags = task.tagsInfo || []
 
-    const endDateDate = task.dueDate && new Date(task.dueDate)
+    const dueDate = getDueDate(task.dueDate)
 
-    let isToday = '',
-      pastEndDate,
-      endDateString,
-      isTomorrow
-
-    if (endDateDate && isValid(endDateDate)) {
-      isToday = isSameDay(endDateDate, new Date())
-      isTomorrow = isSameDay(endDateDate, addDays(new Date(), 1))
-
-      pastEndDate = endDateDate < new Date()
-
-      if (isToday) endDateString = 'Today'
-      else if (isTomorrow) endDateString = 'Tomorrow'
-      else endDateString = formatDistanceToNow(endDateDate, { addSuffix: true })
-    }
-
-    // remove "about" from endDateString
-    if (endDateString && endDateString.startsWith('about')) {
-      endDateString = endDateString.slice(6)
-    }
+    // opening a dropdown of the row selects it
+    const onOpen = selected ? undefined : () => onClick?.()
 
     const listItemClass = clsx(className, {
       selected: selected,
@@ -86,12 +91,15 @@ const ListItem = forwardRef(
           options={statusesOptions}
           disabledValues={disabledStatuses}
           size="icon"
-          onOpen={!selected && onClick}
+          onOpen={onOpen}
           multipleSelected={selectedLength}
-          onChange={(v) => onUpdate('status', v)}
+          onChange={(v: string) => onUpdate?.('status', v)}
         />
 
         <Styled.ItemThumbnail
+          projectName=""
+          entityType=""
+          entityId=""
           src={task.thumbnailUrl}
           filmstripUrl={task.filmstripUrl}
           icon={task.taskIcon}
@@ -112,7 +120,7 @@ const ListItem = forwardRef(
 
         <Styled.Tags
           className="tags"
-          data-tooltip={tags.length ? tags.map((tag) => tag.label).join(', ') : undefined}
+          data-tooltip={tags.length ? tags.map((tag: EnumItem) => tag.label).join(', ') : undefined}
         >
           <EnumCellValue selectedOptions={tags} isMultiSelect isReadOnly />
         </Styled.Tags>
@@ -125,8 +133,8 @@ const ListItem = forwardRef(
           value={task.assignees}
           align="right"
           size={18}
-          onOpen={!selected && onClick}
-          onChange={(v) => onUpdate('assignees', v)}
+          onOpen={onOpen}
+          onChange={(v) => onUpdate?.('assignees', v)}
           disabledValues={disabledProjectUsers}
         />
 
@@ -134,12 +142,12 @@ const ListItem = forwardRef(
           options={priorities}
           value={[task.priorityInfo?.value]}
           style={{ width: 22, height: 22 }}
-          onOpen={!selected && onClick}
-          onChange={(v) => onUpdate('attrib', { priority: v[0] })}
+          onOpen={onOpen}
+          onChange={(v) => onUpdate?.('attrib', { priority: v[0] })}
           placeholder=""
         />
 
-        <Styled.Date className={clsx({ late: pastEndDate })}>{endDateString}</Styled.Date>
+        <Styled.Date className={clsx({ late: dueDate.isLate })}>{dueDate.label}</Styled.Date>
         <Styled.Code>{task.projectCode}</Styled.Code>
       </Styled.Item>
     )

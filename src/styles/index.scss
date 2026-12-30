@@ -1,3 +1,5 @@
+@use '../../shared/src/styles/colors';
+
 input {
   color: var(--md-sys-color-on-surface);
 }
@@ -86,20 +88,13 @@ strong {
   --size-header: 34px;
   --size-row: 34px;
 
-  // hover and press of the top bar's buttons and the page tabs. They sit on the page background, which is also the
-  // nav buttons' own hover colour, so a shade of the text colour instead, visible on both themes
-  --color-nav-hover: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
-  --color-nav-active: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
-
-  // table colors
+  // table colors, --color-table-row and its hover are in shared/src/styles/colors.scss
   --color-table-border: light-dark(var(--md-sys-color-surface-container), hsl(210 8% 18%));
-  --color-table-row: light-dark(var(--md-sys-color-surface-container-lowest), hsl(216 15% 11.5%));
   // rows that group others and the header: a visible but light step off the rows
   --color-table-row-high: light-dark(#f6f7f9, #20242b);
   --color-table-header: var(--md-sys-color-surface-container);
   --color-table-header-hover: var(--md-sys-color-surface-container-hover);
-  // hover is grey and a step past the group rows; selection is the one blue used by the tree, lists and cards
-  --color-table-row-hover: var(--md-sys-color-surface-container);
+  // selection is the one blue used by the tree, lists and cards
   --color-table-hover: var(--md-sys-color-surface-container-hover);
   --color-table-selected: var(--md-sys-color-primary-container);
   --color-table-selected-row: var(--md-sys-color-surface-container-high);

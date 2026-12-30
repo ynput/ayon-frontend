@@ -127,5 +127,8 @@ export default defineConfig({
     emptyOutDir: true,
     minify: true,
     cssCodeSplit: false,
+    // the first browsers with light-dark(), which the components use too. For older ones it is
+    // rewritten to variables that only a stylesheet with its own color-scheme defines
+    cssTarget: ['chrome123', 'firefox120', 'safari17.5'],
   },
 })
