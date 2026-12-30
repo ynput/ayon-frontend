@@ -33,7 +33,7 @@ const TrialBanner = lazyComponent(() =>
 
 // components
 import ErrorFallback from '@components/ErrorFallback'
-import { EntityActionsMenuProvider } from '@shared/containers/Actions/EntityActionsMenuProvider'
+import { AppEntityActionsMenuProvider } from '@containers/AppEntityActionsMenuProvider'
 import { GlobalContextMenu, ContextMenuProvider } from '@shared/containers/ContextMenu'
 import Favicon from '@components/Favicon/Favicon'
 import { toast } from 'react-toastify'
@@ -275,7 +275,7 @@ const App = () => {
                                         <PiPProvider>
                                           <ImportDialogProvider>
                                             <DeleteEntitiesProvider>
-                                              <EntityActionsMenuProvider>
+                                              <AppEntityActionsMenuProvider>
                                                 <TableExportProvider>
                                                   {isDetailsPip ? (
                                                     <>
@@ -313,7 +313,7 @@ const App = () => {
                                                     </>
                                                   )}
                                                 </TableExportProvider>
-                                              </EntityActionsMenuProvider>
+                                              </AppEntityActionsMenuProvider>
                                             </DeleteEntitiesProvider>
                                           </ImportDialogProvider>
                                         </PiPProvider>

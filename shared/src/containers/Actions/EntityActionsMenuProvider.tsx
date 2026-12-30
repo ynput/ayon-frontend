@@ -1,24 +1,29 @@
 import { useMemo, useRef, type ReactNode } from 'react'
-import { useDetailsPanelContext } from '@shared/context'
+import type { ActionTriggersProps } from '@shared/hooks/useActionTriggers'
+import type { BundleMode } from '@shared/util/getBundleMode'
 import {
   EntityActionsMenuContext,
   type EntityActionsMenuContextValue,
 } from './EntityActionsMenuContextInstance'
 import { useRunAction } from './useRunAction'
 
+export interface EntityActionsMenuProviderProps extends ActionTriggersProps {
+  children: ReactNode
+  bundleMode: BundleMode
+}
+
 /**
  * Runs the actions picked in right-click menus (useEntityActionsMenuItem). It is above the pages, so
  * an action's form stays open when the menu, or the row it was opened on, is gone.
+ * The menus list and run actions with AYON's API client: the store and GlobalProvider go above this
+ * and above the ContextMenuProvider. A page outside AYON (the browser extension) sets `urlHost`.
  */
-export const EntityActionsMenuProvider = ({ children }: { children: ReactNode }) => {
-  const { useNavigate, useSearchParams, bundleMode } = useDetailsPanelContext()
-  const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
-  const { runAction, formDialog } = useRunAction({
-    onNavigate: navigate,
-    onSetSearchParams: setSearchParams,
-    searchParams,
-  })
+export const EntityActionsMenuProvider = ({
+  children,
+  bundleMode,
+  ...triggers
+}: EntityActionsMenuProviderProps) => {
+  const { runAction, formDialog } = useRunAction(triggers)
 
   // the menu is built once per right-click and the value stays the same across page changes, so
   // it calls the latest one through a ref
