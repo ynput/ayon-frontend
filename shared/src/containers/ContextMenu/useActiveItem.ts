@@ -11,7 +11,7 @@ const distance = ({ x, y }: Point, rect: DOMRect) =>
 
 /**
  * The item under the pointer, whose sub-menu is open. On its way to that sub-menu the pointer can
- * cross other items: they only take over when it rests on them or moves away from the sub-menu.
+ * cross other items: they only take over when it rests on them or enters them moving away from the sub-menu.
  */
 export const useActiveItem = (listRef: RefObject<HTMLUListElement>) => {
   const [activeItem, setActiveItem] = useState<ContextMenuModelItem | null>(null)
@@ -47,5 +47,11 @@ export const useActiveItem = (listRef: RefObject<HTMLUListElement>) => {
     }
   }
 
-  return { activeItem, onPointer }
+  // a click, Enter or a tap, for an item that only opens its sub-menu
+  const open = (item: ContextMenuModelItem) => {
+    cancel()
+    setActiveItem(item)
+  }
+
+  return { activeItem, onPointer, open }
 }

@@ -5,7 +5,9 @@ import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { HierarchySlicer } from '../pages/HierarchySlicer'
 import { OverviewPage } from '../pages/OverviewPage'
+import { MEDIA } from '../media'
 import { ProductsPage } from '../pages/ProductsPage'
+import { seedReviewVersions } from '../review/seed'
 import { requireAddon } from '../support/addons'
 
 // Web actions in the right-click menus. The action list and its execution are faked for the page
@@ -254,6 +256,84 @@ test.describe('web actions in right-click menus', () => {
     await expect(menuItem(page, 'Open in review')).toBeVisible()
   })
 
+  test('a version without a reviewable in the breadcrumb has no Review actions', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.setWorkingViewSettings('versions', projectName, {})
+    await seedReviewVersions(api, projectName, [[{ media: MEDIA.stillImage }], []])
+    await fakeActions(page)
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.openDetails('v002')
+    const versions = page.locator('#entity-path #versions')
+    const disabled = menuItem(page, 'Review (all versions need reviewable)')
+    // a click outside is ignored just after the menu opens
+    const closeMenu = () =>
+      expect(async () => {
+        await page.mouse.click(5, 5)
+        await expect(page.locator('.context-menu')).toBeHidden({ timeout: 300 })
+      }).toPass()
+
+    // the panel's own version
+    await versions.locator('.label').click({ button: 'right', position: { x: 10, y: 8 } })
+    await expect(disabled).toBeVisible()
+    await closeMenu()
+
+    // the product's other versions
+    await versions.hover({ position: { x: 10, y: 8 } })
+    await versions.getByText('v002', { exact: true }).click({ button: 'right' })
+    await expect(disabled).toBeVisible()
+    await closeMenu()
+    await versions.hover({ position: { x: 10, y: 8 } })
+    await versions.getByText('v001', { exact: true }).click({ button: 'right' })
+    await menuItem(page, 'Review').hover()
+    await expect(menuItem(page, 'Open in review')).toBeVisible()
+  })
+
+  test('the more menu has no actions for a selection that loaded in part', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const [, light] = await Promise.all(
+      ['comp', 'light'].map((name) => api.createTask(projectName, { folderId: shot.id, name })),
+    )
+    await fakeActions(page)
+    await page.route('**/graphql*', (route) => {
+      const body = route.request().postData() ?? ''
+      return body.includes('GetDetailsPanelTask') && body.includes(light.id)
+        ? route.fulfill({ json: { data: { project: { task: null } } } })
+        : route.fallback()
+    })
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+    await overview.nameCell('comp').dblclick()
+    const panel = new DetailsPanel(page)
+    await panel.expectOpenFor('comp')
+    expect(await panel.openMoreMenu()).toContain('Actions')
+    await page.keyboard.press('Escape')
+
+    const answered = page.waitForResponse((response) => {
+      const body = response.request().postData() ?? ''
+      return body.includes('GetDetailsPanelTask') && body.includes(light.id)
+    })
+    await overview
+      .row('light')
+      .locator('td')
+      .first()
+      .click({ modifiers: ['ControlOrMeta'] })
+    await answered
+    await page.waitForLoadState('networkidle')
+    const labels = await panel.openMoreMenu()
+    expect(labels).toContain('View data')
+    expect(labels).not.toContain('Actions')
+    expect(labels).not.toContain('Review')
+  })
+
   test('run on the right-clicked version in the products table and grid', async ({
     page,
     api,
@@ -476,5 +556,10 @@ test.describe('web actions in right-click menus', () => {
     await menuItem(page, 'Actions').hover({ position: { x: 60, y: 10 } })
     await expect(menuItem(page, action.label)).toBeVisible()
     await expect(nuke).toBeHidden()
+
+    // and the keyboard does too
+    await menuItem(page, 'Open with').focus()
+    await page.keyboard.press('Enter')
+    await expect(nuke).toBeVisible()
   })
 })

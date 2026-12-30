@@ -40,23 +40,24 @@ const useGetEntityPath = ({
     { skip: entityType !== 'version' || !entity.product?.id },
   )
 
-  const versions = useMemo(
-    () =>
-      !versionsData?.project.product?.versionList
-        ? []
-        : [...(versionsData.project.product?.versionList || [])]
-            .sort((a, b) => {
-              if (a.name === 'HERO') return -1
-              if (b.name === 'HERO') return 1
-              return b.name.localeCompare(a.name)
-            })
-            .map((version) => ({
-              type: 'version' as const,
-              label: version.name,
-              id: version.id,
-            })),
-    [versionsData],
-  )
+  const versions = useMemo(() => {
+    const { product, versions } = versionsData?.project ?? {}
+    const hasReviewables = new Map(
+      versions?.edges.map(({ node }) => [node.id, node.hasReviewables] as const),
+    )
+    return [...(product?.versionList ?? [])]
+      .sort((a, b) => {
+        if (a.name === 'HERO') return -1
+        if (b.name === 'HERO') return 1
+        return b.name.localeCompare(a.name)
+      })
+      .map((version) => ({
+        type: 'version' as const,
+        label: version.name,
+        id: version.id,
+        hasReviewables: hasReviewables.get(version.id),
+      }))
+  }, [versionsData])
 
   const foldersMap = useMemo(
     () => new Map(projectFolders.map((folder) => [folder.id, folder])),

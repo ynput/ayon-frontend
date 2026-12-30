@@ -44,7 +44,12 @@ const getEntityPathData = (entity: DetailsPanelEntityData, folders: FoldersMap) 
   if (entity.entityType === 'version') {
     const productVersion = `${entity.product?.name} - ${entity.name}`
     // add product - version
-    segments.push({ type: 'version', label: productVersion, id: entity.id })
+    segments.push({
+      type: 'version',
+      label: productVersion,
+      id: entity.id,
+      hasReviewables: entity.hasReviewables,
+    })
   }
   if (entity.entityType === 'task') {
     // add task

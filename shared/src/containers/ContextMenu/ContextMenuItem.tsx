@@ -68,7 +68,7 @@ const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
   if (hidden) return null
 
   const onCommand = (e: React.MouseEvent) => {
-    // it only opens its sub-menu, on hover
+    // it only opens its sub-menu (ContextMenuPopup)
     if (submenu) return e.preventDefault()
 
     // hide the context menu

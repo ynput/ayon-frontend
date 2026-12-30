@@ -38,8 +38,8 @@ const SegmentProvider = forwardRef<HTMLDivElement, SegmentProviderProps>(
 
     const buildActionsItems = useEntityActionsMenuItems()
 
-    const buildContextMenu = ({ id, type, subType }: PathSegment) => [
-      ...buildActionsItems([{ id, projectName, entityType: type, subType }]),
+    const buildContextMenu = ({ id, type, subType, hasReviewables }: PathSegment) => [
+      ...buildActionsItems([{ id, projectName, entityType: type, subType, hasReviewables }]),
       {
         label: `ID: ${id}`,
         icon: 'content_copy',

@@ -415,8 +415,9 @@ DetailsPanelProps) => {
   }
 
   // while another selection loads, the panel still has the data of the previous one: the menu
-  // waits, so its items never act on that
-  const menuEntities = currentEntitiesData ?? []
+  // waits, so its items never act on that, nor on the part of a selection that could be loaded
+  const menuEntities =
+    currentEntitiesData?.length === entitiesToQuery.length ? currentEntitiesData : []
   const menuEntity: DetailsPanelEntityData | undefined = menuEntities[0]
   // "Add to list" needs the lists of the entity's project
   const listsContext =

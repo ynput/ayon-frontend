@@ -70,7 +70,7 @@ interface SubmenuProps {
 
 const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
   const listRef = useRef<HTMLUListElement>(null)
-  const { activeItem, onPointer } = useActiveItem(listRef)
+  const { activeItem, onPointer, open } = useActiveItem(listRef)
 
   useLayoutEffect(() => {
     const list = listRef.current
@@ -134,6 +134,7 @@ const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
             style={item.style}
             onMouseEnter={(event) => onPointer(event, item)}
             onMouseMove={(event) => onPointer(event, item)}
+            onClick={() => item.submenu && !item.disabled && open(item)}
           >
             {content}
             {active && item.items && <Submenu model={item.items} onLeafClick={onLeafClick} />}

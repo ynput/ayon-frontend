@@ -1858,7 +1858,7 @@ export type GetProductVersionsQueryVariables = Exact<{
 }>;
 
 
-export type GetProductVersionsQuery = { project: { product: { versionList: Array<{ id: string, name: string, version: number }> } | null } };
+export type GetProductVersionsQuery = { project: { product: { versionList: Array<{ id: string, name: string, version: number }> } | null, versions: { edges: Array<{ node: { id: string, hasReviewables: boolean } }> } } };
 
 export type DetailsPanelFolderFragmentFragment = { id: string, name: string, label: string | null, path: string | null, folderType: string };
 
@@ -3320,6 +3320,14 @@ export const GetProductVersionsDocument = new TypedDocumentString(`
         id
         name
         version
+      }
+    }
+    versions(productIds: [$productId], last: 500) {
+      edges {
+        node {
+          id
+          hasReviewables
+        }
       }
     }
   }
