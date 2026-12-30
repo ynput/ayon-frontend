@@ -254,11 +254,18 @@ test.describe('list items', () => {
     const { comp, anim } = await seedTaskList(api, projectName)
     await api.updateTask(projectName, comp.id, { attrib: { frameStart: 1101 } })
     await api.updateTask(projectName, anim.id, { attrib: { frameStart: 1201 } })
-    await api.setWorkingViewColumns('lists', projectName, ['name'])
+    // hidden, but next to the name: the table only renders the columns in view
+    await api.setWorkingViewSettings('lists', projectName, {
+      columns: [
+        { name: 'name', visible: true },
+        { name: 'attrib_frameStart', visible: false },
+      ],
+    })
     const lists = new ListsPage(page)
     await lists.goto(projectName)
     await lists.openList('Client picks')
     await expect(lists.itemNameCells()).toHaveCount(3)
+    await expect(lists.itemColumnHeader('attrib_frameStart')).toBeHidden()
 
     await lists.showItemColumn('Start frame', 'Task attributes')
 
