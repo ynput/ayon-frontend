@@ -37,6 +37,7 @@ export const Actions = ({
   bundleMode,
   onNavigate,
   onSetSearchParams,
+  urlHost,
   align,
   pt,
 }: ActionsProps) => {
@@ -58,6 +59,7 @@ export const Actions = ({
     bundleMode,
     onNavigate,
     onSetSearchParams,
+    urlHost,
   })
 
   const actions = useMemo(

@@ -89,7 +89,7 @@ export const useWebActionsTools = ({
         ])
 
     return [
-      ...(openWith.length && !isLoading
+      ...(openWith.length && !isLoading && !isError
         ? [
             {
               id: 'open-with',

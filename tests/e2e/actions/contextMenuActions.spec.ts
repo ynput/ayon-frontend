@@ -146,7 +146,7 @@ test.describe('web actions in right-click menus', () => {
 
   test('applications a task opens in are under Open with', async ({ page, api, projectName }) => {
     const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
-    const [comp] = await Promise.all(
+    const [comp, light] = await Promise.all(
       ['comp', 'light'].map((name) => api.createTask(projectName, { folderId: shot.id, name })),
     )
     const runs = await fakeActions(page, () => DONE, [nukeAction])
@@ -179,6 +179,18 @@ test.describe('web actions in right-click menus', () => {
     await menuItem(page, 'Nuke 16.0').click()
     await expect.poll(() => runs.length).toBe(1)
     expect(runs.pop()).toMatchObject({ entityType: 'task', entityIds: [comp.id] })
+
+    // the next task's actions don't load: not the ones of the previous task
+    await page.route('**/api/actions/list?*', (route) =>
+      route.request().postDataJSON().entityIds?.includes(light.id)
+        ? route.fulfill({ status: 500, json: { detail: 'No actions' } })
+        : route.fallback(),
+    )
+    await overview.nameCell('light').dblclick()
+    await panel.openMoreMenu()
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, 'Could not load the actions')).toBeVisible()
+    await expect(menuItem(page, 'Open with')).toBeHidden()
   })
 
   test('the more menu never offers the actions of the previous selection', async ({

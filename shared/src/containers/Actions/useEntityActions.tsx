@@ -29,6 +29,7 @@ export const useEntityActions = ({
   bundleMode,
   onNavigate,
   onSetSearchParams,
+  urlHost,
 }: EntityActionsProps) => {
   const { context, actions, actionsVariant, isFetchingActions, isFetchingBundles } =
     useAvailableActions({
@@ -42,6 +43,7 @@ export const useEntityActions = ({
     onNavigate,
     onSetSearchParams,
     searchParams,
+    urlHost,
   })
   const [actionBeingConfigured, setActionBeingConfigured] = useState<BaseActionManifest | null>(
     null,

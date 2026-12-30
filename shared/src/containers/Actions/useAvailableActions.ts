@@ -98,7 +98,8 @@ export const useAvailableActions = ({
   }, [bundleMode, myDevBundleName])
 
   const {
-    data,
+    // not `data`: that still has the previous entities' actions while loading and after an error
+    currentData,
     isFetching: isFetchingActions,
     isError,
   } = useGetActionsFromContextQuery(
@@ -112,7 +113,7 @@ export const useAvailableActions = ({
 
   return {
     context,
-    actions: data?.actions || NO_ACTIONS,
+    actions: currentData?.actions || NO_ACTIONS,
     actionsVariant,
     isFetchingActions,
     isFetchingBundles,
