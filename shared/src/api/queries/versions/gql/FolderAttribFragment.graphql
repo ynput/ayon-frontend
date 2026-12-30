@@ -13,6 +13,6 @@ fragment VPFolder on FolderNode {
   thumbnailHash
   active
   hasReviewables
-  allAttrib
-  ownAttrib
+  attrib(names: $folderAttribNames) @include(if: $withFolderAttrib)
+  ownAttrib @include(if: $withFolderAttrib)
 }

@@ -15,6 +15,14 @@ query GetVersionsByProductId(
   $after: String
   $before: String
   $showComments: Boolean! = false
+  # attributes: null = all of them; the parents' only when $with...Attrib
+  $versionAttribNames: [String!]
+  $taskAttribNames: [String!]
+  $withTaskAttrib: Boolean! = true
+  $productParentAttribNames: [String!]
+  $withProductAttrib: Boolean! = true
+  $folderAttribNames: [String!]
+  $withFolderAttrib: Boolean! = true
 ) {
   project(name: $projectName) {
     versions(

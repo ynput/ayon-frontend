@@ -1,0 +1,13 @@
+# Attributes of tasks by id (filling in a column the loaded rows don't have yet)
+query GetTasksAttribs($projectName: String!, $taskIds: [String!]!, $names: [String!], $first: Int) {
+  project(name: $projectName) {
+    tasks(ids: $taskIds, first: $first) {
+      edges {
+        node {
+          id
+          attrib(names: $names)
+        }
+      }
+    }
+  }
+}

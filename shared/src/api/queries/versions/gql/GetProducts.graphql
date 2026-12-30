@@ -15,6 +15,11 @@ query GetProducts(
   $last: Int
   $sortBy: [String!]
   $showComments: Boolean! = false
+  # attributes: null = all of them; the folder's only when $withFolderAttrib
+  $productAttribNames: [String!]
+  $versionAttribNames: [String!]
+  $folderAttribNames: [String!]
+  $withFolderAttrib: Boolean! = true
 ) {
   project(name: $projectName) {
     products(
@@ -47,7 +52,7 @@ query GetProducts(
           type
           productType
           productBaseType
-          allAttrib
+          attrib(names: $productAttribNames)
           parents
           createdAt
           updatedAt

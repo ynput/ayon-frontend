@@ -1,0 +1,45 @@
+# Parent ids of tasks, versions and products (the Slicer's list selection), nothing else
+query GetEntityParents(
+  $projectName: String!
+  $taskIds: [String!]!
+  $versionIds: [String!]!
+  $productIds: [String!]!
+  $taskCount: Int!
+  $versionCount: Int!
+  $productCount: Int!
+  $withTasks: Boolean!
+  $withVersions: Boolean!
+  $withProducts: Boolean!
+) {
+  project(name: $projectName) {
+    tasks(ids: $taskIds, first: $taskCount) @include(if: $withTasks) {
+      edges {
+        node {
+          id
+          folderId
+        }
+      }
+    }
+    versions(ids: $versionIds, first: $versionCount) @include(if: $withVersions) {
+      edges {
+        node {
+          id
+          version
+          taskId
+          product {
+            id
+            folderId
+          }
+        }
+      }
+    }
+    products(ids: $productIds, first: $productCount) @include(if: $withProducts) {
+      edges {
+        node {
+          id
+          folderId
+        }
+      }
+    }
+  }
+}

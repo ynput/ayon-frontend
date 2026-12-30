@@ -224,6 +224,7 @@ export type EntityListItemEdge = {
   entityType: Scalars['String']['output'];
   folderPath: Scalars['String']['output'];
   id: Scalars['String']['output'];
+  itemAttrib: Scalars['JSON']['output'];
   /** Item node */
   node?: Maybe<BaseNode>;
   ownAttrib: Array<Scalars['String']['output']>;
@@ -232,6 +233,21 @@ export type EntityListItemEdge = {
   tags: Array<Scalars['String']['output']>;
   updatedAt: Scalars['DateTime']['output'];
   updatedBy?: Maybe<Scalars['String']['output']>;
+};
+
+
+export type EntityListItemEdgeAttribArgs = {
+  names?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+
+export type EntityListItemEdgeEntityAttribArgs = {
+  names?: InputMaybe<Array<Scalars['String']['input']>>;
+};
+
+
+export type EntityListItemEdgeItemAttribArgs = {
+  names?: InputMaybe<Array<Scalars['String']['input']>>;
 };
 
 export type EntityListItemsConnection = {

@@ -1,10 +1,10 @@
-query GetVersionsAttribs($projectName: String!, $versionIds: [String!]!) {
+query GetVersionsAttribs($projectName: String!, $versionIds: [String!]!, $names: [String!], $first: Int) {
   project(name: $projectName) {
-    versions(ids: $versionIds) {
+    versions(ids: $versionIds, first: $first) {
       edges {
         node {
           id
-          allAttrib
+          attrib(names: $names)
         }
       }
     }

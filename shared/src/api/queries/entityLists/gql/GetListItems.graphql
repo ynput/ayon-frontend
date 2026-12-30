@@ -10,6 +10,11 @@ query GetListItems(
   $search: String
   $featuredOnly: [String!]
   $showComments: Boolean! = false
+  # attributes: null = all of them; the folder's only when $withFolderAttrib
+  $itemAttribNames: [String!]
+  $entityAttribNames: [String!]
+  $folderAttribNames: [String!]
+  $withFolderAttrib: Boolean! = true
 ) {
   project(name: $projectName) {
     entityLists(ids: [$listId]) {
@@ -40,9 +45,9 @@ query GetListItems(
               id
               entityId
               entityType
-              itemAttrib: attrib
+              itemAttrib(names: $itemAttribNames)
               ownItemAttrib: ownAttrib
-              entityAttrib
+              entityAttrib(names: $entityAttribNames)
               position
               node {
                 ...ListItemFragment

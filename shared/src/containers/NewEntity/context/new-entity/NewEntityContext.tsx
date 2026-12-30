@@ -328,7 +328,6 @@ export const NewEntityProvider: React.FC<NewEntityProviderProps> = ({ children }
               attrib: filteredAttribs,
               hasReviewables: false, // Add required field
               links: [], // Add empty links object
-              allAttrib: JSON.stringify(filteredAttribs),
               parents: [],
             } as EditorTaskNode,
           }
