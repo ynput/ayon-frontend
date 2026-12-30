@@ -213,6 +213,8 @@ The CLI, the dev shell and the preview scenes of other addons' slots are in
   \`\`\`
 - A studio page's \`<ProjectList allProjects />\` has an "All projects" row at the top, selected by
   default: \`selectedProjects\` is empty while it is selected.
+  \`<ProjectList showPlanning />\` lists the planning (skeleton) projects too, e.g. for time logged
+  on a project before it has anatomy.
 - Links to an entity come from \`entityUrl(entity, { activity?, page? })\`, never a hand-built URL: the page
   that opens it with its details panel (folders and tasks on Overview; products, versions and
   representations on Products), \`undefined\` for types without a page (e.g. \`workfile\`).
