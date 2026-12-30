@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import styled from 'styled-components'
 import type { RowData, Table } from '@tanstack/react-table'
 import { Icon } from '@ynput/ayon-react-components'
@@ -31,7 +32,7 @@ const Message = styled(CellContent)`
 
 export interface ListTableFooterState extends SummaryFooterState {
   // shown instead of the cells, e.g. why there are no summaries
-  message?: string
+  message?: ReactNode
 }
 
 interface ListTableFooterProps<TData extends RowData> extends ListTableFooterState {

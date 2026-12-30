@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import type { FC } from 'react'
+import { Link } from 'react-router-dom'
+import { Button, Icon } from '@ynput/ayon-react-components'
 import {
   CHECKS,
   COUNTS,
@@ -14,6 +16,7 @@ import type { RecordsTableProps, RecordsTableState } from '@shared/containers'
 import type { SummaryCellContentProps } from '@shared/containers/ProjectTreeTable/types'
 import type { SummaryCalc } from '@shared/containers/ProjectTreeTable/types/summaryTypes'
 import { usePowerpack } from '@shared/context'
+import { useAppSelector } from '@state/store'
 import { useLoadModule } from '@shared/hooks'
 import { getRequestErrorString } from '@shared/util'
 import type { SettingsUser } from '../UsersSettings.types'
@@ -111,6 +114,8 @@ export const useUsersSummary = ({
   skip,
 }: UsersSummaryProps): RecordsTableProps<SettingsUser>['footer'] => {
   const { powerLicense } = usePowerpack()
+  // the server only shows the market to admins
+  const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const [SummaryCell, { isLoaded, isLoading, outdated }] = useLoadModule<
     FC<SummaryCellContentProps>
   >({
@@ -150,7 +155,18 @@ export const useUsersSummary = ({
 
   if (powerLicense && outdated)
     return {
-      message: `Update Power Pack to ${outdated.required} or newer to see column summaries (installed: ${outdated.current})`,
+      message: (
+        <>
+          {`Update Power Pack to ${outdated.required} or newer to see column summaries (installed: ${outdated.current})`}
+          {isAdmin && (
+            <Link to="/market?selected=powerpack">
+              <Button variant="tertiary" style={{ padding: '2px 8px' }}>
+                Open in Market <Icon icon="arrow_right_alt" />
+              </Button>
+            </Link>
+          )}
+        </>
+      ),
     }
   if (!isEnabled) return undefined
 

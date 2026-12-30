@@ -571,7 +571,12 @@ test.describe('users settings', () => {
       await expect(page.getByText('Total users')).toHaveCount(0)
     })
 
-    test('an older Power Pack asks for an update', async ({ page, api, createUser }) => {
+    test('an older Power Pack asks for an update, admins can open it in the market', async ({
+      page,
+      api,
+      browser,
+      createUser,
+    }) => {
       await requireAddon(api, 'powerpack', { license: true })
       await withPowerpackVersion(page, '1.10.1')
       const name = uniqueName('oldsummary')
@@ -584,6 +589,21 @@ test.describe('users settings', () => {
       )
       // no half empty row of summaries
       await expect(users.table.locator('tfoot td')).toHaveCount(1)
+      await users.table.getByRole('link', { name: 'Open in Market' }).click()
+      await expect(page).toHaveURL(/\/market\?selected=powerpack/)
+
+      // the market is only for admins
+      const manager = await createUser({ isManager: true })
+      const { context, page: managerPage } = await signInAs(browser, manager.name, manager.password)
+      try {
+        await withPowerpackVersion(managerPage, '1.10.1')
+        const managerUsers = new UsersSettingsPage(managerPage)
+        await managerUsers.goto({ filter: name })
+        await expect(managerUsers.table.locator('tfoot')).toContainText('Update Power Pack')
+        await expect(managerPage.getByRole('link', { name: 'Open in Market' })).toHaveCount(0)
+      } finally {
+        await context.close()
+      }
     })
   })
 
