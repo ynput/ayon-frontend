@@ -23,3 +23,14 @@ export const groupActionsByCategory = (actions: BaseActionManifest[]): ActionGro
 
 export const getActionLabel = ({ groupLabel, label }: BaseActionManifest) =>
   groupLabel ? `${groupLabel} ${label}` : label
+
+/**
+ * The Review addon's "Open in review", "Create new review session" and "Add to review session" for
+ * folders, tasks and versions: the "Review" menu item has them. Its other actions (of a list) are
+ * only actions.
+ */
+export const isReviewMenuAction = ({ addonName, identifier }: BaseActionManifest) =>
+  addonName === 'review' &&
+  /^review-(create-session|save-session|add-to-session)-from-(folder|task|version)s$/.test(
+    identifier,
+  )

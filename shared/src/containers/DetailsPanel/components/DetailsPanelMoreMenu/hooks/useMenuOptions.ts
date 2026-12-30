@@ -3,7 +3,13 @@ import { entityUrl } from '@ynput/ayon-addon'
 import type { PanelTool, PanelToolDivider } from '@shared/components/TabbedPanel'
 import type { DeletableEntity } from '@shared/context'
 import { pluralize } from '@shared/util'
-import type { DetailsPanelEntityListsContext, SelectedEntityRef, ListEntityRef } from '../types'
+import type { MenuItemType } from '@shared/components/Menu/Menu'
+import type {
+  DetailsPanelEntityListsContext,
+  SelectedEntityRef,
+  ListEntityRef,
+  ListMenuItem,
+} from '../types'
 
 interface UseMenuOptionsParams {
   entityType: string
@@ -19,6 +25,8 @@ interface UseMenuOptionsParams {
   canOpenViewer: boolean
   canDelete: boolean
   entityListsContext: DetailsPanelEntityListsContext | undefined
+  /** the entity's web actions, a sub-menu */
+  actionsTool?: PanelTool
   // items addons contribute (detailsPanel.menuItem slot), shown before "View data"
   /** first in the menu (addon items with position `top`) */
   extraTopItems?: PanelTool[]
@@ -32,6 +40,14 @@ interface UseMenuOptionsParams {
   onViewData: () => void
   onDelete: () => void
 }
+
+const noop = () => {}
+
+const toMenuItem = ({ command, items, ...item }: ListMenuItem): MenuItemType => ({
+  ...item,
+  onClick: command,
+  items: items?.map(toMenuItem),
+})
 
 const MENU_DIVIDER: PanelToolDivider = { divider: true }
 
@@ -64,6 +80,7 @@ export const useMenuOptions = ({
   canOpenViewer,
   canDelete,
   entityListsContext,
+  actionsTool,
   extraTopItems = [],
   extraItems = [],
   onPip,
@@ -109,6 +126,8 @@ export const useMenuOptions = ({
       })
     }
 
+    if (actionsTool) items.push(actionsTool)
+
     // sections: view, upload, lists and sharing, addon items, data; the menu drops empty ones
     items.push(MENU_DIVIDER)
 
@@ -143,9 +162,29 @@ export const useMenuOptions = ({
         onClick: () => openDialog(targetEntityType, normalizedSelected),
       })
 
+      // the "Review" item of the right-click menus
+      const reviewItem =
+        targetEntityType === 'folder' ||
+        targetEntityType === 'task' ||
+        targetEntityType === 'version'
+          ? entityListsContext
+              .buildReviewContextMenu?.(targetEntityType, normalizedSelected)
+              .find((item) => item.id === 'review')
+          : undefined
+      if (reviewItem) {
+        items.push({
+          id: 'review',
+          label: reviewItem.label,
+          icon: reviewItem.icon ?? 'subscriptions',
+          disabled: reviewItem.disabled,
+          onClick: noop,
+          items: reviewItem.items?.map(toMenuItem),
+        })
+      }
+
       // versions/representations can also go to review-session lists; gated on reviewables (YN-0683)
       const isVersionLike = targetEntityType === 'version' || targetEntityType === 'representation'
-      if (isVersionLike && entityListsContext.hasReviewAddon) {
+      if (!reviewItem && isVersionLike && entityListsContext.hasReviewAddon) {
         const anyHasReviewables = normalizedSelected.some((e) => e.hasReviewables === true)
         items.push({
           id: 'add-to-review-list',
@@ -211,6 +250,7 @@ export const useMenuOptions = ({
     canDelete,
     deleteEntities,
     entityListsContext,
+    actionsTool,
     extraTopItems,
     extraItems,
     projectName,

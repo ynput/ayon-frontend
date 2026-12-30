@@ -430,8 +430,10 @@ DetailsPanelProps) => {
           label: e.label,
           projectName: e.projectName || firstProject,
           folderId: type === 'task' ? e.folder?.id : undefined,
+          subType: e.entitySubType,
         }
       }),
+    entitySubTypes: activeEntitySubTypes,
     entityListsContext,
     // the PiP window can't open another one
     onOpenPip: isDetailsPipPage() ? undefined : handleOpenPip,

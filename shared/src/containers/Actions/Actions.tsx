@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { useMemo } from 'react'
 import { ActionsDropdown, ActionsDropdownProps } from './ActionsDropdown'
 import ActionIcon from './ActionIcon'
-import { getActionLabel, groupActionsByCategory } from './groupActions'
+import { getActionLabel, groupActionsByCategory, isReviewMenuAction } from './groupActions'
 import { useEntityActions, type EntityActionsProps } from './useEntityActions'
 
 const placeholder = {
@@ -38,7 +38,7 @@ export const Actions = ({
   pt,
 }: ActionsProps) => {
   const {
-    actions,
+    actions: allActions,
     actionsVariant,
     isFetchingActions,
     isFetchingBundles,
@@ -56,6 +56,12 @@ export const Actions = ({
     onNavigate,
     onSetSearchParams,
   })
+
+  // these are in the "Review" item of the entity's menus
+  const actions = useMemo(
+    () => allActions.filter((action) => !isReviewMenuAction(action)),
+    [allActions],
+  )
 
   const groupedActions = useMemo(() => groupActionsByCategory(actions), [actions])
 

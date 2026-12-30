@@ -14,6 +14,7 @@ export interface SelectedEntityRef {
   projectName?: string
   folderId?: string // task parent folder
   parentId?: string // folder parent folder
+  subType?: string // folder or task type, for the web actions
 }
 
 /**
@@ -40,6 +41,16 @@ export interface EntityList {
   [key: string]: unknown
 }
 
+/** An item `buildReviewContextMenu` returns. */
+export interface ListMenuItem {
+  id: string
+  label: string
+  icon?: string
+  command?: () => void
+  items?: ListMenuItem[]
+  disabled?: boolean
+}
+
 /**
  * Structural interface for the EntityLists context as consumed by the details-panel
  * more-menu. Shadows the public API surface of `EntityListsContextType` from
@@ -49,6 +60,11 @@ export interface EntityList {
 export interface DetailsPanelEntityListsContext {
   // gates the "Add to review list" item without preloading review lists
   hasReviewAddon?: boolean
+  // the context menus' "Add to list" and "Review" items
+  buildReviewContextMenu?: (
+    entityType: 'folder' | 'task' | 'version',
+    entities: ListEntityRef[],
+  ) => ListMenuItem[]
   // opens the searchable add-to-list dialog (replaces the old nested submenu builders)
   openAddToListDialog?: (
     entityType: string,

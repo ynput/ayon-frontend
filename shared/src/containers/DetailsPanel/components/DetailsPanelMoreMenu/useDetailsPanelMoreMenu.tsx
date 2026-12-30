@@ -12,6 +12,7 @@ import {
 
 import { useAddonMenuTools } from './hooks/useAddonMenuTools'
 import { useContextAccess } from './hooks/useContextAccess'
+import { useWebActionsTool } from './hooks/useWebActionsTool'
 import { useMenuOptions } from './hooks/useMenuOptions'
 import { ShareDialog } from './components/ShareDialog'
 import type { DetailsPanelEntityListsContext, SelectedEntityRef } from './types'
@@ -25,6 +26,8 @@ export interface DetailsPanelMoreMenuOptions {
   entityLabel?: string
   projectName?: string
   selectedEntities?: SelectedEntityRef[]
+  /** the subtypes the header's actions are listed with */
+  entitySubTypes?: string[]
   entityListsContext?: DetailsPanelEntityListsContext
   onOpenPip?: () => void
   onOpenViewer?: (args: any) => void
@@ -82,6 +85,7 @@ export const useDetailsPanelMoreMenu = ({
   entityLabel,
   projectName,
   selectedEntities = [],
+  entitySubTypes,
   entityListsContext,
   onOpenPip,
   onOpenViewer,
@@ -164,6 +168,12 @@ export const useDetailsPanelMoreMenu = ({
   const { contributions } = useContributions(SLOT)
   const addonTools = useAddonMenuTools(contributions, addonContext)
 
+  const actionsTool = useWebActionsTool({
+    entityType,
+    entities: selectedEntities,
+    entitySubTypes,
+  })
+
   const { items } = useMenuOptions({
     entityType,
     entityId,
@@ -176,6 +186,7 @@ export const useDetailsPanelMoreMenu = ({
     canOpenViewer,
     canDelete,
     entityListsContext,
+    actionsTool,
     extraTopItems: addonTools.top,
     extraItems: addonTools.bottom,
     onPip: () => onOpenPip?.(),

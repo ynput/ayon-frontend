@@ -70,6 +70,8 @@ export interface PanelToolItem {
   danger?: boolean
   /** loads what `onClick` needs: on the pointer over its button, or when its menu opens */
   onPrefetch?: () => void
+  /** a sub-menu, in the "more" menu only; `onClick` is not called then */
+  items?: MenuItemType[]
   buttonProps?: PanelToolButtonProps
 }
 
@@ -178,6 +180,7 @@ export const PanelTools = ({
             label: tool.label,
             disabled: tool.disabled,
             danger: tool.danger,
+            items: tool.items,
             'data-tooltip': tool.tooltip,
             ...menuItemProps(tool.buttonProps),
             onClick: () => run(tool),

@@ -8,7 +8,7 @@ import type {
 } from '@shared/containers/ContextMenu/ContextMenuPopup'
 import ActionIcon from './ActionIcon'
 import type { EntityActionsMenuContextValue } from './EntityActionsMenuContextInstance'
-import { getActionLabel, groupActionsByCategory } from './groupActions'
+import { getActionLabel, groupActionsByCategory, isReviewMenuAction } from './groupActions'
 import { useAvailableActions, type ActionsTarget } from './useAvailableActions'
 
 interface EntityActionsSubmenuProps extends EntityActionsMenuContextValue {
@@ -67,7 +67,7 @@ export const EntityActionsSubmenu = ({
 
   const actions = useMemo(
     () =>
-      hideReviewActions ? allActions.filter(({ addonName }) => addonName !== 'review') : allActions,
+      hideReviewActions ? allActions.filter((action) => !isReviewMenuAction(action)) : allActions,
     [allActions, hideReviewActions],
   )
 

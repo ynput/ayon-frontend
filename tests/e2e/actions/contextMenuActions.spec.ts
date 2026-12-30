@@ -6,6 +6,7 @@ import { HierarchySlicer } from '../pages/HierarchySlicer'
 import { InboxPage } from '../pages/InboxPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { ProductsPage } from '../pages/ProductsPage'
+import { requireAddon } from '../support/addons'
 
 // Web actions in the right-click menus. The action list and its execution are faked for the page
 // only: the server's own actions depend on the addons in its bundle.
@@ -22,7 +23,7 @@ const action = {
 // the Review addon's actions are left out of menus that have a "Review" item
 const reviewAction = {
   ...action,
-  identifier: 'e2e.review',
+  identifier: 'review-create-session-from-folders',
   label: 'Review action',
   addonName: 'review',
 }
@@ -91,6 +92,41 @@ test.describe('web actions in right-click menus', () => {
     await runFromMenu(page)
     await expect.poll(() => runs.length).toBe(1)
     expect(runs.pop()).toMatchObject({ entityType: 'folder', entityIds: [shot.id] })
+  })
+
+  test('are in the more menu of the details panel, with the Review item', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const runs = await fakeActions(page)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const panel = await overview.openDetails('sh010')
+
+    // the Review addon's actions are in the Review item, not among the header's actions
+    await expect(panel.root.locator(`.actions [data-tooltip="${action.label}"]`)).toBeVisible()
+    await expect(panel.root.locator(`.actions [data-tooltip="${reviewAction.label}"]`)).toBeHidden()
+
+    await panel.openMoreMenu()
+    await menuItem(page, 'Actions').hover()
+    await expect(menuItem(page, reviewAction.label)).toBeHidden()
+    await menuItem(page, action.label).click()
+    await expect.poll(() => runs.length).toBe(1)
+    expect(runs.pop()).toMatchObject({
+      entityType: 'folder',
+      entityIds: [shot.id],
+      entitySubtypes: ['Shot'],
+    })
+
+    await requireAddon(api, 'review')
+    await panel.openMoreMenu()
+    await menuItem(page, 'Review').hover()
+    await expect(menuItem(page, 'Open in review')).toBeVisible()
+    await expect(menuItem(page, 'Create new session')).toBeVisible()
+    await menuItem(page, 'Add to review list').click()
+    await expect(dialog(page, 'Add to review list')).toBeVisible()
   })
 
   test('run on the right-clicked version in the products table and grid', async ({

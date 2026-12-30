@@ -15,7 +15,7 @@ export interface ActionsMenuEntity {
 }
 
 export interface ActionsMenuOptions {
-  // the menu has the "Review" item, which already offers what the Review addon's actions do
+  // the menu has the "Review" item, which already offers the Review addon's entity actions
   hasReviewMenu?: boolean
 }
 
