@@ -67,3 +67,17 @@ test('an API hook keeps every endpoint', async () => {
   expect(size).toBeGreaterThan(0.9 * (await sizeOf('api', 'api')))
   expect(size).toBeGreaterThan(200)
 })
+
+test('every entry has the types of its source', () => {
+  const { exports } = JSON.parse(readFileSync(path.join(ROOT, 'shared/package.json'), 'utf8'))
+  const config = readFileSync(path.join(ROOT, 'shared/vite.config.ts'), 'utf8')
+  const sources = Object.fromEntries(
+    [...config.matchAll(/(\w+): resolve\(__dirname, 'src\/([\w/]+)\.ts'\)/g)].map(
+      ([, name, file]) => [name === 'index' ? '.' : `./${name}`, `./dist/types/${file}.d.ts`],
+    ),
+  )
+  const types = Object.entries<{ types?: string }>(exports).flatMap(([name, entry]) =>
+    entry.types ? [[name, entry.types]] : [],
+  )
+  expect(Object.fromEntries(types)).toEqual(sources)
+})

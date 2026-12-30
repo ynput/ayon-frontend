@@ -21,83 +21,83 @@
       "import": "./dist/index.es.js"
     },
     "./components": {
-      "types": "./dist/types/components.d.ts",
+      "types": "./dist/types/components/index.d.ts",
       "import": "./dist/components.es.js"
     },
     "./api": {
-      "types": "./dist/types/api.d.ts",
+      "types": "./dist/types/api/index.d.ts",
       "import": "./dist/api.es.js"
     },
     "./hooks": {
-      "types": "./dist/types/hooks.d.ts",
+      "types": "./dist/types/hooks/index.d.ts",
       "import": "./dist/hooks.es.js"
     },
     "./context": {
-      "types": "./dist/types/context.d.ts",
+      "types": "./dist/types/context/index.d.ts",
       "import": "./dist/context.es.js"
     },
     "./util": {
-      "types": "./dist/types/util.d.ts",
+      "types": "./dist/types/util/index.d.ts",
       "import": "./dist/util.es.js"
     },
     "./Actions": {
-      "types": "./dist/types/Actions.d.ts",
+      "types": "./dist/types/containers/Actions/index.d.ts",
       "import": "./dist/Actions.es.js"
     },
     "./ContextMenu": {
-      "types": "./dist/types/ContextMenu.d.ts",
+      "types": "./dist/types/containers/ContextMenu/index.d.ts",
       "import": "./dist/ContextMenu.es.js"
     },
     "./DetailsPanel": {
-      "types": "./dist/types/DetailsPanel.d.ts",
+      "types": "./dist/types/containers/DetailsPanel/index.d.ts",
       "import": "./dist/DetailsPanel.es.js"
     },
     "./Feed": {
-      "types": "./dist/types/Feed.d.ts",
+      "types": "./dist/types/containers/Feed/index.d.ts",
       "import": "./dist/Feed.es.js"
     },
     "./ProjectTreeTable": {
-      "types": "./dist/types/ProjectTreeTable.d.ts",
+      "types": "./dist/types/containers/ProjectTreeTable/index.d.ts",
       "import": "./dist/ProjectTreeTable.es.js"
     },
     "./RepresentationsList": {
-      "types": "./dist/types/RepresentationsList.d.ts",
+      "types": "./dist/types/containers/RepresentationsList/index.d.ts",
       "import": "./dist/RepresentationsList.es.js"
     },
     "./Slicer": {
-      "types": "./dist/types/Slicer.d.ts",
+      "types": "./dist/types/containers/Slicer/index.d.ts",
       "import": "./dist/Slicer.es.js"
     },
     "./Views": {
-      "types": "./dist/types/Views.d.ts",
+      "types": "./dist/types/containers/Views/index.d.ts",
       "import": "./dist/Views.es.js"
     },
     "./SimpleTable": {
-      "types": "./dist/types/SimpleTable.d.ts",
+      "types": "./dist/types/containers/SimpleTable/index.d.ts",
       "import": "./dist/SimpleTable.es.js"
     },
     "./ProjectsTable": {
-      "types": "./dist/types/ProjectsTable.d.ts",
+      "types": "./dist/types/containers/ProjectsTable/index.d.ts",
       "import": "./dist/ProjectsTable.es.js"
     },
     "./EntityPickerDialog": {
-      "types": "./dist/types/EntityPickerDialog.d.ts",
+      "types": "./dist/types/containers/EntityPickerDialog/index.d.ts",
       "import": "./dist/EntityPickerDialog.es.js"
     },
     "./ListPicker": {
-      "types": "./dist/types/ListPicker.d.ts",
+      "types": "./dist/types/containers/ListPicker/index.d.ts",
       "import": "./dist/ListPicker.es.js"
     },
     "./ListTable": {
-      "types": "./dist/types/ListTable.d.ts",
+      "types": "./dist/types/containers/ListTable/index.d.ts",
       "import": "./dist/ListTable.es.js"
     },
     "./NewEntity": {
-      "types": "./dist/types/NewEntity.d.ts",
+      "types": "./dist/types/containers/NewEntity/index.d.ts",
       "import": "./dist/NewEntity.es.js"
     },
     "./MarkdownEditor": {
-      "types": "./dist/types/MarkdownEditor.d.ts",
+      "types": "./dist/types/components/MarkdownEditor/index.d.ts",
       "import": "./dist/MarkdownEditor.es.js"
     },
     "./style.css": "./dist/style.css"
@@ -129,13 +129,11 @@
   },
   "devDependencies": {
     "@babel/preset-typescript": "7.27.0",
-    "@microsoft/api-extractor": "^7.59.2",
     "@module-federation/enhanced": "2.9.2",
     "@module-federation/vite": "1.23.7",
     "@types/prismjs": "1.26.5",
     "@vitejs/plugin-react": "6.4.0",
     "typescript": "5.9.3",
-    "unplugin-dts": "^1.1.1",
     "vite": "8.4.6",
     "vite-plugin-linter": "4.0.0"
   },
