@@ -290,7 +290,11 @@ const UserTasksContainer = ({ projectsInfo = {}, isLoadingInfo }: UserTasksConta
                 onOpenViewer={handleOpenViewer}
                 onUriOpen={handleUri}
               />
-              <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="dashboard" />
+              <DetailsPanelSlideOut
+                entityListsContext={entityListsContext}
+                projectsInfo={projectsInfo}
+                scope="dashboard"
+              />
             </>
           )}
         </EntityListsContextBoundary>

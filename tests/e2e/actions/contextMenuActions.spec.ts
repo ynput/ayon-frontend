@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { adminCredentials, dialog, menuItem, signInAs, toast } from '@ynput/ayon-e2e'
 import { expect, test } from '../fixtures'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
+import { DetailsPanel } from '../pages/DetailsPanel'
 import { HierarchySlicer } from '../pages/HierarchySlicer'
 import { InboxPage } from '../pages/InboxPage'
 import { OverviewPage } from '../pages/OverviewPage'
@@ -127,6 +128,68 @@ test.describe('web actions in right-click menus', () => {
     await expect(menuItem(page, 'Create new session')).toBeVisible()
     await menuItem(page, 'Add to review list').click()
     await expect(dialog(page, 'Add to review list')).toBeVisible()
+  })
+
+  test('the more menu never offers the actions of the previous selection', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    const next = await api.createFolder(projectName, { name: 'sh020', folderType: 'Shot' })
+    const runs = await fakeActions(page)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    const panel = await overview.openDetails('sh010')
+    await panel.openMoreMenu()
+    await expect(menuItem(page, 'Actions')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(menuItem(page, 'Actions')).toBeHidden()
+
+    // the details of the next folder take a while
+    let release = () => {}
+    const released = new Promise<void>((resolve) => (release = resolve))
+    await page.route('**/graphql*', async (route) => {
+      const body = route.request().postData() ?? ''
+      if (body.includes('GetDetailsPanelFolder') && body.includes(next.id)) await released
+      await route.continue()
+    })
+    await overview.nameCell('sh020').dblclick()
+    await panel.openMoreMenu()
+    await expect(menuItem(page, 'View data')).toBeVisible()
+    await expect(menuItem(page, 'Actions')).toBeHidden()
+    await expect(menuItem(page, 'Delete folder')).toBeHidden()
+
+    release()
+    await menuItem(page, 'Actions').hover()
+    await menuItem(page, action.label).click()
+    await expect.poll(() => runs.length).toBe(1)
+    expect(runs.pop()).toMatchObject({ entityIds: [next.id] })
+  })
+
+  test('a panel opened from a breadcrumb has the Review item too', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'review')
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    await api.createTask(projectName, { folderId: shot.id, name: 'comp' })
+    await fakeActions(page)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+    await overview.nameCell('comp').dblclick()
+    const path = page.locator('#entity-path')
+    // the narrow panel collapses the path's first parts
+    await path.locator('.more').hover()
+    await path.getByText('sh010', { exact: true }).click()
+
+    const slideOut = DetailsPanel.slideOut(page)
+    await slideOut.expectOpenFor('sh010')
+    await slideOut.openMoreMenu()
+    await menuItem(page, 'Review').hover()
+    await expect(menuItem(page, 'Open in review')).toBeVisible()
   })
 
   test('run on the right-clicked version in the products table and grid', async ({

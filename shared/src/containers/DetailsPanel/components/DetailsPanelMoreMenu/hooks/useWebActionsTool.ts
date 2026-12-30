@@ -18,6 +18,8 @@ interface WebActionsToolProps {
   entityType: string
   entities: SelectedEntityRef[]
   entitySubTypes?: string[]
+  /** the menu's "Review" item has these */
+  hideReviewActions: boolean
 }
 
 /**
@@ -28,6 +30,7 @@ export const useWebActionsTool = ({
   entityType,
   entities,
   entitySubTypes,
+  hideReviewActions,
 }: WebActionsToolProps): PanelToolItem | undefined => {
   const menu = useContext(EntityActionsMenuContext)
   // an action runs in one project
@@ -55,14 +58,17 @@ export const useWebActionsTool = ({
   return useMemo(() => {
     if (!menu || !target.length) return undefined
 
-    const note = (label: string): MenuItemType[] => [{ id: 'no-actions', label, disabled: true }]
-    const shown = actions.filter((action) => !isReviewMenuAction(action))
+    // an id for each: an open sub-menu only updates when its items' ids change
+    const note = (id: string, label: string): MenuItemType[] => [{ id, label, disabled: true }]
+    const shown = hideReviewActions
+      ? actions.filter((action) => !isReviewMenuAction(action))
+      : actions
     const items = isLoading
-      ? note('Loading actions...')
+      ? note('actions-loading', 'Loading actions...')
       : isError
-      ? note('Could not load the actions')
+      ? note('actions-error', 'Could not load the actions')
       : !shown.length
-      ? note('No actions available')
+      ? note('no-actions', 'No actions available')
       : groupActionsByCategory(shown).flatMap((group, index) => [
           // a line between the categories
           ...(index ? [MENU_DIVIDER] : []),
@@ -80,5 +86,5 @@ export const useWebActionsTool = ({
         ])
 
     return { id: 'web-actions', label: 'Actions', icon: 'category', onClick: noop, items }
-  }, [menu, target, actions, context, isLoading, isError])
+  }, [menu, target, actions, context, isLoading, isError, hideReviewActions])
 }

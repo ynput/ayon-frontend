@@ -48,7 +48,11 @@ export const AddonDetailsPanel = ({
             onClose={onClose}
             onOpenViewer={(args: any) => dispatch(openViewer(args))}
           />
-          <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="addon" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo}
+            scope="addon"
+          />
         </>
       )}
     </EntityListsContextBoundary>

@@ -15,6 +15,7 @@ import { useContextAccess } from './hooks/useContextAccess'
 import { useWebActionsTool } from './hooks/useWebActionsTool'
 import { useMenuOptions } from './hooks/useMenuOptions'
 import { ShareDialog } from './components/ShareDialog'
+import { hasReviewMenu } from './types'
 import type { DetailsPanelEntityListsContext, SelectedEntityRef } from './types'
 
 const SLOT = 'detailsPanel.menuItem'
@@ -172,6 +173,7 @@ export const useDetailsPanelMoreMenu = ({
     entityType,
     entities: selectedEntities,
     entitySubTypes,
+    hideReviewActions: hasReviewMenu(entityListsContext),
   })
 
   const { items } = useMenuOptions({

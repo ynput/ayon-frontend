@@ -85,6 +85,7 @@ const BrowserDetailsPanel = () => {
             onClose={handleDetailsPanelClose}
           />
           <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
             projectsInfo={projectsInfo as Record<string, ProjectModel>}
             scope="project"
           />

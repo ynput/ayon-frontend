@@ -86,7 +86,11 @@ const InboxDetailsPanel = ({
             onOpenViewer={handleOpenViewer}
             resolveVersionJump={resolveVersionJump}
           />
-          <DetailsPanelSlideOut projectsInfo={projectsInfo as Record<string, any>} scope="inbox" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo as Record<string, any>}
+            scope="inbox"
+          />
             <UploadVersionDialog />
           </VersionUploadProvider>
         </ProjectContextProvider>

@@ -31,6 +31,7 @@ import { useGetSiteRootsQuery } from '@queries/customRoots'
 import useFocusedFoldersTasks from '@hooks/useFocusedFoldersTasks'
 import { useGetWorkfileByIdQuery } from '@queries/getWorkfiles'
 import { useAppDispatch } from '@state/store'
+import { useOptionalEntityListsContext } from '@pages/ProjectListsPage/context'
 import { setFocusedWorkfiles } from '@state/context'
 import { useDeleteWorkfile } from './useDeleteWorkfile'
 import WorkfileDetailsHeader from './WorkfileDetailsHeader'
@@ -160,6 +161,7 @@ const WorkfileDetailsPanel = ({ projectName, workfileId }: WorkfileDetailsPanelP
 
   const close = () => dispatch(setFocusedWorkfiles([]))
   const deleteWorkfile = useDeleteWorkfile(projectName)
+  const entityListsContext = useOptionalEntityListsContext()
   const moreMenu = useDetailsPanelMoreMenu({
     entityType: 'workfile',
     entityId: workfileId,
@@ -291,7 +293,11 @@ const WorkfileDetailsPanel = ({ projectName, workfileId }: WorkfileDetailsPanelP
       {moreMenu.dialogs}
       {/* a folder or task picked in the path; an open folder panel has its own */}
       {!shownEntities && (
-        <LazyDetailsPanelSlideOut projectsInfo={{ [projectName]: projectInfo }} scope={SCOPE} />
+        <LazyDetailsPanelSlideOut
+          entityListsContext={entityListsContext}
+          projectsInfo={{ [projectName]: projectInfo }}
+          scope={SCOPE}
+        />
       )}
     </Styled.Panel>
   )

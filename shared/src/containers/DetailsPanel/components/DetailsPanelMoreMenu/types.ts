@@ -58,6 +58,8 @@ export interface ListMenuItem {
  * is forbidden). When the source type changes, update this interface to match.
  */
 export interface DetailsPanelEntityListsContext {
+  // the project its lists are in
+  projectName?: string
   // gates the "Add to review list" item without preloading review lists
   hasReviewAddon?: boolean
   // the context menus' "Add to list" and "Review" items
@@ -72,3 +74,7 @@ export interface DetailsPanelEntityListsContext {
     opts?: { isReview?: boolean },
   ) => void
 }
+
+/** Whether the more menu has the "Review" item for folders, tasks and versions. */
+export const hasReviewMenu = (context?: DetailsPanelEntityListsContext): boolean =>
+  !!context?.hasReviewAddon && !!context.buildReviewContextMenu

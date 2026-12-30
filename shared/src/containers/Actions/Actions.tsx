@@ -17,6 +17,8 @@ const placeholder = {
 interface ActionsProps extends EntityActionsProps {
   isLoadingEntity: boolean
   featuredCount?: number
+  /** the "Review" item of a menu next to it has these */
+  hideReviewActions?: boolean
   align?: ActionsDropdownProps['align']
   pt?: {
     dropdown?: Partial<ActionsDropdownProps>
@@ -31,6 +33,7 @@ export const Actions = ({
   projectActionsProjectName,
   searchParams,
   featuredCount = 2,
+  hideReviewActions,
   bundleMode,
   onNavigate,
   onSetSearchParams,
@@ -57,10 +60,10 @@ export const Actions = ({
     onSetSearchParams,
   })
 
-  // these are in the "Review" item of the entity's menus
   const actions = useMemo(
-    () => allActions.filter((action) => !isReviewMenuAction(action)),
-    [allActions],
+    () =>
+      hideReviewActions ? allActions.filter((action) => !isReviewMenuAction(action)) : allActions,
+    [allActions, hideReviewActions],
   )
 
   const groupedActions = useMemo(() => groupActionsByCategory(actions), [actions])
