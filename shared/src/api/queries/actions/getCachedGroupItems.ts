@@ -1,11 +1,13 @@
 import { api } from '@shared/api/base'
+import { omitRowAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 
 type Group = { value: string; filter?: string; count?: number | null }
 type GroupedArgs = { groups: Group[] }
 type GroupedItem = { groups?: { value?: string }[] }
 
 const serializeGroup = ({ value, filter, count }: Group) => JSON.stringify([value, filter, count])
-const serializeRest = ({ groups, ...rest }: GroupedArgs) => JSON.stringify(rest)
+// the rows' attribute names are not compared: rows missing a shown column are filled in
+const serializeRest = ({ groups, ...rest }: GroupedArgs) => JSON.stringify(omitRowAttribNames(rest))
 
 // items of groups another cached permutation of the same grouped query has already loaded
 export const getCachedGroupItems = <T extends GroupedItem>(

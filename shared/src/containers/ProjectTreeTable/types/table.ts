@@ -2,6 +2,7 @@ import type { GetTasksByParentQuery } from '@shared/api'
 import type { EntityComment, EntityLink, SubTaskNode } from '@shared/api'
 import { GroupData } from '../hooks/useBuildGroupByTableData'
 import { LinkValue } from '../utils'
+import type { LoadedAttribNames } from '../utils/attribNames'
 
 export type FolderListItem = {
   id: string
@@ -56,6 +57,8 @@ export interface BaseEntityData {
   thumbnailHash?: string
   attrib?: Record<string, any>
   ownAttrib?: string[]
+  // the names `attrib` was loaded with, all of them when not set (see attribNames)
+  loadedAttribNames?: LoadedAttribNames
   links?: Record<string, LinkValue>
   latestComments?: EntityComment[]
 }
@@ -197,6 +200,7 @@ export type EditorTaskNode = Omit<TaskNode, 'links' | 'data' | 'createdBy' | 'up
   createdBy?: string | null
   updatedBy?: string | null
   attrib: Record<string, any>
+  loadedAttribNames?: LoadedAttribNames
   entityId: string
   entityType: 'task'
   groups?: { value: string; hasNextPage?: string }[]
@@ -222,7 +226,6 @@ export type EditorVersionNode = {
   createdAt?: string
   active: boolean
   assignees: Array<string>
-  allAttrib: string
   attrib?: Record<string, any>
   product?: {
     id: string
@@ -252,7 +255,6 @@ export type EditorProductNode = {
   createdAt?: string
   active: boolean
   assignees: Array<string>
-  allAttrib: string
   attrib?: Record<string, any>
   links: EntityLink[]
   hasVersions?: boolean

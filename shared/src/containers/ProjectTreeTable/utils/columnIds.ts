@@ -6,6 +6,8 @@ import type {
   VisibilityState,
 } from '@tanstack/react-table'
 import type { ColumnsConfig } from '../context/column-settings'
+import type { EntityScope, EntityType } from '../types/table'
+import type { ColId, ScopedColumn } from './cellUtils'
 
 export const ENTITY_COLUMN_IDS = {
   folder: 'folder_entity',
@@ -80,5 +82,28 @@ export const normalizeColumnsConfig = (
     columnSummaryScopes: normalizeColumnRecord(config.columnSummaryScopes, aliases),
     columnSummaryFormats: normalizeColumnRecord(config.columnSummaryFormats, aliases),
     columnSummaryHidden: normalizeColumnRecord(config.columnSummaryHidden, aliases),
+  }
+}
+
+// A column of a scope: `<field>` or `attrib_<name>` for the row's own entity,
+// `<scope>_<field>` or `<scope>_attrib_<name>` for a parent
+const ENTITY_SCOPES = new Set<EntityType>(['folder', 'task', 'product', 'version'])
+
+export const getScopedColumnId = (scope: EntityScope, field: string, isAttrib = false): ColId => {
+  const scopedField = isAttrib ? `attrib_${field}` : field
+  return scope === 'primary' ? scopedField : `${scope}_${scopedField}`
+}
+
+export const parseScopedColumnId = (columnId: ColId): ScopedColumn => {
+  const [prefix, ...rest] = columnId.split('_')
+  const scope =
+    ENTITY_SCOPES.has(prefix as EntityType) && rest.length > 0 ? (prefix as EntityType) : 'primary'
+  const scopedField = (scope === 'primary' ? [prefix, ...rest] : rest).join('_')
+  const isAttrib = scopedField.startsWith('attrib_')
+
+  return {
+    scope,
+    field: isAttrib ? scopedField.slice('attrib_'.length) : scopedField,
+    isAttrib,
   }
 }
