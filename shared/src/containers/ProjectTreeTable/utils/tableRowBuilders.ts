@@ -53,6 +53,7 @@ export const buildTaskTableRow = (
     thumbnailHash: node.thumbnailHash,
     attrib: node.attrib || {},
     ownAttrib: node.ownAttrib || [],
+    loadedAttribNames: node.loadedAttribNames,
     subType: node.taskType || '',
     assignees: node.assignees || [],
     subtasks: node.subtasks || [],

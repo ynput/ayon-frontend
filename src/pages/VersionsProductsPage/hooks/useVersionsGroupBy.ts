@@ -138,6 +138,14 @@ const useVersionsGroupBy = ({
     featuredOnlyEntityType: versionArguments.featuredOnlyEntityType,
     latestPerFolder: versionArguments.latestPerFolder,
     hasReviewables: versionArguments.hasReviewables,
+    // the attributes the table shows
+    versionAttribNames: versionArguments.versionAttribNames,
+    taskAttribNames: versionArguments.taskAttribNames,
+    withTaskAttrib: versionArguments.withTaskAttrib,
+    productParentAttribNames: versionArguments.productParentAttribNames,
+    withProductAttrib: versionArguments.withProductAttrib,
+    folderAttribNames: versionArguments.folderAttribNames,
+    withFolderAttrib: versionArguments.withFolderAttrib,
   }
 
   const {

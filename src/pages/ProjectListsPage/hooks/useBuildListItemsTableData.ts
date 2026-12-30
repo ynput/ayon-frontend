@@ -1,3 +1,4 @@
+import { parseAttrib } from '@shared/api'
 import {
   EntityData,
   EntityType,
@@ -59,6 +60,7 @@ const useBuildListItemsTableData = ({ listItemsData, getRowValues }: Props) => {
         links: linksToTableData(item.links, item.entityType, project.anatomy),
         subtasks: item.subtasks || [], // Add subtasks if they exist
         latestComments: item.latestComments || [],
+        loadedAttribNames: item.loadedAttribNames,
       }
       if (primary.entityType === 'task') primary.subtasks = item.subtasks || []
 
@@ -238,8 +240,8 @@ const extractFolder = (item: EntityListItemWithLinks, entityType: string): strin
 const extractFolderAttrib = (item: EntityListItemWithLinks, entityType: string) => {
   const folder = entityType === 'version' ? item.product?.folder : item.folder
   if (!folder || typeof folder !== 'object' || !('attrib' in folder)) return undefined
-  const { attrib } = folder
-  return attrib && typeof attrib === 'object' ? (attrib as Record<string, unknown>) : undefined
+  // `attrib(names: [...])` gives null for the names without a value
+  return parseAttrib(folder.attrib)
 }
 
 export const extractFolderId = (item: EntityListItemWithLinks, entityType: string): string => {

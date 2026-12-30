@@ -62,6 +62,20 @@ export class ProductsPage {
     return this.table.locator(`th[data-column-id="${columnId}"]`)
   }
 
+  columnHeader(columnId: string) {
+    return this.table.locator(`th[data-column-id="${columnId}"]`)
+  }
+
+  async showColumn(label: string, submenu?: string) {
+    await this.page.getByRole('button', { name: 'add', exact: true }).click()
+    if (submenu) await menuItem(this.page, submenu).hover()
+    await menuItem(this.page, label).click()
+    // items toggle without closing the menu; the first Escape closes the submenu, the second the menu
+    if (submenu) await this.page.keyboard.press('Escape')
+    await this.page.keyboard.press('Escape')
+    await expect(menuItem(this.page, label)).toBeHidden()
+  }
+
   async columnMenu(columnId: string, item: string) {
     const header = this.columnHeader(columnId)
     await header.hover()

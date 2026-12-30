@@ -1,5 +1,9 @@
 import {
   EntityGroup,
+  fillProductAttribs,
+  fillVersionAttribs,
+  loadProductAttribs,
+  loadVersionAttribs,
   useGetVersionsByProductsQuery,
   useGetVersionsInfiniteQuery,
 } from '@shared/api'
@@ -40,6 +44,8 @@ import {
   toTableStateFilters,
   nonEmptyIds,
   useTableStateConsumers,
+  getRequiredAttribNames,
+  filterAttribNamesByScope,
 } from '@shared/containers/ProjectTreeTable'
 import type { ProjectTableState, VersionQueryArgs } from '@ynput/ayon-addon'
 import { ExpandedState, OnChangeFn } from '@tanstack/react-table'
@@ -50,7 +56,8 @@ import {
 } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import { useSelectedEntityIds, useSlicerPanelSelections } from '@shared/containers/Slicer'
 import { useVPViewsContext } from '../vp-views/VPViewsContextInstance'
-import { useQueryArgumentChangeLoading } from '@shared/hooks'
+import { useAttribBackfill, useQueryArgumentChangeLoading } from '@shared/hooks'
+import { DEFAULT_COLUMNS_VERSION } from '@pages/ProjectsPage/constants'
 import { toast } from 'react-toastify'
 import { OnSyncDataCallback, useProjectFoldersContext } from '@shared/context'
 import type { FieldStats } from '@shared/api'
@@ -179,6 +186,14 @@ export type QueryArguments = {
   latestPerFolder?: boolean
   hasReviewables?: boolean
   showComments?: boolean
+  // the attributes to load (see GetVersions), all of them when not set
+  versionAttribNames?: string[]
+  taskAttribNames?: string[]
+  withTaskAttrib?: boolean
+  productParentAttribNames?: string[]
+  withProductAttrib?: boolean
+  folderAttribNames?: string[]
+  withFolderAttrib?: boolean
 }
 
 interface VersionsDataProviderProps {
@@ -212,6 +227,44 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
     () => checkColumnVisibility(columns.columnVisibility || {}, 'comments'),
     [columns.columnVisibility],
   )
+
+  // only the attributes the table shows are loaded, the parents' only for their columns
+  const { versionAttribArgs, productAttribArgs } = useMemo(() => {
+    const names = getRequiredAttribNames({
+      attributes: attribFields,
+      columnVisibility: columns.columnVisibility,
+      defaultColumnVisibility: DEFAULT_COLUMNS_VERSION,
+      scopes: ['primary', 'folder', 'task', 'product'],
+      groupBy: groupBy || undefined,
+      sorting,
+    })
+    const parentArgs = (scope: 'folder' | 'task' | 'product') => ({
+      names: names[scope] || [],
+      withAttrib: !!names[scope]?.length,
+    })
+    const folder = parentArgs('folder')
+    const task = parentArgs('task')
+    const product = parentArgs('product')
+    const versionAttribNames = filterAttribNamesByScope(names.primary, attribFields, 'version')
+    return {
+      versionAttribArgs: {
+        versionAttribNames,
+        taskAttribNames: task.names,
+        withTaskAttrib: task.withAttrib,
+        productParentAttribNames: product.names,
+        withProductAttrib: product.withAttrib,
+        folderAttribNames: folder.names,
+        withFolderAttrib: folder.withAttrib,
+      },
+      productAttribArgs: {
+        productAttribNames: filterAttribNamesByScope(names.primary, attribFields, 'product'),
+        // the featured version's: product rows show the version-only attributes from it
+        versionAttribNames,
+        folderAttribNames: folder.names,
+        withFolderAttrib: folder.withAttrib,
+      },
+    }
+  }, [attribFields, columns.columnVisibility, groupBy, sorting])
 
   const [expanded, setExpanded] = useState<ExpandedState>({})
 
@@ -575,6 +628,7 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
       const args: any = {
         ...restQueryArgs,
         ...sortArgs[entityType],
+        ...(entityType === 'version' ? versionAttribArgs : productAttribArgs),
       }
 
       if (entityType === 'version') {
@@ -615,6 +669,8 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
     [
       queryArgs,
       sortArgs,
+      versionAttribArgs,
+      productAttribArgs,
       featuredVersionOrder,
       featuredVersionFilter,
       latestPerFolder,
@@ -775,6 +831,7 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
     latestPerFolder: versionArguments.latestPerFolder,
     hasReviewables: versionArguments.hasReviewables,
     showComments,
+    ...versionAttribArgs,
   }
 
   // QUERY: get child versions for expanded products
@@ -792,6 +849,37 @@ export const VersionsDataProvider: FC<VersionsDataProviderProps> = ({
     childVersionsArgs,
     isFetchingChildren || isLoadingChildren,
   )
+
+  // a column shown after the rows were loaded is filled in for them
+  const loadedVersions = useMemo(
+    () => [
+      ...versions,
+      ...childVersions,
+      ...groupedVersions,
+      ...products.flatMap((product) => product.featuredVersion || []),
+    ],
+    [versions, childVersions, groupedVersions, products],
+  )
+  useAttribBackfill({
+    entities: loadedVersions,
+    names: versionAttribArgs.versionAttribNames,
+    skip: isLoadingSlicerData,
+    load: (ids, names) => loadVersionAttribs(dispatch, projectName, ids, names),
+    apply: (values, ids, names) =>
+      dispatch((_dispatch, getState) =>
+        fillVersionAttribs(dispatch, getState(), { values, ids, names }),
+      ),
+  })
+  useAttribBackfill({
+    entities: products,
+    names: productAttribArgs.productAttribNames,
+    skip: isLoadingSlicerData || !showProducts,
+    load: (ids, names) => loadProductAttribs(dispatch, projectName, ids, names),
+    apply: (values, ids, names) =>
+      dispatch((_dispatch, getState) =>
+        fillProductAttribs(dispatch, getState(), { values, ids, names }),
+      ),
+  })
 
   // Efficiently build all maps in a single pass using util
   let {

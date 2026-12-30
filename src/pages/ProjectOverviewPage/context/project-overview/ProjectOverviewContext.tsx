@@ -24,6 +24,8 @@ import {
   ProjectOverviewProviderProps,
   useColumnSettingsContext,
   checkColumnVisibility,
+  getRequiredAttribNames,
+  filterAttribNamesByScope,
   ProjectTableStateContext,
   toTableStateFilters,
   nonEmptyIds,
@@ -144,6 +146,18 @@ export const ProjectOverviewProvider = ({
     () => checkColumnVisibility(columnVisibility, 'comments', defaultColumnVisibility),
     [columnVisibility, defaultColumnVisibility],
   )
+
+  // only the tasks' attributes the table shows are loaded (folders come with all of theirs)
+  const taskAttribNames = useMemo(() => {
+    const { primary } = getRequiredAttribNames({
+      attributes: attribFields,
+      columnVisibility,
+      defaultColumnVisibility,
+      groupBy: viewGroupBy || undefined,
+      sorting,
+    })
+    return filterAttribNamesByScope(primary, attribFields, 'task')
+  }, [attribFields, columnVisibility, defaultColumnVisibility, viewGroupBy, sorting])
 
   // Derive effective showHierarchy from viewGroupBy.
   // null = explicit hierarchy, undefined = not loaded yet — both default to
@@ -451,6 +465,7 @@ export const ProjectOverviewProvider = ({
     skipFolderLinks: !isLinkColumnShown('primary', 'folder'),
     skipTaskLinks: !isLinkColumnShown('primary', 'task'),
     showComments,
+    taskAttribNames,
     isLoadingViews: isLoadingViews || isLicensePending || isResolvingListIds,
     onCollapseAll: () => setExpanded({}),
     visibleEntityIds,

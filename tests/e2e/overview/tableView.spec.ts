@@ -15,14 +15,23 @@ test.describe('overview table view', () => {
   test('show a hidden attribute column', async ({ page, api, projectName }) => {
     const folder = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
     await api.updateFolder(projectName, folder.id, { attrib: { fps: 24 } })
+    // tasks load only the attributes of the shown columns: the new column is filled in for them
+    const comp = await api.createTask(projectName, { folderId: folder.id, name: 'comp' })
+    await api.updateTask(projectName, comp.id, { attrib: { fps: 30 } })
+    await api.createTask(projectName, { folderId: folder.id, name: 'anim' })
     const overview = new OverviewPage(page)
     await overview.goto(projectName)
+    await overview.expand('sh010')
+    await expect(overview.cell('comp', 'name')).toBeVisible()
     await expect(overview.columnHeader('attrib_fps')).toBeHidden()
 
     await overview.showColumn('FPS', 'Attributes')
 
     await expect(overview.columnHeader('attrib_fps')).toContainText('FPS')
     await expect(overview.cell('sh010', 'attrib_fps')).toHaveText('24')
+    await expect(overview.cell('comp', 'attrib_fps')).toHaveText('30')
+    // inherited from the folder
+    await expect(overview.cell('anim', 'attrib_fps')).toHaveText('24')
     await expect.poll(columnVisibility(api, projectName, 'attrib_fps')).toBe(true)
   })
 

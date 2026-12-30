@@ -12,6 +12,7 @@ import type {
   QueryFilter,
 } from '@shared/api'
 import { useGroupedPagination } from '@shared/hooks/useGroupedPagination'
+import { useAttribBackfill } from '@shared/hooks/useAttribBackfill'
 import { getGroupByDataType } from '@shared/util'
 import { buildSortArgs } from '@shared/util/sortingHelpers'
 import { EditorTaskNode, FolderNodeMap, MatchingFolder, TaskNodeMap } from '../types/table'
@@ -31,6 +32,8 @@ import { useEntityLinks } from './useEntityLinks'
 import { useProjectFoldersContext, type OnSyncDataCallback } from '@shared/context'
 import { debounce } from 'lodash'
 import {
+  fillTaskAttribs,
+  loadTaskAttribs,
   refreshActiveAndPurgeOthers,
   refreshListsMembership,
   refreshOtherActiveQueriesOf,
@@ -39,6 +42,8 @@ import type { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { getColumnSortKey } from '../buildTreeTableColumns'
 import overviewApi from '@shared/api/queries/overview/getOverview'
 import { hasUnqueriedFolders } from '@shared/api/queries/overview/queriedFolders'
+
+const NO_ATTRIB_NAMES: string[] = []
 
 // how long a folder must stay rendered in the viewport before its tasks are fetched.
 // prevents firing a request per folder while the user is quickly scrolling past them.
@@ -88,6 +93,8 @@ type Params = {
   /** @deprecated use skipFolderLinks and skipTaskLinks */
   skipLinks?: boolean
   showComments?: boolean // only fetch latestComments when the comments column is visible
+  // the tasks' attributes the table shows (getRequiredAttribNames), all of them when not set
+  taskAttribNames?: string[]
   isLoadingViews?: boolean
   onCollapseAll?: () => void
   // entity ids currently rendered in the table's viewport (hierarchy mode only) - used to
@@ -128,6 +135,7 @@ export const useFetchOverviewData = ({
   skipTaskLinks: skipTaskLinksProp,
   skipLinks,
   showComments = false,
+  taskAttribNames,
   isLoadingViews = false,
   onCollapseAll,
   visibleEntityIds = [],
@@ -207,6 +215,7 @@ export const useFetchOverviewData = ({
       folderFilter: folderFilters.filterString,
       search: taskFilters.search,
       showComments,
+      attribNames: taskAttribNames,
     }),
     [
       projectName,
@@ -215,6 +224,7 @@ export const useFetchOverviewData = ({
       folderFilters.filterString,
       taskFilters.search,
       showComments,
+      taskAttribNames,
     ],
   )
 
@@ -497,6 +507,7 @@ export const useFetchOverviewData = ({
     sortBy: tasksSortBy,
     desc: tasksSortDesc,
     showComments,
+    attribNames: taskAttribNames,
     includeFolderChildren: taskSource !== 'expandedFoldersAndTasksList',
   }
 
@@ -573,6 +584,7 @@ export const useFetchOverviewData = ({
     folderIds: tasksFolderIdsParams,
     groupCount: taskGroupsCount,
     showComments,
+    attribNames: taskAttribNames,
   }
 
   const {
@@ -596,6 +608,16 @@ export const useFetchOverviewData = ({
         return groupTasks
     }
   }, [taskSource, tasksList, expandedFoldersTasks, groupTasks])
+
+  // a column shown after the tasks were loaded is filled in for them
+  useAttribBackfill({
+    entities: resolvedTasks,
+    names: taskAttribNames || NO_ATTRIB_NAMES,
+    skip: !taskAttribNames || !projectName,
+    load: (ids, names) => loadTaskAttribs(dispatch, projectName, ids, names),
+    apply: (values, ids, names) =>
+      dispatch((_dispatch, getState) => fillTaskAttribs(dispatch, getState(), { values, ids, names })),
+  })
 
   // Get visible tasks for link fetching
   const visibleTasks = useMemo(() => {
