@@ -442,7 +442,7 @@ test.describe('users settings', () => {
       await createUser({ name: a })
       await createUser({ name: b, isManager: true })
       await createUser({ name: c, isManager: true })
-      await api.patch(`/api/users/${a}`, { active: false, attrib: { fullName: 'Ada Berg' } })
+      await api.patch(`/api/users/${a}`, { active: false, attrib: { fullName: '' } })
       await page.route('**/api/auth/pools', (route) =>
         route.fulfill({
           json: ['Artists', 'Freelancers'].map((label, i) => ({
@@ -488,7 +488,7 @@ test.describe('users settings', () => {
       await users.filterBar.remove('Access level')
       await expect(cell('fullName')).toHaveText('—')
       await pickSummary(cell('fullName'), 'Filled')
-      await expect(cell('fullName')).toContainText('1filled')
+      await expect(cell('fullName')).toContainText('2filled')
       await users.resizeColumn('Full name', 40)
       await expect
         .poll(async () => {
@@ -499,7 +499,7 @@ test.describe('users settings', () => {
         .toEqual(['filled', true])
       await page.reload()
       await users.expectLoaded()
-      await expect(cell('fullName')).toContainText('1filled')
+      await expect(cell('fullName')).toContainText('2filled')
     })
 
     test('summarizes user attributes by their type', async ({ page, api, createUser }) => {
