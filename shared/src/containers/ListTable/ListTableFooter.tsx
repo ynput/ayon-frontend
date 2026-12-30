@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import styled from 'styled-components'
 import type { RowData, Table } from '@tanstack/react-table'
-import { Icon } from '@ynput/ayon-react-components'
 import {
   CellContent,
   Footer,
@@ -48,10 +47,7 @@ export const ListTableFooter = <TData extends RowData>({
     <FooterRow role="row">
       {message ? (
         <MessageCell role="gridcell">
-          <Message>
-            <Icon icon="info" />
-            {message}
-          </Message>
+          <Message>{message}</Message>
         </MessageCell>
       ) : (
         table.getVisibleLeafColumns().map(({ id }) => (

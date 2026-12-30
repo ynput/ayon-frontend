@@ -560,15 +560,19 @@ test.describe('users settings', () => {
       })
     })
 
-    test('is a power feature', async ({ page, createUser }) => {
+    test('without a Power Pack license it opens what Power Pack offers', async ({
+      page,
+      createUser,
+    }) => {
       await withoutPowerLicense(page)
       const name = uniqueName('nosummary')
       await createUser({ name })
       const users = new UsersSettingsPage(page)
       await users.goto({ filter: name })
       await expect(users.row(name)).toBeVisible()
-      await expect(users.table.locator('tfoot')).toHaveCount(0)
-      await expect(page.getByText('Total users')).toHaveCount(0)
+      await expect(users.table.locator('tfoot td')).toHaveCount(1)
+      await users.table.getByRole('button', { name: 'statistics with Power Pack' }).click()
+      await expect(page.getByRole('heading', { name: 'Column Summaries' })).toBeVisible()
     })
 
     test('an older Power Pack asks for an update, admins can open it in the market', async ({

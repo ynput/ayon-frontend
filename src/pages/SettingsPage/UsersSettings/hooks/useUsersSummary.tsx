@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { FC } from 'react'
 import { Link } from 'react-router-dom'
+import styled from 'styled-components'
 import { Button, Icon } from '@ynput/ayon-react-components'
 import {
   CHECKS,
@@ -33,6 +34,16 @@ const SummaryCellFallback: FC<SummaryCellContentProps> = () => null
 
 // the first Power Pack version that knows the columns of the users table
 const POWERPACK_VERSION = '1.10.2'
+
+// a quiet offer: only the bolt has the color of the power features
+const PowerFeatureButton = styled(Button)`
+  padding: 2px 4px;
+  color: var(--md-sys-color-on-surface-variant);
+
+  .icon {
+    color: var(--md-sys-color-tertiary);
+  }
+`
 
 const LABELS = { primary: 'users' }
 
@@ -103,7 +114,7 @@ interface UsersSummaryProps
   skip: boolean
 }
 
-/** The footer with a summary of each column, a power feature. None without a license. */
+/** The footer with a summary of each column, a power feature: without a license it offers that. */
 export const useUsersSummary = ({
   usersArgs: { filter, search },
   attributes,
@@ -113,7 +124,7 @@ export const useUsersSummary = ({
   selectedCount,
   skip,
 }: UsersSummaryProps): RecordsTableProps<SettingsUser>['footer'] => {
-  const { powerLicense } = usePowerpack()
+  const { powerLicense, isLoading: isCheckingLicense, setPowerpackDialog } = usePowerpack()
   // the server only shows the market to admins
   const isAdmin = useAppSelector((state) => state.user.data.isAdmin)
   const [SummaryCell, { isLoaded, isLoading, outdated }] = useLoadModule<
@@ -153,10 +164,26 @@ export const useUsersSummary = ({
     [stats],
   )
 
-  if (powerLicense && outdated)
+  if (!powerLicense) {
+    if (isCheckingLicense) return undefined
+    return {
+      message: (
+        <PowerFeatureButton
+          variant="text"
+          icon="bolt"
+          iconProps={{ filled: true }}
+          onClick={() => setPowerpackDialog('columnSummaries')}
+        >
+          Get total users, active users and more statistics with Power Pack
+        </PowerFeatureButton>
+      ),
+    }
+  }
+  if (outdated)
     return {
       message: (
         <>
+          <Icon icon="info" />
           {`Update Power Pack to ${outdated.required} or newer to see total users and other statistics (installed: ${outdated.current})`}
           {isAdmin && (
             <Link to="/market?selected=powerpack">
