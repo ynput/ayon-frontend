@@ -52,14 +52,6 @@ export const DEFAULT_PROJECT_PLACES: DefaultPlace[] = [
     section: 'plan',
     order: 30,
   },
-  {
-    id: 'addon:storyboards/storyboards',
-    addon: 'storyboards',
-    label: 'Storyboards',
-    icon: 'movie',
-    section: 'pipeline',
-    order: 1,
-  },
 ]
 
 // Home: only the addons with a studio page (Review and Reports have none, so no place there)

@@ -52,7 +52,7 @@ const WaitForAddonRoutes = ({
   return isLoading ? <LoadingPage /> : <>{children}</>
 }
 
-// An addon's own route (a review or storyboard session) is a whole page of its own: while it is
+// An addon's own route (a review session) is a whole page of its own: while it is
 // open, the sidebar hides and the page lays out in the window as before the sidebar existed
 const AddonRouteLayout = ({ children }: { children: ReactNode }) => {
   useLayoutEffect(() => {

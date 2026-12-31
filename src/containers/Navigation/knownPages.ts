@@ -17,10 +17,8 @@ export interface KnownPlacement {
  * names a group goes there instead. Any other page gets an item of its own in `other`, with the
  * `extension` icon.
  */
-// Default positions (Milan's "My layout", 2026-11-27): Schedule, Time and Reports in that order;
-// Storyboards with the pipeline's pages, first
+// Default positions (Milan's "My layout", 2026-11-27): Schedule, Time and Reports in that order
 export const KNOWN_PROJECT_PAGES: Record<string, KnownPlacement> = {
-  storyboards: { section: 'pipeline', icon: 'movie', order: 1 },
   scheduler: { section: 'plan', icon: 'calendar_month', order: 10 },
   time: { section: 'plan', icon: 'timer', order: 20 },
   reports: { section: 'plan', icon: 'monitoring', order: 30 },

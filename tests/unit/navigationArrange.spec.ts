@@ -23,7 +23,7 @@ const ids = (list: { id?: string; name?: string }[]) => list.map((x) => x.id ?? 
 const sidebar = () => [
   item('production', 'main'),
   item('reviews', 'review'),
-  item('storyboards', 'review'),
+  item('playlists', 'review'),
   item('scheduler', 'plan'),
   item('time', 'plan'),
   item('reports', 'plan'),
@@ -31,11 +31,11 @@ const sidebar = () => [
 const railIds = (entries: { id: string }[]) => entries.map((entry) => entry.id)
 
 test('an arrangement of only some items orders them within their sections, dividers between', () => {
-  const layout = { order: ['reports', 'storyboards'] }
+  const layout = { order: ['reports', 'playlists'] }
   expect(railIds(arrangeRail(sidebar(), layout))).toEqual([
     'production',
     'divider:review',
-    'storyboards',
+    'playlists',
     'reviews',
     'divider:plan',
     'reports',
@@ -46,7 +46,7 @@ test('an arrangement of only some items orders them within their sections, divid
     'production',
     'divider:review',
     'reviews',
-    'storyboards',
+    'playlists',
     'divider:plan',
     'scheduler',
     'time',
@@ -68,10 +68,10 @@ test('an arrangement of the whole sidebar is its order: items and dividers anywh
     'time',
     'scheduler',
     'reviews',
-    'storyboards',
+    'playlists',
     'divider:b',
   ])
-  expect(railIds(trimDividers(arrangeRail(sidebar(), layout))).slice(-1)).toEqual(['storyboards'])
+  expect(railIds(trimDividers(arrangeRail(sidebar(), layout))).slice(-1)).toEqual(['playlists'])
   // an item of a section it doesn't mention at all goes at the end
   expect(
     railIds(arrangeRail([...sidebar(), item('workfiles', 'pipeline')], layout)).slice(-1),
@@ -149,22 +149,22 @@ test('a group holds its items in its place; they are nowhere else, and a new ite
   const layout = {
     free: true,
     order: ['production', 'divider:a', 'folder:g', 'reports'],
-    folders: { 'folder:g': { label: 'Review', items: ['storyboards', 'reviews', 'gone'] } },
+    folders: { 'folder:g': { label: 'Review', items: ['playlists', 'reviews', 'gone'] } },
   }
   const entries = arrangeRail(sidebar(), layout)
   // time and scheduler aren't mentioned: after the last entry of their section (plan: reports)
   expect(railIds(entries)).toEqual(['production', 'divider:a', 'folder:g', 'reports', 'scheduler', 'time'])
-  expect(entries[2].folder?.items.map((i) => i.id)).toEqual(['storyboards', 'reviews'])
+  expect(entries[2].folder?.items.map((i) => i.id)).toEqual(['playlists', 'reviews'])
   expect(entryItems(entries).map((i) => i.id)).toEqual([
     'production',
-    'storyboards',
+    'playlists',
     'reviews',
     'reports',
     'scheduler',
     'time',
   ])
   // a group whose items are all hidden goes; the divider still separates Overview from Reports
-  const shown = trimDividers(keepItems(entries, (i) => !['storyboards', 'reviews'].includes(i.id)))
+  const shown = trimDividers(keepItems(entries, (i) => !['playlists', 'reviews'].includes(i.id)))
   expect(railIds(shown)).toEqual(['production', 'divider:a', 'reports', 'scheduler', 'time'])
   // a group is something a divider separates: one left after it stays
   const last = arrangeRail(sidebar(), { ...layout, order: ['folder:g', 'divider:a', 'reports'] })

@@ -472,7 +472,7 @@ test("AYON's own addons keep their places, faded with why when they aren't usabl
     item('reports', 'plan', [{ name: 'Reports', path: '/rep' }]),
   ]
   const missing = (addon: string) =>
-    ['review', 'reports', 'storyboards'].includes(addon)
+    ['review', 'reports', 'timetracker'].includes(addon)
       ? { reason: `no ${addon}`, needsLicense: addon === 'review' || undefined }
       : null
   const placed = withDefaultPlaces(items, DEFAULT_PROJECT_PLACES, missing)
@@ -486,19 +486,19 @@ test("AYON's own addons keep their places, faded with why when they aren't usabl
   expect(byId('reports')).toMatchObject({ disabled: 'no reports', tabs: [] })
   expect(byId('reports')?.needsLicense).toBeFalsy()
   // a missing addon without an item gets its place
-  expect(byId('addon:storyboards/storyboards')).toMatchObject({
-    disabled: 'no storyboards',
-    section: 'pipeline',
+  expect(byId('addon:timetracker/time')).toMatchObject({
+    disabled: 'no timetracker',
+    section: 'plan',
     tabs: [],
   })
   // an addon that is here and has no item yet adds nothing in a project
-  expect(byId('addon:timetracker/time')).toBeUndefined()
-  // the default order: Schedule, Time and Reports; Storyboards first in the pipeline
+  expect(byId('scheduler')).toBeUndefined()
+  // the default order: Schedule, Time and Reports
   expect(sortForSidebar(placed).map((i) => i.id)).toEqual([
     'production',
     'reviews',
+    'addon:timetracker/time',
     'reports',
-    'addon:storyboards/storyboards',
   ])
 })
 

@@ -142,10 +142,10 @@ project" on Home is a plain button (review, 2026-12-03).
 - **Sidebar order:** `NAV_SECTIONS`, then `order`, then registry order, a divider between
   sections; until an arrangement says otherwise.
 - **Default positions** (Milan's "My layout", 2026-11-27): a project's sidebar is Overview;
-  Review; Schedule, Time, Reports; Storyboards, Workfiles and the other pipeline pages. The known
+  Review; Schedule, Time, Reports; Workfiles and the other pipeline pages. The known
   placements carry the order (`knownPages.ts`, `order`); a declared group carries its own.
 - **AYON's own addons keep their places** (`defaultPlaces.ts`, Milan 2026-11-27): Review,
-  Schedule/Planner, Time, Reports and Storyboards show in every studio, so the sidebar has the same
+  Schedule/Planner, Time and Reports show in every studio, so the sidebar has the same
   shape everywhere; on Home only Planner and Time, the ones with a studio page (no "coming soon"
   placeholders, review 2026-12-03). One whose addon isn't in the bundle is faded
   (`disabled`: why, as its tooltip, `useAddonAvailability`): admins read from the Market whether it
