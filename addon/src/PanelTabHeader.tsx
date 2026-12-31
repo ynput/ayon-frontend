@@ -44,6 +44,12 @@ export interface TabHeaderSearch {
   onFiltersChange?: (filters: TabHeaderFilter[]) => void
 }
 
+/** An item of a tab header's menu: `pinned` shows it as an icon button beside the "more" (…) button. */
+export type PanelTabMenuItem = AddonMenuItem & {
+  /** an icon button left of the "more" button, its `label` as the tooltip (needs `icon`) */
+  pinned?: boolean
+}
+
 export interface PanelTabHeaderProps {
   /**
    * the title in place of the tab's `label`, while the tab shows one item (a time log, a thread, a
@@ -54,8 +60,11 @@ export interface PanelTabHeaderProps {
   icon?: string
   /** a back arrow left of the title: back from the item to the tab's list */
   onBack?: () => void
-  /** the "more" (…) menu right of the title: the items a `menu` piece returns */
-  menu?: AddonMenuItem[]
+  /**
+   * the "more" (…) menu right of the title: the items a `menu` piece returns. A `pinned` item with
+   * an `icon` is a button beside it instead
+   */
+  menu?: PanelTabMenuItem[]
   /**
    * AYON's search and filter bar, or a plain text search (`variant: 'text'`), under the title, shown
    * and hidden with the header's search button

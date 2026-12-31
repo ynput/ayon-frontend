@@ -526,7 +526,8 @@ const [filters, setFilters] = useState<TabHeaderFilter[]>([])
 </PanelTabHeader>
 \`\`\`
 
-- \`menu\`: the "…" button right of the title, items as in \`MoreMenu\`.
+- \`menu\`: the "…" button right of the title, items as in \`MoreMenu\`. An item with \`pinned: true\`
+  and an \`icon\` is an icon button beside it instead, its \`label\` the tooltip.
 - \`search\`: AYON's search and filter bar under the title, behind a search button at the header's
   right. The user shows or hides it (one choice for every tab, hidden by default); while hidden with
   filters set, the button is marked. \`onSearch\` gets the text when the user

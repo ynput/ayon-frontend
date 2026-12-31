@@ -198,6 +198,7 @@ export type {
 export type {
   DetailsPanelTabHeaderProps,
   PanelTabHeaderProps,
+  PanelTabMenuItem,
   TabHeaderFilter,
   TabHeaderFilterOption,
   TabHeaderSearch,

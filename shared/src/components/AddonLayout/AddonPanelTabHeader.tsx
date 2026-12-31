@@ -11,7 +11,7 @@ import {
   getFilterFromId,
 } from '@ynput/ayon-react-components'
 import type { Filter, Option } from '@ynput/ayon-react-components'
-import type { TabHeaderFilter, TabHeaderSearch } from '@ynput/ayon-addon'
+import type { PanelTabMenuItem, TabHeaderFilter, TabHeaderSearch } from '@ynput/ayon-addon'
 import type { HostPanelTabHeaderProps } from '@ynput/ayon-addon/host'
 import {
   PanelTabHeader,
@@ -19,6 +19,7 @@ import {
   usePanelTabHeaderSlots,
 } from '@shared/components/PanelTabs'
 import { AddonMoreMenu } from './AddonMoreMenu'
+import * as Styled from './AddonPanelTabHeader.styled'
 
 const toOptions = (options: TabHeaderSearch['options'] = []): Option[] =>
   options.map((option) => ({
@@ -174,7 +175,31 @@ export const AddonPanelTabHeader = ({
 }: HostPanelTabHeaderProps) => {
   const slots = usePanelTabHeaderSlots()
   useHeaderTitle({ title, icon, onBack })
-  const menuNode = menu?.length ? <AddonMoreMenu items={menu} onError={onError} /> : null
+  // pinned items with an icon are buttons beside the "more" button, the rest are in its menu
+  const isPinned = (item: PanelTabMenuItem) => 'id' in item && !!item.pinned && !!item.icon
+  const pinned = (menu ?? []).filter(isPinned)
+  const rest = (menu ?? []).filter((item) => !isPinned(item))
+  const menuNode =
+    pinned.length || rest.length ? (
+      <>
+        {pinned.map(
+          (item) =>
+            'id' in item && (
+              <Styled.PinnedButton
+                key={item.id}
+                icon={item.icon as never}
+                variant="text"
+                disabled={item.disabled}
+                data-tooltip={item.label}
+                data-tooltip-delay={0}
+                aria-label={item.label}
+                onClick={() => item.onClick && Promise.resolve().then(item.onClick).catch(onError)}
+              />
+            ),
+        )}
+        {!!rest.length && <AddonMoreMenu items={rest} onError={onError} />}
+      </>
+    ) : null
   const searchNode = !search ? null : search.variant === 'text' ? (
     <TabHeaderTextSearch search={search} />
   ) : (
