@@ -1,22 +1,10 @@
-query GetProductVersions(
-  $projectName: String!
-  $productId: String!
-  $withReviewables: Boolean! = false
-) {
+query GetProductVersions($projectName: String!, $productId: String!) {
   project(name: $projectName) {
     product(id: $productId) {
       versionList {
         id
         name
         version
-      }
-    }
-    versions(productIds: [$productId], last: 500) @include(if: $withReviewables) {
-      edges {
-        node {
-          id
-          hasReviewables
-        }
       }
     }
   }

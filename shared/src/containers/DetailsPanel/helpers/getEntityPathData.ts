@@ -33,32 +33,17 @@ const getEntityPathData = (entity: DetailsPanelEntityData, folders: FoldersMap) 
   const allParents = firstParentFolder ? getAllParents(firstParentFolder, folders) : []
 
   allParents.forEach((folder) => {
-    segments.push({
-      type: 'folder',
-      label: folder.label || folder.name,
-      id: folder.id,
-      subType: folder.folderType,
-    })
+    segments.push({ type: 'folder', label: folder.label || folder.name, id: folder.id })
   })
 
   if (entity.entityType === 'version') {
     const productVersion = `${entity.product?.name} - ${entity.name}`
     // add product - version
-    segments.push({
-      type: 'version',
-      label: productVersion,
-      id: entity.id,
-      hasReviewables: entity.hasReviewables,
-    })
+    segments.push({ type: 'version', label: productVersion, id: entity.id })
   }
   if (entity.entityType === 'task') {
     // add task
-    segments.push({
-      type: 'task',
-      label: entity.label || entity.name,
-      id: entity.id,
-      subType: entity.task?.taskType,
-    })
+    segments.push({ type: 'task', label: entity.label || entity.name, id: entity.id })
   }
 
   return segments

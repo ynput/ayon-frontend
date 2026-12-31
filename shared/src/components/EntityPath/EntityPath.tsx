@@ -11,8 +11,6 @@ export type PathSegment = {
   type: DetailsPanelEntityType | 'product' | 'project' | 'workfile'
   label: string
   id: string
-  subType?: string // folder or task type
-  hasReviewables?: boolean // of a version
 }
 
 const dropdownStates = ['more', 'versions']

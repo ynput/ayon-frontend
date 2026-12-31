@@ -106,7 +106,6 @@ const WorkfileDetailsPanel = ({ projectName, workfileId }: WorkfileDetailsPanelP
       name: task.name,
       label: task.label,
       folder: { id: task.folderId },
-      task: { taskType: task.taskType },
     }
     const parents = taskEntity
       ? getEntityPathData(

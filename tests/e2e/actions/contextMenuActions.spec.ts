@@ -334,9 +334,12 @@ test.describe('web actions in right-click menus', () => {
     await overview.expand('sh010')
     await overview.nameCell('comp').dblclick()
     const path = page.locator('#entity-path')
-    // the narrow panel collapses the path's first parts
-    await path.locator('.more').hover()
-    await path.getByText('sh010', { exact: true }).click()
+    // the narrow panel mostly collapses the path's first parts
+    const folder = path.getByText('sh010', { exact: true })
+    await expect(async () => {
+      if (!(await folder.isVisible())) await path.locator('.more').hover({ timeout: 1000 })
+      await folder.click({ timeout: 1000 })
+    }).toPass()
 
     const slideOut = DetailsPanel.slideOut(page)
     await slideOut.expectOpenFor('sh010')
@@ -345,40 +348,23 @@ test.describe('web actions in right-click menus', () => {
     await expect(menuItem(page, 'Open in review')).toBeVisible()
   })
 
-  test('a version without a reviewable in the breadcrumb has no Review actions', async ({
+  test('the breadcrumb of the details panel has no actions, only the ID', async ({
     page,
     api,
     projectName,
   }) => {
     await api.setWorkingViewSettings('versions', projectName, {})
-    await seedReviewVersions(api, projectName, [[{ media: MEDIA.stillImage }], []])
+    const { versions } = await seedReviewVersions(api, projectName, [[]])
     await fakeActions(page)
     const products = new ProductsPage(page)
     await products.goto(projectName)
-    await products.openDetails('v002')
-    const versions = page.locator('#entity-path #versions')
-    const disabled = menuItem(page, 'Review (all versions need reviewable)')
-    // a click outside is ignored just after the menu opens
-    const closeMenu = () =>
-      expect(async () => {
-        await page.mouse.click(5, 5)
-        await expect(page.locator('.context-menu')).toBeHidden({ timeout: 300 })
-      }).toPass()
+    await products.openDetails('v001')
 
-    // the panel's own version
-    await versions.locator('.label').click({ button: 'right', position: { x: 10, y: 8 } })
-    await expect(disabled).toBeVisible()
-    await closeMenu()
-
-    // the product's other versions
-    await versions.hover({ position: { x: 10, y: 8 } })
-    await versions.getByText('v002', { exact: true }).click({ button: 'right' })
-    await expect(disabled).toBeVisible()
-    await closeMenu()
-    await versions.hover({ position: { x: 10, y: 8 } })
-    await versions.getByText('v001', { exact: true }).click({ button: 'right' })
-    await menuItem(page, 'Review').hover()
-    await expect(menuItem(page, 'Open in review')).toBeVisible()
+    await page
+      .locator('#entity-path #versions .label')
+      .click({ button: 'right', position: { x: 10, y: 8 } })
+    await expect(menuItem(page, `ID: ${versions[0].id}`)).toBeVisible()
+    await expect(page.locator('.context-menu').getByRole('menuitem')).toHaveCount(1)
   })
 
   test('the more menu has no actions for a selection that loaded in part', async ({
