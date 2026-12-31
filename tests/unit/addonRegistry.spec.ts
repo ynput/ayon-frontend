@@ -203,11 +203,11 @@ test('a service has an id and a component', () => {
 test('routes have a path of names and params that starts with a name', () => {
   const { contributions, skipped } = checkManifest(addon, {
     contributes: [
-      { slot: 'project.route', id: 'editor', path: 'storyboards/:sessionId', component: loader },
-      { slot: 'project.route', id: 'rest', path: 'storyboards/files/*', component: loader },
+      { slot: 'project.route', id: 'editor', path: 'sessions/:sessionId', component: loader },
+      { slot: 'project.route', id: 'rest', path: 'sessions/files/*', component: loader },
       { slot: 'studio.route', id: 'board', path: 'board', component: loader },
       { slot: 'project.route', id: 'noPath', component: loader },
-      { slot: 'project.route', id: 'slash', path: '/storyboards', component: loader },
+      { slot: 'project.route', id: 'slash', path: '/sessions', component: loader },
       { slot: 'studio.route', id: 'param', path: ':id', component: loader },
       { slot: 'studio.route', id: 'midStar', path: 'a/*/b', component: loader },
       { slot: 'project.route', id: 'project', path: 'x/:projectName', component: loader },
@@ -215,10 +215,10 @@ test('routes have a path of names and params that starts with a name', () => {
   })
   expect(contributions.map((c) => c.id)).toEqual(['editor', 'rest', 'board'])
   const shape = (path: string) =>
-    `path "${path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+    `path "${path}" must be names and :params joined by /, starting with a name, e.g. "sessions/:sessionId"`
   expect(skipped.map((s) => [s.id, s.reason])).toEqual([
     ['noPath', 'missing path'],
-    ['slash', shape('/storyboards')],
+    ['slash', shape('/sessions')],
     ['param', shape(':id')],
     ['midStar', shape('a/*/b')],
     ['project', 'path can\'t have a ":projectName" param: AYON\'s route has it already'],

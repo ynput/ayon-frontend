@@ -350,8 +350,8 @@ header and no tabs on it, so the component is all there is. Don't render a \`pro
 \`\`\`ts
 projectRoute({
   id: 'editor',
-  // /projects/<project>/storyboards/<sessionId>
-  path: 'storyboards/:sessionId',
+  // /projects/<project>/sessions/<sessionId>
+  path: 'sessions/:sessionId',
   component: () => import('./EditorRoute'),
 })
 \`\`\`
@@ -359,7 +359,7 @@ projectRoute({
 - \`path\` is below \`/projects/<project>/\` (\`projectRoute\`) or from the root, \`/\`
   (\`studioRoute\`), in React Router's syntax. Read its params with \`useParams\` (\`projectName\`
   too, in a project route). Its first part is a name: in a project route usually your own page's
-  id, so the route sits under your page (\`storyboards\` and \`storyboards/:sessionId\`); in a
+  id, so the route sits under your page (\`sessions\` and \`sessions/:sessionId\`); in a
   studio route a name of its own, e.g. your addon's. AYON's tabs and other addons' page ids under
   a project, and AYON's own URLs at the root (\`dashboard\`, \`projects\`, \`settings\`, \`api\`, ...)
   are not shown.

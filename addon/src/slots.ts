@@ -1310,7 +1310,7 @@ const ROUTE_PATH = /^[A-Za-z0-9_-]+(\/(:[A-Za-z_]\w*|[A-Za-z0-9_-]+))*(\/\*)?$/
 const checkRoutePath = (item: Readonly<Record<string, unknown>>) =>
   ROUTE_PATH.test(String(item.path))
     ? undefined
-    : `path "${item.path}" must be names and :params joined by /, starting with a name, e.g. "storyboards/:sessionId"`
+    : `path "${item.path}" must be names and :params joined by /, starting with a name, e.g. "sessions/:sessionId"`
 
 /** The slots this host knows. A contribution to any other slot is skipped. */
 export const SLOTS: { readonly [S in SlotName]: SlotDefinition } = {

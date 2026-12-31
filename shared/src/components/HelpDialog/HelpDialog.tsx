@@ -91,7 +91,7 @@ export function HelpDialog() {
         size="lg"
         header={
           <Heading>
-            <Icon icon="help" /> Storyboards help
+            <Icon icon="help" /> Help
           </Heading>
         }
       >
