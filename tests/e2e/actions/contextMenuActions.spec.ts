@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures'
 import { DashboardTasksPage } from '../pages/DashboardTasksPage'
 import { DetailsPanel } from '../pages/DetailsPanel'
 import { HierarchySlicer } from '../pages/HierarchySlicer'
+import { ListsPage } from '../pages/ListsPage'
 import { OverviewPage } from '../pages/OverviewPage'
 import { MEDIA } from '../media'
 import { ProductsPage } from '../pages/ProductsPage'
@@ -65,7 +66,95 @@ const runFromMenu = async (page: Page, item = 'Actions') => {
   await menuItem(page, action.label).click()
 }
 
+/** The labels in the open menu's section that has "Actions"; closes the menu. */
+const actionsSection = async (page: Page) => {
+  await expect(menuItem(page, 'Actions')).toBeVisible()
+  const sections = await page
+    .locator('.context-menu-list:not(.submenu), #ayon-menu-content menu, #ayon-menu-content ul')
+    .filter({ has: menuItem(page, 'Actions') })
+    .first()
+    .evaluate((list) => {
+      const found: string[][] = [[]]
+      for (const el of list.children) {
+        if (el.matches('hr, [role="separator"]')) found.push([])
+        else
+          found[found.length - 1].push(
+            el.getAttribute('aria-label') ??
+              el.querySelector('.context-menu-label')?.textContent ??
+              '',
+          )
+      }
+      return found
+    })
+  await expect(async () => {
+    await page.keyboard.press('Escape')
+    await expect(menuItem(page, 'Actions')).toBeHidden({ timeout: 300 })
+  }).toPass()
+  return sections.find((labels) => labels.some((label) => label.startsWith('Actions')))
+}
+
 test.describe('web actions in right-click menus', () => {
+  test('are a section in the order Open with, Review, Actions in every menu', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'review')
+    await api.setWorkingViewSettings('versions', projectName, {})
+    const { shot, versions } = await seedReviewVersions(api, projectName, [
+      [{ media: MEDIA.stillImage }],
+    ])
+    const task = await api.createTask(projectName, {
+      folderId: shot.id,
+      name: 'comp',
+      assignees: [adminCredentials().name],
+    })
+    const listId = await api.createEntityList(projectName, {
+      label: 'Dailies',
+      entityType: 'version',
+    })
+    await api.addEntityListItem(projectName, listId, versions[0].id)
+    await fakeActions(page, () => DONE, [nukeAction])
+    const forTask = ['Open with', 'Review', 'Actions']
+    const forOthers = ['Review', 'Actions']
+
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.nameCell('sh010').click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forOthers)
+    await new HierarchySlicer(page).row('sh010').click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forOthers)
+    await overview.expand('sh010')
+    await overview.nameCell('comp').click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forTask)
+    await overview.nameCell('comp').dblclick()
+    const panel = new DetailsPanel(page)
+    await panel.expectOpenFor('comp')
+    await panel.openMoreMenu()
+    await expect(menuItem(page, 'Open with')).toBeVisible()
+    expect(await actionsSection(page)).toEqual(forTask)
+
+    const products = new ProductsPage(page)
+    await products.goto(projectName)
+    await products.cell('renderMain', 'name').click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forOthers)
+    await page.getByRole('button', { name: 'grid_view', exact: true }).click()
+    await page.locator('.entity-card').first().click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forOthers)
+
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    await lists.openList('Dailies')
+    await lists.itemNameCells().first().click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forOthers)
+
+    const dashboard = new DashboardTasksPage(page)
+    await dashboard.goto()
+    await dashboard.selectProject(projectName)
+    await dashboard.card(task.id).click({ button: 'right' })
+    expect(await actionsSection(page)).toEqual(forTask)
+  })
+
   test('run on the selected tasks and on a folder of the overview and its slicer', async ({
     page,
     api,
@@ -531,7 +620,10 @@ test.describe('web actions in right-click menus', () => {
       await expect(nuke).toBeVisible()
       const to = (await nuke.boundingBox())!
       const end = { x: to.x + 40, y: to.y + to.height / 2 }
-      const next = (await menuItem(page, 'Actions').boundingBox())!
+      const nextItem = page
+        .locator('.context-menu-item', { has: menuItem(page, 'Open with') })
+        .locator('xpath=following-sibling::li[1]')
+      const next = (await nextItem.boundingBox())!
       expect(end.y).toBeGreaterThan(next.y)
 
       // a straight line in about 300 ms

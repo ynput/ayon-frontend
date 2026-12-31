@@ -62,7 +62,7 @@ export const useVPContextMenu = (callbacks?: {
 }): VPContextMenuItems => {
   const { selectedCells, setSelectedCells, selectCell } = useSelectionCellsContext()
   const { entitiesMap } = useVersionsDataContext()
-  const { buildReviewContextMenu } = useEntityListsContext()
+  const { buildAddToListItem } = useEntityListsContext()
   const { onOpenPlayer } = useProjectTableContext()
   const { projectName } = useProjectContext()
   const { deleteEntities } = useDeleteEntitiesContext()
@@ -232,7 +232,12 @@ export const useVPContextMenu = (callbacks?: {
           : undefined
       const link = folderId && getFolderLink(folderId, 'overview')
       if (!link) return undefined
-      return { label: 'Open in overview', icon: 'open_in_new', href: link.href, command: link.command }
+      return {
+        label: 'Open in overview',
+        icon: 'open_in_new',
+        href: link.href,
+        command: link.command,
+      }
     },
     [entitiesMap, getFolderLink],
   )
@@ -247,14 +252,19 @@ export const useVPContextMenu = (callbacks?: {
         const version = entity?.entityType === 'product' ? entity.featuredVersion : entity
         return version?.id ? [version] : []
       })
-      const [item] = buildActionsItems(
-        versions.map(({ id }) => ({ id, projectName, entityType: 'version' })),
-        { hasReviewMenu: true },
+      const items = buildActionsItems(
+        versions.map(({ id, hasReviewables }) => ({
+          id,
+          projectName,
+          entityType: 'version',
+          hasReviewables,
+        })),
       )
+      const item = items.find(({ id }) => id === 'web-actions')
       // name the version a product's actions run on
       if (item && entities.length === 1 && entities[0].entityType === 'product')
         item.label = `Actions (${versions[0].name})`
-      return item
+      return items
     },
     [entitiesMap, buildActionsItems, projectName],
   )
@@ -433,9 +443,9 @@ export const useVPContextMenu = (callbacks?: {
           ? `Add to list (${singleVersionName})`
           : undefined
 
-      return buildReviewContextMenu('version', versionEntities, label)
+      return buildAddToListItem('version', versionEntities, label)
     },
-    [entitiesMap, buildReviewContextMenu],
+    [entitiesMap, buildAddToListItem],
   )
 
   // Delete version context menu item

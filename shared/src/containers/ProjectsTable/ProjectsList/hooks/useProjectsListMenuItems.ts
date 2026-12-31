@@ -374,7 +374,7 @@ const useProjectsListMenuItems = ({
       const folderFolderSubmenu = createFolderFolderSubmenu()
 
       // the project's web actions, only in the right-click menu
-      const actionsItem =
+      const actionsItems =
         command && singleProject
           ? (buildActionsItems([
               {
@@ -382,8 +382,8 @@ const useProjectsListMenuItems = ({
                 projectName: singleProject.name,
                 entityType: 'project',
               },
-            ])[0] as MenuItem | undefined)
-          : undefined
+            ]) as MenuItem[])
+          : []
 
       const moveMenuItem: MenuItem | null = powerLicense
         ? {
@@ -429,7 +429,7 @@ const useProjectsListMenuItems = ({
           [command ? 'command' : 'onClick']: () => singleProject && onManage?.(singleProject.name),
           hidden: userLevel < 500 || isSelectedRowFolder,
         },
-        ...(actionsItem ? [actionsItem] : []),
+        ...actionsItems,
         {
           id: 'show-archived',
           label: 'Show archived',

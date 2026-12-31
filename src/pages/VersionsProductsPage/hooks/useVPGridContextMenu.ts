@@ -129,8 +129,8 @@ export const useVPGridContextMenu = (contextMenuItems: VPContextMenuItems) => {
       }
 
       const actionsMenuItem = actionsItem(e as any, mockCell as any, [], mockMeta, mockContext)
-      if (actionsMenuItem && !Array.isArray(actionsMenuItem)) {
-        menuItems.push(actionsMenuItem)
+      if (actionsMenuItem) {
+        menuItems.push(...[actionsMenuItem].flat())
       }
 
       const uploadVersionMenuItem = uploadVersionItem(

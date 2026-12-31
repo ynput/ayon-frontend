@@ -1,8 +1,6 @@
 import { useCallback } from 'react'
-import { ListEntityType } from '../components/NewListDialog/NewListDialog'
 import { ContextMenuItemConstructor } from '@shared/containers/ProjectTreeTable/hooks/useCellContextMenu'
 import { EntityList } from '@shared/api'
-import { buildReviewMenuItem } from '../util/reviewMenuItem'
 
 export type ListSubMenuItem = {
   id: string
@@ -21,32 +19,14 @@ export type ListEntityInput = {
 }
 
 interface UseBuildListMenuItemsProps {
-  projectName: string
-  hasReviewAddon: boolean
-  hasReviewActionsVersion: boolean
-  reviewAddonVersion?: string
-  openCreateNewList: (
-    entityType: ListEntityType,
-    selectedEntities: ListEntityInput[],
-    entityListType?: string,
-  ) => void
   openAddToListDialog: (
     entityType: string,
     entities: ListEntityInput[],
     opts?: { isReview?: boolean; listFilter?: (list: EntityList) => boolean },
   ) => void
-  executeAction: any
 }
 
-export const useBuildListMenuItems = ({
-  projectName,
-  hasReviewAddon,
-  hasReviewActionsVersion,
-  reviewAddonVersion,
-  openCreateNewList,
-  openAddToListDialog,
-  executeAction,
-}: UseBuildListMenuItemsProps) => {
+export const useBuildListMenuItems = ({ openAddToListDialog }: UseBuildListMenuItemsProps) => {
   // Direct "Add to list" action that opens the add-to-list dialog instead of a nested submenu
   const buildAddToListItem = useCallback(
     (
@@ -66,44 +46,6 @@ export const useBuildListMenuItems = ({
     [openAddToListDialog],
   )
 
-  const buildReviewContextMenu = useCallback(
-    (
-      entityType: ListEntityType,
-      entities: ListEntityInput[],
-      label?: string,
-      filter?: (item: ListSubMenuItem) => boolean,
-    ) => {
-      const menu: any[] = [buildAddToListItem(entityType, entities, label, filter)]
-
-      if (hasReviewAddon) {
-        menu.push(
-          buildReviewMenuItem({
-            projectName,
-            entityType,
-            entities,
-            hasReviewActionsVersion,
-            reviewAddonVersion,
-            openCreateNewList,
-            openAddToListDialog,
-            executeAction,
-          }),
-        )
-      }
-
-      return menu
-    },
-    [
-      buildAddToListItem,
-      openAddToListDialog,
-      hasReviewAddon,
-      hasReviewActionsVersion,
-      executeAction,
-      projectName,
-      reviewAddonVersion,
-      openCreateNewList,
-    ],
-  )
-
   const menuItems = useCallback(
     (filter?: (item: ListSubMenuItem) => boolean): ContextMenuItemConstructor =>
       (_e, cell, selected, _meta) => {
@@ -115,10 +57,8 @@ export const useBuildListMenuItems = ({
 
         if (isMultipleEntityTypes) {
           return [buildAddToListItem(selected[0].entityType as string, selected, undefined, filter)]
-        } else if (cell.entityType === 'folder') {
-          return buildReviewContextMenu('folder', selected, undefined, filter)
-        } else if (cell.entityType === 'task') {
-          return buildReviewContextMenu('task', selected, undefined, filter)
+        } else if (cell.entityType === 'folder' || cell.entityType === 'task') {
+          return buildAddToListItem(cell.entityType, selected, undefined, filter)
         } else if (cell.entityType === 'product') {
           // if the product has a featured version, only allow adding that version to lists
           // @ts-expect-error - featuredVersion is not supported in typings
@@ -127,7 +67,7 @@ export const useBuildListMenuItems = ({
             const versionEntity = { entityId: cell.data.featuredVersion.id, entityType: 'version' }
             // @ts-expect-error - featuredVersion is not supported in typings
             const label = `Add to list (${cell.data.featuredVersion.name})`
-            return buildReviewContextMenu('version', [versionEntity], label, filter)
+            return buildAddToListItem('version', [versionEntity], label, filter)
           }
           // a product with no featured version can't be added: products aren't a valid list type
           return [{ id: 'add-to-list', label: 'Add to list', icon: 'list_alt_add', disabled: true }]
@@ -138,16 +78,16 @@ export const useBuildListMenuItems = ({
             entityType: s.entityType,
             hasReviewables: (s.data as any)?.hasReviewables,
           }))
-          return buildReviewContextMenu('version', selectedWithReviewable, undefined, filter)
+          return buildAddToListItem('version', selectedWithReviewable, undefined, filter)
         }
 
         return []
       },
-    [buildAddToListItem, buildReviewContextMenu],
+    [buildAddToListItem],
   )
 
   return {
-    buildReviewContextMenu,
+    buildAddToListItem,
     menuItems,
   }
 }

@@ -24,7 +24,7 @@ const OpenOnce = ({ open }: Pick<ReviewMenuRequest, 'open'>) => {
   return null
 }
 
-/** The dialogs of the "Review" menu item where the page has no lists of its own (home, inbox). */
+/** The dialogs of the "Review" menu item, on any page. They bring the lists of the project they are for. */
 export const ReviewMenuDialogs = ({ request }: { request: ReviewMenuRequest }) => (
   <EntityListsProvider key={request.id} projectName={request.projectName}>
     <OpenOnce open={request.open} />

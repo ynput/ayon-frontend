@@ -129,9 +129,28 @@ export const useMenuOptions = ({
       })
     }
 
-    items.push(...actionsTools)
+    const listEntityType = normalizedSelected[0]?.entityType || entityType
+    // the "Review" item of the right-click menus
+    const reviewItem =
+      projectName && normalizedSelected.length && isReviewEntityType(listEntityType)
+        ? buildReviewItem?.(projectName, listEntityType, normalizedSelected)
+        : undefined
 
-    // sections: view, upload, lists and sharing, addon items, data; the menu drops empty ones
+    // the order of the right-click menus: "Open with", "Review", "Actions"
+    items.push(MENU_DIVIDER, ...actionsTools.filter((tool) => tool.id === 'open-with'))
+    if (reviewItem) {
+      items.push({
+        id: reviewItem.id,
+        label: reviewItem.label,
+        icon: reviewItem.icon ?? 'subscriptions',
+        disabled: reviewItem.disabled,
+        onClick: noop,
+        items: reviewItem.items?.map(toMenuItem),
+      })
+    }
+    items.push(...actionsTools.filter((tool) => tool.id !== 'open-with'))
+
+    // sections: view, actions, upload, lists and sharing, addon items, data; the menu drops empty ones
     items.push(MENU_DIVIDER)
 
     if (canUploadThumbnail) {
@@ -153,13 +172,6 @@ export const useMenuOptions = ({
     }
 
     items.push(MENU_DIVIDER)
-
-    const listEntityType = normalizedSelected[0]?.entityType || entityType
-    // the "Review" item of the right-click menus
-    const reviewItem =
-      projectName && normalizedSelected.length && isReviewEntityType(listEntityType)
-        ? buildReviewItem?.(projectName, listEntityType, normalizedSelected)
-        : undefined
 
     if (entityListsContext?.openAddToListDialog && projectName && normalizedSelected.length) {
       const openDialog = entityListsContext.openAddToListDialog
@@ -184,17 +196,6 @@ export const useMenuOptions = ({
           onClick: () => openDialog(listEntityType, normalizedSelected, { isReview: true }),
         })
       }
-    }
-
-    if (reviewItem) {
-      items.push({
-        id: reviewItem.id,
-        label: reviewItem.label,
-        icon: reviewItem.icon ?? 'subscriptions',
-        disabled: reviewItem.disabled,
-        onClick: noop,
-        items: reviewItem.items?.map(toMenuItem),
-      })
     }
 
     const shareTarget = normalizedSelected[0]

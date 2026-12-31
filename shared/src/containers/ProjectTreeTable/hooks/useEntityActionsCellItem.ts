@@ -3,15 +3,12 @@ import { useProjectContext } from '@shared/context'
 import {
   useEntityActionsMenuItems,
   type ActionsMenuEntity,
-  type ActionsMenuOptions,
 } from '@shared/containers/Actions/useEntityActionsMenuItems'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { getMenuCells } from '../utils/getMenuCells'
 
-/** The web actions of the selected entities in the cells' right-click menu ("Actions"). */
-export const useEntityActionsCellItem = ({
-  hasReviewMenu,
-}: ActionsMenuOptions = {}): ContextMenuItemConstructor => {
+/** "Open with", "Review" and "Actions" of the selected entities in the cells' right-click menu. */
+export const useEntityActionsCellItem = (): ContextMenuItemConstructor => {
   const { projectName } = useProjectContext()
   const buildActionsItems = useEntityActionsMenuItems()
 
@@ -20,7 +17,12 @@ export const useEntityActionsCellItem = ({
       buildActionsItems(
         getMenuCells(cell, selectedCells, meta).map(({ entityId, entityType, data }) => {
           const types = data as
-            | { folderType?: string; taskType?: string; productType?: string }
+            | {
+                folderType?: string
+                taskType?: string
+                productType?: string
+                hasReviewables?: boolean
+              }
             | undefined
           const subTypes: Record<string, string | undefined> = {
             folder: types?.folderType,
@@ -32,10 +34,10 @@ export const useEntityActionsCellItem = ({
             projectName,
             entityType: entityType as ActionsMenuEntity['entityType'],
             subType: subTypes[entityType as string],
+            hasReviewables: types?.hasReviewables,
           }
         }),
-        { hasReviewMenu },
       ),
-    [buildActionsItems, projectName, hasReviewMenu],
+    [buildActionsItems, projectName],
   )
 }
