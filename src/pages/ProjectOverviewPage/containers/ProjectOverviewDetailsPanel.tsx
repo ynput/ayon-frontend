@@ -102,7 +102,11 @@ const ProjectOverviewDetailsPanel = ({
             onOpenViewer={handleOpenViewer}
             onUriOpen={onUriOpen}
           />
-          <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="overview" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo}
+            scope="overview"
+          />
         </>
       )}
     </EntityListsContextBoundary>

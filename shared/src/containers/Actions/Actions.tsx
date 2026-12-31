@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useMemo } from 'react'
 import { ActionsDropdown, ActionsDropdownProps } from './ActionsDropdown'
 import ActionIcon from './ActionIcon'
+import { getActionLabel, groupActionsByCategory, isReviewMenuAction } from './groupActions'
 import { useEntityActions, type EntityActionsProps } from './useEntityActions'
 
 const placeholder = {
@@ -16,6 +17,8 @@ const placeholder = {
 interface ActionsProps extends EntityActionsProps {
   isLoadingEntity: boolean
   featuredCount?: number
+  /** the "Review" item of a menu next to it has these */
+  hideReviewActions?: boolean
   align?: ActionsDropdownProps['align']
   pt?: {
     dropdown?: Partial<ActionsDropdownProps>
@@ -30,14 +33,16 @@ export const Actions = ({
   projectActionsProjectName,
   searchParams,
   featuredCount = 2,
+  hideReviewActions,
   bundleMode,
   onNavigate,
   onSetSearchParams,
+  urlHost,
   align,
   pt,
 }: ActionsProps) => {
   const {
-    actions,
+    actions: allActions,
     actionsVariant,
     isFetchingActions,
     isFetchingBundles,
@@ -54,49 +59,23 @@ export const Actions = ({
     bundleMode,
     onNavigate,
     onSetSearchParams,
+    urlHost,
   })
 
-  const categoryOrder = ['application', 'admin', 'workflow']
-  // group actions by category
-  // sort by hardcoded category, this will changing the future
-  const groupedActions = useMemo(() => {
-    // Step 1: Group actions by category
-    const grouped = actions.reduce((acc: { [key: string]: any[] }, action) => {
-      const category = action.category || 'uncategorized'
-      if (!acc[category]) {
-        acc[category] = []
-      }
-      acc[category].push(action)
-      return acc
-    }, {})
-
-    // Step 5: Return the ordered groups
-    return grouped
-  }, [actions])
-
-  // get categories that don't have a specific order (not in categoryOrder)
-  // then sort them alphabetically
-  const unorderedCategories = useMemo(
-    () => [
-      ...new Set(
-        Object.keys(groupedActions)
-          .filter((category) => !categoryOrder.includes(category))
-          .sort((a, b) => a.localeCompare(b)),
-      ),
-    ],
-    [groupedActions],
+  const actions = useMemo(
+    () =>
+      hideReviewActions ? allActions.filter((action) => !isReviewMenuAction(action)) : allActions,
+    [allActions, hideReviewActions],
   )
 
-  const categories = [...categoryOrder, ...unorderedCategories]
+  const groupedActions = useMemo(() => groupActionsByCategory(actions), [actions])
 
   // create the options for the dropdown, each category is separated by a divider and a title
   // for the divider we will use a custom dropdown item template
   const dropdownOptions = useMemo(() => {
     const options = []
 
-    categories.forEach((category) => {
-      if (!groupedActions[category] || !groupedActions[category].length) return
-
+    groupedActions.forEach(({ category, actions }) => {
       options.push({
         label: category,
         header: true,
@@ -104,9 +83,9 @@ export const Actions = ({
         disabled: true,
       })
 
-      const groupOptions = groupedActions[category].map((action) => ({
+      const groupOptions = actions.map((action) => ({
         value: action.identifier,
-        label: action.groupLabel ? action.groupLabel + ' ' + action.label : action.label,
+        label: getActionLabel(action),
         icon: action.icon,
         hasConfig: !!action.configFields,
         description: action.description,
@@ -126,7 +105,7 @@ export const Actions = ({
     }
 
     return options
-  }, [groupedActions, unorderedCategories, categoryOrder])
+  }, [groupedActions])
 
   const featuredActions = useMemo(() => {
     // Filter and sort to get initial featured actions
@@ -137,10 +116,8 @@ export const Actions = ({
 
     // Check if we need to add more actions to reach featuredCount
     if (tempFeaturedActions.length < featuredCount) {
-      categories.forEach((category) => {
+      groupedActions.forEach(({ actions }) => {
         if (tempFeaturedActions.length >= featuredCount) return
-        const actions = groupedActions[category]
-        if (!actions || !actions.length) return
 
         for (let i = tempFeaturedActions.length; i < featuredCount; i++) {
           const action = actions[i]

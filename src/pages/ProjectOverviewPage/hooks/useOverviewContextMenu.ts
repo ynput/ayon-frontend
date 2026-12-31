@@ -6,6 +6,7 @@ import {
   TableCellContextData,
   useAddonEntityMenuItems,
   useColumnSettingsContext,
+  useEntityActionsCellItem,
 } from '@shared/containers/ProjectTreeTable'
 import { useCallback } from 'react'
 import { toast } from 'react-toastify'
@@ -28,6 +29,7 @@ const useOverviewContextMenu = ({ openMoveDialog, tableState }: OverviewContextM
   // items addons contribute (entityMenuItem slot): `top` first, the rest above delete
   const addonTopItems = useAddonEntityMenuItems('overview', 'top', tableState)
   const addonItems = useAddonEntityMenuItems('overview', 'bottom', tableState)
+  const actionsItem = useEntityActionsCellItem()
 
   // right click on a group header to un group the tasks
   const unGroupTasksItem: ContextMenuItemConstructor = useCallback(
@@ -129,7 +131,7 @@ const useOverviewContextMenu = ({ openMoveDialog, tableState }: OverviewContextM
     }
   }
 
-  // sections: clipboard, view, edit, lists and files, create; addon items and Delete get their own
+  // sections: clipboard, view, actions, edit, lists and files, create; addon items and Delete get their own
   const contextMenuItems: ContextMenuItemConstructors = [
     addonTopItems,
     'copy-paste',
@@ -138,6 +140,7 @@ const useOverviewContextMenu = ({ openMoveDialog, tableState }: OverviewContextM
     'open-viewer',
     'expand-collapse',
     unGroupTasksItem,
+    actionsItem,
     'separator',
     'rename',
     'inherit',

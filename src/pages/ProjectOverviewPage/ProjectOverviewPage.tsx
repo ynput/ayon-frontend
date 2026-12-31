@@ -104,7 +104,7 @@ const ProjectOverviewPage: FC = () => {
     (sliceType) => ({ entity: 'task', args: getSlicerCountsArgs(sliceType) }),
     [getSlicerCountsArgs],
   )
-  const { buildReviewContextMenu } = useEntityListsContext()
+  const { buildAddToListItem } = useEntityListsContext()
   const { getParentFolderIds } = useProjectFoldersContext()
   const handleMoveComplete = useCallback<OnMoveComplete>(
     (folderId) => {
@@ -126,9 +126,9 @@ const ProjectOverviewPage: FC = () => {
     () => (row: SimpleTableRow, selectedRows: string[]) => {
       const entityType = row.data?.entityType === 'task' ? 'task' : 'folder'
       const selectedEntities = selectedRows.map((entityId) => ({ entityId, entityType }))
-      return buildReviewContextMenu(entityType, selectedEntities)
+      return buildAddToListItem(entityType, selectedEntities)
     },
-    [buildReviewContextMenu],
+    [buildAddToListItem],
   )
 
   const { sorting, updateSorting } = useColumnSettingsContext()

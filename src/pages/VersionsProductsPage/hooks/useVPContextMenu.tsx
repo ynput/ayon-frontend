@@ -10,6 +10,7 @@ import {
   getEntityViewierIds,
   isProductWithoutVersion,
   useAddonEntityMenuItems,
+  useEntityActionsMenuItems,
 } from '@shared/containers'
 import { useProjectTableState } from '@shared/containers/ProjectTreeTable'
 import { useVersionsDataContext } from '../context/vp-data'
@@ -43,6 +44,7 @@ export interface VPContextMenuItems {
   showDetailsItem: ContextMenuItemConstructor
   openViewerItem: ContextMenuItemConstructor
   openInOverviewItem: ContextMenuItemConstructor
+  actionsItem: ContextMenuItemConstructor
   uploadVersionItem: ContextMenuItemConstructor
   addToListItem: ContextMenuItemConstructor
   productDetailItem: ContextMenuItemConstructor
@@ -60,7 +62,7 @@ export const useVPContextMenu = (callbacks?: {
 }): VPContextMenuItems => {
   const { selectedCells, setSelectedCells, selectCell } = useSelectionCellsContext()
   const { entitiesMap } = useVersionsDataContext()
-  const { buildReviewContextMenu } = useEntityListsContext()
+  const { buildAddToListItem } = useEntityListsContext()
   const { onOpenPlayer } = useProjectTableContext()
   const { projectName } = useProjectContext()
   const { deleteEntities } = useDeleteEntitiesContext()
@@ -230,9 +232,41 @@ export const useVPContextMenu = (callbacks?: {
           : undefined
       const link = folderId && getFolderLink(folderId, 'overview')
       if (!link) return undefined
-      return { label: 'Open in overview', icon: 'open_in_new', href: link.href, command: link.command }
+      return {
+        label: 'Open in overview',
+        icon: 'open_in_new',
+        href: link.href,
+        command: link.command,
+      }
     },
     [entitiesMap, getFolderLink],
+  )
+
+  // web actions of the versions; a product stands for its featured version, like in the details panel
+  const buildActionsItems = useEntityActionsMenuItems()
+  const actionsItem: ContextMenuItemConstructor = useCallback(
+    (_e: any, cell: any, _selected: any, meta: any) => {
+      if (cell.isGroup) return undefined
+      const entities = resolveSelectedEntityIds(meta, cell).map((id) => entitiesMap.get(id) as any)
+      const versions = entities.flatMap((entity) => {
+        const version = entity?.entityType === 'product' ? entity.featuredVersion : entity
+        return version?.id ? [version] : []
+      })
+      const items = buildActionsItems(
+        versions.map(({ id, hasReviewables }) => ({
+          id,
+          projectName,
+          entityType: 'version',
+          hasReviewables,
+        })),
+      )
+      const item = items.find(({ id }) => id === 'web-actions')
+      // name the version a product's actions run on
+      if (item && entities.length === 1 && entities[0].entityType === 'product')
+        item.label = `Actions (${versions[0].name})`
+      return items
+    },
+    [entitiesMap, buildActionsItems, projectName],
   )
 
   // Upload version context menu item
@@ -409,9 +443,9 @@ export const useVPContextMenu = (callbacks?: {
           ? `Add to list (${singleVersionName})`
           : undefined
 
-      return buildReviewContextMenu('version', versionEntities, label)
+      return buildAddToListItem('version', versionEntities, label)
     },
-    [entitiesMap, buildReviewContextMenu],
+    [entitiesMap, buildAddToListItem],
   )
 
   // Delete version context menu item
@@ -501,6 +535,7 @@ export const useVPContextMenu = (callbacks?: {
     showDetailsItem,
     openViewerItem,
     openInOverviewItem,
+    actionsItem,
     uploadVersionItem,
     addToListItem,
     productDetailItem,

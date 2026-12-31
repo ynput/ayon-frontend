@@ -150,7 +150,11 @@ const VPDetailsPanel = ({}: VPDetailsPanelProps) => {
             onOpen={handleDetailsOpen}
             onUriOpen={handleUriOpen}
           />
-          <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="overview" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo}
+            scope="overview"
+          />
         </>
       )}
     </EntityListsContextBoundary>

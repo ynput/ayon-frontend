@@ -1,11 +1,18 @@
 import { useDispatch } from 'react-redux'
 import { api } from '@shared/api'
+import {
+  downloadActionFile,
+  openActionUrl,
+  type ActionUrlHost,
+} from '../util/openActionUrl'
 import { useLauncherLink } from './useLauncherLink'
 
 export type ActionTriggersProps = {
   searchParams: URLSearchParams
   onSetSearchParams: (params: URLSearchParams) => void
   onNavigate: (uri: string) => void
+  /** only for a page that is not AYON's own */
+  urlHost?: ActionUrlHost
 }
 
 interface QueryParams {
@@ -26,6 +33,7 @@ export const useActionTriggers = ({
   searchParams,
   onSetSearchParams,
   onNavigate,
+  urlHost,
 }: ActionTriggersProps) => {
   const dispatch = useDispatch()
   const openLauncher = useLauncherLink({ onNavigate })
@@ -64,8 +72,7 @@ export const useActionTriggers = ({
       if (typeof payload.uri !== 'string') {
         throw new Error('Invalid payload: redirect')
       } else {
-        const newTab = payload?.new_tab || false
-        window.open(payload.uri, newTab ? '_blank' : '_self')
+        openActionUrl(payload.uri, payload.new_tab || false, urlHost)
       }
     }
 
@@ -78,21 +85,7 @@ export const useActionTriggers = ({
       if (typeof payload.extra_download !== 'string') {
         throw new Error('Invalid payload: extra_download')
       } else {
-        // Trigger file download from the URL
-        const downloadUrl = new URL(payload.extra_download, window.location.origin).href
-        console.log(downloadUrl)
-        // Create a hidden anchor element
-        const link = document.createElement('a')
-        link.href = downloadUrl
-        link.target = '_blank'
-        link.rel = 'noopener noreferrer'
-        // Set download attribute if it's a direct file download
-        // If it's an API endpoint that handles the download, this is still good
-        link.download = ''
-        // Append to document, click and then remove
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        downloadActionFile(payload.extra_download, urlHost)
       }
     }
 

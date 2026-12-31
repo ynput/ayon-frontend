@@ -88,7 +88,11 @@ const TaskProgressDetailsPanel = ({ projectInfo, projectName }: TaskProgressDeta
             onOpenViewer={handleOpenViewer}
             onUriOpen={handleUriOpen}
           />
-          <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="progress" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo}
+            scope="progress"
+          />
         </>
       )}
     </EntityListsContextBoundary>

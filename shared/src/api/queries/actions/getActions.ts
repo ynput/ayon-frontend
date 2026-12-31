@@ -23,7 +23,8 @@ const injectedActionsApi = enhancedApi.injectEndpoints({
       queryFn: async (args, { dispatch }) => {
         // get the data from the rest actionsApi
         const res = await dispatch(
-          actionsApi.endpoints.listAvailableActionsForContext.initiate(args),
+          // untracked: this query has the result, a tracked mutation would keep a copy for good
+          actionsApi.endpoints.listAvailableActionsForContext.initiate(args, { track: false }),
         )
 
         if (res.error) {

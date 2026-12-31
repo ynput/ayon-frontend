@@ -3,13 +3,20 @@ import { useGetUsersAssigneeQuery } from '@shared/api'
 import { DetailsPanel } from '../../DetailsPanel'
 import { useDetailsPanelContext } from '@shared/context'
 import type { ProjectModel } from '@shared/api'
+import type { DetailsPanelEntityListsContext } from '../DetailsPanelMoreMenu/types'
 
 export type DetailsPanelSlideOutProps = {
   projectsInfo: Record<string, ProjectModel>
   scope: string
+  // the page's lists, for "Add to list"
+  entityListsContext?: DetailsPanelEntityListsContext
 }
 
-export const DetailsPanelSlideOut = ({ projectsInfo, scope }: DetailsPanelSlideOutProps) => {
+export const DetailsPanelSlideOut = ({
+  projectsInfo,
+  scope,
+  entityListsContext,
+}: DetailsPanelSlideOutProps) => {
   const { slideOut, onOpenViewer } = useDetailsPanelContext()
   const { entityType, entityId, projectName } = slideOut || {}
   const isSlideOutOpen = !!entityType && !!entityId && !!projectName
@@ -38,6 +45,7 @@ export const DetailsPanelSlideOut = ({ projectsInfo, scope }: DetailsPanelSlideO
         activeProjectUsers={users}
         isSlideOut
         scope={scope}
+        entityListsContext={entityListsContext}
         onClose={handleClose}
         onOpenViewer={handleOpenViewer}
       />

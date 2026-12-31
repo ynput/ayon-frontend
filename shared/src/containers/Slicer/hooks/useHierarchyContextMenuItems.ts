@@ -17,6 +17,7 @@ import {
 } from '@shared/context'
 import type { OpenMoveDialog } from '@shared/containers/MoveEntityDialog/types'
 import { useOptionalVersionUploadContext } from '@shared/components/VersionUploader/context/version-upload'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions/useEntityActionsMenuItems'
 import { SliceMap } from '../types'
 
 const divider: SimpleTableRowContextMenuBuilder = () => MENU_DIVIDER
@@ -49,6 +50,7 @@ export const useHierarchyContextMenuItems = (
   const versionUpload = useOptionalVersionUploadContext()
   const [updateEntities] = useUpdateOverviewEntitiesMutation()
   const { deleteEntities } = useDeleteEntitiesContext()
+  const buildActionsItems = useEntityActionsMenuItems()
   const [renamingRow, setRenamingRow] = useState<SimpleTableRow | null>(null)
 
   const getSelectedRows = useCallback(
@@ -139,7 +141,7 @@ export const useHierarchyContextMenuItems = (
     [projectName, renamingRow, updateEntities],
   )
 
-  // sections: view, edit, lists and files, create (the menu drops the lines of empty sections)
+  // sections: view, actions, edit, lists and files, create (the menu drops the lines of empty sections)
   const rowContextMenuBuilders = useMemo<SimpleTableRowContextMenuBuilder[]>(
     () => [
       (_e, { row, selectedRows }) => ({
@@ -176,6 +178,15 @@ export const useHierarchyContextMenuItems = (
           (selectedRow) => selectedRow.getCanExpand() && selectedRow.getIsExpanded(),
         ),
       }),
+      (_e, { row, selectedRows }) =>
+        buildActionsItems(
+          getSelectedRows(row.original, selectedRows).map(({ id, data }) => ({
+            id,
+            projectName,
+            entityType: data?.entityType === 'task' ? 'task' : 'folder',
+            subType: data?.subType,
+          })),
+        ),
       divider,
       (_e, { row }) => ({
         label: 'Rename label',
@@ -221,7 +232,7 @@ export const useHierarchyContextMenuItems = (
           }),
       }),
     ],
-    [actions, getSelectedRows, onOpenNew],
+    [actions, getSelectedRows, onOpenNew, buildActionsItems, projectName],
   )
 
   // kept apart so other items (addon items) can go above it: Delete is always last

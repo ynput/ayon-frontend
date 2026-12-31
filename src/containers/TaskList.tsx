@@ -11,6 +11,7 @@ import SimpleTable, {
   type SimpleTableRow,
   type SimpleTableRowContextMenuBuilder,
 } from '@shared/containers/SimpleTable'
+import { useEntityActionsMenuItems } from '@shared/containers/Actions'
 import { FilterPane, useScopeAttributes, type ListFilterProps } from '@shared/containers/RowsFilter'
 import type { FilterFieldType } from '@shared/components/SearchFilter/useBuildFilterOptions'
 import {
@@ -42,9 +43,17 @@ const NO_TASKS: TaskGroup[] = []
 interface TaskListProps extends ListFilterProps {
   style?: CSSProperties
   autoSelect?: boolean
+  /** the tasks' web actions in the right-click menu */
+  showActions?: boolean
 }
 
-const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: TaskListProps) => {
+const TaskList = ({
+  style = {},
+  autoSelect = false,
+  showActions = false,
+  filter,
+  onFilterChange,
+}: TaskListProps) => {
   const { getTaskType } = useProjectContext()
 
   const dispatch = useAppDispatch()
@@ -161,6 +170,7 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
   }
 
   // CONTEXT MENU
+  const buildActionsItems = useEntityActionsMenuItems()
   const getMenuItems: SimpleTableRowContextMenuBuilder = (
     _e,
     { rowId, selectedRows: selected },
@@ -171,6 +181,8 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
     // the menu acts on the selected tasks
     if (!focusedTasks.includes(rowId)) selectTasks([task])
 
+    const selectedIds = new Set(selected)
+
     return [
       {
         label: 'Open in viewer',
@@ -178,6 +190,18 @@ const TaskList = ({ style = {}, autoSelect = false, filter, onFilterChange }: Ta
         shortcut: 'Spacebar',
         command: () => openInViewer(selected[0], false),
       },
+      ...(showActions
+        ? buildActionsItems(
+            tasks
+              .filter((task) => selectedIds.has(task.id))
+              .map(({ id, taskType }) => ({
+                id,
+                projectName: projectName ?? '',
+                entityType: 'task',
+                subType: taskType,
+              })),
+          )
+        : []),
       {
         label: 'Upload version',
         icon: 'upload',

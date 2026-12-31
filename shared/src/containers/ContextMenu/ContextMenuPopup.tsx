@@ -18,13 +18,20 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
+import { placeSubmenu } from './placeSubmenu'
+import { useActiveItem } from './useActiveItem'
 import { Icon, type IconType } from '@ynput/ayon-react-components'
+
+/** Renders the given items as the sub-menu's list. */
+export type RenderSubmenu = (model: ContextMenuModelItem[]) => ReactNode
 
 export interface ContextMenuModelItem {
   label?: string
   icon?: string
   template?: ReactNode
   items?: ContextMenuModelItem[]
+  /** a sub-menu that makes its own items, e.g. loads them; it mounts when it opens */
+  submenu?: (render: RenderSubmenu) => ReactNode
   separator?: boolean
   disabled?: boolean
   visible?: boolean
@@ -56,28 +63,28 @@ type Point = { pageX: number; pageY: number }
 interface SubmenuProps {
   model: ContextMenuModelItem[]
   root?: boolean
+  // any number of items: scrolls instead of leaving the window (its items have no sub-menus)
+  scrollable?: boolean
   onLeafClick: (event: ReactMouseEvent) => void
 }
 
-const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
-  const [activeItem, setActiveItem] = useState<ContextMenuModelItem | null>(null)
+const Submenu = ({ model, root, scrollable, onLeafClick }: SubmenuProps) => {
   const listRef = useRef<HTMLUListElement>(null)
+  const { activeItem, onPointer, open } = useActiveItem(listRef)
 
-  // a sub-menu opens to the right of its item, or to the left when there is no room, and moves
-  // up when it would run off the bottom
   useLayoutEffect(() => {
     const list = listRef.current
     const parentItem = list?.parentElement
     if (root || !list || !parentItem) return
     const rect = parentItem.getBoundingClientRect()
-    const itemWidth = parentItem.children[0]?.getBoundingClientRect().width ?? 0
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
-    const bottom = rect.top + list.offsetHeight
-    list.style.top = bottom > window.innerHeight ? `${window.innerHeight - bottom}px` : '0px'
-    list.style.left =
-      rect.left + itemWidth + list.offsetWidth > window.innerWidth - scrollbarWidth
-        ? `${-list.offsetWidth}px`
-        : `${itemWidth}px`
+    const width = parentItem.children[0]?.getBoundingClientRect().width ?? 0
+    const { left, top } = placeSubmenu(
+      { left: rect.left, top: rect.top, width, height: rect.height },
+      { width: list.offsetWidth, height: list.offsetHeight },
+      { width: document.documentElement.clientWidth, height: window.innerHeight },
+    )
+    list.style.left = `${left}px`
+    list.style.top = `${top}px`
   }, [root, model])
 
   const onItemClick = (event: ReactMouseEvent, item: ContextMenuModelItem) => {
@@ -93,7 +100,7 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
   return (
     <ul
       ref={listRef}
-      className={clsx('context-menu-list', { submenu: !root })}
+      className={clsx('context-menu-list', { submenu: !root, scrollable })}
       role={root ? 'none' : 'menu'}
     >
       {model.map((item, index) => {
@@ -125,10 +132,16 @@ const Submenu = ({ model, root, onLeafClick }: SubmenuProps) => {
             id={item.id}
             className={clsx('context-menu-item', { active }, item.className)}
             style={item.style}
-            onMouseEnter={() => !item.disabled && setActiveItem(item)}
+            onMouseEnter={(event) => onPointer(event, item)}
+            onMouseMove={(event) => onPointer(event, item)}
+            onClick={() => item.submenu && !item.disabled && open(item)}
           >
             {content}
             {active && item.items && <Submenu model={item.items} onLeafClick={onLeafClick} />}
+            {active &&
+              item.submenu?.((items) => (
+                <Submenu model={items} scrollable onLeafClick={onLeafClick} />
+              ))}
           </li>
         )
       })}

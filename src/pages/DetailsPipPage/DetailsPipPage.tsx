@@ -103,7 +103,11 @@ const DetailsPipPage = () => {
                 onClose={closePipFromPip}
               />
               <SlideOutLayer>
-                <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="pip" />
+                <DetailsPanelSlideOut
+                  entityListsContext={entityListsContext}
+                  projectsInfo={projectsInfo}
+                  scope="pip"
+                />
               </SlideOutLayer>
               <UploadVersionDialog />
             </VersionUploadProvider>

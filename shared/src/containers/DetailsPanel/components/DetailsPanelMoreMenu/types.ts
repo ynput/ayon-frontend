@@ -14,6 +14,7 @@ export interface SelectedEntityRef {
   projectName?: string
   folderId?: string // task parent folder
   parentId?: string // folder parent folder
+  subType?: string // folder or task type, for the web actions
 }
 
 /**
@@ -47,6 +48,8 @@ export interface EntityList {
  * is forbidden). When the source type changes, update this interface to match.
  */
 export interface DetailsPanelEntityListsContext {
+  // the project its lists are in
+  projectName?: string
   // gates the "Add to review list" item without preloading review lists
   hasReviewAddon?: boolean
   // opens the searchable add-to-list dialog (replaces the old nested submenu builders)

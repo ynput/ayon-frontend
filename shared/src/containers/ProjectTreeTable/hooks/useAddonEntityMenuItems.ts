@@ -10,6 +10,7 @@ import { contributionTags, isExample, menuItemsAt } from '@ynput/ayon-addon/host
 import { useProjectContext } from '@shared/context'
 import type { ContextMenuItemConstructor } from './useCellContextMenu'
 import { appliesToPage } from '../addonColumns/addonColumnsHelpers'
+import { getMenuCells } from '../utils/getMenuCells'
 import { menuSection } from '@shared/components/Menu/menuSections'
 import { activateContribution } from '@shared/components/AddonLayout/addonDialogStore'
 
@@ -33,15 +34,10 @@ export const useAddonEntityMenuItems = (
       const items = menuItemsAt(contributions, position).filter((item) => appliesToPage(item, page))
       if (!items.length) return undefined
 
-      // like the built-in items: the selected cells (not row checkboxes), else the selected rows,
-      // else the clicked cell; each entity once (several cells of a row are one entity)
-      const selectedCellIds = new Set(meta.selectedCells)
-      const cells = selectedCells.filter((selected) => selectedCellIds.has(selected.cellId))
-      const source = cells.length ? cells : selectedCells.length ? selectedCells : [cell]
+      // each entity once (several cells of a row are one entity)
       const entities = new Map<string, EntityRef>()
-      for (const selected of source) {
-        const { entityId, entityType, isGroup, data } = selected
-        if (isGroup || !entityId || !entityType || entityType === 'unknown') continue
+      for (const { entityId, entityType, data } of getMenuCells(cell, selectedCells, meta)) {
+        if (!entityType) continue
         const entityData = data as { name?: string; label?: string | null } | undefined
         entities.set(`${entityType}:${entityId}`, {
           id: entityId,

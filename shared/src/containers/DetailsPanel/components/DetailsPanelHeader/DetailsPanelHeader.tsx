@@ -42,6 +42,8 @@ export type EntityTypeIcons = {
 type DetailsPanelHeaderProps = {
   entityType: 'folder' | 'task' | 'version' | 'representation'
   entitySubTypes: string[]
+  // the more menu's "Review" item has these
+  hideReviewActions?: boolean
   entities: DetailsPanelEntityData[]
   disabledAssignees?: any[]
   users?: any[]
@@ -59,6 +61,7 @@ type DetailsPanelHeaderProps = {
 const DetailsPanelHeader = ({
   entityType,
   entitySubTypes,
+  hideReviewActions,
   entities = [],
   disabledAssignees = [],
   users = [],
@@ -364,6 +367,7 @@ const DetailsPanelHeader = ({
             entities={entities}
             entityType={entityType}
             entitySubTypes={entitySubTypes}
+            hideReviewActions={hideReviewActions}
             isLoadingEntity={!!isFetching || !!isLoading}
             searchParams={searchParams}
             bundleMode={bundleMode}

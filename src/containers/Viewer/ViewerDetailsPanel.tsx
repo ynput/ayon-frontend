@@ -74,7 +74,11 @@ const ViewerDetailsPanel = ({ versionIds = [], projectName, noVersions, hidden }
               />
             </DetailsPanelContext.Provider>
           )}
-          <DetailsPanelSlideOut projectsInfo={projectsInfo} scope="review" />
+          <DetailsPanelSlideOut
+            entityListsContext={entityListsContext}
+            projectsInfo={projectsInfo}
+            scope="review"
+          />
         </ViewerDetailsPanelWrapper>
       )}
     </EntityListsContextBoundary>

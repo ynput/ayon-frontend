@@ -26,6 +26,7 @@ import {
 import DetailsPanelHeader from './components/DetailsPanelHeader/DetailsPanelHeader'
 import NewerVersionBanner, { type ResolveVersionJump } from './components/NewerVersionBanner'
 import { getNewerLatestVersion } from './components/NewerVersionBanner/NewerVersionBannerHelpers'
+import { useBuildReviewItem } from './components/DetailsPanelMoreMenu/hooks/useBuildReviewItem'
 import {
   useDetailsPanelMoreMenu,
   type DetailsPanelEntityListsContext,
@@ -225,6 +226,7 @@ DetailsPanelProps) => {
 
   const {
     data: entityDetailsData = [],
+    currentData: currentEntitiesData,
     isFetching: isFetchingEntitiesDetails,
     isError,
     originalArgs,
@@ -412,13 +414,25 @@ DetailsPanelProps) => {
     requestPipWindow(480, 720)
   }
 
+  // while another selection loads, the panel still has the data of the previous one: the menu
+  // waits, so its items never act on that, nor on the part of a selection that could be loaded
+  const menuEntities =
+    currentEntitiesData?.length === entitiesToQuery.length ? currentEntitiesData : []
+  const menuEntity: DetailsPanelEntityData | undefined = menuEntities[0]
+  // "Add to list" needs the lists of the entity's project
+  const listsContext =
+    entityListsContext?.projectName && entityListsContext.projectName !== firstProject
+      ? undefined
+      : entityListsContext
+
+  const buildReviewItem = useBuildReviewItem(entitiesToQuery.map((e) => e.projectName))
   const moreMenu = useDetailsPanelMoreMenu({
     entityType: activeEntityType,
-    entityId: firstEntityData?.id,
+    entityId: menuEntity?.id,
     entityIds: entitiesToQuery.map((e) => e.id).filter(Boolean),
     entityLabel: shareEntityLabel,
     projectName: firstProject,
-    selectedEntities: entityDetailsData
+    selectedEntities: menuEntities
       .filter((e) => !!e?.id)
       .map((e) => {
         const type = e.entityType || activeEntityType
@@ -430,17 +444,19 @@ DetailsPanelProps) => {
           label: e.label,
           projectName: e.projectName || firstProject,
           folderId: type === 'task' ? e.folder?.id : undefined,
+          subType: e.entitySubType,
         }
       }),
-    entityListsContext,
+    entitySubTypes: activeEntitySubTypes,
+    entityListsContext: listsContext,
     // the PiP window can't open another one
     onOpenPip: isDetailsPipPage() ? undefined : handleOpenPip,
     onOpenViewer,
-    productId: firstEntityData?.product?.id,
-    taskId: firstEntityData?.task?.id,
-    folderId: firstEntityData?.folder?.id,
+    productId: menuEntity?.product?.id,
+    taskId: menuEntity?.task?.id,
+    folderId: menuEntity?.folder?.id,
     onUploadThumbnail: () => thumbnailInputRef.current?.click(),
-    canUploadVersion,
+    canUploadVersion: canUploadVersion && !!menuEntity,
   })
 
   const addonTabContext = useMemo(
@@ -643,6 +659,7 @@ DetailsPanelProps) => {
                 <DetailsPanelHeader
                   entityType={activeEntityType}
                   entitySubTypes={activeEntitySubTypes}
+                  hideReviewActions={!!buildReviewItem}
                   entities={entityDetailsData}
                   users={projectUsers}
                   disabledAssignees={disabledProjectUsers}

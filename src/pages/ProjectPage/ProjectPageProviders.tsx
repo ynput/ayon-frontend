@@ -48,7 +48,7 @@ const ProjectSlicerWithViews = ({
     async (changed) => setLocalSettings((settings) => ({ ...settings, ...changed })),
     [setLocalSettings],
   )
-  const { buildReviewContextMenu } = useEntityListsContext()
+  const { buildAddToListItem } = useEntityListsContext()
   const dispatch = useAppDispatch()
 
   const onOpenViewer = useCallback<OnOpenViewer>(
@@ -69,9 +69,9 @@ const ProjectSlicerWithViews = ({
     () => (row: SimpleTableRow, selectedRows: string[]) => {
       const entityType = row.data?.entityType === 'task' ? 'task' : 'folder'
       const selectedEntities = selectedRows.map((entityId) => ({ entityId, entityType }))
-      return buildReviewContextMenu(entityType, selectedEntities)
+      return buildAddToListItem(entityType, selectedEntities)
     },
-    [buildReviewContextMenu],
+    [buildAddToListItem],
   )
 
   return (
