@@ -36,7 +36,7 @@ const useGetEntityPath = ({
 
   // if the entityType is version, get sibling versions
   const { data: versionsData } = useGetProductVersionsQuery(
-    { productId: entity.product?.id || '', projectName },
+    { productId: entity.product?.id || '', projectName, withReviewables: true },
     { skip: entityType !== 'version' || !entity.product?.id },
   )
 

@@ -1855,10 +1855,11 @@ export type GetProductVersionIdsQuery = { project: { versions: { edges: Array<{ 
 export type GetProductVersionsQueryVariables = Exact<{
   projectName: string;
   productId: string;
+  withReviewables?: boolean;
 }>;
 
 
-export type GetProductVersionsQuery = { project: { product: { versionList: Array<{ id: string, name: string, version: number }> } | null, versions: { edges: Array<{ node: { id: string, hasReviewables: boolean } }> } } };
+export type GetProductVersionsQuery = { project: { product: { versionList: Array<{ id: string, name: string, version: number }> } | null, versions?: { edges: Array<{ node: { id: string, hasReviewables: boolean } }> } } };
 
 export type DetailsPanelFolderFragmentFragment = { id: string, name: string, label: string | null, path: string | null, folderType: string };
 
@@ -3313,7 +3314,7 @@ export const GetProductVersionIdsDocument = new TypedDocumentString(`
 }
     `);
 export const GetProductVersionsDocument = new TypedDocumentString(`
-    query GetProductVersions($projectName: String!, $productId: String!) {
+    query GetProductVersions($projectName: String!, $productId: String!, $withReviewables: Boolean! = false) {
   project(name: $projectName) {
     product(id: $productId) {
       versionList {
@@ -3322,7 +3323,7 @@ export const GetProductVersionsDocument = new TypedDocumentString(`
         version
       }
     }
-    versions(productIds: [$productId], last: 500) {
+    versions(productIds: [$productId], last: 500) @include(if: $withReviewables) {
       edges {
         node {
           id

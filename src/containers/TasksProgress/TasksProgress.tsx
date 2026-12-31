@@ -431,6 +431,7 @@ const TasksProgress: FC<TasksProgressProps> = ({
             <TasksProgressTable
               tableRef={tableRef}
               tableData={tableData}
+              tasksById={allTasksMap}
               projectName={projectName}
               isLoading={isFetchingTasks}
               activeTask={activeTask}

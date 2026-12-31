@@ -181,6 +181,8 @@ const TaskList = ({
     // the menu acts on the selected tasks
     if (!focusedTasks.includes(rowId)) selectTasks([task])
 
+    const selectedIds = new Set(selected)
+
     return [
       {
         label: 'Open in viewer',
@@ -191,7 +193,7 @@ const TaskList = ({
       ...(showActions
         ? buildActionsItems(
             tasks
-              .filter((task) => selected.includes(task.id))
+              .filter((task) => selectedIds.has(task.id))
               .map(({ id, taskType }) => ({
                 id,
                 projectName: projectName ?? '',

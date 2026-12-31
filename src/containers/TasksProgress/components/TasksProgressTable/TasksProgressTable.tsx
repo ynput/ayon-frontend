@@ -26,11 +26,12 @@ import type {
   TaskTypeRow,
   TaskTypeStatusBar,
 } from '../../helpers/formatTaskProgressForTable'
+import type { ProgressTask } from '@queries/tasksProgress/getTasksProgress'
 import type { AssigneeOption, Status, TaskType, EnumItem } from '@shared/api'
 import { getSelectableAssignees } from '@shared/util'
 
 // Hooks
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { InView } from 'react-intersection-observer'
 import { useCreateContextMenu } from '@shared/containers/ContextMenu'
 import { useEntityActionsMenuItems } from '@shared/containers/Actions'
@@ -38,6 +39,7 @@ import { useTaskProgressViewSettings } from '@shared/containers'
 
 // Helpers
 import { useFolderSort } from '../../hooks'
+import { getTaskTypeColumns } from '@containers/TasksProgress/helpers/getTaskTypeColumns'
 import { taskStatusSortFunction } from '@containers/TasksProgress/helpers/taskStatusSortFunction'
 import clsx from 'clsx'
 import { useEntityListsContext } from '@pages/ProjectListsPage/context'
@@ -54,6 +56,7 @@ interface TasksProgressTableProps
   extends Omit<DataTableBaseProps<any>, 'onChange' | 'expandedRows'> {
   tableRef: React.RefObject<any>
   tableData: FolderRow[]
+  tasksById: Map<string, ProgressTask> // of the project, not only the rows shown
   projectName: string
   isLoading: boolean
   activeTask: string | null
@@ -85,6 +88,7 @@ interface TasksProgressTableProps
 export const TasksProgressTable = ({
   tableRef,
   tableData = [],
+  tasksById,
   projectName,
   isLoading,
   activeTask,
@@ -125,67 +129,10 @@ export const TasksProgressTable = ({
     return () => clearTimeout(timeout)
   }, [reloadTable])
 
-  // for all columns that have taskType as a key, create a new column
-  const taskTypeKeys: string[] = []
-  // how many tasks are in each task type row
-  const allTaskTypeTasksNumber: { [key: string]: number[] } = {}
-  const taskTypeMajorityTasksNumber: { [key: string]: number } = {}
-
-  tableData.forEach((folderRow) => {
-    // skip parent folders
-    if (folderRow.__isParent) return
-    Object.keys(folderRow).forEach((key) => {
-      const value = folderRow[key]
-      if (value && typeof value === 'object' && 'taskType' in value) {
-        if (!taskTypeKeys.includes(value.taskType)) {
-          taskTypeKeys.push(value.taskType)
-        }
-
-        // update the number of tasks in each task type
-        // first create an array for each task type if it doesn't exist
-        if (!allTaskTypeTasksNumber[value.taskType]) {
-          allTaskTypeTasksNumber[value.taskType] = []
-        }
-        const tasksLength = value.tasks.length
-        // add the number of tasks to the array for that rows task type
-        allTaskTypeTasksNumber[value.taskType].push(tasksLength)
-        // Calculate the majority number of tasks for each task type
-        const taskTypeTasksNumber = allTaskTypeTasksNumber[value.taskType]
-        const taskTypeTasksCount: { [key: number]: number } = {}
-        let maxCount = 0
-        let majorityTasksNumber = 0
-
-        // Count the number of tasks for each task type
-        taskTypeTasksNumber.forEach((tasksLength) => {
-          // Initialize count for tasks length if it doesn't exist
-          if (!taskTypeTasksCount[tasksLength]) {
-            taskTypeTasksCount[tasksLength] = 0
-          }
-          // Increment the count for tasks length
-          taskTypeTasksCount[tasksLength]++
-          // Update the max count and majority tasks number
-          if (taskTypeTasksCount[tasksLength] > maxCount) {
-            maxCount = taskTypeTasksCount[tasksLength]
-            majorityTasksNumber = tasksLength
-          } else if (
-            taskTypeTasksCount[tasksLength] === maxCount &&
-            tasksLength > majorityTasksNumber
-          ) {
-            majorityTasksNumber = tasksLength
-          }
-        })
-
-        taskTypeMajorityTasksNumber[value.taskType] = majorityTasksNumber
-      }
-    })
-  })
-
-  // sort the taskTypeKeys by the order in the taskTypes array
-  taskTypeKeys.sort((a, b) => {
-    const aIndex = taskTypes.findIndex((t) => t.name === a)
-    const bIndex = taskTypes.findIndex((t) => t.name === b)
-    return aIndex - bIndex
-  })
+  const { taskTypeKeys, majorityTasksNumber } = useMemo(
+    () => getTaskTypeColumns(tableData, taskTypes),
+    [tableData, taskTypes],
+  )
 
   const sortFolderFunction = useFolderSort(tableData)
 
@@ -198,13 +145,6 @@ export const TasksProgressTable = ({
   const buildActionsItems = useEntityActionsMenuItems()
 
   const buildContextMenu = (selection: string[], taskId: string) => {
-    const taskTypesById = new Map<string, string>()
-    for (const row of tableData) {
-      for (const value of Object.values(row)) {
-        if (!value || typeof value !== 'object' || !('tasks' in value)) continue
-        for (const task of value.tasks) taskTypesById.set(task.id, value.taskType)
-      }
-    }
     const selectedEntities = selection.map((id) => ({ entityId: id, entityType: 'task' }))
     return [
       {
@@ -224,7 +164,7 @@ export const TasksProgressTable = ({
           id,
           projectName,
           entityType: 'task',
-          subType: taskTypesById.get(id),
+          subType: tasksById.get(id)?.taskType,
         })),
       ),
       {
@@ -267,7 +207,7 @@ export const TasksProgressTable = ({
     const fullWidth = screenWidthMultiple(180, 250, 13)
     const compactWidth = screenWidthMultiple(80, 150, 10)
     const minWidthPerTask = detailsOpen ? compactWidth : fullWidth
-    const defaultWidth = taskTypeMajorityTasksNumber[taskType] * minWidthPerTask
+    const defaultWidth = majorityTasksNumber[taskType] * minWidthPerTask
     if (useDefault) return defaultWidth
     return savedWidth || defaultWidth
   }

@@ -491,17 +491,20 @@ const useCellContextMenu = ({
       ...new Map(selectedCellsData.map((e) => [e.entityId, e])).values(),
     ]
 
-    const selectedCellRows: string[] = []
-    const selectedCellColumns: string[] = []
-    const selectedCellFullRows: string[] = []
+    // sets: a selection can be thousands of rows
+    const rowIds = new Set<string>()
+    const columnIds = new Set<string>()
+    const fullRowIds = new Set<string>()
     const selectedCellsGroups: string[] = [] // find cells that are group headers
     for (const { entityId, columnId } of filteredSelectedCellsData) {
-      if (entityId && !selectedCellRows.includes(entityId)) selectedCellRows.push(entityId)
-      if (columnId && !selectedCellColumns.includes(columnId)) selectedCellColumns.push(columnId)
-      if (columnId === ROW_SELECTION_COLUMN_ID && !selectedCellFullRows.includes(entityId))
-        selectedCellFullRows.push(entityId)
+      if (entityId) rowIds.add(entityId)
+      if (columnId) columnIds.add(columnId)
+      if (columnId === ROW_SELECTION_COLUMN_ID) fullRowIds.add(entityId)
       if (entityId.startsWith(GROUP_BY_ID)) selectedCellsGroups.push(entityId)
     }
+    const selectedCellRows = [...rowIds]
+    const selectedCellColumns = [...columnIds]
+    const selectedCellFullRows = [...fullRowIds]
 
     const constructedMenuItems = contextMenuItems.flatMap((constructor) =>
       typeof constructor === 'function'
