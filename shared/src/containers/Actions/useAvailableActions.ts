@@ -98,7 +98,8 @@ export const useAvailableActions = ({
   }, [bundleMode, myDevBundleName])
 
   const {
-    // not `data`: that still has the previous entities' actions while loading and after an error
+    // `data` has the previous entities' actions until the next ones are there, also after an error
+    data,
     currentData,
     isFetching: isFetchingActions,
     isError,
@@ -113,7 +114,9 @@ export const useAvailableActions = ({
 
   return {
     context,
-    actions: currentData?.actions || NO_ACTIONS,
+    // the previous ones while loading (see isFetchingActions), so buttons made of them, like the clip
+    // chips of the Review addon, don't lose their icon in between
+    actions: (isFetchingActions ? data : currentData)?.actions || NO_ACTIONS,
     actionsVariant,
     isFetchingActions,
     isFetchingBundles,
