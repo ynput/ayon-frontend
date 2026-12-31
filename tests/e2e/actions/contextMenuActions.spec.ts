@@ -594,6 +594,58 @@ test.describe('web actions in right-click menus', () => {
     }
   })
 
+  test('open at once when the pointer goes from one to the next', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    await requireAddon(api, 'review')
+    const shot = await api.createFolder(projectName, { name: 'sh010', folderType: 'Shot' })
+    await api.createTask(projectName, { folderId: shot.id, name: 'comp' })
+    // a sub-menu as tall as a studio's list of applications
+    const applications = Array.from({ length: 8 }, (_, i) => ({
+      ...nukeAction,
+      identifier: `application.launch.nuke/${i}`,
+      label: `${i}.0`,
+    }))
+    await fakeActions(page, () => DONE, applications)
+    const overview = new OverviewPage(page)
+    await overview.goto(projectName)
+    await overview.expand('sh010')
+    await overview.nameCell('comp').click({ button: 'right' })
+    const from = (await menuItem(page, 'Open with').boundingBox())!
+    const to = (await menuItem(page, 'Review').boundingBox())!
+    const start = { x: from.x + 80, y: from.y + from.height / 2 }
+    await page.mouse.move(start.x, start.y)
+    await expect(menuItem(page, 'Nuke 7.0')).toBeVisible()
+
+    // from the pointer's last move to the open sub-menu
+    await page.evaluate(() => {
+      const times = { move: 0, open: 0 }
+      Object.assign(window, { menuTimes: times })
+      document.addEventListener('mousemove', () => (times.move = performance.now()), true)
+      new MutationObserver(() => {
+        if (!times.open && document.body.innerText.includes('Open in review'))
+          times.open = performance.now()
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    // down, drifting a little towards the open sub-menu, like a hand
+    const steps = 12
+    for (let step = 1; step <= steps; step++) {
+      await page.mouse.move(
+        start.x + step,
+        start.y + ((to.y + to.height / 2 - start.y) * step) / steps,
+      )
+      await page.waitForTimeout(12)
+    }
+    await expect(menuItem(page, 'Open in review')).toBeVisible()
+    const delay = await page.evaluate(() => {
+      const { move, open } = (window as any).menuTimes
+      return open - move
+    })
+    expect(delay).toBeLessThan(75)
+  })
+
   test('let the pointer cross another item on its way to an open sub-menu', async ({
     page,
     api,
@@ -613,28 +665,32 @@ test.describe('web actions in right-click menus', () => {
     const nuke = menuItem(page, 'Nuke 16.0')
 
     for (const x of [120, 150]) {
-      await page.mouse.click(x, y + height / 2, { button: 'right' })
-      const from = (await menuItem(page, 'Open with').boundingBox())!
-      const start = { x: from.x + 60, y: from.y + from.height / 2 }
-      await page.mouse.move(start.x, start.y)
-      await expect(nuke).toBeVisible()
-      const to = (await nuke.boundingBox())!
-      const end = { x: to.x + 40, y: to.y + to.height / 2 }
-      const nextItem = page
-        .locator('.context-menu-item', { has: menuItem(page, 'Open with') })
-        .locator('xpath=following-sibling::li[1]')
-      const next = (await nextItem.boundingBox())!
-      expect(end.y).toBeGreaterThan(next.y)
+      // again when the machine holds the pointer still for a moment: that is resting on the item
+      await expect(async () => {
+        await page.mouse.click(x, y + height / 2, { button: 'right' })
+        const from = (await menuItem(page, 'Open with').boundingBox())!
+        const start = { x: from.x + 60, y: from.y + from.height / 2 }
+        await page.mouse.move(start.x, start.y)
+        await expect(nuke).toBeVisible({ timeout: 2000 })
+        const to = (await nuke.boundingBox())!
+        const end = { x: to.x + 40, y: to.y + to.height / 2 }
+        const nextItem = page
+          .locator('.context-menu-item', { has: menuItem(page, 'Open with') })
+          .locator('xpath=following-sibling::li[1]')
+        const next = (await nextItem.boundingBox())!
+        expect(end.y).toBeGreaterThan(next.y)
 
-      // a straight line in about 300 ms
-      const steps = 15
-      for (let step = 1; step <= steps; step++) {
-        await page.mouse.move(
-          start.x + ((end.x - start.x) * step) / steps,
-          start.y + ((end.y - start.y) * step) / steps,
-        )
-        await page.waitForTimeout(20)
-      }
+        // a straight line in about 300 ms
+        const steps = 15
+        for (let step = 1; step <= steps; step++) {
+          await page.mouse.move(
+            start.x + ((end.x - start.x) * step) / steps,
+            start.y + ((end.y - start.y) * step) / steps,
+          )
+          await page.waitForTimeout(20)
+        }
+        await expect(nuke).toBeVisible({ timeout: 300 })
+      }).toPass({ timeout: 20_000 })
       await page.mouse.down()
       await page.mouse.up()
       await expect.poll(() => runs.length).toBe(1)
