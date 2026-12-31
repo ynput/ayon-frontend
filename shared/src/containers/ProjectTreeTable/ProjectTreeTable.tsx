@@ -1,4 +1,13 @@
-import { useMemo, useRef, useEffect, CSSProperties, useCallback, UIEventHandler, FC } from 'react' // Added useCallback
+import {
+  useMemo,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  CSSProperties,
+  useCallback,
+  UIEventHandler,
+  FC,
+} from 'react' // Added useCallback
 import { TABLE_ID_ATTR } from './utils/tableOwnership'
 import { useVirtualizer, VirtualItem, Virtualizer } from '@tanstack/react-virtual'
 // TanStack Table imports
@@ -1615,6 +1624,11 @@ const TableBody = ({
         : undefined,
     overscan: 5,
   })
+
+  // rows scrolled out of view would keep the height they were measured with
+  useLayoutEffect(() => {
+    rowVirtualizer.measure()
+  }, [rowVirtualizer, defaultRowHeight])
 
   const virtualRows = rowVirtualizer.getVirtualItems()
 
