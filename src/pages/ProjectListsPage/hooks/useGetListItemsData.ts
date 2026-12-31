@@ -1,5 +1,7 @@
 import {
   buildMetricTargets,
+  fillListItemAttribs,
+  loadListItemAttribs,
   mergeFieldStats,
   refreshActiveAndPurgeOthers,
   refreshListsMembership,
@@ -22,7 +24,7 @@ import {
 } from '@shared/containers/ProjectTreeTable/utils/restrictedEntity'
 import { sanitizeQueryFilter } from '@shared/containers/ProjectTreeTable/utils/sanitizeQueryFilter'
 import { expandRelativeDates } from '@shared/containers/ProjectTreeTable/utils/expandRelativeDates'
-import { useQueryArgumentChangeLoading } from '@shared/hooks'
+import { useAttribBackfill, useQueryArgumentChangeLoading } from '@shared/hooks'
 import { buildSortArgs } from '@shared/util'
 import { extractSearchFromFilters } from '../util/searchToQueryFilter'
 import { splitFeaturedVersionFilter } from '../util/featuredVersionFilter'
@@ -40,6 +42,9 @@ import {
 import { useAppDispatch } from '@state/store'
 import { COMPARE_ENTITY_COLUMN_PREFIX } from '../listValues/columns'
 import { toEntityValueKeys } from '../listValues/entityValueFilter'
+
+const NO_ATTRIB_NAMES: string[] = []
+const NO_ITEMS: GetListItemsResult['items'] = []
 
 // Extend EntityListItem to include links
 export type EntityListItemWithLinks = Omit<EntityListItem, 'subtasks'> & {
@@ -60,6 +65,10 @@ interface UseGetListItemsDataProps {
   defaultColumnVisibility: Record<string, boolean>
   // attributes the table shows from the entity, so they sort and filter by entity values
   readsEntityValue?: (attrib: string) => boolean
+  // the items' attributes the table shows (list and entity values), all of them when not set
+  attribNames?: string[]
+  // the attributes of the items' folders (folder_attrib_* columns)
+  folderAttribNames?: string[]
 }
 
 export interface UseGetListItemsDataReturn {
@@ -103,6 +112,8 @@ const useGetListItemsData = ({
   isLoadingViews,
   defaultColumnVisibility,
   readsEntityValue,
+  attribNames,
+  folderAttribNames,
 }: UseGetListItemsDataProps): UseGetListItemsDataReturn => {
   const dispatch = useAppDispatch()
   const { projectName: contextProjectName } = useProjectContext()
@@ -200,10 +211,15 @@ const useGetListItemsData = ({
     search,
     featuredOnly,
     showComments,
+    itemAttribNames: attribNames,
+    entityAttribNames: attribNames,
+    folderAttribNames,
+    withFolderAttrib: !folderAttribNames || !!folderAttribNames.length,
   }
 
   const {
     data: itemsInfiniteData,
+    currentData: currentItemsInfiniteData,
     isLoading: isLoadingRaw,
     isFetching: isFetchingListItems,
     isFetchingNextPage,
@@ -339,6 +355,24 @@ const useGetListItemsData = ({
         }) || [],
     )
   }, [itemsInfiniteData?.pages])
+
+  // a column shown after the items were loaded is filled in for them. Only the items of the
+  // shown list: `data` keeps the previous list's items while another list loads.
+  const currentItems = useMemo(
+    () => currentItemsInfiniteData?.pages.flatMap((page) => page.items || []) || NO_ITEMS,
+    [currentItemsInfiniteData?.pages],
+  )
+  useAttribBackfill({
+    entities: currentItems,
+    names: attribNames || NO_ATTRIB_NAMES,
+    scope: `${projectName}/${listId}`,
+    skip: !attribNames || !listId,
+    load: (ids, names) => loadListItemAttribs(dispatch, projectName, listId || '', ids, names),
+    apply: (values, names) =>
+      dispatch((_dispatch, getState) =>
+        fillListItemAttribs(dispatch, getState(), { values, names }),
+      ),
+  })
 
   // Get visible entities for link fetching
   const visibleEntityIds = useMemo(() => {

@@ -42,6 +42,9 @@ import useViewListItemData from '../../hooks/useViewListItemData'
 import useReplaceListItem from '../../hooks/useReplaceListItem'
 import useOpenListItemFolder from '../../hooks/useOpenListItemFolder'
 import { ListItemsDataContext } from './ListItemsDataContextInstance'
+import { useListsAttributesContext } from '../lists-attributes'
+import { getRequiredAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
+import { COMPARE_ENTITY_COLUMN_PREFIX, COMPARE_LIST_COLUMN_PREFIX } from '../../listValues/columns'
 import { DEFAULT_COLUMN_VISIBILITY, DEFAULT_COLUMNS_BY_TYPE } from './ListItemsDataContextHelpers'
 import { useListValuesContext } from '../list-values'
 import { useListsDataContext } from '../lists-data'
@@ -54,6 +57,8 @@ import { getListItemValueSources, toListValuesItem } from '../../listValues/list
 import type { CompareSettings, CompareView, ListRef } from '../../listValues/types'
 import { COMPARE_TOO_MANY_ITEMS } from '../../listValues/compareLimit'
 import type { ColumnMenuItemType } from '@shared/components/ColumnHeaderMenuUI'
+
+const NO_SORTING: SortingState = []
 
 export type ListItemsMap = Map<string, EntityListItemWithLinks>
 export type TableEntity = EntityListItemWithLinks & { attrib: Record<string, unknown> }
@@ -237,6 +242,40 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     ]
   }, [isReview, selectedList?.data.sorting])
 
+  // only the attributes the table shows are loaded (cards show the items with all of theirs)
+  const { listAttributes } = useListsAttributesContext()
+  const listItemsSorting = reviewSorting ?? columns.sorting ?? NO_SORTING
+  const { attribNames, folderAttribNames } = useMemo(() => {
+    // cards, or no attribute definitions yet: all of them
+    if (!isTableView || !attribFields.length) return {}
+    const names = getRequiredAttribNames({
+      attributes: [...attribFields, ...listAttributes.map(({ name }) => ({ name }))],
+      columnVisibility: columns.columnVisibility,
+      defaultColumnVisibility,
+      scopes: ['primary', 'folder'],
+      sorting: listItemsSorting,
+    })
+    // the compare view's columns, which sit next to their attribute column
+    const compared = Object.entries(columns.columnVisibility || {}).flatMap(([id, isVisible]) => {
+      if (!isVisible) return []
+      const prefix = [COMPARE_LIST_COLUMN_PREFIX, COMPARE_ENTITY_COLUMN_PREFIX].find((p) =>
+        id.startsWith(p),
+      )
+      return prefix ? [id.slice(prefix.length)] : []
+    })
+    return {
+      attribNames: [...new Set([...(names.primary || []), ...compared])].sort(),
+      folderAttribNames: names.folder || [],
+    }
+  }, [
+    isTableView,
+    attribFields,
+    listAttributes,
+    columns.columnVisibility,
+    defaultColumnVisibility,
+    listItemsSorting,
+  ])
+
   const {
     data: listItemsData,
     isLoading,
@@ -260,13 +299,15 @@ export const ListItemsDataProvider = ({ children }: ListItemsDataProviderProps) 
     projectName,
     entityType: selectedList?.entityType,
     listId: selectedListId,
-    sorting: reviewSorting ?? columns.sorting ?? [],
+    sorting: listItemsSorting,
     filters: listItemsFilters,
     skipLinks: skipLinks,
     showComments,
     isLoadingViews,
     defaultColumnVisibility,
     readsEntityValue,
+    attribNames,
+    folderAttribNames,
   })
 
   // filter out attribFields by scope for the table columns

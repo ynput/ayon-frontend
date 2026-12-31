@@ -44,87 +44,55 @@ export const resolveEntityParents = async (
   const versionFolderIds: Record<string, string> = {}
   const productFolderIds: Record<string, string> = {}
 
-  const promises: Promise<void>[] = []
-
-  // Tasks → resolve parent folderIds
-  // Note: GetTasksList has transformResponse that returns { tasks, pageInfo }
-  if (entityIds.taskIds.length) {
-    promises.push(
-      dispatch(
-        gqlApi.endpoints.GetTasksList.initiate({
+  if (entityIds.taskIds.length || entityIds.versionIds.length || entityIds.productIds.length) {
+    // only the parent ids: the table queries would also load every attribute
+    const { project } = await dispatch(
+      gqlApi.endpoints.GetEntityParents.initiate(
+        {
           projectName,
           taskIds: entityIds.taskIds,
-          first: entityIds.taskIds.length,
-        }),
-      )
-        .unwrap()
-        .then((result: any) => {
-          for (const task of result.tasks) {
-            if (task.folderId) {
-              folderIds.add(task.folderId)
-              taskFolderIds[task.id] = task.folderId
-            }
-          }
-        }),
-    )
-  }
-
-  // Versions → resolve parent folderIds, taskIds, and productIds
-  // Note: GetVersions has transformResponse that returns { versions, pageInfo }
-  if (entityIds.versionIds.length) {
-    promises.push(
-      dispatch(
-        gqlApi.endpoints.GetVersions.initiate({
-          projectName,
           versionIds: entityIds.versionIds,
-          first: entityIds.versionIds.length,
-        }),
-      )
-        .unwrap()
-        .then((result: any) => {
-          for (const version of result.versions) {
-            if (version.task?.id) {
-              taskIds.add(version.task.id)
-            }
-            if (version.product?.id) {
-              productIds.add(version.product.id)
-            }
-            if (version.product?.folder?.id) {
-              folderIds.add(version.product.folder.id)
-              versionFolderIds[version.id] = version.product.folder.id
-              if (version.product?.id) {
-                productFolderIds[version.product.id] = version.product.folder.id
-              }
-            }
-          }
-        }),
-    )
-  }
-
-  // Products → resolve parent folderIds
-  // Note: GetProducts has transformResponse that returns { products, pageInfo }
-  if (entityIds.productIds.length) {
-    promises.push(
-      dispatch(
-        gqlApi.endpoints.GetProducts.initiate({
-          projectName,
           productIds: entityIds.productIds,
-          first: entityIds.productIds.length,
-        }),
-      )
-        .unwrap()
-        .then((result: any) => {
-          for (const product of result.products) {
-            if (product.folderId) {
-              folderIds.add(product.folderId)
-              productFolderIds[product.id] = product.folderId
-            }
-          }
-        }),
-    )
-  }
+          taskCount: entityIds.taskIds.length,
+          versionCount: entityIds.versionIds.length,
+          productCount: entityIds.productIds.length,
+          withTasks: !!entityIds.taskIds.length,
+          withVersions: !!entityIds.versionIds.length,
+          withProducts: !!entityIds.productIds.length,
+        },
+        // a fresh lookup each time (an entity may have moved since), without keeping a cache entry
+        { subscribe: false, forceRefetch: true },
+      ),
+    ).unwrap()
 
-  await Promise.all(promises)
+    // Tasks → parent folderIds
+    for (const { node: task } of project.tasks?.edges || []) {
+      if (task.folderId) {
+        folderIds.add(task.folderId)
+        taskFolderIds[task.id] = task.folderId
+      }
+    }
+
+    // Versions → parent folderIds, taskIds and productIds (hero versions are skipped)
+    for (const { node: version } of project.versions?.edges || []) {
+      if (version.version < 0) continue
+      if (version.taskId) taskIds.add(version.taskId)
+      productIds.add(version.product.id)
+      if (version.product.folderId) {
+        folderIds.add(version.product.folderId)
+        versionFolderIds[version.id] = version.product.folderId
+        productFolderIds[version.product.id] = version.product.folderId
+      }
+    }
+
+    // Products → parent folderIds
+    for (const { node: product } of project.products?.edges || []) {
+      if (product.folderId) {
+        folderIds.add(product.folderId)
+        productFolderIds[product.id] = product.folderId
+      }
+    }
+  }
 
   return {
     folderIds: [...folderIds],

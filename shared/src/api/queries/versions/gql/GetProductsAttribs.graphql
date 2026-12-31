@@ -1,0 +1,13 @@
+# Attributes of products by id (filling in a column the loaded rows don't have yet)
+query GetProductsAttribs($projectName: String!, $productIds: [String!]!, $names: [String!], $first: Int) {
+  project(name: $projectName) {
+    products(ids: $productIds, first: $first) {
+      edges {
+        node {
+          id
+          attrib(names: $names)
+        }
+      }
+    }
+  }
+}

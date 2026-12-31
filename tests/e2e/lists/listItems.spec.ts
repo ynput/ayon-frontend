@@ -245,6 +245,34 @@ test.describe('list items', () => {
     await expect.poll(async () => (await api.getTask(projectName, anim.id)).attrib.fps).toBe(48)
   })
 
+  test('a hidden attribute column shown later is filled in for the loaded items', async ({
+    page,
+    api,
+    projectName,
+  }) => {
+    // the items load only the attributes of the shown columns
+    const { comp, anim } = await seedTaskList(api, projectName)
+    await api.updateTask(projectName, comp.id, { attrib: { frameStart: 1101 } })
+    await api.updateTask(projectName, anim.id, { attrib: { frameStart: 1201 } })
+    // hidden, but next to the name: the table only renders the columns in view
+    await api.setWorkingViewSettings('lists', projectName, {
+      columns: [
+        { name: 'name', visible: true },
+        { name: 'attrib_frameStart', visible: false },
+      ],
+    })
+    const lists = new ListsPage(page)
+    await lists.goto(projectName)
+    await lists.openList('Client picks')
+    await expect(lists.itemNameCells()).toHaveCount(3)
+    await expect(lists.itemColumnHeader('attrib_frameStart')).toBeHidden()
+
+    await lists.showItemColumn('Start frame', 'Task attributes')
+
+    await expect(lists.itemCell('comp', 'attrib_frameStart')).toHaveText('1101')
+    await expect(lists.itemCell('anim', 'attrib_frameStart')).toHaveText('1201')
+  })
+
   test('add versions to a version list from the products page', async ({
     page,
     api,

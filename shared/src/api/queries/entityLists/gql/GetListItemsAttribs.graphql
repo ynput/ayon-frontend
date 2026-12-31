@@ -1,0 +1,26 @@
+# Attributes of list items by item id (filling in a column the loaded rows don't have yet)
+query GetListItemsAttribs(
+  $projectName: String!
+  $listId: String!
+  $filter: String!
+  $first: Int!
+  $itemAttribNames: [String!]
+  $entityAttribNames: [String!]
+) {
+  project(name: $projectName) {
+    entityLists(ids: [$listId]) {
+      edges {
+        node {
+          id
+          items(filter: $filter, first: $first) {
+            edges {
+              id
+              itemAttrib(names: $itemAttribNames)
+              entityAttrib(names: $entityAttribNames)
+            }
+          }
+        }
+      }
+    }
+  }
+}

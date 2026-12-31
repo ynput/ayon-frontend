@@ -20,6 +20,7 @@ import {
   ThumbnailWidget,
 } from './widgets'
 import { getCellId, getScopedColumnId, parseScopedColumnId } from './utils/cellUtils'
+import { isAttribPending } from './utils/attribNames'
 import { LinkColumnHeader, TableCellContent } from './ProjectTreeTable.styled'
 import clsx from 'clsx'
 import { SelectionCell } from './components/SelectionCell'
@@ -593,7 +594,9 @@ const createParentAttributeColumn = (
       return (
         <CellWidget
           rowId={row.id}
-          className={clsx('attrib', { loading: row.original.isLoading })}
+          className={clsx('attrib', {
+            loading: row.original.isLoading || isAttribPending(entity, attribute.name),
+          })}
           columnId={column.id}
           value={value}
           attributeData={{
@@ -1616,7 +1619,10 @@ const buildTreeTableColumns = ({
           return (
             <CellWidget
               rowId={row.id}
-              className={clsx('attrib', { loading: row.original.isLoading })}
+              className={clsx('attrib', {
+                // also while a column shown after the row was loaded is filled in
+                loading: row.original.isLoading || isAttribPending(entity, attrib.name),
+              })}
               columnId={column.id}
               value={value}
               attributeData={{

@@ -62,6 +62,23 @@ export class ProductsPage {
     return this.table.locator(`th[data-column-id="${columnId}"]`)
   }
 
+  /** Add column menu > each submenu in turn (e.g. 'Folder fields', 'Folder attributes') > label */
+  async showColumn(label: string, ...submenus: string[]) {
+    await this.page.getByRole('button', { name: 'add', exact: true }).click()
+    // a hover while the menu still opens doesn't open the submenu, a submenu can close again
+    // before the click, and hovering the same spot again sends no new event: leave it and walk
+    // the path again until the click lands. The click is the last step, so a retry never
+    // toggles the column twice
+    await expect(async () => {
+      await this.page.mouse.move(0, 0)
+      for (const submenu of submenus) await menuItem(this.page, submenu).hover({ timeout: 2000 })
+      await menuItem(this.page, label).click({ timeout: 2000 })
+    }).toPass()
+    // items toggle without closing the menu; each Escape closes one (sub)menu
+    for (let i = 0; i <= submenus.length; i++) await this.page.keyboard.press('Escape')
+    await expect(menuItem(this.page, label)).toBeHidden()
+  }
+
   async columnMenu(columnId: string, item: string) {
     const header = this.columnHeader(columnId)
     await header.hover()
@@ -117,7 +134,10 @@ export class ProductsPage {
   /** Views menu > Working view > "Reset to Default", to AYON's defaults (no project or studio default view) */
   async resetWorkingView() {
     // FLAG: the views button is an icon next to the page tab, not a button
-    await this.page.locator('.icon', { hasText: /^view_quilt$/ }).first().click()
+    await this.page
+      .locator('.icon', { hasText: /^view_quilt$/ })
+      .first()
+      .click()
     await this.page
       .locator('li', { hasText: 'Working' })
       .getByRole('button', { name: 'restart_alt', exact: true })

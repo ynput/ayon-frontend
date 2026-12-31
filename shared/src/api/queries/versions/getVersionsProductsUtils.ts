@@ -9,7 +9,8 @@ import {
   VersionNode,
   VersionNodeRAW,
 } from './getVersionsProducts'
-import { parseJSONField } from '../overview/parseJSONField'
+import { parseAttrib } from '../overview/parseJSONField'
+import { toLoadedAttribNames } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 
 // TAGS
 const VERSION_TYPE = 'version' as const
@@ -103,13 +104,18 @@ export const flattenInfiniteProductsData = (data: ProductInfiniteResult): Produc
   return data.pages.flatMap((page) => page.products)
 }
 
-export const transformVersionNode = (node: VersionNodeRAW): VersionNode => {
-  const attrib = parseJSONField(node.allAttrib)
+// the names a version's attributes were loaded with (null: all of them)
+type LoadedNames = string[] | null | undefined
+
+export const transformVersionNode = (
+  node: VersionNodeRAW,
+  versionAttribNames?: LoadedNames,
+): VersionNode => {
   const task = node.task
     ? {
         ...node.task,
-        attrib: parseJSONField(node.task.allAttrib),
-        ownAttrib: Object.keys(parseJSONField(node.task.allAttrib)),
+        attrib: parseAttrib(node.task.attrib),
+        ownAttrib: node.task.ownAttrib || [],
       }
     : node.task
 
@@ -117,17 +123,18 @@ export const transformVersionNode = (node: VersionNodeRAW): VersionNode => {
   const product = node.product
     ? {
         ...node.product,
-        attrib: parseJSONField(node.product.allAttrib),
+        attrib: parseAttrib(node.product.attrib),
         folder: {
           ...node.product.folder,
-          attrib: parseJSONField(node.product.folder.allAttrib),
+          attrib: parseAttrib(node.product.folder.attrib),
         },
       }
     : node.product
 
   const version = {
     ...node,
-    attrib,
+    attrib: parseAttrib(node.attrib),
+    loadedAttribNames: versionAttribNames ?? null,
     task,
     product,
   } as VersionNode
@@ -135,37 +142,53 @@ export const transformVersionNode = (node: VersionNodeRAW): VersionNode => {
   return version
 }
 
-export const transformVersionsResponse = (response: GetVersionsQuery): GetVersionsResult => {
+export const transformVersionsResponse = (
+  response: GetVersionsQuery,
+  _meta?: unknown,
+  arg?: { versionAttribNames?: unknown },
+): GetVersionsResult => {
   const pageInfo = response.project.versions.pageInfo
   const versionNodes = extractVersions(response.project.versions.edges)
-  const versions = versionNodes.map((node) => transformVersionNode(node))
+  const versionAttribNames = toLoadedAttribNames(arg?.versionAttribNames)
+  const versions = versionNodes.map((node) => transformVersionNode(node, versionAttribNames))
   return { pageInfo, versions }
 }
 
-const transformProductVersionToExtendedVersion = (product: ProductNodeRAW): VersionNode | null => {
+const transformProductVersionToExtendedVersion = (
+  product: ProductNodeRAW,
+  versionAttribNames?: LoadedNames,
+): VersionNode | null => {
   if (!product.featuredVersion) return null
-  return transformVersionNode({
-    ...product.featuredVersion,
-    product: {
-      id: product.id,
-      name: product.name,
-      productType: product.productType,
-      allAttrib: product.allAttrib,
-      folder: {
-        allAttrib: product.folder.allAttrib,
+  return transformVersionNode(
+    {
+      ...product.featuredVersion,
+      product: {
+        id: product.id,
+        name: product.name,
+        productType: product.productType,
+        attrib: product.attrib,
+        folder: {
+          attrib: product.folder.attrib,
+        },
       },
-    },
-  } as VersionNodeRAW)
+    } as VersionNodeRAW,
+    versionAttribNames,
+  )
 }
 
-export const transformProductsResponse = (response: GetProductsQuery): GetProductsResult => {
+export const transformProductsResponse = (
+  response: GetProductsQuery,
+  _meta?: unknown,
+  arg?: { productAttribNames?: unknown; versionAttribNames?: unknown },
+): GetProductsResult => {
+  const productAttribNames = toLoadedAttribNames(arg?.productAttribNames)
+  const versionAttribNames = toLoadedAttribNames(arg?.versionAttribNames)
   const pageInfo = response.project.products.pageInfo
   const products = response.project.products.edges.map((edge) => {
     const product = edge.node
-    const attrib = parseJSONField(product.allAttrib)
     const folder = {
       ...product.folder,
-      attrib: parseJSONField(product.folder.allAttrib),
+      attrib: parseAttrib(product.folder.attrib),
     }
     // detect hero version (negative version indicates hero) and mark it when transforming
     const heroRaw = product.versions.find((v) => Math.sign(v.version) === -1)
@@ -179,10 +202,11 @@ export const transformProductsResponse = (response: GetProductsQuery): GetProduc
 
     return {
       ...product,
-      attrib,
+      attrib: parseAttrib(product.attrib),
+      loadedAttribNames: productAttribNames,
       folder,
       versions: versions,
-      featuredVersion: transformProductVersionToExtendedVersion(product),
+      featuredVersion: transformProductVersionToExtendedVersion(product, versionAttribNames),
     }
   })
 

@@ -12,6 +12,8 @@ query GetTasksList(
   $last: Int
   $sortBy: [String!]
   $showComments: Boolean! = false
+  # null = all attributes
+  $taskAttribNames: [String!]
   $includeFolderChildren: Boolean! = true
 ) {
   project(name: $projectName) {

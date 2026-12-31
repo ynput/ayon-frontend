@@ -84,6 +84,8 @@ export type QueryEntityListItemNode = QueryEntityListItemEdge['node'] & ItemNode
 type ListItemValues = {
   listAttrib: Record<string, unknown>
   entityAttrib: Record<string, unknown>
+  // the attribute names both were loaded with, all of them when not set (see attribNames)
+  loadedAttribNames?: string[] | null
 }
 
 export type EntityListItem = NonNullable<QueryEntityListItemNode> &

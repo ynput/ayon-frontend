@@ -13,16 +13,22 @@ setting slot, the rendering of compare columns and rows, and a community fallbac
 
 | Field | From | What |
 | --- | --- | --- |
-| `listAttrib` | edge `attrib` (JSON), the keys in edge `ownAttrib` | values set on the list item (own attributes and overrides) |
+| `listAttrib` | edge `itemAttrib` (JSON) | values set on the list item (own attributes and overrides), the keys in edge `ownAttrib` |
 | `entityAttrib` | edge `entityAttrib` (JSON) | the entity's values, inherited ones included |
 
-The edge's `attrib` is the entity's values with the item's over them, like an entity's `attrib`; only
-the item's keys are kept from it. There is deliberately no merged map in the cache: what a cell shows
-is resolved from these two by the module's `resolveValues`, and keeping a third copy in step on every
-optimistic patch was only a source of drift. The backend's `attrib.*` sort and filter keys use list
-values over entity values, `entityAttrib.*` the entity's values only. Optimistic cache patches update
-one map each
+There is deliberately no merged map in the cache (the edge's `attrib`, the entity's values with the
+item's over them, is not queried): what a cell shows is resolved from these two by the module's
+`resolveValues`, and keeping a third copy in step on every optimistic patch was only a source of drift.
+The backend's `attrib.*` sort and filter keys use list values over entity values, `entityAttrib.*` the
+entity's values only. Optimistic cache patches update one map each
 (`shared/src/api/queries/entityLists/listItemValues.ts`).
+
+The table loads only the attributes of its shown columns: both maps are queried with
+`names` (the visible attribute and compare columns, the sorted ones), and `loadedAttribNames` on the
+item says which (none: all of them). A column shown later is filled in for the loaded items
+(`useAttribBackfill`, `fillListItemAttribs.ts`) instead of loading the pages again. Everything that
+reads a whole list for the module (`useListItems` for the compare view, `loadAllItems`) queries
+without `names`, so it gets all the attributes.
 
 ## Contract with the powerpack
 

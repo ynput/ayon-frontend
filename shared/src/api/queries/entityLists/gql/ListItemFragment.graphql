@@ -21,7 +21,7 @@ fragment ListItemFragment on BaseNode {
       label
       path
       folderType
-      attrib
+      attrib(names: $folderAttribNames) @include(if: $withFolderAttrib)
     }
     subtasks {
       ...SubTaskFragment
@@ -82,7 +82,7 @@ fragment ListItemFragment on BaseNode {
         label
         path
         folderType
-        attrib
+        attrib(names: $folderAttribNames) @include(if: $withFolderAttrib)
       }
     }
     task {

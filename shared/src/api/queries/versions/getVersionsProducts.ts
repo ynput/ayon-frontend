@@ -42,7 +42,11 @@ import {
 } from './getVersionsProductsUtils'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import { getCachedGroupItems } from '../actions/getCachedGroupItems'
-import { parseJSONField } from '../overview/parseJSONField'
+import { parseAttrib } from '../overview/parseJSONField'
+import {
+  omitRowAttribNames,
+  type LoadedAttribNames,
+} from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import {
   getSupportedEntityPatch,
   createRealtimeBatcher,
@@ -152,25 +156,27 @@ function updateFlatCache<T extends { id: string }>(
 
 // Query result types
 export type FolderAttribNode = VpFolderFragment & {
-  attrib: Record<string, any> // parsed from allAttrib JSON string
+  attrib: Record<string, any> // parsed from the attrib JSON field
 }
 export type VersionNodeRAW = GetVersionsQuery['project']['versions']['edges'][0]['node']
 type VersionTaskNode = NonNullable<VersionNodeRAW['task']> & {
-  attrib: Record<string, any> // parsed from allAttrib JSON string
+  attrib: Record<string, any> // parsed from the attrib JSON field
   ownAttrib: string[]
 }
 export type VersionNode = Omit<VersionNodeRAW, 'task'> & {
   task: VersionTaskNode | null
-  attrib: Record<string, any> // parsed from allAttrib JSON string
+  attrib: Record<string, any> // parsed from the attrib JSON field
+  loadedAttribNames?: LoadedAttribNames // the names attrib was loaded with
   product: VersionNodeRAW['product'] & {
-    attrib: Record<string, any> // parsed from allAttrib JSON string
+    attrib: Record<string, any> // parsed from the attrib JSON field
     folder: FolderAttribNode // folder with parsed attribs
   }
   groups?: { value?: string; hasNextPage?: string }[] // grouping metadata
 }
 export type ProductNodeRAW = GetProductsQuery['project']['products']['edges'][0]['node']
 export type ProductNode = Omit<ProductNodeRAW, 'versions'> & {
-  attrib: Record<string, any> // parsed from allAttrib JSON string
+  attrib: Record<string, any> // parsed from the attrib JSON field
+  loadedAttribNames?: LoadedAttribNames // the names attrib was loaded with
   featuredVersion?: VersionNode | null // added separately
   folder: FolderAttribNode // folder with parsed attribs
   versions: {
@@ -212,7 +218,23 @@ type GetVersionsByProductsArgs = GetVersionsByProductIdQueryVariables & {
   desc?: boolean
 }
 
-export type GetGroupedVersionsListArgs = {
+// the attributes the versions queries load (null or not set: all of them)
+const VERSION_ATTRIB_ARGS = [
+  'versionAttribNames',
+  'taskAttribNames',
+  'withTaskAttrib',
+  'productParentAttribNames',
+  'withProductAttrib',
+  'folderAttribNames',
+  'withFolderAttrib',
+] as const
+type VersionAttribArgs = Pick<GetVersionsQueryVariables, (typeof VERSION_ATTRIB_ARGS)[number]>
+const pickVersionAttribArgs = (args: VersionAttribArgs): VersionAttribArgs =>
+  Object.fromEntries(
+    VERSION_ATTRIB_ARGS.filter((key) => args[key] !== undefined).map((key) => [key, args[key]]),
+  )
+
+export type GetGroupedVersionsListArgs = VersionAttribArgs & {
   projectName: string
   groups: { filter: string; count?: number | null; value: string }[]
   groupFilterKey?: string
@@ -321,7 +343,8 @@ function createVersionUpdateBatcher(
     onBatchUpdate: (changes: {
       deleted?: { entityId: string; parentId?: string }[]
       patched?: { entityId: string; field: string; value: any; parentId?: string }[]
-      attribPatched?: { entityId: string; allAttrib: string; parsedAttrib: any }[]
+      // all the attributes of the versions
+      attribPatched?: { entityId: string; parsedAttrib: Record<string, any> }[]
       fullUpdated?: VersionNode[]
     }) => void
     getBaseFilters?: () => any
@@ -386,7 +409,7 @@ function createVersionUpdateBatcher(
       }
     }
 
-    const attribPatched: { entityId: string; allAttrib: string; parsedAttrib: any }[] = []
+    const attribPatched: { entityId: string; parsedAttrib: Record<string, any> }[] = []
     if (attribsToFetch.size > 0 && attribsToFetch.size <= REALTIME_REST_CALL_LIMIT && dispatch) {
       try {
         await waitForRealtimeJitter()
@@ -406,8 +429,7 @@ function createVersionUpdateBatcher(
             if (node) {
               attribPatched.push({
                 entityId: node.id,
-                allAttrib: node.allAttrib,
-                parsedAttrib: parseJSONField(node.allAttrib),
+                parsedAttrib: parseAttrib(node.attrib),
               })
             }
           }
@@ -525,6 +547,8 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
             return { error: normalizeQueryError(e) }
           }
         },
+        // the loaded rows fill in a new column (useAttribBackfill) instead of loading again
+        serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
         providesTags: provideTagsForVersionsInfinite,
         // Subscribes to version entity changes and updates cache accordingly
         // Handles: update, delete operations
@@ -601,11 +625,11 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
                   }
                   // Handle attrib patched
                   if (attribPatched) {
-                    for (const { entityId, allAttrib, parsedAttrib } of attribPatched) {
+                    for (const { entityId, parsedAttrib } of attribPatched) {
                       const version = page.versions.find((v) => v.id === entityId)
                       if (version) {
-                        version.allAttrib = allAttrib
                         version.attrib = parsedAttrib
+                        version.loadedAttribNames = null
                       }
                     }
                   }
@@ -807,11 +831,11 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
               }
               // Handle attrib patches
               if (attribPatched) {
-                for (const { entityId, allAttrib, parsedAttrib } of attribPatched) {
+                for (const { entityId, parsedAttrib } of attribPatched) {
                   const version = draft.versions.find((v) => v.id === entityId)
                   if (version) {
-                    version.allAttrib = allAttrib
                     version.attrib = parsedAttrib
+                    version.loadedAttribNames = null
                   }
                 }
               }
@@ -834,6 +858,8 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
           unsubscribeThumbnails()
         }
       },
+      // the loaded rows fill in a new column (useAttribBackfill) instead of loading again
+      serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
       providesTags: provideTagsForVersionsResult,
       keepUnusedDataFor: CACHE_TIME,
     }),
@@ -916,6 +942,8 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
             return { error: normalizeQueryError(e) }
           }
         },
+        // the loaded rows fill in a new column (useAttribBackfill) instead of loading again
+        serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
         providesTags: provideTagsForProductsInfinite,
         // Subscribes to product entity changes and updates cache accordingly
         // Handles: update, delete operations
@@ -1085,10 +1113,10 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
 
                     // Handle attrib patches
                     if (attribPatched) {
-                      for (const { entityId, allAttrib, parsedAttrib } of attribPatched) {
+                      for (const { entityId, parsedAttrib } of attribPatched) {
                         if (featuredId === entityId && p.featuredVersion) {
-                          p.featuredVersion.allAttrib = allAttrib
                           p.featuredVersion.attrib = parsedAttrib
+                          p.featuredVersion.loadedAttribNames = null
                         }
                       }
                     }
@@ -1189,6 +1217,7 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
               featuredOnlyEntityType,
               latestPerFolder,
               hasReviewables,
+              ...pickVersionAttribArgs(args),
               group: group.value,
             } as GetVersionsQueryVariables & { group: string }
 
@@ -1261,6 +1290,8 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
           return { error: normalizeQueryError(error) }
         }
       },
+      // the loaded rows fill in a new column (useAttribBackfill) instead of loading again
+      serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
       providesTags: provideTagsForVersionsResult,
       // Subscribes to version entity changes and updates cache accordingly
       // Handles: update, delete operations for grouped versions view
@@ -1328,11 +1359,11 @@ const injectedVersionsPageApi = enhancedVersionsPageApi.injectEndpoints({
               }
               // Handle attrib patches
               if (attribPatched) {
-                for (const { entityId, allAttrib, parsedAttrib } of attribPatched) {
+                for (const { entityId, parsedAttrib } of attribPatched) {
                   const version = draft.versions.find((v) => v.id === entityId)
                   if (version) {
-                    version.allAttrib = allAttrib
                     version.attrib = parsedAttrib
+                    version.loadedAttribNames = null
                   }
                 }
               }

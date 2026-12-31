@@ -9,6 +9,11 @@ import type {
 } from '@shared/api/generated'
 import { normalizeQueryError } from '@shared/api/base/queryError'
 import {
+  omitRowAttribNames,
+  toLoadedAttribNames,
+} from '@shared/containers/ProjectTreeTable/utils/attribNames'
+import { parseAttrib } from '../overview/parseJSONField'
+import {
   createRealtimeBatcher,
   PubSub,
   subscribeToThumbnailUpdates,
@@ -75,7 +80,7 @@ const getListsGqlApiEnhanced = gqlApi.enhanceEndpoints<TagTypes, UpdatedDefiniti
       keepUnusedDataFor: CACHE_TIME,
     },
     GetListItems: {
-      transformResponse: (response: GetListItemsQuery): GetListItemsResult => {
+      transformResponse: (response: GetListItemsQuery, _meta, arg): GetListItemsResult => {
         const firstEdge = response.project.entityLists.edges[0]
         if (!firstEdge) {
           throw new Error('List does not exist, was it deleted?')
@@ -83,16 +88,14 @@ const getListsGqlApiEnhanced = gqlApi.enhanceEndpoints<TagTypes, UpdatedDefiniti
         return {
           items: response.project.entityLists.edges.flatMap((listEdge) =>
             listEdge.node.items.edges.map(({ node, itemAttrib, entityAttrib, ...edge }) => {
-              // itemAttrib: entity values with the item's over them, ownItemAttrib: the item's
-              const attrib = (itemAttrib || {}) as Record<string, unknown>
-              const listAttrib = Object.fromEntries(
-                edge.ownItemAttrib.filter((key) => key in attrib).map((key) => [key, attrib[key]]),
-              )
               return {
                 ...node,
                 ...edge,
-                listAttrib,
-                entityAttrib: (entityAttrib || {}) as Record<string, unknown>,
+                // the values set on the item (the ones ownItemAttrib names)
+                listAttrib: parseAttrib(itemAttrib),
+                entityAttrib: parseAttrib(entityAttrib),
+                // the names both were loaded with (null: all of them)
+                loadedAttribNames: toLoadedAttribNames(arg.itemAttribNames),
               } as GetListItemsResult['items'][number]
             }),
           ),
@@ -352,6 +355,8 @@ const getListsGqlApiInjected = getListsGqlApiEnhanced.injectEndpoints({
           return { error: normalizeQueryError(e) }
         }
       },
+      // the loaded pages fill in a new column (useAttribBackfill) instead of loading again
+      serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
       providesTags: (result, _e, { listId, projectName }) => [
         { type: 'entityListItem', id: 'LIST' },
         { type: 'entityListItem', id: listId },

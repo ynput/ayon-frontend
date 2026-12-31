@@ -14,7 +14,7 @@ fragment TaskPropsFragment on TaskNode {
   thumbnailHash
   active
   assignees
-  allAttrib
+  attrib(names: $taskAttribNames)
   hasReviewables
   parents
   data

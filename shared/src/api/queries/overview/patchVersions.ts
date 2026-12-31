@@ -13,6 +13,7 @@ import { ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { RootState } from '@reduxjs/toolkit/query'
 import { PatchOperation } from './updateOverview'
 import { injectedVersionsPageApi } from '../versions/getVersionsProducts'
+import { markEditedAttribs } from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import type { ProductNode, VersionNode } from '../versions/getVersionsProducts'
 
 // Helper to get version tags for selectInvalidatedBy and invalidation
@@ -41,6 +42,8 @@ const updateVersionWithOperation = (version: VersionNode, operationData: any): V
       ...updated.attrib,
       ...operationData.attrib,
     }
+    // the edited values are newer than a column being filled in (useAttribBackfill)
+    markEditedAttribs(updated, operationData.attrib)
   }
 
   return updated as VersionNode

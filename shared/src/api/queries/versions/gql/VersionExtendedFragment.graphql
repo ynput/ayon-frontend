@@ -6,14 +6,15 @@ fragment VersionExtended on VersionNode {
     label
     name
     status
-    allAttrib
+    ownAttrib @include(if: $withTaskAttrib)
+    attrib(names: $taskAttribNames) @include(if: $withTaskAttrib)
   }
   product {
     id
     name
     productType
     productBaseType
-    allAttrib
+    attrib(names: $productParentAttribNames) @include(if: $withProductAttrib)
     folder {
       id
       ...VPFolder

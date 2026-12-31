@@ -15,7 +15,12 @@ import {
   GetTasksListQueryVariables,
 } from '@shared/api/generated'
 import PubSub from '@shared/util/pubsub'
-import { parseJSONField } from './parseJSONField'
+import { parseAttrib, parseJSONField } from './parseJSONField'
+import {
+  omitRowAttribNames,
+  toLoadedAttribNames,
+  type LoadedAttribNames,
+} from '@shared/containers/ProjectTreeTable/utils/attribNames'
 import {
   createRealtimeBatcher,
   getSupportedEntityPatch,
@@ -36,7 +41,11 @@ import { getCachedGroupItems } from '../actions/getCachedGroupItems'
 
 const CACHE_TIME = 10 // seconds
 
-const transformFilteredEntitiesByParent = (response: GetTasksByParentQuery): EditorTaskNode[] => {
+const transformFilteredEntitiesByParent = (
+  response: GetTasksByParentQuery,
+  // the names the tasks' attributes were loaded with (null: all of them)
+  attribNames?: LoadedAttribNames,
+): EditorTaskNode[] => {
   if (!response.project) {
     return []
   }
@@ -46,7 +55,8 @@ const transformFilteredEntitiesByParent = (response: GetTasksByParentQuery): Edi
     tasks.push({
       ...taskNode,
       folderId: taskNode.folderId || 'root',
-      attrib: parseJSONField(taskNode.allAttrib),
+      attrib: parseAttrib(taskNode.attrib),
+      loadedAttribNames: attribNames ?? null,
       data: parseJSONField(taskNode.data),
       entityId: taskNode.id,
       entityType: 'task',
@@ -99,6 +109,7 @@ export type GetTasksListArgs = {
   sortBy?: string | string[]
   showComments?: boolean
   includeFolderChildren?: boolean
+  attribNames?: string[] // the tasks' attributes to load, all of them when not set
 }
 
 export type GetGroupedTasksListResult = {
@@ -115,6 +126,7 @@ export type GetGroupedTasksListArgs = {
   sortBy?: string | string[]
   groupCount?: number // optional override for all groups
   showComments?: boolean
+  attribNames?: string[] // the tasks' attributes to load, all of them when not set
 }
 
 // Define the page param type for infinite query
@@ -139,17 +151,17 @@ const enhancedApi = gqlApi.enhanceEndpoints<TagTypes, UpdatedDefinitions>({
     // But in this case it will only ever receive one parent folder from the getOverviewTasksByFolders query
     // It is only used by getOverviewTasksByFolders in this file
     GetTasksByParent: {
-      transformResponse: (res: GetTasksByParentQuery) => ({
+      transformResponse: (res: GetTasksByParentQuery, _meta, arg) => ({
         pageInfo: res?.project?.tasks?.pageInfo ?? { hasNextPage: false, endCursor: null },
-        tasks: transformFilteredEntitiesByParent(res),
+        tasks: transformFilteredEntitiesByParent(res, toLoadedAttribNames(arg.taskAttribNames)),
       }),
       providesTags: (result, _e, { parentIds, projectName }) =>
         getOverviewTaskTags(result?.tasks || [], projectName, parentIds),
       keepUnusedDataFor: CACHE_TIME,
     },
     GetTasksList: {
-      transformResponse: (result: GetTasksListQuery) => ({
-        tasks: transformFilteredEntitiesByParent(result),
+      transformResponse: (result: GetTasksListQuery, _meta, arg) => ({
+        tasks: transformFilteredEntitiesByParent(result, toLoadedAttribNames(arg.taskAttribNames)),
         pageInfo: result.project.tasks.pageInfo,
       }),
       providesTags: (result, _e, { projectName }) =>
@@ -204,10 +216,11 @@ const injectedApi = enhancedApi.injectEndpoints({
         folderFilter?: string
         search?: string
         showComments?: boolean
+        attribNames?: string[] // the tasks' attributes to load, all of them when not set
       }
     >({
       async queryFn(
-        { projectName, parentIds, filter, folderFilter, search, showComments },
+        { projectName, parentIds, filter, folderFilter, search, showComments, attribNames },
         { dispatch, getState, forced },
       ) {
         try {
@@ -276,6 +289,7 @@ const injectedApi = enhancedApi.injectEndpoints({
                     folderFilter,
                     search,
                     showComments: !!showComments,
+                    taskAttribNames: attribNames,
                     first: TASKS_PER_PAGE,
                     after: cursor,
                   },
@@ -316,10 +330,9 @@ const injectedApi = enhancedApi.injectEndpoints({
           return { error: normalizeQueryError(e) }
         }
       },
-      // keep one cache per project
-      serializeQueryArgs: ({ queryArgs: { parentIds, ...rest } }) => ({
-        ...rest,
-      }),
+      // keep one cache per project; the folders already loaded fill in a new column
+      // (useAttribBackfill) instead of loading their tasks again
+      serializeQueryArgs: ({ queryArgs: { parentIds, ...rest } }) => omitRowAttribNames(rest),
       // Refetch when the page arg changes
       forceRefetch({ currentArg, previousArg }) {
         return JSON.stringify(currentArg) !== JSON.stringify(previousArg)
@@ -528,6 +541,7 @@ const injectedApi = enhancedApi.injectEndpoints({
             desc,
             showComments,
             includeFolderChildren,
+            attribNames,
           } = queryArg
           const { cursor } = pageParam
 
@@ -540,6 +554,7 @@ const injectedApi = enhancedApi.injectEndpoints({
             folderIds,
             taskIds,
             showComments: !!showComments,
+            taskAttribNames: attribNames,
             includeFolderChildren: includeFolderChildren !== false, // default to true
           }
 
@@ -583,6 +598,8 @@ const injectedApi = enhancedApi.injectEndpoints({
           return { error: normalizeQueryError(error) }
         }
       },
+      // the loaded pages fill in a new column (useAttribBackfill) instead of loading again
+      serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
       providesTags: (result, _e, { projectName }) =>
         getOverviewTaskTags(result?.pages.flatMap((p) => p.tasks) || [], projectName),
       async onCacheEntryAdded(
@@ -756,6 +773,7 @@ const injectedApi = enhancedApi.injectEndpoints({
           sortBy,
           groupCount,
           showComments,
+          attribNames,
         } = args
         try {
           let promises = []
@@ -816,6 +834,7 @@ const injectedApi = enhancedApi.injectEndpoints({
               folderIds,
               sortBy: sortBy,
               showComments: !!showComments,
+              taskAttribNames: attribNames,
               // @ts-expect-error - we know group does not exist on query variables but we need it for later
               group: group.value,
             }
@@ -881,6 +900,8 @@ const injectedApi = enhancedApi.injectEndpoints({
           return { error: normalizeQueryError(error) }
         }
       },
+      // the loaded groups fill in a new column (useAttribBackfill) instead of loading again
+      serializeQueryArgs: ({ queryArgs }) => omitRowAttribNames(queryArgs),
       providesTags: (result, _e, { projectName }) =>
         getOverviewTaskTags(result?.tasks, projectName),
       keepUnusedDataFor: CACHE_TIME,
