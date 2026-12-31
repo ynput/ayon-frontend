@@ -236,7 +236,12 @@ test.describe('smoke: studio pages', () => {
     {
       name: 'account: launchers',
       path: () => '/account/downloads',
-      ready: (page) => visible(heading(page, 'Windows installer'), heading(page, 'All versions')),
+      // the card heading is the platform name now (installer platform variants), not "Windows installer"
+      ready: (page) =>
+        visible(
+          page.getByRole('heading', { name: 'Windows', exact: true }),
+          heading(page, 'All versions'),
+        ),
       skip: async ({ api }) => {
         const { bundles } = await api.get('/api/bundles')
         const { installers } = await api.get('/api/desktop/installers')
