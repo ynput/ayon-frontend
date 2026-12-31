@@ -402,7 +402,10 @@ const [filters, setFilters] = useState<TabHeaderFilter[]>([])
   typed, `placeholder` is its placeholder, and there are no filters. An AYON older than `text` shows
   the search and filter bar.
 - `children`: anything else for the header, under the search bar.
-- No title prop: the title is always the tab's `label`.
+- `title`, `icon`, `onBack`: while the tab shows one item instead of its list (a time log, a
+  thread, a version), `title` replaces the tab's `label` and `onBack` puts a back arrow left of it
+  (`icon` shows there without one). Leave them out, or unmount the header, for the `label` again.
+  The item's actions go in `menu`. An AYON older than `title` shows the `label` and no arrow.
 - An AYON older than this component has no such export (`undefined`): an addon that supports one
   checks `PanelTabHeader &&` before rendering it. `DetailsPanelTabHeader` is its old name.
 

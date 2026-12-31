@@ -16,6 +16,13 @@ export const TitleRow = styled.div`
   padding: 4px 8px;
 `
 
+// the size of the search button
+export const BackButton = styled(Button)`
+  &.hasIcon {
+    padding: 4px;
+  }
+`
+
 export const Title = styled.span`
   flex: 1;
   min-width: 0;

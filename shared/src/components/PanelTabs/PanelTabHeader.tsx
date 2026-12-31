@@ -1,4 +1,4 @@
-// The header of a panel tab: its title on the left, an optional "more" menu on the right, then a
+// The header of a panel tab: its title on the left (with a back arrow or an icon before it), an optional "more" menu on the right, then a
 // search button at the far right that shows or hides the search and filter bar below it (hidden until
 // it is set, it takes room on small screens), then any other content of the header. Every tab with an
 // icon-only button (PanelTabs) has one, so the open tab is named here and not in its button. Addon
@@ -6,10 +6,15 @@
 // the slots this exposes.
 import { useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { Icon } from '@ynput/ayon-react-components'
 import * as Styled from './PanelTabHeader.styled'
 
 export interface PanelTabHeaderProps {
   title?: ReactNode
+  /** a Material Symbols icon left of the title (not shown with `onBack`) */
+  icon?: string
+  /** a back arrow left of the title: the tab shows one item, back to its list */
+  onBack?: () => void
   /** right of the title, usually a "more" menu button */
   menu?: ReactNode
   /** below the title, a search and filter bar, shown with the search button */
@@ -32,6 +37,8 @@ export interface PanelTabHeaderProps {
 
 export const PanelTabHeader = ({
   title,
+  icon,
+  onBack,
   menu,
   search,
   hasSearch = !!search,
@@ -56,6 +63,18 @@ export const PanelTabHeader = ({
   return (
     <Styled.Header className="panel-tab-header">
       <Styled.TitleRow>
+        {onBack ? (
+          <Styled.BackButton
+            icon="arrow_back"
+            variant="text"
+            onClick={onBack}
+            data-tooltip="Back"
+            data-tooltip-delay={0}
+            aria-label="Back"
+          />
+        ) : (
+          icon && <Icon icon={icon} className="title-icon" />
+        )}
         <Styled.Title className="panel-header-label">{title}</Styled.Title>
         <Styled.Menu className={menuClassName} ref={slotRefs?.menu}>
           {menu}

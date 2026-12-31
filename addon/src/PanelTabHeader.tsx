@@ -45,6 +45,15 @@ export interface TabHeaderSearch {
 }
 
 export interface PanelTabHeaderProps {
+  /**
+   * the title in place of the tab's `label`, while the tab shows one item (a time log, a thread, a
+   * version) instead of its list
+   */
+  title?: string
+  /** a Material Symbols icon left of the title (not shown with `onBack`) */
+  icon?: string
+  /** a back arrow left of the title: back from the item to the tab's list */
+  onBack?: () => void
   /** the "more" (…) menu right of the title: the items a `menu` piece returns */
   menu?: AddonMenuItem[]
   /**
@@ -63,7 +72,8 @@ export interface HostPanelTabHeaderProps extends PanelTabHeaderProps {
 
 /**
  * Fills the header of a panel tab (`detailsPanel.tab`, `listDetails.tab`): AYON shows the tab's
- * `label` as its title and puts these in the header, so every tab looks alike. Render it once, anywhere in the tab's component;
+ * `label` as its title (or `title`, with a back arrow for `onBack`) and puts these in the header, so
+ * every tab looks alike. Render it once, anywhere in the tab's component;
  * it takes no room where it is rendered. Without it, the header has the title only. An AYON older
  * than this component has no such export (`undefined`): an addon that supports one checks
  * `PanelTabHeader &&` before rendering it.
