@@ -2,7 +2,7 @@
 // content, rendered into the header the details panel puts above the tab (its title is the tab's
 // label). Portals keep them in the addon's React tree, so its own contexts still apply. Outside a
 // details panel tab (the dev shell's preview of the component alone) it renders a header in place.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   SEARCH_FILTER_ID,
@@ -11,7 +11,7 @@ import {
   getFilterFromId,
 } from '@ynput/ayon-react-components'
 import type { Filter, Option } from '@ynput/ayon-react-components'
-import type { TabHeaderFilter, TabHeaderSearch } from '@ynput/ayon-addon'
+import type { PanelTabMenuItem, TabHeaderFilter, TabHeaderSearch } from '@ynput/ayon-addon'
 import type { HostPanelTabHeaderProps } from '@ynput/ayon-addon/host'
 import {
   PanelTabHeader,
@@ -19,6 +19,7 @@ import {
   usePanelTabHeaderSlots,
 } from '@shared/components/PanelTabs'
 import { AddonMoreMenu } from './AddonMoreMenu'
+import * as Styled from './AddonPanelTabHeader.styled'
 
 const toOptions = (options: TabHeaderSearch['options'] = []): Option[] =>
   options.map((option) => ({
@@ -139,14 +140,66 @@ const TabHeaderSearchBar = ({ search }: { search: TabHeaderSearch }) => {
   )
 }
 
+// the addon's title, icon and back arrow in the header; the label again when it unmounts or stops
+// setting them. Addons pass `onBack` inline: the header calls the latest one, so a new function each
+// render doesn't set the header's state again
+const useHeaderTitle = ({
+  title,
+  icon,
+  onBack,
+}: Pick<HostPanelTabHeaderProps, 'title' | 'icon' | 'onBack'>) => {
+  const slots = usePanelTabHeaderSlots()
+  const backRef = useRef(onBack)
+  backRef.current = onBack
+  const hasBack = !!onBack
+  const setTitleState = slots?.setTitleState
+  useEffect(() => {
+    if (!setTitleState) return
+    setTitleState(
+      title || icon || hasBack
+        ? { title, icon, onBack: hasBack ? () => backRef.current?.() : undefined }
+        : null,
+    )
+  }, [setTitleState, title, icon, hasBack])
+  useEffect(() => () => setTitleState?.(null), [setTitleState])
+}
+
 export const AddonPanelTabHeader = ({
+  title,
+  icon,
+  onBack,
   menu,
   search,
   children,
   onError,
 }: HostPanelTabHeaderProps) => {
   const slots = usePanelTabHeaderSlots()
-  const menuNode = menu?.length ? <AddonMoreMenu items={menu} onError={onError} /> : null
+  useHeaderTitle({ title, icon, onBack })
+  // pinned items with an icon are buttons beside the "more" button, the rest are in its menu
+  const isPinned = (item: PanelTabMenuItem) => 'id' in item && !!item.pinned && !!item.icon
+  const pinned = (menu ?? []).filter(isPinned)
+  const rest = (menu ?? []).filter((item) => !isPinned(item))
+  const menuNode =
+    pinned.length || rest.length ? (
+      <>
+        {pinned.map(
+          (item) =>
+            'id' in item && (
+              <Styled.PinnedButton
+                key={item.id}
+                icon={item.icon as never}
+                variant="text"
+                disabled={item.disabled}
+                data-tooltip={item.label}
+                data-tooltip-delay={0}
+                aria-label={item.label}
+                onClick={() => item.onClick && Promise.resolve().then(item.onClick).catch(onError)}
+              />
+            ),
+        )}
+        {!!rest.length && <AddonMoreMenu items={rest} onError={onError} />}
+      </>
+    ) : null
   const searchNode = !search ? null : search.variant === 'text' ? (
     <TabHeaderTextSearch search={search} />
   ) : (
@@ -157,7 +210,7 @@ export const AddonPanelTabHeader = ({
 
   if (!slots) {
     return (
-      <PanelTabHeader menu={menuNode} search={searchNode}>
+      <PanelTabHeader title={title} icon={icon} onBack={onBack} menu={menuNode} search={searchNode}>
         {extraNode}
       </PanelTabHeader>
     )

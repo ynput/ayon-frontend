@@ -6,6 +6,14 @@ export interface PanelTabHeaderSlots {
   extra: HTMLElement | null
   /** the addon has a search bar (`has`) and filters set in it (`active`) */
   setSearchState: (state: TabSearchState) => void
+  /** the addon's title, icon and back arrow in place of the tab's label; null: the label again */
+  setTitleState: (state: TabTitleState | null) => void
+}
+
+export interface TabTitleState {
+  title?: string
+  icon?: string
+  onBack?: () => void
 }
 
 export interface TabSearchState {
